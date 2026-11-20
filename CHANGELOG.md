@@ -39,3 +39,5 @@ La última versión publicada es la 4.6.0.
 - La lista de partidos (que se usa al listar, modificar y eliminar, y en Finanzas) quedaba en un bucle infinito si se cerraba la entrada.
 - Si fallaba el borrado de un partido, el mensaje de error no decía la causa real (mostraba "not an error"). Ahora muestra el motivo, por ejemplo "el partido no existe".
 - Crear partido quedaba en un bucle infinito al pedir el botín si se cerraba la entrada.
+- Modificar en Canchas, Lesiones y Camisetas quedaba en un bucle infinito si se cerraba la entrada; ahora cancela sin guardar. Lo mismo pasaba con cualquier pedido de texto, número con decimales o fecha de la app.
+- "Modificar Fecha" de una lesión aceptaba cualquier texto y, si se cerraba la entrada, guardaba basura. Ahora valida la fecha (`dd/mm/aaaa hh:mm`, Enter usa la fecha y hora actual).

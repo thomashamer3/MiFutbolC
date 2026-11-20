@@ -709,7 +709,7 @@ static void solicitar_nombre_camiseta(const char *prompt, char *buffer, int size
         input_string_extended(prompt, buffer, size);
         trim_whitespace(buffer);
 
-        if (buffer[0] != '\0')
+        if (buffer[0] != '\0' || feof(stdin))
         {
             return;
         }
@@ -751,7 +751,7 @@ static void solicitar_campo_no_vacio(const char *prompt, char *buffer, int size)
         input_string_extended(prompt, buffer, size);
         trim_whitespace(buffer);
 
-        if (buffer[0] != '\0')
+        if (buffer[0] != '\0' || feof(stdin))
         {
             return;
         }
@@ -772,7 +772,7 @@ static int solicitar_si_no(const char *titulo)
         {
             return 1;
         }
-        if (opcion == 2)
+        if (opcion == 2 || (opcion == -1 && feof(stdin)))
         {
             return 0;
         }
@@ -810,6 +810,11 @@ static void solicitar_estado_fisico(char *buffer, int size)
             solicitar_campo_no_vacio("Estado fisico (texto): ", buffer, size);
             return;
         default:
+            if (opcion == -1 && feof(stdin))
+            {
+                buffer[0] = '\0';
+                return;
+            }
             printf("Opcion invalida.\n");
             break;
         }
@@ -823,6 +828,10 @@ static int solicitar_costo_centavos(const char *prompt)
         double monto = input_double(prompt);
         if (monto < 0.0)
         {
+            if (feof(stdin))
+            {
+                return 0;
+            }
             printf("El monto no puede ser negativo.\n");
             continue;
         }
@@ -929,6 +938,10 @@ static int completar_informacion_camiseta(int id)
     if (fue_regalo)
     {
         solicitar_campo_no_vacio("Regalo de (ej: Ivan): ", regalo_de, sizeof(regalo_de));
+    }
+    if (feof(stdin))
+    {
+        return 0;
     }
 
     sqlite3_stmt *stmt;
@@ -1062,6 +1075,10 @@ static void crear_camiseta_simple(void)
 {
     char nombre[50];
     solicitar_nombre_camiseta("Nombre y Numero: ", nombre, sizeof(nombre));
+    if (nombre[0] == '\0')
+    {
+        return;
+    }
 
     long long id = obtener_siguiente_id("camiseta");
 
@@ -1131,6 +1148,10 @@ static void crear_camiseta_avanzada(void)
     if (info.fue_regalo)
     {
         solicitar_campo_no_vacio("Regalo de (ej: Ivan): ", info.regalo_de, sizeof(info.regalo_de));
+    }
+    if (feof(stdin))
+    {
+        return;
     }
 
     long long id = obtener_siguiente_id("camiseta");
@@ -1696,6 +1717,10 @@ void editar_camiseta(void)
 
     char nombre[100];
     solicitar_nombre_camiseta("Nuevo nombre: ", nombre, sizeof(nombre));
+    if (nombre[0] == '\0')
+    {
+        return;
+    }
 
     if (!db_actualizar_texto_por_id("UPDATE camiseta SET nombre=? WHERE id=?", nombre, id))
     {

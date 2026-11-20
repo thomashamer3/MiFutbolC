@@ -1147,6 +1147,15 @@ static int ui_readline(char *buffer, int size)
     return fgets(buffer, size, stdin) != NULL;
 }
 
+/* fgets no toca el buffer en EOF: sin esto el llamador veria el texto anterior. */
+static void vaciar_buffer_entrada(char *buffer, int size)
+{
+    if (buffer && size > 0)
+    {
+        buffer[0] = '\0';
+    }
+}
+
 /**
  * Permite la entrada de valores numericos por parte del usuario,
  * facilitando la configuracion de parametros enteros en el sistema.
@@ -1352,7 +1361,7 @@ double input_double(const char *msg)
 
         if (!ui_readline(buffer, sizeof(buffer)))
         {
-            continue;
+            return -1.0;
         }
         buffer[strcspn(buffer, "\n")] = 0;
 
@@ -1385,7 +1394,8 @@ void input_string(const char *msg, char *buffer, int size)
 
         if (!ui_readline(buffer, size))
         {
-            continue;
+            vaciar_buffer_entrada(buffer, size);
+            return;
         }
         buffer[strcspn(buffer, "\n")] = 0;
 
@@ -1418,7 +1428,8 @@ void input_string_extended(const char *msg, char *buffer, int size)
 
         if (!ui_readline(buffer, size))
         {
-            continue;
+            vaciar_buffer_entrada(buffer, size);
+            return;
         }
         buffer[strcspn(buffer, "\n")] = 0;
 
@@ -1573,7 +1584,8 @@ void input_date(const char *msg, char *buffer, int size)
 
         if (!ui_readline(buffer, size))
         {
-            continue;
+            vaciar_buffer_entrada(buffer, size);
+            return;
         }
         buffer[strcspn(buffer, "\n")] = 0;
 

@@ -50,7 +50,8 @@ int input_int(const char *msg);
  * Muestra el mensaje proporcionado y lee un double desde la entrada estándar.
  *
  * @param msg El mensaje a mostrar al usuario.
- * @return El número double ingresado por el usuario.
+ * @return El número double ingresado por el usuario, o -1.0 si la entrada se
+ *         cerró (EOF), igual que input_int.
  */
 double input_double(const char *msg);
 
@@ -63,11 +64,15 @@ double input_double(const char *msg);
  * @param msg El mensaje a mostrar al usuario.
  * @param buffer El buffer donde se almacenará la cadena leída.
  * @param size El tamaño máximo del buffer.
+ *
+ * Si la entrada se cerró (EOF) deja el buffer vacío y vuelve.
  */
 void input_string(const char *msg, char *buffer, int size);
 
 /**
  * @brief Solicita una cadena que acepta letras, numeros, espacios y caracteres +-.,:()
+ *
+ * Si la entrada se cerró (EOF) deja el buffer vacío y vuelve.
  */
 void input_string_extended(const char *msg, char *buffer, int size);
 
@@ -80,6 +85,8 @@ void input_string_extended(const char *msg, char *buffer, int size);
  * @param msg El mensaje a mostrar al usuario.
  * @param buffer El buffer donde se almacenará la cadena leída.
  * @param size El tamaño máximo del buffer.
+ *
+ * Si la entrada se cerró (EOF) deja el buffer vacío y vuelve.
  */
 void input_date(const char *msg, char *buffer, int size);
 

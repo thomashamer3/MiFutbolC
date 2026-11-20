@@ -66,7 +66,7 @@ static void solicitar_texto_no_vacio(const char *prompt, char *buffer, int size)
     while (1)
     {
         input_string(prompt, buffer, size);
-        if (safe_strnlen(buffer, (size_t)size) > 0)
+        if (safe_strnlen(buffer, (size_t)size) > 0 || feof(stdin))
         {
             return;
         }
@@ -83,6 +83,10 @@ static const char *solicitar_estado_lesion(const char *prompt)
         if (estado_sel)
         {
             return estado_sel;
+        }
+        if (opcion_estado == -1 && feof(stdin))
+        {
+            return NULL;
         }
         printf("Opcion invalida. Intente nuevamente.\n");
     }
@@ -105,6 +109,11 @@ static int solicitar_partido_id(int permitir_omitir)
         if (partido_id == 0)
         {
             return 0;
+        }
+        /* -1 y no 0: 0 quitaria la asociacion que el usuario no pidio cambiar. */
+        if (partido_id == -1 && feof(stdin))
+        {
+            return -1;
         }
 
         if (existe_id("partido", partido_id))
@@ -140,6 +149,10 @@ void crear_lesion(void)
         {
             break;
         }
+        if (camiseta_id == -1 && feof(stdin))
+        {
+            return;
+        }
         printf("La camiseta no existe. Intente nuevamente.\n");
     }
 
@@ -161,6 +174,10 @@ void crear_lesion(void)
     printf("5. RECAIDA - Vuelve la lesion\n");
 
     const char *estado_sel = solicitar_estado_lesion("Seleccione estado inicial (1-5): ");
+    if (!estado_sel || feof(stdin))
+    {
+        return;
+    }
     strcpy_s(estado, sizeof(estado), estado_sel);
 
     get_datetime(fecha, sizeof(fecha));
@@ -265,6 +282,10 @@ static void modificar_tipo_lesion(void)
 {
     char tipo[100];
     solicitar_texto_no_vacio("Nuevo tipo de lesion: ", tipo, sizeof(tipo));
+    if (tipo[0] == '\0')
+    {
+        return;
+    }
     ejecutar_update_texto("UPDATE lesion SET tipo=? WHERE id=?", tipo, current_lesion_id);
     mostrar_alerta_operacion("Lesión", "Tipo Modificado", NULL);
 }
@@ -273,6 +294,10 @@ static void modificar_descripcion_lesion(void)
 {
     char descripcion[200];
     solicitar_texto_no_vacio("Nueva descripcion: ", descripcion, sizeof(descripcion));
+    if (descripcion[0] == '\0')
+    {
+        return;
+    }
     ejecutar_update_texto("UPDATE lesion SET descripcion=? WHERE id=?", descripcion,
                           current_lesion_id);
     mostrar_alerta_operacion("Lesión", "Descripción Modificada", NULL);
@@ -281,16 +306,12 @@ static void modificar_descripcion_lesion(void)
 static void modificar_fecha_lesion(void)
 {
     char fecha[20];
-    char hora[10];
-    char fecha_hora[30];
-    printf("Nueva fecha (dd/mm/yyyy): ");
-    fgets(fecha, sizeof(fecha), stdin);
-    fecha[strcspn(fecha, "\n")] = 0;
-    printf("Nueva hora (hh:mm): ");
-    fgets(hora, sizeof(hora), stdin);
-    hora[strcspn(hora, "\n")] = 0;
-    snprintf(fecha_hora, sizeof(fecha_hora), "%s %s", fecha, hora);
-    ejecutar_update_texto("UPDATE lesion SET fecha=? WHERE id=?", fecha_hora, current_lesion_id);
+    input_date("Nueva fecha (DD/MM/AAAA HH:MM, Enter=ahora): ", fecha, sizeof(fecha));
+    if (fecha[0] == '\0')
+    {
+        return;
+    }
+    ejecutar_update_texto("UPDATE lesion SET fecha=? WHERE id=?", fecha, current_lesion_id);
     mostrar_alerta_operacion("Lesión", "Fecha Modificada", NULL);
 }
 
@@ -301,7 +322,7 @@ static void modificar_camiseta_lesion(void)
     while (1)
     {
         camiseta_id = input_int("Nuevo ID de la Camiseta Asociada (0 para cancelar): ");
-        if (camiseta_id == 0)
+        if (camiseta_id == 0 || (camiseta_id == -1 && feof(stdin)))
         {
             return;
         }
@@ -326,6 +347,10 @@ static void modificar_estado_lesion(void)
     printf("5. RECAIDA - Vuelve la Lesion\n");
 
     const char *estado = solicitar_estado_lesion("Seleccione nuevo estado (1-5): ");
+    if (!estado)
+    {
+        return;
+    }
 
     ejecutar_update_texto("UPDATE lesion SET estado=? WHERE id=?", estado, current_lesion_id);
     char info[100];
@@ -338,12 +363,20 @@ static void modificar_partido_lesion(void)
     printf("\nDesea asociar esta lesion a un partido? (S/N): ");
     char respuesta[10];
     input_string("", respuesta, sizeof(respuesta));
+    if (respuesta[0] == '\0' && feof(stdin))
+    {
+        return;
+    }
 
     int partido_id = 0;
 
     if (respuesta[0] == 'S' || respuesta[0] == 's')
     {
         partido_id = solicitar_partido_id(0);
+    }
+    if (partido_id < 0)
+    {
+        return;
     }
 
     sqlite3_stmt *stmt;
@@ -395,6 +428,10 @@ static void modificar_todo_lesion(void)
         {
             break;
         }
+        if (camiseta_id == -1 && feof(stdin))
+        {
+            return;
+        }
         printf("La camiseta no existe. Intente nuevamente.\n");
     }
 
@@ -407,6 +444,10 @@ static void modificar_todo_lesion(void)
     printf("5. RECAiDA - Vuelve la lesion\n");
 
     const char *estado_sel = solicitar_estado_lesion("Seleccione estado (1-5): ");
+    if (!estado_sel || feof(stdin))
+    {
+        return;
+    }
     strcpy_s(estado, sizeof(estado), estado_sel);
 
     sqlite3_stmt *stmt;

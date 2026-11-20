@@ -79,6 +79,11 @@ static void solicitar_texto_validado(const char *prompt, char *buffer, int size,
         {
             return;
         }
+        if (feof(stdin))
+        {
+            buffer[0] = '\0';
+            return;
+        }
 
         printf("%s\n", error_message);
     }
@@ -262,6 +267,10 @@ static int solicitar_tipo_cancha_codigo(void)
         trim_whitespace(entrada);
         if (entrada[0] == '\0')
         {
+            if (feof(stdin))
+            {
+                return 0;
+            }
             printf("Opcion invalida.\n");
             continue;
         }
@@ -481,6 +490,10 @@ static int solicitar_superficie_codigo(void)
         trim_whitespace(entrada);
         if (entrada[0] == '\0')
         {
+            if (feof(stdin))
+            {
+                return 0;
+            }
             printf("Opcion invalida.\n");
             continue;
         }
@@ -572,6 +585,10 @@ static int solicitar_estado_techada_codigo(void)
         case 3:
             return 2;
         default:
+            if (opcion == -1 && feof(stdin))
+            {
+                return 2;
+            }
             printf("Opcion invalida.\n");
             break;
         }
@@ -618,7 +635,7 @@ static int solicitar_si_no(const char *titulo)
         {
             return 1;
         }
-        if (opcion == 2)
+        if (opcion == 2 || (opcion == -1 && feof(stdin)))
         {
             return 0;
         }
@@ -724,6 +741,10 @@ static int solicitar_hora_minutos(const char *prompt)
         {
             return minutos;
         }
+        if (feof(stdin))
+        {
+            return -1;
+        }
         printf("Formato invalido. Use H:MM o HH:MM (ejemplo 8:00 o 09:30).\n");
     }
 }
@@ -753,6 +774,10 @@ static int solicitar_precio_centavos(const char *prompt)
         double monto = input_double(prompt);
         if (monto < 0.0)
         {
+            if (feof(stdin))
+            {
+                return 0;
+            }
             printf("El monto no puede ser negativo.\n");
             continue;
         }
@@ -1077,6 +1102,12 @@ static int actualizar_campo_texto_cancha(int id, const char *campo, const char *
     char sql[192];
     sqlite3_stmt *stmt;
 
+    /* Con la entrada cerrada el valor no lo eligio el usuario: no se guarda. */
+    if (feof(stdin))
+    {
+        return 0;
+    }
+
     snprintf(sql, sizeof(sql), "UPDATE cancha SET %s = ? WHERE id = ?", campo);
     if (!db_prepare_stmt(&stmt, sql))
     {
@@ -1095,6 +1126,12 @@ static int actualizar_campo_entero_cancha(int id, const char *campo, int valor)
     char sql[192];
     sqlite3_stmt *stmt;
 
+    /* Con la entrada cerrada el valor no lo eligio el usuario: no se guarda. */
+    if (feof(stdin))
+    {
+        return 0;
+    }
+
     snprintf(sql, sizeof(sql), "UPDATE cancha SET %s = ? WHERE id = ?", campo);
     if (!db_prepare_stmt(&stmt, sql))
     {
@@ -1112,6 +1149,10 @@ static int completar_informacion_cancha(int id)
 {
     CanchaInfoDetalle info = {0};
     solicitar_datos_comunes_cancha(&info, 0);
+    if (feof(stdin))
+    {
+        return 0;
+    }
 
     sqlite3_stmt *stmt;
     if (!db_prepare_stmt(
@@ -1566,7 +1607,7 @@ static int cancha_elegir_modo(void)
         printf("2. Completo (Todos los datos)\n");
         printf("0. Volver\n");
         modo = input_int("Opcion: ");
-        if (modo == 0)
+        if (modo == 0 || (modo == -1 && feof(stdin)))
         {
             return 0;
         }
@@ -1677,6 +1718,11 @@ void crear_cancha(void)
     else
     {
         cancha_pedir_datos_completos(&info);
+    }
+    if (feof(stdin))
+    {
+        printf("Entrada cerrada: no se creo la cancha.\n");
+        return;
     }
 
     cancha_informar_creacion(&info, id, cancha_guardar(&info, id));
@@ -2445,6 +2491,10 @@ static int procesar_opcion_coordenadas_cancha(int id, int opcion, int *actualiza
         lat = ROUND6(input_double("Latitud: "));
         lon = ROUND6(input_double("Longitud: "));
     }
+    if (feof(stdin))
+    {
+        return 1;
+    }
 
     char sql[128];
     sqlite3_stmt *stmt;
@@ -2560,13 +2610,20 @@ void modificar_cancha(void)
         imprimir_menu_modificar_cancha(&info, mostrar_completar_info);
 
         int opcion = input_int("Opcion: ");
-        if (opcion == 0)
+        if (opcion == 0 || (opcion == -1 && feof(stdin)))
         {
             return;
         }
 
         int actualizado = 0;
-        if (!procesar_opcion_modificar_cancha(id, opcion, mostrar_completar_info, &actualizado))
+        int procesada =
+            procesar_opcion_modificar_cancha(id, opcion, mostrar_completar_info, &actualizado);
+        if (feof(stdin))
+        {
+            printf("Entrada cerrada: no se guardo el cambio.\n");
+            return;
+        }
+        if (!procesada)
         {
             continue;
         }
@@ -3474,7 +3531,7 @@ static int cancha_export_solicitar_alcance(int *exportar_todas, int *cancha_id)
         printf("0) Cancelar\n");
 
         int opcion = input_int("Opcion: ");
-        if (opcion == 0)
+        if (opcion == 0 || (opcion == -1 && feof(stdin)))
         {
             return 0;
         }
@@ -3527,6 +3584,10 @@ static int cancha_export_solicitar_formato_especifico(void)
         if (formato >= 0 && formato <= 5)
         {
             return formato;
+        }
+        if (feof(stdin))
+        {
+            return 0;
         }
         printf("Opcion invalida.\n");
     }
