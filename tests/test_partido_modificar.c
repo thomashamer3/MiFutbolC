@@ -496,6 +496,104 @@ static void test_flujo_fecha_y_precio(void)
     free(salida);
 }
 
+static void crear_botines(void)
+{
+    exec_ok("INSERT INTO botin(id, nombre, activa) VALUES(7, 'Predator', 1), (8, 'Viejo', 0);");
+}
+
+/* Opcion 16: cambia el botin; despues la ficha lo muestra y 0 cancela sin tocarlo. */
+static void test_flujo_botin_cambiar_y_cancelar(void)
+{
+    int sobrante = 1;
+    preparar_flujo(1, "");
+    crear_botines();
+    char *salida = correr_con_guion(modificar_partido, "0\n1\n\n16\n7\n\n0\n", &sobrante);
+
+    TEST_ASSERT_EQUAL_INT(7, int_de_partido(1, "IFNULL(botin_id, 0)"));
+    TEST_ASSERT_FALSE(sobrante);
+    TEST_ASSERT_NOT_NULL(strstr(salida, "Botin: N/A"));
+    TEST_ASSERT_NOT_NULL(strstr(salida, "Actual: N/A"));
+    TEST_ASSERT_NOT_NULL(strstr(salida, "Botin Modificado"));
+    TEST_ASSERT_NULL(strstr(salida, "Entrada vacia"));
+    free(salida);
+
+    /* La cancelacion no pausa, igual que en camiseta: despues viene la opcion. */
+    salida = correr_con_guion(modificar_partido, "0\n1\n\n16\n0\n0\n", &sobrante);
+    TEST_ASSERT_EQUAL_INT(7, int_de_partido(1, "IFNULL(botin_id, 0)"));
+    TEST_ASSERT_FALSE(sobrante);
+    TEST_ASSERT_NOT_NULL(strstr(salida, "Botin: Predator"));
+    TEST_ASSERT_NOT_NULL(strstr(salida, "Actual: Predator"));
+    TEST_ASSERT_NULL(strstr(salida, "Entrada vacia"));
+    free(salida);
+}
+
+/* Inexistente e inactivo se rechazan y vuelve a pedir; EOF no deja el bucle colgado. */
+static void test_flujo_botin_invalido_y_eof(void)
+{
+    int sobrante = 1;
+    preparar_flujo(1, "");
+    crear_botines();
+    char *salida = correr_con_guion(modificar_partido, "0\n1\n\n16\n99\n8\n0\n0\n", &sobrante);
+
+    TEST_ASSERT_EQUAL_INT(0, int_de_partido(1, "IFNULL(botin_id, 0)"));
+    TEST_ASSERT_FALSE(sobrante);
+    const char *error = "El botin no existe o esta inactivo. Intente nuevamente.";
+    const char *primero = strstr(salida, error);
+    TEST_ASSERT_NOT_NULL(primero);
+    TEST_ASSERT_NOT_NULL(strstr(primero + 1, error));
+    free(salida);
+
+    salida = correr_con_guion(modificar_partido, "0\n1\n\n16\n", &sobrante);
+    TEST_ASSERT_EQUAL_INT(0, int_de_partido(1, "IFNULL(botin_id, 0)"));
+    TEST_ASSERT_FALSE(sobrante);
+    free(salida);
+}
+
+/*
+ * Modificar Todo (opcion 15) guarda el botin y con 0 lo deja sin botin.
+ * Guion: cancha, fecha, goles 0, asistencias 0 (sin detalle que confirmar),
+ * resultado, diferencia, camiseta, botin, clima, precio, atajaste y la pausa.
+ */
+static void test_flujo_modificar_todo_botin(void)
+{
+    int sobrante = 1;
+    preparar_flujo(1, "");
+    crear_botines();
+    char *salida = correr_con_guion(modificar_partido,
+                                    "0\n1\n\n"
+                                    "15\n2\n01/10/2025 10:00\n0\n0\n1\n2\n1\n7\n1\n0\n0\n\n"
+                                    "0\n",
+                                    &sobrante);
+
+    TEST_ASSERT_EQUAL_INT(7, int_de_partido(1, "IFNULL(botin_id, 0)"));
+    TEST_ASSERT_EQUAL_INT(2, int_de_partido(1, "diferencia_gol"));
+    TEST_ASSERT_FALSE(sobrante);
+    TEST_ASSERT_NOT_NULL(strstr(salida, "Modificado"));
+    TEST_ASSERT_NULL(strstr(salida, "Entrada vacia"));
+    TEST_ASSERT_NULL(strstr(salida, "Entrada invalida"));
+    free(salida);
+
+    salida = correr_con_guion(modificar_partido,
+                              "0\n1\n\n"
+                              "15\n2\n01/10/2025 10:00\n0\n0\n1\n2\n1\n0\n1\n0\n0\n\n"
+                              "0\n",
+                              &sobrante);
+    TEST_ASSERT_EQUAL_INT(1, consultar_int("SELECT botin_id IS NULL FROM partido WHERE id = 1;"));
+    TEST_ASSERT_FALSE(sobrante);
+    free(salida);
+
+    /* Un botin inactivo cancela todo el cambio, como la camiseta. */
+    salida = correr_con_guion(modificar_partido,
+                              "0\n1\n\n"
+                              "15\n2\n01/10/2025 10:00\n0\n0\n1\n5\n1\n8\n\n"
+                              "0\n",
+                              &sobrante);
+    TEST_ASSERT_EQUAL_INT(2, int_de_partido(1, "diferencia_gol"));
+    TEST_ASSERT_FALSE(sobrante);
+    TEST_ASSERT_NOT_NULL(strstr(salida, "El botin no existe o esta inactivo"));
+    free(salida);
+}
+
 int main(void)
 {
     if (!fixture_iniciar(PERFIL_TEST, g_entrada_path, sizeof(g_entrada_path), "_entrada.txt"))
@@ -523,6 +621,9 @@ int main(void)
     RUN_TEST(test_flujo_goles_y_cancelar);
     RUN_TEST(test_flujo_goles_con_detalle);
     RUN_TEST(test_flujo_fecha_y_precio);
+    RUN_TEST(test_flujo_botin_cambiar_y_cancelar);
+    RUN_TEST(test_flujo_botin_invalido_y_eof);
+    RUN_TEST(test_flujo_modificar_todo_botin);
 
     return fixture_terminar();
 }
