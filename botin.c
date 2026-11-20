@@ -79,7 +79,7 @@ static int contar_partidos_por_botin(int botin_id)
     }
 
     sqlite3_bind_int(stmt, 1, botin_id);
-    int count = 0;
+    int count = -1;
     if (sqlite3_step(stmt) == SQLITE_ROW)
     {
         count = sqlite3_column_int(stmt, 0);
@@ -196,6 +196,51 @@ void editar_botin(void)
     mostrar_alerta_operacion("Botin", "Modificado", nombre);
 }
 
+/* Ejecuta @p sql con ?1 = @p id; con @p exigir_cambios, 0 filas es error. */
+static int ejecutar_paso_borrado(const char *sql, int id, int exigir_cambios, char *motivo,
+                                 size_t tam_motivo)
+{
+    sqlite3_stmt *stmt = NULL;
+    if (!preparar_stmt(&stmt, sql))
+    {
+        snprintf(motivo, tam_motivo, "%s", sqlite3_errmsg(db));
+        return 0;
+    }
+    sqlite3_bind_int(stmt, 1, id);
+    int rc = sqlite3_step(stmt);
+    int ok = rc == SQLITE_DONE && (!exigir_cambios || sqlite3_changes(db) > 0);
+    if (!ok)
+    {
+        snprintf(motivo, tam_motivo, "%s",
+                 rc == SQLITE_DONE ? "el botin no existe" : sqlite3_errmsg(db));
+    }
+    sqlite3_finalize(stmt);
+    return ok;
+}
+
+/* Limpia el predeterminado y borra el botin en un SAVEPOINT: o las dos cosas o ninguna. */
+static int eliminar_botin_en_transaccion(int id, char *motivo, size_t tam_motivo)
+{
+    motivo[0] = '\0';
+    if (sqlite3_exec(db, "SAVEPOINT botin_eliminar", NULL, NULL, NULL) != SQLITE_OK)
+    {
+        snprintf(motivo, tam_motivo, "%s", sqlite3_errmsg(db));
+        return 0;
+    }
+
+    int ok = ejecutar_paso_borrado("UPDATE settings SET botin_predeterminado = 0 "
+                                   "WHERE id = 1 AND botin_predeterminado = ?",
+                                   id, 0, motivo, tam_motivo) &&
+             ejecutar_paso_borrado("DELETE FROM botin WHERE id = ?", id, 1, motivo, tam_motivo);
+
+    if (!ok)
+    {
+        sqlite3_exec(db, "ROLLBACK TO botin_eliminar", NULL, NULL, NULL);
+    }
+    sqlite3_exec(db, "RELEASE botin_eliminar", NULL, NULL, NULL);
+    return ok;
+}
+
 void eliminar_botin(void)
 {
     clear_screen();
@@ -226,6 +271,13 @@ void eliminar_botin(void)
     }
 
     int partidos_asociados = contar_partidos_por_botin(id);
+    if (partidos_asociados < 0)
+    {
+        printf("No se pudo verificar si el botin esta asociado a partidos: %s\n",
+               sqlite3_errmsg(db));
+        pause_console();
+        return;
+    }
 
     if (partidos_asociados > 0)
     {
@@ -240,27 +292,12 @@ void eliminar_botin(void)
         return;
     }
 
-    sqlite3_stmt *stmt;
-    if (!preparar_stmt(&stmt, "DELETE FROM botin WHERE id=?"))
+    char motivo[256];
+    if (!eliminar_botin_en_transaccion(id, motivo, sizeof(motivo)))
     {
-        printf("Error al eliminar el botin.\n");
+        printf("Error al eliminar el botin: %s\n", motivo);
         pause_console();
         return;
-    }
-
-    sqlite3_bind_int(stmt, 1, id);
-    sqlite3_step(stmt);
-    sqlite3_finalize(stmt);
-
-    int predet = obtener_botin_predeterminado();
-    if (id == predet)
-    {
-        sqlite3_stmt *stmt2;
-        if (preparar_stmt(&stmt2, "UPDATE settings SET botin_predeterminado = 0 WHERE id = 1"))
-        {
-            sqlite3_step(stmt2);
-            sqlite3_finalize(stmt2);
-        }
     }
 
     char log_msg[256];

@@ -129,6 +129,26 @@ int partido_eliminar_por_id(long long partido_id);
 int partido_eliminar_con_transaccion(long long partido_id, int borrar_gasto);
 
 /**
+ * @brief Borra con partido_eliminar_con_transaccion cada partido donde @p columna = @p valor.
+ *
+ * Si uno falla, los anteriores ya quedaron borrados: el llamador lo corre dentro
+ * de su SAVEPOINT y hace ROLLBACK TO. Sin partidos devuelve 1.
+ * @param columna "id", "cancha_id" o "camiseta_id".
+ * @return 1 si se borraron todos; 0 ante error (motivo en partido_error_eliminar).
+ */
+int partido_eliminar_todos_por(const char *columna, long long valor, int borrar_gasto);
+
+/**
+ * @brief Si algun partido con @p columna = @p valor tiene gasto de cancha en Finanzas,
+ *        pregunta una vez si se borran (por defecto no).
+ * @return 1 borrar, 0 conservar o no hay gastos, -1 si no se pudieron buscar.
+ */
+int partido_preguntar_borrar_gastos_por(const char *columna, long long valor);
+
+/** @brief Motivo del ultimo borrado de partido fallido (leido antes del ROLLBACK). */
+const char *partido_error_eliminar(void);
+
+/**
  * @brief Diferencia de gol con el signo que corresponde al resultado.
  *
  * Victoria (1) da +|diferencia|, derrota (3) da -|diferencia| y cualquier otro

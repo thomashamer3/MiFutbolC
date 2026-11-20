@@ -1427,58 +1427,52 @@ static int reasignar_partidos_y_eliminar_cancha(int cancha_origen, int cancha_de
     return 1;
 }
 
-static int eliminar_cancha_y_partidos_asociados(int cancha_id)
+/* Borra la cancha y sus partidos (y sus gastos si @p borrar_gastos) en un
+ * SAVEPOINT: si algo falla no se borra nada. @p motivo recibe el error antes
+ * del ROLLBACK, que pisa el mensaje de sqlite3_errmsg. */
+static int eliminar_cancha_y_partidos_asociados(int cancha_id, int borrar_gastos, char *motivo,
+        size_t tam_motivo)
 {
-    if (!ejecutar_sql_simple("BEGIN IMMEDIATE TRANSACTION;"))
+    motivo[0] = '\0';
+    if (sqlite3_exec(db, "SAVEPOINT cancha_eliminar", NULL, NULL, NULL) != SQLITE_OK)
     {
+        snprintf(motivo, tam_motivo, "%s", sqlite3_errmsg(db));
         return 0;
     }
 
-    sqlite3_stmt *stmt_delete_partidos = NULL;
-    sqlite3_stmt *stmt_delete_cancha = NULL;
-
-    /* Antes del DELETE: limpia las filas que dependen de esos partidos. */
-    if (!partido_borrar_dependencias_por("cancha_id", cancha_id))
+    int ok = partido_eliminar_todos_por("cancha_id", cancha_id, borrar_gastos);
+    if (!ok)
     {
-        ejecutar_sql_simple("ROLLBACK;");
-        return 0;
+        snprintf(motivo, tam_motivo, "%s", partido_error_eliminar());
+    }
+    else
+    {
+        sqlite3_stmt *stmt = NULL;
+        int rc = SQLITE_ERROR;
+        if (db_prepare_stmt(&stmt, "DELETE FROM cancha WHERE id = ?"))
+        {
+            sqlite3_bind_int(stmt, 1, cancha_id);
+            rc = sqlite3_step(stmt);
+            ok = rc == SQLITE_DONE && sqlite3_changes(db) > 0;
+            db_stmt_release(stmt);
+        }
+        else
+        {
+            ok = 0;
+        }
+        if (!ok)
+        {
+            snprintf(motivo, tam_motivo, "%s",
+                     rc == SQLITE_DONE ? "la cancha no existe" : sqlite3_errmsg(db));
+        }
     }
 
-    if (!db_prepare_stmt(&stmt_delete_partidos, "DELETE FROM partido WHERE cancha_id = ?"))
+    if (!ok)
     {
-        ejecutar_sql_simple("ROLLBACK;");
-        return 0;
+        sqlite3_exec(db, "ROLLBACK TO cancha_eliminar", NULL, NULL, NULL);
     }
-    sqlite3_bind_int(stmt_delete_partidos, 1, cancha_id);
-    if (sqlite3_step(stmt_delete_partidos) != SQLITE_DONE)
-    {
-        db_stmt_release(stmt_delete_partidos);
-        ejecutar_sql_simple("ROLLBACK;");
-        return 0;
-    }
-    db_stmt_release(stmt_delete_partidos);
-
-    if (!db_prepare_stmt(&stmt_delete_cancha, "DELETE FROM cancha WHERE id = ?"))
-    {
-        ejecutar_sql_simple("ROLLBACK;");
-        return 0;
-    }
-    sqlite3_bind_int(stmt_delete_cancha, 1, cancha_id);
-    if (sqlite3_step(stmt_delete_cancha) != SQLITE_DONE)
-    {
-        db_stmt_release(stmt_delete_cancha);
-        ejecutar_sql_simple("ROLLBACK;");
-        return 0;
-    }
-    db_stmt_release(stmt_delete_cancha);
-
-    if (!ejecutar_sql_simple("COMMIT;"))
-    {
-        ejecutar_sql_simple("ROLLBACK;");
-        return 0;
-    }
-
-    return 1;
+    sqlite3_exec(db, "RELEASE cancha_eliminar", NULL, NULL, NULL);
+    return ok;
 }
 
 static int abrir_imagen_en_sistema(const char *ruta)
@@ -2155,9 +2149,18 @@ static void procesar_eliminacion_con_partidos_asociados_cancha(int id, int parti
         return;
     }
 
-    if (!eliminar_cancha_y_partidos_asociados(id))
+    int borrar_gastos = partido_preguntar_borrar_gastos_por("cancha_id", id);
+    if (borrar_gastos < 0)
     {
-        printf("No se pudo eliminar la cancha y sus partidos asociados.\n");
+        printf("No se pudieron revisar los gastos en Finanzas. No se elimino nada.\n");
+        pause_console();
+        return;
+    }
+
+    char motivo[256];
+    if (!eliminar_cancha_y_partidos_asociados(id, borrar_gastos, motivo, sizeof(motivo)))
+    {
+        printf("No se pudo eliminar la cancha y sus partidos asociados: %s\n", motivo);
         pause_console();
         return;
     }

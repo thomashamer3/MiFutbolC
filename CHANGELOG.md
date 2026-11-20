@@ -21,6 +21,7 @@ La última versión publicada es la 4.6.0.
 - **Cambiar la cantidad de goles o asistencias:** si pasa a 0, el detalle se limpia; si cambia, se ofrece volver a cargarlo.
 - **Camiseta al modificar:** si el ID no es válido vuelve a preguntar, igual que la cancha; 0 cancela.
 - **Eliminar Partido:** 0 cancela y, si el partido no existe, el mensaje queda en pantalla.
+- **Borrar una camiseta o una cancha con todos sus partidos** pregunta una vez si se borran también los gastos de cancha en Finanzas (por defecto se conservan). Si algo falla, no se borra nada y se muestra el motivo. Al reasignar los partidos de una camiseta, sus lesiones también pasan a la camiseta destino.
 
 ### Desarrollo
 - **CI en GitHub Actions** (`.github/workflows/ci.yml`): compila y corre los tests en Windows (MinGW UCRT, como en desarrollo) en cada PR y en cada push a `master`, y avisa si un PR cambia código sin tocar este CHANGELOG.
@@ -45,3 +46,5 @@ La última versión publicada es la 4.6.0.
 - Canchas: "Completar Información" (24) y "Grabación Partido" (21) no hacían nada. Ahora funcionan, y "Completar Información" también guarda las coordenadas. Al crear una cancha no se guardaba si tenía grabación.
 - Canchas: las coordenadas fuera de rango o mal escritas ya no se guardan. El marcador y la cantidad de canchas vuelven a preguntar si el valor no sirve, y en Eliminar 0 cancela.
 - Botines: "Fijar predeterminado" no se guardaba en una base nueva y siempre decía que lo había fijado.
+- Al borrar una camiseta quedaban sus lesiones sueltas. Ahora, si tiene lesiones, no se borra directo; si se borra con sus partidos, se borran también sus lesiones (avisando cuántas son), y el ítem del inventario queda sin camiseta.
+- Un botín se borraba aunque no se pudiera comprobar si tenía partidos. Además, el botín predeterminado ahora se limpia solo si el borrado se completa.

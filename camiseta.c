@@ -471,22 +471,33 @@ static int preparar_stmt(sqlite3_stmt **stmt, const char *sql)
     return db_prepare_stmt(stmt, sql);
 }
 
-static int contar_partidos_por_camiseta(int camiseta_id)
+/* COUNT(*) de @p sql con ?1 = @p camiseta_id; -1 ante error. */
+static int contar_por_camiseta(const char *sql, int camiseta_id)
 {
     sqlite3_stmt *stmt;
-    if (!preparar_stmt(&stmt, "SELECT COUNT(*) FROM partido WHERE camiseta_id = ?"))
+    if (!preparar_stmt(&stmt, sql))
     {
         return -1;
     }
 
     sqlite3_bind_int(stmt, 1, camiseta_id);
-    int count = 0;
+    int count = -1;
     if (sqlite3_step(stmt) == SQLITE_ROW)
     {
         count = sqlite3_column_int(stmt, 0);
     }
     sqlite3_finalize(stmt);
     return count;
+}
+
+static int contar_partidos_por_camiseta(int camiseta_id)
+{
+    return contar_por_camiseta("SELECT COUNT(*) FROM partido WHERE camiseta_id = ?", camiseta_id);
+}
+
+static int contar_lesiones_por_camiseta(int camiseta_id)
+{
+    return contar_por_camiseta("SELECT COUNT(*) FROM lesion WHERE camiseta_id = ?", camiseta_id);
 }
 
 static int camiseta_esta_activa(int camiseta_id)
@@ -552,21 +563,6 @@ static void listar_camisetas_excluyendo(int camiseta_excluida)
     sqlite3_finalize(stmt);
 }
 
-static int ejecutar_sql_simple(const char *sql)
-{
-    char *errmsg = NULL;
-    if (sqlite3_exec(db, sql, NULL, NULL, &errmsg) != SQLITE_OK)
-    {
-        if (errmsg)
-        {
-            printf("Error SQL: %s\n", errmsg);
-            sqlite3_free(errmsg);
-        }
-        return 0;
-    }
-    return 1;
-}
-
 static int confirmar_borrado_irreversible_camiseta(int camiseta_id, const char *detalle)
 {
     char esperado[64] = {0};
@@ -600,106 +596,87 @@ static int confirmar_borrado_irreversible_camiseta(int camiseta_id, const char *
     return 1;
 }
 
-static int reasignar_partidos_y_eliminar_camiseta(int camiseta_origen, int camiseta_destino)
+/* Motivo del ultimo borrado fallido: se guarda antes del ROLLBACK, que pisa
+ * el mensaje de sqlite3_errmsg con "not an error". */
+static char g_motivo_borrado[256];
+
+static void anotar_motivo_borrado(const char *motivo)
 {
-    if (!ejecutar_sql_simple("BEGIN IMMEDIATE TRANSACTION;"))
+    if (!g_motivo_borrado[0])
     {
-        return 0;
+        snprintf(g_motivo_borrado, sizeof(g_motivo_borrado), "%s", motivo);
     }
-
-    sqlite3_stmt *stmt_update = NULL;
-    sqlite3_stmt *stmt_delete = NULL;
-
-    if (!preparar_stmt(&stmt_update, "UPDATE partido SET camiseta_id = ? WHERE camiseta_id = ?"))
-    {
-        ejecutar_sql_simple("ROLLBACK;");
-        return 0;
-    }
-    sqlite3_bind_int(stmt_update, 1, camiseta_destino);
-    sqlite3_bind_int(stmt_update, 2, camiseta_origen);
-    if (sqlite3_step(stmt_update) != SQLITE_DONE)
-    {
-        sqlite3_finalize(stmt_update);
-        ejecutar_sql_simple("ROLLBACK;");
-        return 0;
-    }
-    sqlite3_finalize(stmt_update);
-
-    if (!preparar_stmt(&stmt_delete, "DELETE FROM camiseta WHERE id = ?"))
-    {
-        ejecutar_sql_simple("ROLLBACK;");
-        return 0;
-    }
-    sqlite3_bind_int(stmt_delete, 1, camiseta_origen);
-    if (sqlite3_step(stmt_delete) != SQLITE_DONE)
-    {
-        sqlite3_finalize(stmt_delete);
-        ejecutar_sql_simple("ROLLBACK;");
-        return 0;
-    }
-    sqlite3_finalize(stmt_delete);
-
-    if (!ejecutar_sql_simple("COMMIT;"))
-    {
-        ejecutar_sql_simple("ROLLBACK;");
-        return 0;
-    }
-
-    return 1;
 }
 
-static int eliminar_camiseta_y_partidos_asociados(int camiseta_id)
+/* Ejecuta @p sql con ?1 = @p a y, si lo usa, ?2 = @p b. Con @p exigir_cambios,
+ * 0 filas afectadas cuenta como error. */
+static int ejecutar_paso_borrado(const char *sql, int a, int b, int exigir_cambios)
 {
-    if (!ejecutar_sql_simple("BEGIN IMMEDIATE TRANSACTION;"))
+    sqlite3_stmt *stmt = NULL;
+    if (!preparar_stmt(&stmt, sql))
     {
+        anotar_motivo_borrado(sqlite3_errmsg(db));
+        return 0;
+    }
+    sqlite3_bind_int(stmt, 1, a);
+    if (sqlite3_bind_parameter_count(stmt) > 1)
+    {
+        sqlite3_bind_int(stmt, 2, b);
+    }
+    int rc = sqlite3_step(stmt);
+    int ok = rc == SQLITE_DONE && (!exigir_cambios || sqlite3_changes(db) > 0);
+    if (!ok)
+    {
+        anotar_motivo_borrado(rc == SQLITE_DONE ? "la camiseta no existe" : sqlite3_errmsg(db));
+    }
+    sqlite3_finalize(stmt);
+    return ok;
+}
+
+/*
+ * Elimina la camiseta en un SAVEPOINT: con @p destino > 0 le pasa sus partidos
+ * y lesiones; si no, borra sus partidos (y sus gastos si @p borrar_gastos) y sus
+ * lesiones. Si algo falla no se borra nada y el motivo queda en g_motivo_borrado.
+ */
+static int eliminar_camiseta_en_transaccion(int camiseta_id, int destino, int borrar_gastos)
+{
+    g_motivo_borrado[0] = '\0';
+    if (sqlite3_exec(db, "SAVEPOINT camiseta_eliminar", NULL, NULL, NULL) != SQLITE_OK)
+    {
+        anotar_motivo_borrado(sqlite3_errmsg(db));
         return 0;
     }
 
-    sqlite3_stmt *stmt_delete_partidos = NULL;
-    sqlite3_stmt *stmt_delete_camiseta = NULL;
-
-    /* Antes del DELETE: limpia las filas que dependen de esos partidos. */
-    if (!partido_borrar_dependencias_por("camiseta_id", camiseta_id))
+    int ok;
+    if (destino > 0)
     {
-        ejecutar_sql_simple("ROLLBACK;");
-        return 0;
+        ok = ejecutar_paso_borrado("UPDATE partido SET camiseta_id = ?2 WHERE camiseta_id = ?1",
+                                   camiseta_id, destino, 0) &&
+             ejecutar_paso_borrado("UPDATE lesion SET camiseta_id = ?2 WHERE camiseta_id = ?1",
+                                   camiseta_id, destino, 0);
+    }
+    else
+    {
+        ok = partido_eliminar_todos_por("camiseta_id", camiseta_id, borrar_gastos);
+        if (!ok)
+        {
+            anotar_motivo_borrado(partido_error_eliminar());
+        }
     }
 
-    if (!preparar_stmt(&stmt_delete_partidos, "DELETE FROM partido WHERE camiseta_id = ?"))
-    {
-        ejecutar_sql_simple("ROLLBACK;");
-        return 0;
-    }
-    sqlite3_bind_int(stmt_delete_partidos, 1, camiseta_id);
-    if (sqlite3_step(stmt_delete_partidos) != SQLITE_DONE)
-    {
-        sqlite3_finalize(stmt_delete_partidos);
-        ejecutar_sql_simple("ROLLBACK;");
-        return 0;
-    }
-    sqlite3_finalize(stmt_delete_partidos);
+    /* foreign_keys esta apagado: el ON DELETE SET NULL de inventario_item no corre solo. */
+    ok = ok &&
+         ejecutar_paso_borrado("DELETE FROM lesion WHERE camiseta_id = ?", camiseta_id, 0, 0) &&
+         ejecutar_paso_borrado("UPDATE inventario_item SET camiseta_id = NULL WHERE camiseta_id = ?",
+                               camiseta_id, 0, 0) &&
+         ejecutar_paso_borrado("DELETE FROM camiseta WHERE id = ?", camiseta_id, 0, 1);
 
-    if (!preparar_stmt(&stmt_delete_camiseta, "DELETE FROM camiseta WHERE id = ?"))
+    if (!ok)
     {
-        ejecutar_sql_simple("ROLLBACK;");
-        return 0;
+        sqlite3_exec(db, "ROLLBACK TO camiseta_eliminar", NULL, NULL, NULL);
     }
-    sqlite3_bind_int(stmt_delete_camiseta, 1, camiseta_id);
-    if (sqlite3_step(stmt_delete_camiseta) != SQLITE_DONE)
-    {
-        sqlite3_finalize(stmt_delete_camiseta);
-        ejecutar_sql_simple("ROLLBACK;");
-        return 0;
-    }
-    sqlite3_finalize(stmt_delete_camiseta);
-
-    if (!ejecutar_sql_simple("COMMIT;"))
-    {
-        ejecutar_sql_simple("ROLLBACK;");
-        return 0;
-    }
-
-    return 1;
+    sqlite3_exec(db, "RELEASE camiseta_eliminar", NULL, NULL, NULL);
+    return ok;
 }
 
 static void solicitar_nombre_camiseta(const char *prompt, char *buffer, int size)
@@ -1793,7 +1770,7 @@ void ver_imagen_camiseta(void)
     pause_console();
 }
 
-static void procesar_eliminacion_reasignando_partidos(int id, int partidos_asociados)
+static void procesar_eliminacion_reasignando_partidos(int id, int partidos_asociados, int lesiones)
 {
     int total_camisetas = contar_registros_activos("camiseta");
     if (total_camisetas <= 1)
@@ -1823,17 +1800,17 @@ static void procesar_eliminacion_reasignando_partidos(int id, int partidos_asoci
 
     char detalle[180] = {0};
     snprintf(detalle, sizeof(detalle),
-             "Se reasignaran %d partido(s) a la camiseta %d y se eliminara la "
+             "Se reasignaran %d partido(s) y %d lesion(es) a la camiseta %d y se eliminara la "
              "camiseta %d.",
-             partidos_asociados, camiseta_destino, id);
+             partidos_asociados, lesiones, camiseta_destino, id);
     if (!confirmar_borrado_irreversible_camiseta(id, detalle))
     {
         return;
     }
 
-    if (!reasignar_partidos_y_eliminar_camiseta(id, camiseta_destino))
+    if (!eliminar_camiseta_en_transaccion(id, camiseta_destino, 0))
     {
-        printf("No se pudo completar la reasignacion y eliminacion.\n");
+        printf("No se pudo completar la reasignacion y eliminacion: %s\n", g_motivo_borrado);
         pause_console();
         return;
     }
@@ -1846,20 +1823,30 @@ static void procesar_eliminacion_reasignando_partidos(int id, int partidos_asoci
     mostrar_alerta_operacion("Camiseta", "Reasignada y Eliminada", NULL);
 }
 
-static void procesar_eliminacion_con_partidos_asociados(int id, int partidos_asociados)
+static void procesar_eliminacion_con_partidos_asociados(int id, int partidos_asociados,
+        int lesiones)
 {
     char detalle[180] = {0};
     snprintf(detalle, sizeof(detalle),
-             "Se eliminara la camiseta %d y TODOS sus %d partido(s) asociados.", id,
-             partidos_asociados);
+             "Se eliminara la camiseta %d con TODOS sus %d partido(s) y %d lesion(es).", id,
+             partidos_asociados, lesiones);
     if (!confirmar_borrado_irreversible_camiseta(id, detalle))
     {
         return;
     }
 
-    if (!eliminar_camiseta_y_partidos_asociados(id))
+    int borrar_gastos = partido_preguntar_borrar_gastos_por("camiseta_id", id);
+    if (borrar_gastos < 0)
     {
-        printf("No se pudo eliminar la camiseta y sus partidos asociados.\n");
+        printf("No se pudieron revisar los gastos en Finanzas. No se elimino nada.\n");
+        pause_console();
+        return;
+    }
+
+    if (!eliminar_camiseta_en_transaccion(id, 0, borrar_gastos))
+    {
+        printf("No se pudo eliminar la camiseta y sus partidos asociados: %s\n",
+               g_motivo_borrado);
         pause_console();
         return;
     }
@@ -1893,12 +1880,13 @@ static void procesar_retiro_camiseta(int id)
     mostrar_alerta_operacion("Camiseta", "Retirada (Inactiva)", NULL);
 }
 
-static void procesar_camiseta_con_partidos(int id, int partidos_asociados)
+static void procesar_camiseta_con_partidos(int id, int partidos_asociados, int lesiones)
 {
-    printf("La camiseta esta asociada a %d partido(s).\n", partidos_asociados);
+    printf("La camiseta tiene %d partido(s) y %d lesion(es): no se puede eliminar sola.\n",
+           partidos_asociados, lesiones);
     printf("Elija una opcion:\n");
-    printf("1) Reasignar esos partidos a otra camiseta y eliminar esta camiseta\n");
-    printf("2) Eliminar esta camiseta y TODOS los partidos asociados\n");
+    printf("1) Reasignar sus partidos y lesiones a otra camiseta y eliminar esta camiseta\n");
+    printf("2) Eliminar esta camiseta con TODOS sus partidos y lesiones\n");
     printf("3) Retirar camiseta (marcar INACTIVA y conservar historial)\n");
     printf("0) Cancelar\n");
 
@@ -1911,10 +1899,10 @@ static void procesar_camiseta_con_partidos(int id, int partidos_asociados)
     switch (opcion)
     {
     case 1:
-        procesar_eliminacion_reasignando_partidos(id, partidos_asociados);
+        procesar_eliminacion_reasignando_partidos(id, partidos_asociados, lesiones);
         return;
     case 2:
-        procesar_eliminacion_con_partidos_asociados(id, partidos_asociados);
+        procesar_eliminacion_con_partidos_asociados(id, partidos_asociados, lesiones);
         return;
     case 3:
         procesar_retiro_camiseta(id);
@@ -1933,25 +1921,9 @@ static void eliminar_camiseta_sin_partidos(int id)
         return;
     }
 
-    sqlite3_stmt *stmt;
-    if (!preparar_stmt(&stmt, "DELETE FROM camiseta WHERE id=?"))
+    if (!eliminar_camiseta_en_transaccion(id, 0, 0))
     {
-        printf("Error al eliminar la camiseta.\n");
-        pause_console();
-        return;
-    }
-
-    sqlite3_bind_int(stmt, 1, id);
-    int rc = sqlite3_step(stmt);
-    int ok = rc == SQLITE_DONE && sqlite3_changes(db) > 0;
-    if (!ok)
-    {
-        printf("Error al eliminar la camiseta: %s\n",
-               rc == SQLITE_DONE ? "la camiseta no existe" : sqlite3_errmsg(db));
-    }
-    sqlite3_finalize(stmt);
-    if (!ok)
-    {
+        printf("Error al eliminar la camiseta: %s\n", g_motivo_borrado);
         pause_console();
         return;
     }
@@ -1999,16 +1971,17 @@ void eliminar_camiseta(void)
     }
 
     int partidos_asociados = contar_partidos_por_camiseta(id);
-    if (partidos_asociados < 0)
+    int lesiones = contar_lesiones_por_camiseta(id);
+    if (partidos_asociados < 0 || lesiones < 0)
     {
-        printf("No se pudo verificar si la camiseta esta asociada a partidos.\n");
+        printf("No se pudo verificar si la camiseta tiene partidos o lesiones.\n");
         pause_console();
         return;
     }
 
-    if (partidos_asociados > 0)
+    if (partidos_asociados > 0 || lesiones > 0)
     {
-        procesar_camiseta_con_partidos(id, partidos_asociados);
+        procesar_camiseta_con_partidos(id, partidos_asociados, lesiones);
         return;
     }
 

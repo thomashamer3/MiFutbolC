@@ -6379,6 +6379,94 @@ int partido_eliminar_con_transaccion(long long partido_id, int borrar_gasto)
     return ok;
 }
 
+const char *partido_error_eliminar(void)
+{
+    return g_error_eliminar[0] ? g_error_eliminar : "error desconocido";
+}
+
+/* Cantidad de partidos con @p columna = @p valor que tienen gasto de cancha; -1 ante error. */
+static int partido_contar_gastos_por(const char *columna, long long valor)
+{
+    char sql[96];
+    sqlite3_stmt *stmt = NULL;
+    if (!partido_columna_filtro_valida(columna))
+    {
+        return -1;
+    }
+    snprintf(sql, sizeof(sql), "SELECT id FROM partido WHERE %s = ?", columna);
+    if (!db_prepare_stmt(&stmt, sql))
+    {
+        return -1;
+    }
+    sqlite3_bind_int64(stmt, 1, valor);
+
+    int total = 0;
+    int rc = SQLITE_DONE;
+    while (total >= 0 && (rc = sqlite3_step(stmt)) == SQLITE_ROW)
+    {
+        long long transaccion_id = partido_buscar_transaccion(sqlite3_column_int64(stmt, 0));
+        total = transaccion_id < 0 ? -1 : total + (transaccion_id > 0);
+    }
+    if (total >= 0 && rc != SQLITE_DONE)
+    {
+        total = -1;
+    }
+    db_stmt_release(stmt);
+    return total;
+}
+
+int partido_preguntar_borrar_gastos_por(const char *columna, long long valor)
+{
+    int con_gasto = partido_contar_gastos_por(columna, valor);
+    if (con_gasto <= 0)
+    {
+        return con_gasto;
+    }
+    char pregunta[128];
+    snprintf(pregunta, sizeof(pregunta),
+             "Borrar tambien los gastos de cancha de esos %d partido(s) en Finanzas?", con_gasto);
+    return confirmar(pregunta);
+}
+
+int partido_eliminar_todos_por(const char *columna, long long valor, int borrar_gasto)
+{
+    char sql[96];
+    g_error_eliminar[0] = '\0';
+    if (!partido_columna_filtro_valida(columna))
+    {
+        anotar_error_eliminar("columna de filtro invalida");
+        return 0;
+    }
+
+    /* Uno por vuelta: borrar filas mientras se recorre el mismo SELECT no es seguro. */
+    snprintf(sql, sizeof(sql), "SELECT id FROM partido WHERE %s = ? LIMIT 1", columna);
+    while (1)
+    {
+        sqlite3_stmt *stmt = NULL;
+        if (!db_prepare_stmt(&stmt, sql))
+        {
+            anotar_error_eliminar(sqlite3_errmsg(db));
+            return 0;
+        }
+        sqlite3_bind_int64(stmt, 1, valor);
+        int rc = sqlite3_step(stmt);
+        long long partido_id = rc == SQLITE_ROW ? sqlite3_column_int64(stmt, 0) : 0;
+        if (rc != SQLITE_ROW && rc != SQLITE_DONE)
+        {
+            anotar_error_eliminar(sqlite3_errmsg(db));
+        }
+        db_stmt_release(stmt);
+        if (rc != SQLITE_ROW)
+        {
+            return rc == SQLITE_DONE;
+        }
+        if (!partido_eliminar_con_transaccion(partido_id, borrar_gasto))
+        {
+            return 0;
+        }
+    }
+}
+
 long long partido_siguiente_id(void)
 {
     sqlite3_stmt *stmt = NULL;
