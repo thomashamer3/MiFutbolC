@@ -41,3 +41,7 @@ La última versión publicada es la 4.6.0.
 - Crear partido quedaba en un bucle infinito al pedir el botín si se cerraba la entrada.
 - Modificar en Canchas, Lesiones y Camisetas quedaba en un bucle infinito si se cerraba la entrada; ahora cancela sin guardar. Lo mismo pasaba con cualquier pedido de texto, número con decimales o fecha de la app.
 - "Modificar Fecha" de una lesión aceptaba cualquier texto y, si se cerraba la entrada, guardaba basura. Ahora valida la fecha (`dd/mm/aaaa hh:mm`, Enter usa la fecha y hora actual).
+- Modificar y eliminar en Camisetas, Botines, Lesiones y Canchas decían "modificado" o "eliminado" aunque el cambio no se hubiera guardado. Ahora muestran el motivo del error.
+- Canchas: "Completar Información" (24) y "Grabación Partido" (21) no hacían nada. Ahora funcionan, y "Completar Información" también guarda las coordenadas. Al crear una cancha no se guardaba si tenía grabación.
+- Canchas: las coordenadas fuera de rango o mal escritas ya no se guardan. El marcador y la cantidad de canchas vuelven a preguntar si el valor no sirve, y en Eliminar 0 cancela.
+- Botines: "Fijar predeterminado" no se guardaba en una base nueva y siempre decía que lo había fijado.

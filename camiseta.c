@@ -1942,8 +1942,19 @@ static void eliminar_camiseta_sin_partidos(int id)
     }
 
     sqlite3_bind_int(stmt, 1, id);
-    sqlite3_step(stmt);
+    int rc = sqlite3_step(stmt);
+    int ok = rc == SQLITE_DONE && sqlite3_changes(db) > 0;
+    if (!ok)
+    {
+        printf("Error al eliminar la camiseta: %s\n",
+               rc == SQLITE_DONE ? "la camiseta no existe" : sqlite3_errmsg(db));
+    }
     sqlite3_finalize(stmt);
+    if (!ok)
+    {
+        pause_console();
+        return;
+    }
 
     char log_msg[256];
     snprintf(log_msg, sizeof(log_msg), "Eliminada camiseta id=%d", id);

@@ -199,17 +199,23 @@ int db_prepare_stmt_with_error(sqlite3_stmt **stmt, const char *sql, const char 
 int db_actualizar_texto_por_id(const char *sql, const char *texto, int id)
 {
     sqlite3_stmt *stmt;
-    if (!db_prepare_stmt(&stmt, sql))
+    if (!db_prepare_stmt_with_error(&stmt, sql, "No se pudo guardar"))
     {
         return 0;
     }
 
     sqlite3_bind_text(stmt, 1, texto, -1, DB_TRANSIENT);
     sqlite3_bind_int(stmt, 2, id);
-    /* Igual que los llamadores originales: el resultado del paso no se reporta. */
-    sqlite3_step(stmt);
+    int rc = sqlite3_step(stmt);
+    /* changes() == 0 significa que el id no existe (SQLite cuenta filas coincidentes). */
+    int ok = rc == SQLITE_DONE && sqlite3_changes(db) > 0;
+    if (!ok)
+    {
+        printf("No se pudo guardar: %s\n",
+               rc == SQLITE_DONE ? "el registro no existe" : sqlite3_errmsg(db));
+    }
     sqlite3_finalize(stmt);
-    return 1;
+    return ok;
 }
 
 float utils_clamp_float(float value, float minv, float maxv)

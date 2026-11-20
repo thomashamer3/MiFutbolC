@@ -270,6 +270,30 @@ void eliminar_botin(void)
     mostrar_alerta_operacion("Botin", "Eliminado", NULL);
 }
 
+/* Upsert: en una base nueva la fila 1 de settings puede no existir todavia. */
+static int guardar_botin_predeterminado(int id)
+{
+    sqlite3_stmt *stmt;
+    if (!preparar_stmt(&stmt, "INSERT INTO settings(id, botin_predeterminado) VALUES(1, ?) "
+                       "ON CONFLICT(id) DO UPDATE SET "
+                       "botin_predeterminado = excluded.botin_predeterminado"))
+    {
+        printf("Error al guardar la configuracion: %s\n", sqlite3_errmsg(db));
+        pause_console();
+        return 0;
+    }
+
+    sqlite3_bind_int(stmt, 1, id);
+    int ok = sqlite3_step(stmt) == SQLITE_DONE;
+    if (!ok)
+    {
+        printf("Error al guardar la configuracion: %s\n", sqlite3_errmsg(db));
+        pause_console();
+    }
+    sqlite3_finalize(stmt);
+    return ok;
+}
+
 void fijar_botin_predeterminado(void)
 {
     clear_screen();
@@ -288,14 +312,11 @@ void fijar_botin_predeterminado(void)
     int id = input_int("ID del botin a usar como predeterminado (0 para quitar): ");
     if (id == 0)
     {
-        sqlite3_stmt *stmt;
-        if (preparar_stmt(&stmt, "UPDATE settings SET botin_predeterminado = 0 WHERE id = 1"))
+        if (guardar_botin_predeterminado(0))
         {
-            sqlite3_step(stmt);
-            sqlite3_finalize(stmt);
+            printf("Botin predeterminado eliminado.\n");
+            pause_console();
         }
-        printf("Botin predeterminado eliminado.\n");
-        pause_console();
         return;
     }
 
@@ -306,17 +327,10 @@ void fijar_botin_predeterminado(void)
         return;
     }
 
-    sqlite3_stmt *stmt;
-    if (!preparar_stmt(&stmt, "UPDATE settings SET botin_predeterminado = ? WHERE id = 1"))
+    if (!guardar_botin_predeterminado(id))
     {
-        printf("Error al guardar la configuracion.\n");
-        pause_console();
         return;
     }
-
-    sqlite3_bind_int(stmt, 1, id);
-    sqlite3_step(stmt);
-    sqlite3_finalize(stmt);
 
     char log_msg[256];
     snprintf(log_msg, sizeof(log_msg), "Fijado botin predeterminado id=%d", id);

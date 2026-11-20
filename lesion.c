@@ -35,30 +35,54 @@ static const char *estado_por_opcion(int opcion)
     }
 }
 
-static void ejecutar_update_texto(const char *sql, const char *valor, int id)
+static int preparar_o_informar(const char *sql, sqlite3_stmt **stmt)
+{
+    if (preparar_stmt(sql, stmt))
+    {
+        return 1;
+    }
+    printf("No se pudo guardar el cambio: %s\n", sqlite3_errmsg(db));
+    pause_console();
+    return 0;
+}
+
+/* Ejecuta un UPDATE/DELETE por id ya enlazado; si falla, informa el motivo y pausa. */
+static int ejecutar_y_finalizar(sqlite3_stmt *stmt)
+{
+    int rc = sqlite3_step(stmt);
+    int ok = rc == SQLITE_DONE && sqlite3_changes(db) > 0;
+    if (!ok)
+    {
+        printf("No se pudo guardar el cambio: %s\n",
+               rc == SQLITE_DONE ? "la lesion no existe" : sqlite3_errmsg(db));
+        pause_console();
+    }
+    sqlite3_finalize(stmt);
+    return ok;
+}
+
+static int ejecutar_update_texto(const char *sql, const char *valor, int id)
 {
     sqlite3_stmt *stmt;
-    if (!preparar_stmt(sql, &stmt))
+    if (!preparar_o_informar(sql, &stmt))
     {
-        return;
+        return 0;
     }
     sqlite3_bind_text(stmt, 1, valor, -1, DB_TRANSIENT);
     sqlite3_bind_int(stmt, 2, id);
-    sqlite3_step(stmt);
-    sqlite3_finalize(stmt);
+    return ejecutar_y_finalizar(stmt);
 }
 
-static void ejecutar_update_int(const char *sql, int valor, int id)
+static int ejecutar_update_int(const char *sql, int valor, int id)
 {
     sqlite3_stmt *stmt;
-    if (!preparar_stmt(sql, &stmt))
+    if (!preparar_o_informar(sql, &stmt))
     {
-        return;
+        return 0;
     }
     sqlite3_bind_int(stmt, 1, valor);
     sqlite3_bind_int(stmt, 2, id);
-    sqlite3_step(stmt);
-    sqlite3_finalize(stmt);
+    return ejecutar_y_finalizar(stmt);
 }
 
 static void solicitar_texto_no_vacio(const char *prompt, char *buffer, int size)
@@ -286,7 +310,10 @@ static void modificar_tipo_lesion(void)
     {
         return;
     }
-    ejecutar_update_texto("UPDATE lesion SET tipo=? WHERE id=?", tipo, current_lesion_id);
+    if (!ejecutar_update_texto("UPDATE lesion SET tipo=? WHERE id=?", tipo, current_lesion_id))
+    {
+        return;
+    }
     mostrar_alerta_operacion("Lesión", "Tipo Modificado", NULL);
 }
 
@@ -298,8 +325,11 @@ static void modificar_descripcion_lesion(void)
     {
         return;
     }
-    ejecutar_update_texto("UPDATE lesion SET descripcion=? WHERE id=?", descripcion,
-                          current_lesion_id);
+    if (!ejecutar_update_texto("UPDATE lesion SET descripcion=? WHERE id=?", descripcion,
+                               current_lesion_id))
+    {
+        return;
+    }
     mostrar_alerta_operacion("Lesión", "Descripción Modificada", NULL);
 }
 
@@ -311,7 +341,10 @@ static void modificar_fecha_lesion(void)
     {
         return;
     }
-    ejecutar_update_texto("UPDATE lesion SET fecha=? WHERE id=?", fecha, current_lesion_id);
+    if (!ejecutar_update_texto("UPDATE lesion SET fecha=? WHERE id=?", fecha, current_lesion_id))
+    {
+        return;
+    }
     mostrar_alerta_operacion("Lesión", "Fecha Modificada", NULL);
 }
 
@@ -332,8 +365,11 @@ static void modificar_camiseta_lesion(void)
         }
         printf("La camiseta no existe. Intente nuevamente.\n");
     }
-    ejecutar_update_int("UPDATE lesion SET camiseta_id=? WHERE id=?", camiseta_id,
-                        current_lesion_id);
+    if (!ejecutar_update_int("UPDATE lesion SET camiseta_id=? WHERE id=?", camiseta_id,
+                             current_lesion_id))
+    {
+        return;
+    }
     mostrar_alerta_operacion("Lesión", "Camiseta Modificada", NULL);
 }
 
@@ -352,7 +388,10 @@ static void modificar_estado_lesion(void)
         return;
     }
 
-    ejecutar_update_texto("UPDATE lesion SET estado=? WHERE id=?", estado, current_lesion_id);
+    if (!ejecutar_update_texto("UPDATE lesion SET estado=? WHERE id=?", estado, current_lesion_id))
+    {
+        return;
+    }
     char info[100];
     snprintf(info, sizeof(info), "%s", estado);
     mostrar_alerta_operacion("Lesión", "Estado Modificado", info);
@@ -380,9 +419,8 @@ static void modificar_partido_lesion(void)
     }
 
     sqlite3_stmt *stmt;
-    if (!preparar_stmt("UPDATE lesion SET partido_id=? WHERE id=?", &stmt))
+    if (!preparar_o_informar("UPDATE lesion SET partido_id=? WHERE id=?", &stmt))
     {
-        pause_console();
         return;
     }
 
@@ -395,8 +433,10 @@ static void modificar_partido_lesion(void)
         sqlite3_bind_null(stmt, 1);
     }
     sqlite3_bind_int(stmt, 2, current_lesion_id);
-    sqlite3_step(stmt);
-    sqlite3_finalize(stmt);
+    if (!ejecutar_y_finalizar(stmt))
+    {
+        return;
+    }
 
     if (partido_id > 0)
     {
@@ -451,11 +491,10 @@ static void modificar_todo_lesion(void)
     strcpy_s(estado, sizeof(estado), estado_sel);
 
     sqlite3_stmt *stmt;
-    if (!preparar_stmt(
+    if (!preparar_o_informar(
                 "UPDATE lesion SET tipo=?, descripcion=?, fecha=?, camiseta_id=?, estado=? WHERE id=?",
                 &stmt))
     {
-        pause_console();
         return;
     }
     sqlite3_bind_text(stmt, 1, tipo, -1, DB_TRANSIENT);
@@ -464,8 +503,10 @@ static void modificar_todo_lesion(void)
     sqlite3_bind_int(stmt, 4, camiseta_id);
     sqlite3_bind_text(stmt, 5, estado, -1, DB_TRANSIENT);
     sqlite3_bind_int(stmt, 6, current_lesion_id);
-    sqlite3_step(stmt);
-    sqlite3_finalize(stmt);
+    if (!ejecutar_y_finalizar(stmt))
+    {
+        return;
+    }
     mostrar_alerta_operacion("Lesión", "Modificada", NULL);
 }
 
@@ -545,15 +586,16 @@ void eliminar_lesion(void)
     }
 
     sqlite3_stmt *stmt;
-    if (!preparar_stmt("DELETE FROM lesion WHERE id=?", &stmt))
+    if (!preparar_o_informar("DELETE FROM lesion WHERE id=?", &stmt))
     {
-        pause_console();
         return;
     }
 
     sqlite3_bind_int(stmt, 1, id);
-    sqlite3_step(stmt);
-    sqlite3_finalize(stmt);
+    if (!ejecutar_y_finalizar(stmt))
+    {
+        return;
+    }
 
     mostrar_alerta_operacion("Lesión", "Eliminada", NULL);
 }
