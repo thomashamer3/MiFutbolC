@@ -3,21 +3,30 @@
 #endif
 
 /*
- * Parte local de la sincronizacion, sin red: backfill de uuid, triggers que
- * encolan cambios en sync_dirty, compactacion de la cola, busqueda por uuid y
- * borrado local (con dependencias y duplicados con el mismo uuid). Usa un
+ * Parte local de la sincronizacion v2 (MiFutbolServidor/CONTRATO_SYNC.md), sin
+ * red: migracion desde una base v1, triggers que encolan cambios locales,
+ * ida y vuelta de los fixtures del contrato (tests/fixtures/sync_v2), LWW,
+ * conflictos, lapidas, relaciones por uuid y cursor de la bajada. Usa un
  * perfil propio (mifutbol_test_sync.db en el directorio de datos) y lo borra
  * al terminar. No configura servidores ni hace llamadas HTTP.
  */
 
 #include "test_db_fixture.h"
+#include "cJSON.h"
 #include "sync.h"
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #define PERFIL_TEST "test_sync"
-#define UUID_DUPLICADO "11111111-1111-4111-8111-111111111111"
 #define UUID_OTRO "22222222-2222-4222-8222-222222222222"
+#define UUID_CANCHA "0b7e3c1a-5d2f-4a8e-9c61-2f4d8a1b6e37"
+#define UUID_PARTIDO "a1d4f7c2-3b6e-4e91-8f2a-c5b07d9e1f64"
+#define MARCA_GLOB                                                        \
+    "'[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:"  \
+    "[0-9][0-9].[0-9][0-9][0-9]Z'"
+
+static char g_fixtures[1024];
 
 /* Copia el primer valor de texto de la consulta (vacio si no hay fila). */
 static void consultar_texto(const char *sql, char *salida, size_t tam)
@@ -35,24 +44,90 @@ static void consultar_texto(const char *sql, char *salida, size_t tam)
     sqlite3_finalize(stmt);
 }
 
-/* Inserta un partido; @p uuid NULL lo deja sin uuid, como la aplicacion. */
+/* Fixture del contrato parseado (el llamador lo libera). */
+static cJSON *fixture(const char *nombre)
+{
+    char ruta[1200];
+    FILE *f = NULL;
+    snprintf(ruta, sizeof(ruta), "%s%s", g_fixtures, nombre);
+    TEST_ASSERT_EQUAL_INT(0, fopen_s(&f, ruta, "rb"));
+    TEST_ASSERT_NOT_NULL(f);
+    char *texto = calloc(1, 65536);
+    TEST_ASSERT_NOT_NULL(texto);
+    fread(texto, 1, 65535, f);
+    fclose(f);
+    cJSON *json = cJSON_Parse(texto);
+    free(texto);
+    TEST_ASSERT_NOT_NULL(json);
+    return json;
+}
+
+static int aplicar(const char *entidad, const cJSON *registro)
+{
+    char *texto = cJSON_PrintUnformatted(registro);
+    int rc = sync_test_aplicar_remoto(entidad, texto);
+    free(texto);
+    return rc;
+}
+
+static int aplicar_fixture(const char *entidad, const char *nombre)
+{
+    cJSON *f = fixture(nombre);
+    int rc = aplicar(entidad, f);
+    cJSON_Delete(f);
+    return rc;
+}
+
+/* Payload serializado de la fila == payload del fixture (sin importar el orden). */
+static void assert_payload(const char *entidad, const char *nombre, int con_preservado)
+{
+    cJSON *f = fixture(nombre);
+    const char *uuid = cJSON_GetObjectItemCaseSensitive(f, "uuid")->valuestring;
+    char *texto = sync_test_serializar(entidad, uuid, con_preservado);
+    TEST_ASSERT_NOT_NULL(texto);
+    cJSON *obtenido = cJSON_Parse(texto);
+    const cJSON *esperado = cJSON_GetObjectItemCaseSensitive(f, "payload");
+    if (!cJSON_Compare(esperado, obtenido, 1))
+    {
+        char *e = cJSON_PrintUnformatted(esperado);
+        printf("%s (preservado=%d)\n  esperado: %s\n  obtenido: %s\n", nombre, con_preservado,
+               e, texto);
+        free(e);
+        TEST_FAIL_MESSAGE("El payload serializado no coincide con el fixture");
+    }
+    cJSON_Delete(obtenido);
+    free(texto);
+    cJSON_Delete(f);
+}
+
+/* Copia del fixture con otra marca y, si @p clave no es NULL, un texto cambiado. */
+static cJSON *variante(const char *nombre, const char *marca, const char *clave,
+                       const char *valor)
+{
+    cJSON *f = fixture(nombre);
+    cJSON_ReplaceItemInObjectCaseSensitive(f, "updated_at_client", cJSON_CreateString(marca));
+    if (clave)
+    {
+        cJSON *payload = cJSON_GetObjectItemCaseSensitive(f, "payload");
+        cJSON_ReplaceItemInObjectCaseSensitive(payload, clave, cJSON_CreateString(valor));
+    }
+    return f;
+}
+
+static void aplicar_entidades(void)
+{
+    TEST_ASSERT_EQUAL_INT(1, aplicar_fixture("cancha", "cancha.json"));
+    TEST_ASSERT_EQUAL_INT(1, aplicar_fixture("camiseta", "camiseta.json"));
+    TEST_ASSERT_EQUAL_INT(1, aplicar_fixture("botin", "botin.json"));
+}
+
 static void insertar_partido(int id, const char *uuid)
 {
     char sql[320];
-    if (uuid)
-    {
-        snprintf(sql, sizeof(sql),
-                 "INSERT INTO partido(id, cancha_id, fecha_hora, goles, asistencias, camiseta_id, "
-                 "mes_anio, uuid) VALUES(%d, 1, '2025-05-%02d 20:00', 1, 0, 1, '2025-05', '%s');",
-                 id, id, uuid);
-    }
-    else
-    {
-        snprintf(sql, sizeof(sql),
-                 "INSERT INTO partido(id, cancha_id, fecha_hora, goles, asistencias, camiseta_id, "
-                 "mes_anio) VALUES(%d, 1, '2025-05-%02d 20:00', 1, 0, 1, '2025-05');",
-                 id, id);
-    }
+    snprintf(sql, sizeof(sql),
+             "INSERT INTO partido(id, cancha_id, fecha_hora, goles, asistencias, camiseta_id, "
+             "mes_anio, uuid) VALUES(%d, 1, '2025-05-%02d 20:00', 1, 0, 1, '2025-05', %s);",
+             id, id, uuid ? uuid : "NULL");
     exec_ok(sql);
 }
 
@@ -63,6 +138,7 @@ void setUp(void)
     exec_ok("INSERT INTO camiseta(id, nombre) VALUES(1, 'Titular');");
     exec_ok("INSERT INTO cancha(id, nombre) VALUES(1, 'Club Norte');");
     TEST_ASSERT_TRUE(sync_init_db());
+    exec_ok("DELETE FROM sync_dirty;");
 }
 
 void tearDown(void)
@@ -71,154 +147,326 @@ void tearDown(void)
     borrar_base(g_db_path);
 }
 
-/* backfill_uuid: cada partido sin uuid (NULL o en blanco) recibe uno unico,
- * los que ya tenian se conservan y no queda ninguna transaccion abierta. */
-static void test_backfill_asigna_uuid_unico(void)
+/* Una base v1 con datos (uuid repetidos o faltantes, fechas en hora local,
+ * cola v1 y favorito en partido_meta) migra sin perder filas. */
+static void test_migracion_desde_v1(void)
 {
-    insertar_partido(1, NULL);
-    insertar_partido(2, NULL);
-    insertar_partido(3, "   ");
-    insertar_partido(4, UUID_OTRO);
-    insertar_partido(5, NULL);
+    db_close();
+    borrar_base(g_db_path);
+    TEST_ASSERT_TRUE(db_init());
+    exec_ok("INSERT INTO cancha(id, nombre) VALUES(1, 'Club Norte'), (2, 'Lanús');");
+    exec_ok("INSERT INTO camiseta(id, nombre) VALUES(1, 'Titular');");
+    exec_ok("INSERT INTO botin(id, nombre) VALUES(1, 'Viejo');");
+    exec_ok("ALTER TABLE partido ADD COLUMN uuid TEXT;");
+    exec_ok("ALTER TABLE partido ADD COLUMN actualizado_en TEXT;");
+    exec_ok("ALTER TABLE camiseta ADD COLUMN uuid TEXT;");
+    exec_ok("ALTER TABLE camiseta ADD COLUMN actualizado_en TEXT;");
+    exec_ok("UPDATE camiseta SET uuid = '" UUID_OTRO "', actualizado_en = '2026-01-10T15:00:00Z';");
+    insertar_partido(1, "'11111111-1111-4111-8111-111111111111'");
+    insertar_partido(2, "'11111111-1111-4111-8111-111111111111'");
+    insertar_partido(3, NULL);
+    exec_ok("UPDATE partido SET actualizado_en = '2026-01-10 12:00:00' WHERE id = 1;");
+    exec_ok("CREATE TABLE partido_meta (partido_id INTEGER PRIMARY KEY, favorito INTEGER DEFAULT 0);");
+    exec_ok("INSERT INTO partido_meta VALUES (2, 1);");
+    exec_ok("CREATE TABLE sync_dirty (id INTEGER PRIMARY KEY AUTOINCREMENT, partido_id INTEGER,"
+            " uuid TEXT, operacion TEXT NOT NULL DEFAULT 'upsert', estado TEXT NOT NULL"
+            " DEFAULT 'pendiente', ultimo_error TEXT, creado_en TEXT NOT NULL);");
+    exec_ok("INSERT INTO sync_dirty (partido_id, uuid, creado_en) VALUES"
+            " (1, '11111111-1111-4111-8111-111111111111', '2026-01-10 12:00:00');");
 
     TEST_ASSERT_TRUE(sync_init_db());
 
-    TEST_ASSERT_EQUAL_INT(0, consultar_int("SELECT COUNT(*) FROM partido "
-                                           "WHERE uuid IS NULL OR TRIM(uuid) = '';"));
-    TEST_ASSERT_EQUAL_INT(5, consultar_int("SELECT COUNT(DISTINCT uuid) FROM partido;"));
-    TEST_ASSERT_EQUAL_INT(36, consultar_int("SELECT MIN(LENGTH(uuid)) FROM partido;"));
-    TEST_ASSERT_EQUAL_INT(1, consultar_int("SELECT COUNT(*) FROM partido "
-                                           "WHERE id = 4 AND uuid = '" UUID_OTRO "';"));
-    TEST_ASSERT_TRUE(sqlite3_get_autocommit(db));
+    TEST_ASSERT_EQUAL_INT(3, consultar_int("SELECT COUNT(*) FROM partido;"));
+    TEST_ASSERT_EQUAL_INT(2, consultar_int("SELECT COUNT(*) FROM cancha;"));
+    TEST_ASSERT_EQUAL_INT(1, consultar_int("SELECT COUNT(*) FROM botin WHERE nombre = 'Viejo';"));
+    static const char *const tablas[] = {"cancha", "camiseta", "botin", "partido"};
+    for (int i = 0; i < 4; i++)
+    {
+        char sql[256];
+        snprintf(sql, sizeof(sql),
+                 "SELECT COUNT(*) FROM %s WHERE uuid IS NULL OR LENGTH(uuid) <> 36"
+                 " OR actualizado_en NOT GLOB " MARCA_GLOB ";", tablas[i]);
+        TEST_ASSERT_EQUAL_INT(0, consultar_int(sql));
+    }
+    TEST_ASSERT_EQUAL_INT(3, consultar_int("SELECT COUNT(DISTINCT uuid) FROM partido;"));
+    TEST_ASSERT_EQUAL_INT(1, consultar_int("SELECT COUNT(*) FROM camiseta WHERE uuid = '" UUID_OTRO
+                                           "' AND actualizado_en = '2026-01-10T15:00:00.000Z';"));
+    /* La hora local sin zona se pasa a UTC. */
+    TEST_ASSERT_EQUAL_INT(1, consultar_int("SELECT actualizado_en = strftime('%Y-%m-%dT%H:%M:%fZ',"
+                                           " '2026-01-10 12:00:00', 'utc') FROM partido WHERE id = 1;"));
+    TEST_ASSERT_EQUAL_INT(1, consultar_int("SELECT favorito FROM partido WHERE id = 2;"));
+    /* Primera migracion: todo queda pendiente de subir una vez, por entidad. */
+    TEST_ASSERT_EQUAL_INT(7, sync_queue_count_pending());
+    TEST_ASSERT_EQUAL_INT(3, consultar_int("SELECT COUNT(DISTINCT uuid) FROM sync_dirty"
+                                           " WHERE entidad = 'partido';"));
 
-    /* Un segundo arranque no vuelve a tocar los uuid asignados. */
+    /* Idempotente: un segundo arranque no cambia uuid ni cola. */
     char antes[512];
     char despues[512];
-    consultar_texto("SELECT GROUP_CONCAT(uuid, ',') FROM (SELECT uuid FROM partido ORDER BY id);",
-                    antes, sizeof(antes));
+    consultar_texto("SELECT GROUP_CONCAT(uuid || actualizado_en, ',') FROM partido;", antes,
+                    sizeof(antes));
     TEST_ASSERT_TRUE(sync_init_db());
-    consultar_texto("SELECT GROUP_CONCAT(uuid, ',') FROM (SELECT uuid FROM partido ORDER BY id);",
-                    despues, sizeof(despues));
+    consultar_texto("SELECT GROUP_CONCAT(uuid || actualizado_en, ',') FROM partido;", despues,
+                    sizeof(despues));
     TEST_ASSERT_EQUAL_STRING(antes, despues);
+    TEST_ASSERT_EQUAL_INT(7, sync_queue_count_pending());
+    TEST_ASSERT_TRUE(sqlite3_get_autocommit(db));
 }
 
-/* Los triggers encolan altas, cambios y bajas; la renumeracion de IDs no. */
+/* Los triggers encolan altas, cambios y bajas una vez por uuid; la
+ * renumeracion de ids no es un cambio. */
 static void test_triggers_encolan_cambios(void)
 {
-    insertar_partido(1, UUID_OTRO);
+    insertar_partido(1, "'" UUID_OTRO "'");
     TEST_ASSERT_EQUAL_INT(1, consultar_int("SELECT COUNT(*) FROM sync_dirty WHERE uuid = '" UUID_OTRO
-                                           "' AND operacion = 'upsert' AND estado = 'pendiente' "
-                                           "AND partido_id = 1;"));
-
+                                           "' AND entidad = 'partido' AND operacion = 'upsert';"));
+    TEST_ASSERT_EQUAL_INT(1, consultar_int("SELECT COUNT(*) FROM partido WHERE actualizado_en GLOB "
+                                           MARCA_GLOB ";"));
     exec_ok("UPDATE partido SET goles = 3 WHERE id = 1;");
-    TEST_ASSERT_EQUAL_INT(2, consultar_int("SELECT COUNT(*) FROM sync_dirty "
-                                           "WHERE operacion = 'upsert';"));
-
-    /* Renumerar no es un cambio de datos. */
     exec_ok("UPDATE partido SET id = 7 WHERE id = 1;");
-    TEST_ASSERT_EQUAL_INT(2, consultar_int("SELECT COUNT(*) FROM sync_dirty;"));
+    TEST_ASSERT_EQUAL_INT(1, consultar_int("SELECT COUNT(*) FROM sync_dirty;"));
 
     exec_ok("DELETE FROM partido WHERE id = 7;");
     TEST_ASSERT_EQUAL_INT(1, consultar_int("SELECT COUNT(*) FROM sync_dirty WHERE uuid = '" UUID_OTRO
-                                           "' AND operacion = 'eliminar' AND partido_id = 7;"));
-    /* Pendientes se cuentan por uuid, no por fila. */
+                                           "' AND operacion = 'eliminar';"));
+    TEST_ASSERT_EQUAL_INT(1, consultar_int("SELECT COUNT(*) FROM sync_tombstones WHERE uuid = '"
+                                           UUID_OTRO "' AND entidad = 'partido';"));
+    TEST_ASSERT_EQUAL_INT(1, sync_queue_count_pending());
+
+    /* Una cancha nueva sin uuid recibe uno y queda pendiente como cancha. */
+    exec_ok("INSERT INTO cancha(nombre) VALUES('Nueva');");
+    TEST_ASSERT_EQUAL_INT(1, consultar_int("SELECT COUNT(*) FROM sync_dirty d JOIN cancha c"
+                                           " ON c.uuid = d.uuid WHERE d.entidad = 'cancha'"
+                                           " AND c.nombre = 'Nueva';"));
+    /* Marcar un favorito en la UI (partido_meta) cambia el partido y lo encola. */
+    insertar_partido(2, NULL);
+    exec_ok("DELETE FROM sync_dirty;");
+    exec_ok("INSERT OR REPLACE INTO partido_meta (partido_id, favorito) VALUES (2, 1);");
+    TEST_ASSERT_EQUAL_INT(1, consultar_int("SELECT favorito FROM partido WHERE id = 2;"));
     TEST_ASSERT_EQUAL_INT(1, sync_queue_count_pending());
 
     SyncDirty siguiente;
     TEST_ASSERT_TRUE(sync_queue_next(&siguiente));
-    TEST_ASSERT_EQUAL_STRING(UUID_OTRO, siguiente.uuid);
-    TEST_ASSERT_EQUAL_STRING("upsert", siguiente.operacion);
-
-    TEST_ASSERT_TRUE(sync_queue_mark_done(UUID_OTRO));
-    TEST_ASSERT_EQUAL_INT(0, sync_queue_count_pending());
+    TEST_ASSERT_EQUAL_STRING("partido", siguiente.entidad);
+    TEST_ASSERT_TRUE(sync_queue_mark_done(siguiente.uuid));
     TEST_ASSERT_FALSE(sync_queue_next(&siguiente));
 }
 
-/* Al iniciar, la cola deja una fila por uuid, operacion y estado, y descarta
- * las filas sin uuid (los partidos ya se reencolaron con su uuid nuevo). */
-static void test_init_compacta_la_cola(void)
+/* parsear -> fila local -> serializar == fixture, con y sin payload preservado. */
+static void test_fixtures_ida_y_vuelta(void)
 {
-    insertar_partido(1, UUID_OTRO);
-    exec_ok("UPDATE partido SET goles = 2 WHERE id = 1;");
-    exec_ok("UPDATE partido SET goles = 3 WHERE id = 1;");
-    insertar_partido(2, NULL);
-    TEST_ASSERT_EQUAL_INT(1, consultar_int("SELECT COUNT(*) FROM sync_dirty WHERE uuid IS NULL;"));
+    aplicar_entidades();
+    TEST_ASSERT_EQUAL_INT(1, aplicar_fixture("partido", "partido.json"));
+    TEST_ASSERT_EQUAL_INT(1, aplicar_fixture("partido", "partido_min.json"));
+    TEST_ASSERT_EQUAL_INT(1, aplicar_fixture("partido", "partido_claves_extra.json"));
 
-    TEST_ASSERT_TRUE(sync_init_db());
+    assert_payload("cancha", "cancha.json", 1);
+    assert_payload("camiseta", "camiseta.json", 1);
+    assert_payload("botin", "botin.json", 1);
+    assert_payload("partido", "partido.json", 1);
+    assert_payload("partido", "partido_min.json", 1);
+    assert_payload("partido", "partido_claves_extra.json", 1);
+    /* Sin preservado se escriben todas las claves: las 4 entidades completas. */
+    assert_payload("cancha", "cancha.json", 0);
+    assert_payload("camiseta", "camiseta.json", 0);
+    assert_payload("botin", "botin.json", 0);
+    assert_payload("partido", "partido.json", 0);
 
-    TEST_ASSERT_EQUAL_INT(1, consultar_int("SELECT COUNT(*) FROM sync_dirty WHERE uuid = '" UUID_OTRO
-                                           "';"));
-    TEST_ASSERT_EQUAL_INT(0, consultar_int("SELECT COUNT(*) FROM sync_dirty "
-                                           "WHERE uuid IS NULL OR TRIM(uuid) = '';"));
-    /* El partido 2 quedo encolado con el uuid del backfill. */
-    TEST_ASSERT_EQUAL_INT(1, consultar_int("SELECT COUNT(*) FROM sync_dirty d JOIN partido p "
-                                           "ON p.uuid = d.uuid WHERE p.id = 2;"));
-    TEST_ASSERT_EQUAL_INT(2, sync_queue_count_pending());
+    /* Columnas locales: pesos, fecha con segundos, enums, tri-estado y relaciones. */
+    TEST_ASSERT_EQUAL_INT(1, consultar_int(
+                              "SELECT precio = 6500 AND fecha_hora = '2026-11-22 21:30:00'"
+                              " AND clima = 10 AND tarjeta = 2 AND dia = 6"
+                              " AND atajaste_todo_el_partido = 2 AND formato_partido = 'Futbol 7'"
+                              " AND cancha_id = (SELECT id FROM cancha WHERE uuid = '" UUID_CANCHA "')"
+                              " AND mes_anio = '2026-11' FROM partido WHERE uuid = '" UUID_PARTIDO "';"));
+    TEST_ASSERT_EQUAL_INT(1, consultar_int("SELECT tipo_cancha_codigo = 1003 AND superficie_codigo = 2"
+                                           " AND techada_estado_codigo = 1 AND tiene_marcador = 1"
+                                           " FROM cancha WHERE uuid = '" UUID_CANCHA "';"));
+    /* UTF-8 sin pasar por CP1252: "Tío" es C3 AD en la base. */
+    TEST_ASSERT_EQUAL_INT(1, consultar_int("SELECT instr(hex(regalo_de), 'C3AD') > 0 FROM camiseta"
+                                           " WHERE regalo_de = 'Tío Carlos';"));
+    /* Aplicar cambios remotos nunca encola nada. */
+    TEST_ASSERT_EQUAL_INT(0, consultar_int("SELECT COUNT(*) FROM sync_dirty;"));
+    TEST_ASSERT_EQUAL_INT(0, consultar_int("SELECT COUNT(*) FROM sync_tombstones;"));
 }
 
-/* sync_buscar_partido_por_uuid: 1 y el id si existe, 0 si no. */
-static void test_buscar_partido_por_uuid(void)
+/* Un registro sin clave obligatoria no se aplica. */
+static void test_registro_invalido_no_se_aplica(void)
 {
-    insertar_partido(3, UUID_OTRO);
-    long long id = 0;
-    TEST_ASSERT_EQUAL_INT(1, sync_test_buscar_partido_por_uuid(UUID_OTRO, &id));
-    TEST_ASSERT_EQUAL_INT(3, (int)id);
-
-    id = 0;
-    TEST_ASSERT_EQUAL_INT(0, sync_test_buscar_partido_por_uuid(UUID_DUPLICADO, &id));
-    TEST_ASSERT_EQUAL_INT(0, (int)id);
+    cJSON *f = fixture("partido_min.json");
+    cJSON_DeleteItemFromObjectCaseSensitive(cJSON_GetObjectItemCaseSensitive(f, "payload"),
+                                            "goles");
+    TEST_ASSERT_EQUAL_INT(-1, aplicar("partido", f));
+    cJSON_Delete(f);
+    TEST_ASSERT_EQUAL_INT(0, consultar_int("SELECT COUNT(*) FROM partido;"));
 }
 
-/* sync_eliminar_local borra todos los partidos con ese uuid (duplicados
- * incluidos) con sus dependencias, saca el uuid de la cola y no toca al resto. */
-static void test_eliminar_local_borra_duplicados_y_dependencias(void)
+/* LWW sin pendiente: el remoto mas nuevo gana, el mas viejo se ignora y el
+ * eco (igual a sync_base) no se aplica. */
+static void test_lww(void)
 {
-    exec_ok("CREATE TABLE IF NOT EXISTS partido_meta (partido_id INTEGER PRIMARY KEY, "
-            "favorito INTEGER DEFAULT 0);");
-    exec_ok("CREATE TABLE IF NOT EXISTS partido_tag (id INTEGER PRIMARY KEY AUTOINCREMENT, "
-            "partido_id INTEGER NOT NULL, tag TEXT NOT NULL, UNIQUE(partido_id, tag));");
-    insertar_partido(1, UUID_DUPLICADO);
-    insertar_partido(2, UUID_DUPLICADO);
-    insertar_partido(3, UUID_OTRO);
-    exec_ok("INSERT INTO partido_meta(partido_id, favorito) VALUES(1, 1), (2, 1), (3, 1);");
-    exec_ok("INSERT INTO partido_tag(partido_id, tag) VALUES(1, 'final'), (2, 'final'), "
-            "(2, 'lluvia'), (3, 'final');");
+    char nombre[128];
+    TEST_ASSERT_EQUAL_INT(1, aplicar_fixture("cancha", "cancha.json"));
 
-    TEST_ASSERT_EQUAL_INT(1, sync_test_eliminar_local(UUID_DUPLICADO));
+    cJSON *nuevo = variante("cancha.json", "2026-11-21T00:00:00.000Z", "nombre", "Más nueva");
+    TEST_ASSERT_EQUAL_INT(1, aplicar("cancha", nuevo));
+    consultar_texto("SELECT nombre FROM cancha WHERE uuid = '" UUID_CANCHA "';", nombre,
+                    sizeof(nombre));
+    TEST_ASSERT_EQUAL_STRING("Más nueva", nombre);
 
-    TEST_ASSERT_EQUAL_INT(0, consultar_int("SELECT COUNT(*) FROM partido WHERE uuid = '"
-                                           UUID_DUPLICADO "';"));
-    TEST_ASSERT_EQUAL_INT(0, consultar_int("SELECT COUNT(*) FROM partido_meta "
-                                           "WHERE partido_id IN (1, 2);"));
-    TEST_ASSERT_EQUAL_INT(0, consultar_int("SELECT COUNT(*) FROM partido_tag "
-                                           "WHERE partido_id IN (1, 2);"));
-    /* El borrado vino del servidor: no se reencola para subir. */
-    TEST_ASSERT_EQUAL_INT(0, consultar_int("SELECT COUNT(*) FROM sync_dirty WHERE uuid = '"
-                                           UUID_DUPLICADO "';"));
-    /* Los IDs borrados no se reutilizan. */
-    TEST_ASSERT_EQUAL_INT(2, consultar_int("SELECT ultimo FROM partido_id_secuencia WHERE id = 1;"));
+    cJSON *viejo = variante("cancha.json", "2026-11-01T00:00:00.000Z", "nombre", "Vieja");
+    TEST_ASSERT_EQUAL_INT(0, aplicar("cancha", viejo));
+    cJSON *eco = variante("cancha.json", "2026-11-21T00:00:00.000Z", "nombre", "Eco");
+    TEST_ASSERT_EQUAL_INT(0, aplicar("cancha", eco));
+    consultar_texto("SELECT nombre FROM cancha WHERE uuid = '" UUID_CANCHA "';", nombre,
+                    sizeof(nombre));
+    TEST_ASSERT_EQUAL_STRING("Más nueva", nombre);
+    TEST_ASSERT_EQUAL_INT(1, consultar_int("SELECT sync_base = '2026-11-21T00:00:00.000Z'"
+                                           " FROM cancha WHERE uuid = '" UUID_CANCHA "';"));
+    TEST_ASSERT_EQUAL_INT(0, consultar_int("SELECT COUNT(*) FROM sync_dirty;"));
+    cJSON_Delete(nuevo);
+    cJSON_Delete(viejo);
+    cJSON_Delete(eco);
+}
 
-    /* El otro partido sigue intacto, con sus dependencias y en la cola. */
-    TEST_ASSERT_EQUAL_INT(1, consultar_int("SELECT COUNT(*) FROM partido WHERE id = 3;"));
-    TEST_ASSERT_EQUAL_INT(1, consultar_int("SELECT COUNT(*) FROM partido_meta WHERE partido_id = 3;"));
-    TEST_ASSERT_EQUAL_INT(1, consultar_int("SELECT COUNT(*) FROM partido_tag WHERE partido_id = 3;"));
+/* Pendiente local + remoto distinto de sync_base = conflicto manual; la fila
+ * no se toca. Si el remoto es la base, no hay conflicto. "Gana el servidor"
+ * aplica el remoto y borra el pendiente. */
+static void test_conflicto(void)
+{
+    aplicar_entidades();
+    TEST_ASSERT_EQUAL_INT(1, aplicar_fixture("partido", "partido.json"));
+    exec_ok("UPDATE partido SET goles = 9 WHERE uuid = '" UUID_PARTIDO "';");
     TEST_ASSERT_EQUAL_INT(1, sync_queue_count_pending());
-    TEST_ASSERT_TRUE(sqlite3_get_autocommit(db));
 
-    /* Sin partidos con ese uuid no hay nada que hacer: igual se da por aplicado. */
-    TEST_ASSERT_EQUAL_INT(1, sync_test_eliminar_local(UUID_DUPLICADO));
-    TEST_ASSERT_EQUAL_INT(0, sync_test_eliminar_local(NULL));
+    TEST_ASSERT_EQUAL_INT(0, aplicar_fixture("partido", "partido.json"));
+    TEST_ASSERT_EQUAL_INT(0, sync_queue_count_conflicts());
+
+    cJSON *remoto = variante("partido.json", "2026-11-23T10:00:00.000Z", "rival_nombre", "Otro");
+    TEST_ASSERT_EQUAL_INT(2, aplicar("partido", remoto));
+    cJSON_Delete(remoto);
+    TEST_ASSERT_EQUAL_INT(1, sync_queue_count_conflicts());
+    TEST_ASSERT_EQUAL_INT(9, consultar_int("SELECT goles FROM partido WHERE uuid = '" UUID_PARTIDO "';"));
+    TEST_ASSERT_EQUAL_INT(0, sync_queue_count_pending()); /* queda en estado conflicto */
+
+    SyncConflicto c;
+    TEST_ASSERT_TRUE(sync_conflict_first(&c));
+    TEST_ASSERT_EQUAL_STRING("partido", c.entidad);
+    TEST_ASSERT_EQUAL_STRING(UUID_PARTIDO, c.uuid);
+    TEST_ASSERT_TRUE(sync_conflict_resolve(c.id, 0));
+    sync_conflict_free(&c);
+    TEST_ASSERT_EQUAL_INT(0, sync_queue_count_conflicts());
+    TEST_ASSERT_EQUAL_INT(0, consultar_int("SELECT COUNT(*) FROM sync_dirty;"));
+    TEST_ASSERT_EQUAL_INT(1, consultar_int("SELECT goles = 2 AND rival_nombre = 'Otro'"
+                                           " AND sync_base = '2026-11-23T10:00:00.000Z'"
+                                           " FROM partido WHERE uuid = '" UUID_PARTIDO "';"));
 }
 
-/* Dentro de una transaccion del llamador, el SAVEPOINT no la cierra. */
-static void test_eliminar_local_dentro_de_transaccion(void)
+/* "Gana lo local": la base pasa a ser la del remoto y el pendiente vuelve a la cola. */
+static void test_conflicto_gana_local(void)
 {
-    insertar_partido(1, UUID_DUPLICADO);
-    exec_ok("BEGIN;");
-    TEST_ASSERT_EQUAL_INT(1, sync_test_eliminar_local(UUID_DUPLICADO));
-    TEST_ASSERT_FALSE(sqlite3_get_autocommit(db));
-    exec_ok("ROLLBACK;");
-    TEST_ASSERT_EQUAL_INT(1, consultar_int("SELECT COUNT(*) FROM partido WHERE id = 1;"));
+    TEST_ASSERT_EQUAL_INT(1, aplicar_fixture("cancha", "cancha.json"));
+    exec_ok("UPDATE cancha SET telefono = '123' WHERE uuid = '" UUID_CANCHA "';");
+    cJSON *remoto = variante("cancha.json", "2026-11-22T00:00:00.000Z", NULL, NULL);
+    TEST_ASSERT_EQUAL_INT(2, aplicar("cancha", remoto));
+    cJSON_Delete(remoto);
+    SyncConflicto c;
+    TEST_ASSERT_TRUE(sync_conflict_first(&c));
+    TEST_ASSERT_EQUAL_STRING("cancha", c.entidad);
+    TEST_ASSERT_TRUE(sync_conflict_resolve(c.id, 1));
+    sync_conflict_free(&c);
+    TEST_ASSERT_EQUAL_INT(1, sync_queue_count_pending());
+    TEST_ASSERT_EQUAL_INT(1, consultar_int("SELECT telefono = '123' AND sync_base ="
+                                           " '2026-11-22T00:00:00.000Z' AND actualizado_en <> '2026-11-20T18:45:12.345Z'"
+                                           " AND actualizado_en GLOB " MARCA_GLOB " FROM cancha WHERE uuid = '"
+                                           UUID_CANCHA "';"));
+}
+
+/* La lapida borra el partido (con dependencias); una cancha usada por un
+ * partido se desactiva; un botin sin uso se borra. Nada se encola. */
+static void test_lapida_borra_o_desactiva(void)
+{
+    aplicar_entidades();
+    TEST_ASSERT_EQUAL_INT(1, aplicar_fixture("partido", "partido.json"));
+    TEST_ASSERT_EQUAL_INT(1, aplicar_fixture("partido", "partido_claves_extra.json"));
+    TEST_ASSERT_EQUAL_INT(1, consultar_int("SELECT COUNT(*) FROM partido_meta WHERE favorito = 1;"));
+
+    TEST_ASSERT_EQUAL_INT(1, aplicar_fixture("partido", "partido_lapida.json"));
+    TEST_ASSERT_EQUAL_INT(0, consultar_int("SELECT COUNT(*) FROM partido WHERE uuid = '"
+                                           UUID_PARTIDO "';"));
+    TEST_ASSERT_EQUAL_INT(0, consultar_int("SELECT COUNT(*) FROM partido_meta WHERE favorito = 1;"));
+    /* Otra vez la misma lapida: no hay fila, no hace nada. */
+    TEST_ASSERT_EQUAL_INT(0, aplicar_fixture("partido", "partido_lapida.json"));
+
+    cJSON *lapida = variante("partido_lapida.json", "2026-11-24T09:00:00.000Z", NULL, NULL);
+    cJSON_ReplaceItemInObjectCaseSensitive(lapida, "uuid", cJSON_CreateString(UUID_CANCHA));
+    TEST_ASSERT_EQUAL_INT(1, aplicar("cancha", lapida));
+    TEST_ASSERT_EQUAL_INT(1, consultar_int("SELECT activa = 0 AND sync_payload = '{}' FROM cancha"
+                                           " WHERE uuid = '" UUID_CANCHA "';"));
+    cJSON_ReplaceItemInObjectCaseSensitive(lapida, "uuid",
+                                           cJSON_CreateString("e3f81b62-4c97-4d05-b8a1-96c2d7e0f413"));
+    TEST_ASSERT_EQUAL_INT(1, aplicar("botin", lapida));
+    TEST_ASSERT_EQUAL_INT(0, consultar_int("SELECT COUNT(*) FROM botin WHERE nombre ="
+                                           " 'Predator Accuracy.1';"));
+    cJSON_Delete(lapida);
+    TEST_ASSERT_EQUAL_INT(0, consultar_int("SELECT COUNT(*) FROM sync_dirty;"));
+    TEST_ASSERT_EQUAL_INT(0, consultar_int("SELECT COUNT(*) FROM sync_tombstones;"));
+}
+
+/* Un partido que llega antes que su cancha queda con "Sin cancha" y se
+ * resuelve por uuid cuando la cancha baja. Nunca se adopta por nombre. */
+static void test_relacion_pendiente_se_resuelve(void)
+{
+    exec_ok("INSERT INTO cancha(nombre) VALUES('Complejo La Bombonera del Sur');");
+    exec_ok("DELETE FROM sync_dirty;");
+    TEST_ASSERT_EQUAL_INT(1, aplicar_fixture("partido", "partido.json"));
+    TEST_ASSERT_EQUAL_INT(1, consultar_int("SELECT c.nombre = 'Sin cancha' FROM partido p JOIN"
+                                           " cancha c ON c.id = p.cancha_id;"));
+    TEST_ASSERT_EQUAL_INT(1, consultar_int("SELECT botin_id IS NULL FROM partido;"));
+
+    cJSON *cancha = fixture("cancha.json");
+    cJSON *pagina = cJSON_CreateObject();
+    cJSON *items = cJSON_AddArrayToObject(pagina, "items");
+    cJSON_AddStringToObject(cancha, "id", "abc123def456ghi");
+    cJSON_AddStringToObject(cancha, "updated", "2026-11-25 18:04:05.123Z");
+    cJSON_AddItemToArray(items, cancha);
+    char *texto = cJSON_PrintUnformatted(pagina);
+    TEST_ASSERT_TRUE(sync_test_aplicar_pagina("cancha", texto));
+    free(texto);
+    cJSON_Delete(pagina);
+
+    TEST_ASSERT_EQUAL_INT(1, consultar_int("SELECT c.uuid = '" UUID_CANCHA "' FROM partido p JOIN"
+                                           " cancha c ON c.id = p.cancha_id;"));
+    assert_payload("partido", "partido.json", 1);
+    TEST_ASSERT_EQUAL_INT(0, consultar_int("SELECT COUNT(*) FROM sync_dirty;"));
+}
+
+/* El cursor de la bajada es (updated, id) del ultimo item de la pagina, por
+ * coleccion, y se guarda al aplicarla. */
+static void test_cursor_por_pagina(void)
+{
+    cJSON *a = fixture("camiseta.json");
+    cJSON *b = variante("camiseta.json", "2026-11-22T00:00:00.000Z", "nombre", "Suplente");
+    cJSON_ReplaceItemInObjectCaseSensitive(b, "uuid", cJSON_CreateString(UUID_OTRO));
+    cJSON_AddStringToObject(a, "id", "aaaaaaaaaaaaaaa");
+    cJSON_AddStringToObject(a, "updated", "2026-11-25 10:00:00.000Z");
+    cJSON_AddStringToObject(b, "id", "bbbbbbbbbbbbbbb");
+    cJSON_AddStringToObject(b, "updated", "2026-11-25 10:00:00.000Z");
+    cJSON *pagina = cJSON_CreateObject();
+    cJSON *items = cJSON_AddArrayToObject(pagina, "items");
+    cJSON_AddItemToArray(items, a);
+    cJSON_AddItemToArray(items, b);
+    char *texto = cJSON_PrintUnformatted(pagina);
+    TEST_ASSERT_TRUE(sync_test_aplicar_pagina("camiseta", texto));
+    free(texto);
+    cJSON_Delete(pagina);
+
+    char cursor[128];
+    TEST_ASSERT_TRUE(sync_config_get("cursor_camisetas_sync", cursor, sizeof(cursor)));
+    TEST_ASSERT_EQUAL_STRING("2026-11-25 10:00:00.000Z|bbbbbbbbbbbbbbb", cursor);
+    TEST_ASSERT_EQUAL_INT(1, consultar_int("SELECT COUNT(*) FROM camiseta WHERE remoto_id ="
+                                           " 'bbbbbbbbbbbbbbb' AND nombre = 'Suplente';"));
+    TEST_ASSERT_TRUE(sqlite3_get_autocommit(db));
 }
 
 int main(void)
@@ -227,15 +475,26 @@ int main(void)
     {
         return 1;
     }
+    /* Los fixtures estan junto a este archivo: tests/fixtures/sync_v2/. */
+    snprintf(g_fixtures, sizeof(g_fixtures), "%s", __FILE__);
+    char *barra = strrchr(g_fixtures, '/');
+    char *contrabarra = strrchr(g_fixtures, '\\');
+    char *fin = barra > contrabarra ? barra : contrabarra;
+    snprintf(fin ? fin + 1 : g_fixtures, sizeof(g_fixtures) - (size_t)(fin ? fin + 1 - g_fixtures : 0),
+             "fixtures/sync_v2/");
 
     UNITY_BEGIN();
 
-    RUN_TEST(test_backfill_asigna_uuid_unico);
+    RUN_TEST(test_migracion_desde_v1);
     RUN_TEST(test_triggers_encolan_cambios);
-    RUN_TEST(test_init_compacta_la_cola);
-    RUN_TEST(test_buscar_partido_por_uuid);
-    RUN_TEST(test_eliminar_local_borra_duplicados_y_dependencias);
-    RUN_TEST(test_eliminar_local_dentro_de_transaccion);
+    RUN_TEST(test_fixtures_ida_y_vuelta);
+    RUN_TEST(test_registro_invalido_no_se_aplica);
+    RUN_TEST(test_lww);
+    RUN_TEST(test_conflicto);
+    RUN_TEST(test_conflicto_gana_local);
+    RUN_TEST(test_lapida_borra_o_desactiva);
+    RUN_TEST(test_relacion_pendiente_se_resuelve);
+    RUN_TEST(test_cursor_por_pagina);
 
     return fixture_terminar();
 }

@@ -195,10 +195,11 @@ static void armar_argv_curl(const char **argv, SyncCurlBuffers *buf, const char 
     argv[argc++] = "-X";
     argv[argc++] = metodo;
     argv[argc++] = "-H";
-    argv[argc++] = "Accept: application/json";
+    /* Sin espacios: _spawnvp de Windows no entrecomilla los argumentos. */
+    argv[argc++] = "Accept:application/json";
     if (token && *token)
     {
-        snprintf(buf->encabezado_auth, sizeof(buf->encabezado_auth), "Authorization: %s", token);
+        snprintf(buf->encabezado_auth, sizeof(buf->encabezado_auth), "Authorization:%s", token);
         argv[argc++] = "-H";
         argv[argc++] = buf->encabezado_auth;
     }
@@ -206,7 +207,7 @@ static void armar_argv_curl(const char **argv, SyncCurlBuffers *buf, const char 
     {
         snprintf(buf->argumento_datos, sizeof(buf->argumento_datos), "@%s", temporal);
         argv[argc++] = "-H";
-        argv[argc++] = "Content-Type: application/json";
+        argv[argc++] = "Content-Type:application/json";
         argv[argc++] = "--data-binary";
         argv[argc++] = buf->argumento_datos;
     }

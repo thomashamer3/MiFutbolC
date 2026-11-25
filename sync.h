@@ -1,11 +1,12 @@
 /**
  * @file sync.h
- * @brief Sincronizacion de partidos entre MiFutbolC y PocketBase.
+ * @brief Sincronizacion v2 de canchas, camisetas, botines y partidos con
+ * PocketBase (contrato en MiFutbolServidor/CONTRATO_SYNC.md).
  *
- * MiFutbolC sigue siendo local-first: SQLite es la fuente de trabajo y
- * PocketBase solo recibe/envia partidos. La cola `sync_dirty` se alimenta de
- * triggers sobre la tabla `partido`, de modo que alta, modificacion, borrado e
- * importaciones quedan pendientes sin tocar cada modulo.
+ * MiFutbolC sigue siendo local-first: SQLite es la fuente de trabajo. La cola
+ * `sync_dirty (entidad, uuid)` se alimenta de triggers sobre las 4 tablas, de
+ * modo que alta, modificacion, borrado e importaciones quedan pendientes sin
+ * tocar cada modulo. Lo que aplica la sincronizacion nunca se encola.
  */
 
 #ifndef SYNC_H
@@ -30,7 +31,6 @@ typedef struct
     char email[256];
     char token[SYNC_TOKEN_SIZE];
     char user_id[128];
-    char cursor[128];
     char servidor_activo[SYNC_URL_SIZE];
     char ultima_sync[64];
     int auto_sync;
@@ -40,7 +40,7 @@ typedef struct
 typedef struct
 {
     int id;
-    int partido_id;
+    char entidad[16];
     char uuid[SYNC_UUID_SIZE];
     char operacion[16];
     char estado[16];
@@ -52,6 +52,7 @@ typedef struct
 typedef struct
 {
     int id;
+    char entidad[16];
     char uuid[SYNC_UUID_SIZE];
     char *local_json;
     char *remoto_json;
@@ -83,7 +84,7 @@ int sync_config_get(const char *clave, char *salida, size_t tam);
 
 int sync_queue_next(SyncDirty *salida);
 int sync_queue_mark_done(const char *uuid);
-int sync_queue_mark_error(int id, const char *error);
+int sync_queue_mark_error(const char *uuid, const char *error);
 int sync_queue_mark_conflict(const char *uuid);
 int sync_queue_count_pending(void);
 int sync_queue_count_conflicts(void);
@@ -95,10 +96,10 @@ int sync_conflict_resolve(int id, int conservar_local);
 
 /* --------------------------------------------------------------- Operacion */
 
-/** Sincroniza cola + cambios remotos usando la configuracion guardada. */
+/** Baja (cancha, camiseta, botin, partido) y despues sube los pendientes. */
 int sync_ejecutar(SyncResultado *resultado);
 
-/** Marca todos los partidos locales como pendientes de subida. */
+/** Marca todas las filas de las 4 entidades como pendientes y sincroniza. */
 int sync_subir_todos(SyncResultado *resultado);
 
 /** Menu interactivo del modulo (se registra en el menu principal). */
@@ -114,8 +115,14 @@ void sync_uuid_generar(char *salida, size_t tam);
 
 #ifdef UNIT_TEST
 /* Ganchos de prueba: exponen la parte local (sin red) de la sincronizacion. */
-int sync_test_buscar_partido_por_uuid(const char *uuid, long long *id);
-int sync_test_eliminar_local(const char *uuid);
+/** Aplica un registro PB (JSON) de @p entidad como si viniera del servidor.
+ *  Devuelve 1 aplicado, 0 ignorado, 2 conflicto y -1 invalido. */
+int sync_test_aplicar_remoto(const char *entidad, const char *registro_json);
+/** Aplica una pagina de la bajada ({"items":[...]}) y guarda el cursor. */
+int sync_test_aplicar_pagina(const char *entidad, const char *pagina_json);
+/** Payload v2 de la fila local (malloc, liberar con free). Con
+ *  @p con_preservado = 0 se serializa como si la fila naciera localmente. */
+char *sync_test_serializar(const char *entidad, const char *uuid, int con_preservado);
 #endif
 
 #ifdef __cplusplus

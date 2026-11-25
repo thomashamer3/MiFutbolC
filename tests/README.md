@@ -5,7 +5,7 @@ humo por módulo: `utils`, `camiseta`, `cancha`, `lesion`, `partido`, `temporada
 `botin`, `estadisticas_canchas`, `resumen_compartible` y `openmeteo`, más seis pruebas sobre una base
 SQLite real: `db_integridad` (backup, restauración y `user_version`), `clima_diferido` (cola de clima
 pendiente, tope de intentos y aplicación de una respuesta ya descargada), `import` (partidos desde
-CSV/TXT/JSON), `sync` (backfill de uuid, cola de sincronización y borrado local, sin red) y
+CSV/TXT/JSON), `sync` (contrato de sincronización v2 sin red: migración desde una base v1, triggers de la cola, ida y vuelta de los fixtures del contrato en `tests/fixtures/sync_v2/`, LWW, conflictos, lápidas, relaciones por uuid y cursor de la bajada) y
 `estadisticas_clima` (rendimiento por lluvia, viento y cielo reales de Open-Meteo, más la opción 21 del
 menú de rendimiento), `resumen_general` (datos del resumen compartible: efectividad, rachas, récords,
 forma reciente en orden por fecha, top 3, años y escape de HTML/Markdown) y `resumen_anio` (Resumen
