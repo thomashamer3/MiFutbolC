@@ -14,6 +14,7 @@
 #include "test_db_fixture.h"
 #include "cJSON.h"
 #include "sync.h"
+#include "sync_internal.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -469,6 +470,81 @@ static void test_cursor_por_pagina(void)
     TEST_ASSERT_TRUE(sqlite3_get_autocommit(db));
 }
 
+/* PB falso: auth-refresh responde g_refresh_status y los registros, una lista vacia. */
+static int g_refresh_status;
+static int g_llamadas_registros;
+static char g_token_refresh[128];
+
+static int http_falso(const char *metodo, const char *url, const char *token,
+                      const char *body, SyncHttp *salida)
+{
+    (void)metodo;
+    (void)body;
+    if (strstr(url, "/api/collections/users/auth-refresh"))
+    {
+        snprintf(g_token_refresh, sizeof(g_token_refresh), "%s", token ? token : "");
+        salida->status = g_refresh_status;
+        salida->body = strdup(g_refresh_status == 200
+                              ? "{\"token\":\"token-nuevo\",\"record\":{\"id\":\"usuario1\"}}"
+                              : "{\"status\":401,\"message\":\"Missing auth\",\"data\":{}}");
+        return 1;
+    }
+    g_llamadas_registros++;
+    salida->status = 200;
+    salida->body = strdup("{\"items\":[]}");
+    return 1;
+}
+
+static int sync_con_refresh(int status, SyncResultado *res)
+{
+    g_refresh_status = status;
+    g_llamadas_registros = 0;
+    g_token_refresh[0] = '\0';
+    sync_config_set("url_local", "http://127.0.0.1:8090");
+    sync_config_set("user_id", "usuario1");
+    sync_config_set("token", "token-viejo");
+    sync_test_http = http_falso;
+    int ok = sync_ejecutar(res);
+    sync_test_http = NULL;
+    return ok;
+}
+
+/* Contrato, seccion 6: la sync empieza con auth-refresh y guarda el token nuevo. */
+static void test_refresh_ok_renueva_token(void)
+{
+    SyncResultado res;
+    TEST_ASSERT_TRUE(sync_con_refresh(200, &res));
+    char token[128];
+    TEST_ASSERT_TRUE(sync_config_get("token", token, sizeof(token)));
+    TEST_ASSERT_EQUAL_STRING("token-viejo", g_token_refresh);
+    TEST_ASSERT_EQUAL_STRING("token-nuevo", token);
+    TEST_ASSERT_FALSE(res.sesion_vencida);
+    TEST_ASSERT_TRUE(g_llamadas_registros > 0);
+}
+
+/* Refresh 401/403: no se toca ninguna ruta de registros, ni cursores ni cola. */
+static void test_refresh_rechazado_corta_sin_tocar_nada(void)
+{
+    static const int estados[] = {401, 403};
+    insertar_partido(1, "'" UUID_PARTIDO "'");
+    sync_config_set("cursor_partidos_sync", "2026-11-25 10:00:00.000Z|aaaaaaaaaaaaaaa");
+    int pendientes = consultar_int("SELECT COUNT(*) FROM sync_dirty;");
+    TEST_ASSERT_TRUE(pendientes > 0);
+    for (size_t i = 0; i < sizeof(estados) / sizeof(estados[0]); i++)
+    {
+        SyncResultado res;
+        TEST_ASSERT_FALSE(sync_con_refresh(estados[i], &res));
+        TEST_ASSERT_TRUE(res.sesion_vencida);
+        TEST_ASSERT_EQUAL_INT(0, g_llamadas_registros);
+        char valor[128];
+        TEST_ASSERT_TRUE(sync_config_get("cursor_partidos_sync", valor, sizeof(valor)));
+        TEST_ASSERT_EQUAL_STRING("2026-11-25 10:00:00.000Z|aaaaaaaaaaaaaaa", valor);
+        TEST_ASSERT_TRUE(sync_config_get("token", valor, sizeof(valor)));
+        TEST_ASSERT_EQUAL_STRING("token-viejo", valor);
+        TEST_ASSERT_EQUAL_INT(pendientes, consultar_int("SELECT COUNT(*) FROM sync_dirty;"));
+    }
+}
+
 int main(void)
 {
     if (!fixture_iniciar(PERFIL_TEST, NULL, 0, NULL))
@@ -495,6 +571,8 @@ int main(void)
     RUN_TEST(test_lapida_borra_o_desactiva);
     RUN_TEST(test_relacion_pendiente_se_resuelve);
     RUN_TEST(test_cursor_por_pagina);
+    RUN_TEST(test_refresh_ok_renueva_token);
+    RUN_TEST(test_refresh_rechazado_corta_sin_tocar_nada);
 
     return fixture_terminar();
 }

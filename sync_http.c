@@ -218,6 +218,11 @@ static void armar_argv_curl(const char **argv, SyncCurlBuffers *buf, const char 
     argv[argc] = NULL;
 }
 
+#ifdef UNIT_TEST
+int (*sync_test_http)(const char *, const char *, const char *, const char *,
+                      SyncHttp *) = NULL;
+#endif
+
 int sync_http_request(const char *metodo, const char *url, const char *token,
                       const char *body, SyncHttp *salida)
 {
@@ -230,6 +235,12 @@ int sync_http_request(const char *metodo, const char *url, const char *token,
     {
         return 0;
     }
+#ifdef UNIT_TEST
+    if (sync_test_http)
+    {
+        return sync_test_http(metodo, url, token, body, salida);
+    }
+#endif
 
     char *temporal = NULL;
     if (body && *body)

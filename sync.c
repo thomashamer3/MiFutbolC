@@ -221,6 +221,9 @@ int sync_conflict_resolve(int id, int conservar_local)
 
 /* ----------------------------------------------------------------------- HTTP */
 
+/* Contrato, seccion 6: con un token vencido PB no da 401 en los registros (responde
+ * como anonimo), solo en auth-refresh. Devuelve 1 renovado, -1 sesion vencida
+ * (401/403) y 0 error de red u otra respuesta. */
 static int sync_refrescar_token(SyncConfig *cfg)
 {
     if (!cfg || !cfg->servidor_activo[0] || !cfg->token[0])
@@ -236,7 +239,7 @@ static int sync_refrescar_token(SyncConfig *cfg)
         sync_http_free(&respuesta);
         return 0;
     }
-    int ok = 0;
+    int ok = respuesta.status == 401 || respuesta.status == 403 ? -1 : 0;
     if (respuesta.status >= 200 && respuesta.status < 300 && respuesta.body)
     {
         cJSON *json = cJSON_Parse(respuesta.body);
@@ -297,7 +300,7 @@ static int sync_fase(int (*fase)(const char *, const SyncConfig *, SyncResultado
                      const char *servidor, SyncConfig *cfg, SyncResultado *resultado)
 {
     int rc = fase(servidor, cfg, resultado);
-    if (rc == -2 && sync_refrescar_token(cfg))
+    if (rc == -2 && sync_refrescar_token(cfg) == 1)
     {
         rc = fase(servidor, cfg, resultado);
     }
@@ -337,8 +340,16 @@ int sync_ejecutar(SyncResultado *resultado)
         sync_copiar(cfg.servidor_activo, sizeof(cfg.servidor_activo),
                     servidores[i]);
         sync_config_set("servidor_activo", cfg.servidor_activo);
+        /* La sesion se renueva antes de tocar cursores o la cola. */
+        int sesion = sync_refrescar_token(&cfg);
+        if (sesion < 0)
+        {
+            resultado->sesion_vencida = 1;
+            printf("Sesion vencida: vuelve a iniciar sesion de sincronizacion.\n");
+            return 0;
+        }
         /* Regla 7: primero se baja todo y despues se sube. */
-        if (sync_fase(sync_entidades_bajar, servidores[i], &cfg, resultado) > 0 &&
+        if (sesion > 0 && sync_fase(sync_entidades_bajar, servidores[i], &cfg, resultado) > 0 &&
                 sync_fase(sync_entidades_subir, servidores[i], &cfg, resultado) > 0)
         {
             sync_copiar(resultado->servidor, sizeof(resultado->servidor), servidores[i]);

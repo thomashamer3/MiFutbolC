@@ -67,6 +67,7 @@ typedef struct
     int conflictos;
     int errores;
     char servidor[SYNC_URL_SIZE];
+    int sesion_vencida; /* auth-refresh dio 401/403: hay que volver a iniciar sesion */
 } SyncResultado;
 
 /* ------------------------------------------------------------------ Init/BD */
