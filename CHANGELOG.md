@@ -40,6 +40,7 @@ La última versión publicada es la 4.6.0.
 
 ### Corregido
 - Con la sesión de sincronización vencida, la sincronización terminaba sin bajar nada y sin avisar. Ahora se detiene antes de tocar nada y pide volver a iniciar sesión.
+- Sincronización: "Iniciar sesión" rechazaba cualquier correo (no aceptaba la `@`) y "Configurar servidor" no dejaba escribir una URL (no aceptaba `:` ni `/`). Ahora se aceptan, y la contraseña se escribe oculta (con `*`) y admite símbolos.
 - En Windows, algunos pedidos al servidor de sincronización fallaban por cómo se pasaban los encabezados a `curl`.
 - "Modificar Todo" ponía en 0 la diferencia de gol del partido.
 - "Fecha y Hora" guardaba cualquier texto como fecha.

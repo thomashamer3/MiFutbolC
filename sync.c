@@ -384,6 +384,18 @@ int sync_subir_todos(SyncResultado *resultado)
 
 /* ------------------------------------------------------------------- Menu */
 
+/* Sin filtro de caracteres: las URLs llevan ':' y '/', y los correos '@'. Vacio conserva el actual. */
+static void sync_pedir_texto(const char *msg, const char *actual, char *buffer, int size)
+{
+    printf("%s [%s]: ", msg, actual);
+    input_texto_libre("", buffer, size);
+    trim_whitespace(buffer);
+    if (buffer[0] == '\0')
+    {
+        sync_copiar(buffer, (size_t)size, actual);
+    }
+}
+
 static void sync_menu_configurar(void)
 {
     SyncConfig cfg;
@@ -391,8 +403,8 @@ static void sync_menu_configurar(void)
     char entrada[SYNC_URL_SIZE];
     char normal[SYNC_URL_SIZE];
 
-    input_string_default("URL local (Wi-Fi, vacio para conservar): ",
-                         cfg.url_local, entrada, (int)sizeof(entrada));
+    sync_pedir_texto("URL local (Wi-Fi, vacio para conservar)", cfg.url_local, entrada,
+                     (int)sizeof(entrada));
     if (entrada[0])
     {
         if (sync_normalizar_url(entrada, normal, sizeof(normal)))
@@ -404,8 +416,8 @@ static void sync_menu_configurar(void)
             printf("URL local invalida (usa http:// o https://).\n");
         }
     }
-    input_string_default("URL remota (HTTPS, vacio para conservar): ",
-                         cfg.url_remota, entrada, (int)sizeof(entrada));
+    sync_pedir_texto("URL remota (HTTPS, vacio para conservar)", cfg.url_remota, entrada,
+                     (int)sizeof(entrada));
     if (entrada[0])
     {
         if (sync_normalizar_url(entrada, normal, sizeof(normal)))
@@ -427,10 +439,8 @@ static void sync_menu_login(void)
     sync_config_load(&cfg);
     char email[256];
     char password[256];
-    input_string_default("Correo PocketBase: ", cfg.email, email,
-                         (int)sizeof(email));
-    input_string("Contrasena: ", password, (int)sizeof(password));
-    if (!email[0] || !password[0])
+    sync_pedir_texto("Correo PocketBase", cfg.email, email, (int)sizeof(email));
+    if (!email[0] || !leer_contrasena_no_vacia("Contrasena: ", password, (int)sizeof(password)))
     {
         printf("Correo y contrasena son obligatorios.\n");
         return;

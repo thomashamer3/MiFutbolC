@@ -299,6 +299,21 @@ static void test_input_texto_entrada_normal(void)
     TEST_ASSERT_EQUAL_STRING("2025-12-31 23:59", buffer);
 }
 
+/* La sincronizacion pide correos y URLs: '@', ':' y '/' tienen que pasar. */
+static void test_input_texto_libre(void)
+{
+    char buffer[64];
+
+    leer_con_guion(input_texto_libre, "thomashamerutn@gmail.com\r\n", buffer, (int)sizeof(buffer));
+    TEST_ASSERT_EQUAL_STRING("thomashamerutn@gmail.com", buffer);
+
+    leer_con_guion(input_texto_libre, "http://192.168.0.10:8090\n", buffer, (int)sizeof(buffer));
+    TEST_ASSERT_EQUAL_STRING("http://192.168.0.10:8090", buffer);
+
+    leer_con_guion(input_texto_libre, "", buffer, (int)sizeof(buffer));
+    TEST_ASSERT_EQUAL_STRING("", buffer);
+}
+
 static void test_input_double_eof_y_normal(void)
 {
     TEST_ASSERT_TRUE(leer_double_con_guion("") == -1.0);
@@ -326,6 +341,7 @@ int main(void)
     RUN_TEST(test_menu_custom_menus_smoke);
     RUN_TEST(test_input_texto_vuelve_con_eof);
     RUN_TEST(test_input_texto_entrada_normal);
+    RUN_TEST(test_input_texto_libre);
     RUN_TEST(test_input_double_eof_y_normal);
 
     return UNITY_END();

@@ -77,6 +77,20 @@ void input_string(const char *msg, char *buffer, int size);
 void input_string_extended(const char *msg, char *buffer, int size);
 
 /**
+ * @brief Solicita una linea sin filtrar caracteres (correos, URLs).
+ *
+ * Si la entrada se cerró (EOF) deja el buffer vacío y vuelve.
+ */
+void input_texto_libre(const char *msg, char *buffer, int size);
+
+/**
+ * @brief Pide una contraseña sin mostrarla (imprime '*'); exige al menos 4 caracteres.
+ *
+ * Devuelve 1 con la contraseña en @p buffer.
+ */
+int leer_contrasena_no_vacia(const char *prompt, char *buffer, int size);
+
+/**
  * @brief Solicita al usuario una fecha con formato específico.
  *
  * Muestra el mensaje proporcionado y lee una cadena desde la entrada estándar,

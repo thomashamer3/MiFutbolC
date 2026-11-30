@@ -1459,6 +1459,17 @@ void input_string_extended(const char *msg, char *buffer, int size)
     }
 }
 
+void input_texto_libre(const char *msg, char *buffer, int size)
+{
+    ui_printf("%s", msg);
+    if (!ui_readline(buffer, size))
+    {
+        vaciar_buffer_entrada(buffer, size);
+        return;
+    }
+    buffer[strcspn(buffer, "\r\n")] = 0;
+}
+
 void convert_display_date_to_storage(const char *display_date, char *storage_buffer,
                                      int buffer_size);
 
@@ -1918,7 +1929,7 @@ static void leer_nombre_no_vacio(const char *prompt, const char *prompt_vacio, c
     }
 }
 
-static int leer_contrasena_no_vacia(const char *prompt, char *buffer, int size)
+int leer_contrasena_no_vacia(const char *prompt, char *buffer, int size)
 {
     if (!buffer || size <= 1)
     {
