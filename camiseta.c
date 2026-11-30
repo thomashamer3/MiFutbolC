@@ -1692,9 +1692,16 @@ void editar_camiseta(void)
         return;
     }
 
+    CamisetaInfoDetalle info;
+    if (cargar_info_camiseta_detalle(id, &info))
+    {
+        imprimir_info_camiseta_detalle(id, &info);
+        printf("Actual: %s\n", info.nombre);
+    }
+
     char nombre[100];
-    solicitar_nombre_camiseta("Nuevo nombre: ", nombre, sizeof(nombre));
-    if (nombre[0] == '\0')
+    solicitar_nombre_camiseta("Nuevo nombre (0 para cancelar): ", nombre, sizeof(nombre));
+    if (nombre[0] == '\0' || strcmp(nombre, "0") == 0)
     {
         return;
     }

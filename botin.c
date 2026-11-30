@@ -88,6 +88,40 @@ static int contar_partidos_por_botin(int botin_id)
     return count;
 }
 
+/* Imprime la ficha del botin; si @p nombre no es NULL, copia ahi su nombre. */
+static int imprimir_ficha_botin(int id, char *nombre, size_t size)
+{
+    sqlite3_stmt *stmt;
+    if (!preparar_stmt(&stmt, "SELECT nombre, IFNULL(activa, 1) FROM botin WHERE id = ?"))
+    {
+        return 0;
+    }
+    sqlite3_bind_int(stmt, 1, id);
+
+    int ok = sqlite3_step(stmt) == SQLITE_ROW;
+    if (ok)
+    {
+        const char *nombre_db = (const char *)sqlite3_column_text(stmt, 0);
+        int activo = sqlite3_column_int(stmt, 1) == 1;
+        int partidos = contar_partidos_por_botin(id);
+        int predet = obtener_botin_predeterminado();
+
+        printf("========================================\n");
+        printf("ID              : %d\n", id);
+        printf("Nombre          : %s\n", nombre_db ? nombre_db : "");
+        printf("Estado          : %s\n", activo ? "ACTIVO" : "INACTIVO");
+        printf("Usado en        : %d partido(s)\n", partidos);
+        printf("Predeterminado  : %s\n", id == predet ? "SI" : "NO");
+        printf("========================================\n");
+        if (nombre)
+        {
+            snprintf(nombre, size, "%s", nombre_db ? nombre_db : "");
+        }
+    }
+    sqlite3_finalize(stmt);
+    return ok;
+}
+
 void crear_botin(void)
 {
     clear_screen();
@@ -173,13 +207,24 @@ void editar_botin(void)
     }
 
     char nombre[100];
-    input_string("Nuevo nombre: ", nombre, sizeof(nombre));
-    trim_whitespace(nombre);
-    if (nombre[0] == '\0')
+    if (imprimir_ficha_botin(id, nombre, sizeof(nombre)))
     {
+        printf("Actual: %s\n", nombre);
+    }
+
+    while (1)
+    {
+        input_string("Nuevo nombre (0 para cancelar): ", nombre, sizeof(nombre));
+        trim_whitespace(nombre);
+        if (strcmp(nombre, "0") == 0 || (nombre[0] == '\0' && feof(stdin)))
+        {
+            return;
+        }
+        if (nombre[0] != '\0')
+        {
+            break;
+        }
         printf("El nombre no puede estar vacio.\n");
-        pause_console();
-        return;
     }
 
     if (!db_actualizar_texto_por_id("UPDATE botin SET nombre=? WHERE id=?", nombre, id))
@@ -655,35 +700,10 @@ static void ver_informacion_botin(void)
         return;
     }
 
-    sqlite3_stmt *stmt;
-    if (!preparar_stmt(&stmt, "SELECT nombre, IFNULL(activa, 1) FROM botin WHERE id = ?"))
-    {
-        printf("Error al consultar la base de datos.\n");
-        pause_console();
-        return;
-    }
-    sqlite3_bind_int(stmt, 1, id);
-
-    if (sqlite3_step(stmt) == SQLITE_ROW)
-    {
-        const char *nombre = (const char *)sqlite3_column_text(stmt, 0);
-        int activo = sqlite3_column_int(stmt, 1) == 1;
-        int partidos = contar_partidos_por_botin(id);
-        int predet = obtener_botin_predeterminado();
-
-        printf("========================================\n");
-        printf("ID              : %d\n", id);
-        printf("Nombre          : %s\n", nombre);
-        printf("Estado          : %s\n", activo ? "ACTIVO" : "INACTIVO");
-        printf("Usado en        : %d partido(s)\n", partidos);
-        printf("Predeterminado  : %s\n", id == predet ? "SI" : "NO");
-        printf("========================================\n");
-    }
-    else
+    if (!imprimir_ficha_botin(id, NULL, 0))
     {
         printf("No se pudo recuperar la informacion del botin.\n");
     }
-    sqlite3_finalize(stmt);
     pause_console();
 }
 

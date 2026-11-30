@@ -22,6 +22,10 @@ La última versión publicada es la 4.6.0.
 - **Camiseta al modificar:** si el ID no es válido vuelve a preguntar, igual que la cancha; 0 cancela.
 - **Eliminar Partido:** 0 cancela y, si el partido no existe, el mensaje queda en pantalla.
 - **Borrar una camiseta o una cancha con todos sus partidos** pregunta una vez si se borran también los gastos de cancha en Finanzas (por defecto se conservan). Si algo falla, no se borra nada y se muestra el motivo. Al reasignar los partidos de una camiseta, sus lesiones también pasan a la camiseta destino.
+- **Modificar en Camisetas, Botines y Lesiones muestra los datos actuales.** Al elegir el registro aparece su ficha, y cada campo muestra su valor actual ("Actual: X") antes de pedir el nuevo. Eliminar Lesión también muestra la ficha antes de confirmar.
+- **0 cancela** en todos los pedidos de Modificar de Camisetas, Botines y Lesiones (incluido "Modificar Todo" de una lesión), sin guardar nada.
+- **Botín con nombre vacío:** al modificarlo, se vuelve a pedir el nombre en lugar de salir.
+- **Lesiones:** los estados se muestran siempre con el mismo texto ("En tratamiento", "Recaída"…), y Modificar y Eliminar ya no piden un Enter de más después del listado.
 
 ### Desarrollo
 - **CI en GitHub Actions** (`.github/workflows/ci.yml`): compila y corre los tests en Windows (MinGW UCRT, como en desarrollo) en cada PR y en cada push a `master`, y avisa si un PR cambia código sin tocar este CHANGELOG.

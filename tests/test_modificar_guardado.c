@@ -197,8 +197,10 @@ static void test_botin_fijar_predeterminado(void)
                           consultar_int("SELECT botin_predeterminado FROM settings WHERE id = 1;"));
 }
 
-/* Guion de modificar_lesion: salir del listado (0), su pausa, la lesion 1 y la opcion. */
-#define LESION_INICIO "0\n\n1\n"
+/* Guion de modificar_lesion: salir del listado (0), la lesion 1, la pausa de su ficha y la opcion. */
+#define LESION_INICIO "0\n1\n\n"
+/* Eliminar muestra la ficha sin pausa: la confirmacion va justo debajo. */
+#define ELIMINAR_LESION_INICIO "0\n1\n"
 
 static void preparar_lesion(void)
 {
@@ -217,7 +219,7 @@ static void test_lesion_rechazada_no_informa_exito(void)
     correr(modificar_lesion, LESION_INICIO "4\n0\n2\n\n0\n", "rechazado", EXITO);
     correr(modificar_lesion, LESION_INICIO "6\nn\n\n0\n", "rechazado", EXITO);
     correr(modificar_lesion, LESION_INICIO "7\nOtro\nOtra\n\n2\n1\n\n0\n", "rechazado", EXITO);
-    correr(eliminar_lesion, LESION_INICIO "s\n\n", "rechazado", EXITO);
+    correr(eliminar_lesion, ELIMINAR_LESION_INICIO "s\n\n", "rechazado", EXITO);
 
     ASSERT_TEXTO("Esguince", "SELECT tipo FROM lesion WHERE id = 1;");
     TEST_ASSERT_EQUAL_INT(1, consultar_int("SELECT camiseta_id FROM lesion WHERE id = 1;"));
@@ -231,7 +233,7 @@ static void test_lesion_modificar_normal(void)
     correr(modificar_lesion, LESION_INICIO "1\nOtro\n\n0\n", "Tipo Modificado", NULL);
     ASSERT_TEXTO("Otro", "SELECT tipo FROM lesion WHERE id = 1;");
 
-    correr(eliminar_lesion, LESION_INICIO "s\n\n", "Eliminada", NULL);
+    correr(eliminar_lesion, ELIMINAR_LESION_INICIO "s\n\n", "Eliminada", NULL);
     TEST_ASSERT_EQUAL_INT(0, consultar_int("SELECT COUNT(*) FROM lesion;"));
 }
 

@@ -5,6 +5,7 @@
 #include "menu.h"
 #include "partido.h"
 #include "utils.h"
+#include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -16,22 +17,148 @@ static int preparar_stmt(const char *sql, sqlite3_stmt **stmt)
     return db_prepare_stmt(stmt, sql);
 }
 
+/* "guardado" es el valor de la base y no se cambia: lo leen otros modulos. */
+static const struct
+{
+    const char *guardado;
+    const char *texto;
+    const char *detalle;
+} ESTADOS_LESION[] = {{"ACTIVA", "Activa", "Lesion reciente, jugador NO apto"},
+    {"EN TRATAMIENTO", "En tratamiento", "Esta en rehabilitacion"},
+    {"MEJORANDO", "Mejorando", "Evolucion positiva"},
+    {"RECUPERADO", "Recuperado", "Alta medica"},
+    {"RECAIDA", "Recaida", "Vuelve la lesion"}
+};
+
+#define CANTIDAD_ESTADOS_LESION ((int)(sizeof(ESTADOS_LESION) / sizeof(ESTADOS_LESION[0])))
+
 static const char *estado_por_opcion(int opcion)
 {
-    switch (opcion)
+    if (opcion < 1 || opcion > CANTIDAD_ESTADOS_LESION)
     {
-    case 1:
-        return "ACTIVA";
-    case 2:
-        return "EN TRATAMIENTO";
-    case 3:
-        return "MEJORANDO";
-    case 4:
-        return "RECUPERADO";
-    case 5:
-        return "RECAIDA";
-    default:
         return NULL;
+    }
+    return ESTADOS_LESION[opcion - 1].guardado;
+}
+
+/* Texto para mostrar; un valor desconocido (importado) se muestra tal cual. */
+static const char *texto_estado_lesion(const char *guardado)
+{
+    if (!guardado || guardado[0] == '\0')
+    {
+        return ESTADOS_LESION[0].texto;
+    }
+    for (int i = 0; i < CANTIDAD_ESTADOS_LESION; i++)
+    {
+        if (strcmp(guardado, ESTADOS_LESION[i].guardado) == 0)
+        {
+            return ESTADOS_LESION[i].texto;
+        }
+    }
+    return guardado;
+}
+
+static void mostrar_estados_lesion(void)
+{
+    printf("\nEstados disponibles:\n");
+    for (int i = 0; i < CANTIDAD_ESTADOS_LESION; i++)
+    {
+        printf("%d. %s - %s\n", i + 1, ESTADOS_LESION[i].texto, ESTADOS_LESION[i].detalle);
+    }
+}
+
+static int es_cancelar(const char *texto)
+{
+    return strcmp(texto, "0") == 0;
+}
+
+typedef struct
+{
+    char jugador[100];
+    char tipo[100];
+    char descripcion[200];
+    char fecha[32];
+    char estado[50];
+    char camiseta[100];
+    char partido[80];
+} LesionFicha;
+
+static void copiar_columna(sqlite3_stmt *stmt, int col, char *destino, size_t size,
+                           const char *defecto)
+{
+    const unsigned char *texto = sqlite3_column_text(stmt, col);
+    snprintf(destino, size, "%s", texto && texto[0] ? (const char *)texto : defecto);
+}
+
+static int cargar_ficha_lesion(int id, LesionFicha *ficha)
+{
+    sqlite3_stmt *stmt;
+    if (!preparar_stmt("SELECT l.jugador, l.tipo, l.descripcion, l.fecha, l.estado, c.nombre, "
+                       "IFNULL(l.partido_id, 0), p.fecha_hora FROM lesion l "
+                       "LEFT JOIN camiseta c ON c.id = l.camiseta_id "
+                       "LEFT JOIN partido p ON p.id = l.partido_id WHERE l.id = ?",
+                       &stmt))
+    {
+        return 0;
+    }
+    sqlite3_bind_int(stmt, 1, id);
+    int ok = sqlite3_step(stmt) == SQLITE_ROW;
+    if (ok)
+    {
+        copiar_columna(stmt, 0, ficha->jugador, sizeof(ficha->jugador), "(vacio)");
+        copiar_columna(stmt, 1, ficha->tipo, sizeof(ficha->tipo), "(vacio)");
+        copiar_columna(stmt, 2, ficha->descripcion, sizeof(ficha->descripcion), "(vacio)");
+        copiar_columna(stmt, 3, ficha->fecha, sizeof(ficha->fecha), "(vacio)");
+        format_date_for_display((const char *)sqlite3_column_text(stmt, 3), ficha->fecha,
+                                (int)sizeof(ficha->fecha));
+        snprintf(ficha->estado, sizeof(ficha->estado), "%s",
+                 texto_estado_lesion((const char *)sqlite3_column_text(stmt, 4)));
+        copiar_columna(stmt, 5, ficha->camiseta, sizeof(ficha->camiseta), "Sin camiseta");
+
+        /* 0 tambien es "sin partido": asi lo guardaban versiones anteriores. */
+        int partido_id = sqlite3_column_int(stmt, 6);
+        if (partido_id > 0)
+        {
+            char fecha_partido[32];
+            copiar_columna(stmt, 7, fecha_partido, sizeof(fecha_partido), "sin fecha");
+            format_date_for_display((const char *)sqlite3_column_text(stmt, 7), fecha_partido,
+                                    (int)sizeof(fecha_partido));
+            snprintf(ficha->partido, sizeof(ficha->partido), "ID %d (%s)", partido_id,
+                     fecha_partido);
+        }
+        else
+        {
+            snprintf(ficha->partido, sizeof(ficha->partido), "Sin partido");
+        }
+    }
+    sqlite3_finalize(stmt);
+    return ok;
+}
+
+static void mostrar_ficha_lesion(int id)
+{
+    LesionFicha ficha;
+    if (!cargar_ficha_lesion(id, &ficha))
+    {
+        return;
+    }
+    printf("\n--- Lesion %d (valores actuales) ---\n", id);
+    printf("Jugador: %s\n", ficha.jugador);
+    printf("Tipo: %s\n", ficha.tipo);
+    printf("Descripcion: %s\n", ficha.descripcion);
+    printf("Fecha: %s\n", ficha.fecha);
+    printf("Estado: %s\n", ficha.estado);
+    printf("Camiseta: %s\n", ficha.camiseta);
+    printf("Partido: %s\n", ficha.partido);
+}
+
+/* @p campo es offsetof(LesionFicha, ...) del dato a mostrar. */
+static void mostrar_actual_lesion(size_t campo)
+{
+    LesionFicha ficha;
+    if (cargar_ficha_lesion(current_lesion_id, &ficha))
+    {
+        printf("Actual: %s\n", (const char *)&ficha + campo);
     }
 }
 
@@ -85,20 +212,30 @@ static int ejecutar_update_int(const char *sql, int valor, int id)
     return ejecutar_y_finalizar(stmt);
 }
 
-static void solicitar_texto_no_vacio(const char *prompt, char *buffer, int size)
+/* 0 si se cancelo (0) o se cerro la entrada; 1 con un texto valido en @p buffer. */
+static int solicitar_texto_no_vacio(const char *prompt, char *buffer, int size)
 {
     while (1)
     {
         input_string(prompt, buffer, size);
-        if (safe_strnlen(buffer, (size_t)size) > 0 || feof(stdin))
+        if (es_cancelar(buffer))
         {
-            return;
+            return 0;
+        }
+        if (safe_strnlen(buffer, (size_t)size) > 0)
+        {
+            return 1;
+        }
+        if (feof(stdin))
+        {
+            return 0;
         }
         printf("El campo no puede estar vacio.\n");
     }
 }
 
-static const char *solicitar_estado_lesion(const char *prompt)
+/* Con @p cancelable, 0 devuelve NULL igual que el EOF. */
+static const char *solicitar_estado_lesion(const char *prompt, int cancelable)
 {
     while (1)
     {
@@ -108,7 +245,7 @@ static const char *solicitar_estado_lesion(const char *prompt)
         {
             return estado_sel;
         }
-        if (opcion_estado == -1 && feof(stdin))
+        if ((opcion_estado == 0 && cancelable) || (opcion_estado == -1 && feof(stdin)))
         {
             return NULL;
         }
@@ -189,15 +326,8 @@ void crear_lesion(void)
         partido_id = solicitar_partido_id(1);
     }
 
-    // Mostrar opciones de estado
-    printf("\nEstados disponibles:\n");
-    printf("1. ACTIVA - Lesion reciente, jugador NO apto\n");
-    printf("2. EN TRATAMIENTO - Esta en rehabilitacion\n");
-    printf("3. MEJORANDO - Evolucion positiva\n");
-    printf("4. RECUPERADO - Alta medica\n");
-    printf("5. RECAIDA - Vuelve la lesion\n");
-
-    const char *estado_sel = solicitar_estado_lesion("Seleccione estado inicial (1-5): ");
+    mostrar_estados_lesion();
+    const char *estado_sel = solicitar_estado_lesion("Seleccione estado inicial (1-5): ", 0);
     if (!estado_sel || feof(stdin))
     {
         return;
@@ -249,7 +379,7 @@ void crear_lesion(void)
     }
 
     char info[200];
-    snprintf(info, sizeof(info), "Estado: %s%s", estado,
+    snprintf(info, sizeof(info), "Estado: %s%s", texto_estado_lesion(estado),
              partido_id > 0 ? " - Asociada a partido" : "");
     mostrar_alerta_operacion("Lesión", "Creada", info);
 }
@@ -258,8 +388,7 @@ static void render_lesion_fila(sqlite3_stmt *stmt, void *ctx)
 {
     (void)ctx;
 
-    const char *estado = (const char *)sqlite3_column_text(stmt, 6);
-    const char *estado_display = estado ? estado : "ACTIVA";
+    const char *estado_display = texto_estado_lesion((const char *)sqlite3_column_text(stmt, 6));
     const char *camiseta_nombre = (const char *)sqlite3_column_text(stmt, 8);
     const char *cancha_nombre = (const char *)sqlite3_column_text(stmt, 10);
     const char *camiseta_display = camiseta_nombre ? camiseta_nombre : "Sin camiseta";
@@ -279,7 +408,8 @@ static void render_lesion_fila(sqlite3_stmt *stmt, void *ctx)
     ui_printf_centered_line("----------------------------------------");
 }
 
-void listar_lesiones(void)
+/* Sin pausa: en modificar y eliminar el pedido del ID va justo debajo del listado. */
+static void listar_lesiones_sin_pausa(void)
 {
     int filas = listado_paginado(
                     "LISTADO DE LESIONES",
@@ -298,15 +428,43 @@ void listar_lesiones(void)
     {
         mostrar_no_hay_registros("lesiones");
     }
+}
 
+void listar_lesiones(void)
+{
+    listar_lesiones_sin_pausa();
     pause_console();
+}
+
+static int solicitar_fecha_lesion(char *fecha, int size)
+{
+    input_date("Nueva fecha (DD/MM/AAAA HH:MM, Enter=ahora, 0 para cancelar): ", fecha, size);
+    return fecha[0] != '\0' && !es_cancelar(fecha);
+}
+
+/* 0 si se cancelo o se cerro la entrada; si no, el ID de una camiseta existente. */
+static int solicitar_camiseta_lesion(void)
+{
+    while (1)
+    {
+        int camiseta_id = input_int("Nuevo ID de la Camiseta Asociada (0 para cancelar): ");
+        if (camiseta_id == 0 || (camiseta_id == -1 && feof(stdin)))
+        {
+            return 0;
+        }
+        if (existe_id("camiseta", camiseta_id))
+        {
+            return camiseta_id;
+        }
+        printf("La camiseta no existe. Intente nuevamente.\n");
+    }
 }
 
 static void modificar_tipo_lesion(void)
 {
     char tipo[100];
-    solicitar_texto_no_vacio("Nuevo tipo de lesion: ", tipo, sizeof(tipo));
-    if (tipo[0] == '\0')
+    mostrar_actual_lesion(offsetof(LesionFicha, tipo));
+    if (!solicitar_texto_no_vacio("Nuevo tipo de lesion (0 para cancelar): ", tipo, sizeof(tipo)))
     {
         return;
     }
@@ -320,8 +478,9 @@ static void modificar_tipo_lesion(void)
 static void modificar_descripcion_lesion(void)
 {
     char descripcion[200];
-    solicitar_texto_no_vacio("Nueva descripcion: ", descripcion, sizeof(descripcion));
-    if (descripcion[0] == '\0')
+    mostrar_actual_lesion(offsetof(LesionFicha, descripcion));
+    if (!solicitar_texto_no_vacio("Nueva descripcion (0 para cancelar): ", descripcion,
+                                  sizeof(descripcion)))
     {
         return;
     }
@@ -336,8 +495,8 @@ static void modificar_descripcion_lesion(void)
 static void modificar_fecha_lesion(void)
 {
     char fecha[20];
-    input_date("Nueva fecha (DD/MM/AAAA HH:MM, Enter=ahora): ", fecha, sizeof(fecha));
-    if (fecha[0] == '\0')
+    mostrar_actual_lesion(offsetof(LesionFicha, fecha));
+    if (!solicitar_fecha_lesion(fecha, sizeof(fecha)))
     {
         return;
     }
@@ -351,19 +510,11 @@ static void modificar_fecha_lesion(void)
 static void modificar_camiseta_lesion(void)
 {
     listar_camisetas();
-    int camiseta_id = 0;
-    while (1)
+    mostrar_actual_lesion(offsetof(LesionFicha, camiseta));
+    int camiseta_id = solicitar_camiseta_lesion();
+    if (camiseta_id == 0)
     {
-        camiseta_id = input_int("Nuevo ID de la Camiseta Asociada (0 para cancelar): ");
-        if (camiseta_id == 0 || (camiseta_id == -1 && feof(stdin)))
-        {
-            return;
-        }
-        if (existe_id("camiseta", camiseta_id))
-        {
-            break;
-        }
-        printf("La camiseta no existe. Intente nuevamente.\n");
+        return;
     }
     if (!ejecutar_update_int("UPDATE lesion SET camiseta_id=? WHERE id=?", camiseta_id,
                              current_lesion_id))
@@ -375,14 +526,11 @@ static void modificar_camiseta_lesion(void)
 
 static void modificar_estado_lesion(void)
 {
-    printf("\nEstados disponibles:\n");
-    printf("1. ACTIVA - Lesion reciente, jugador NO apto\n");
-    printf("2. EN TRATAMIENTO - Esta en Rehabilitacion\n");
-    printf("3. MEJORANDO - Evolucion Positiva\n");
-    printf("4. RECUPERADO - Alta Medica\n");
-    printf("5. RECAIDA - Vuelve la Lesion\n");
+    mostrar_estados_lesion();
+    mostrar_actual_lesion(offsetof(LesionFicha, estado));
 
-    const char *estado = solicitar_estado_lesion("Seleccione nuevo estado (1-5): ");
+    const char *estado =
+        solicitar_estado_lesion("Seleccione nuevo estado (1-5, 0 para cancelar): ", 1);
     if (!estado)
     {
         return;
@@ -392,17 +540,16 @@ static void modificar_estado_lesion(void)
     {
         return;
     }
-    char info[100];
-    snprintf(info, sizeof(info), "%s", estado);
-    mostrar_alerta_operacion("Lesión", "Estado Modificado", info);
+    mostrar_alerta_operacion("Lesión", "Estado Modificado", texto_estado_lesion(estado));
 }
 
 static void modificar_partido_lesion(void)
 {
-    printf("\nDesea asociar esta lesion a un partido? (S/N): ");
+    mostrar_actual_lesion(offsetof(LesionFicha, partido));
+    printf("\nDesea asociar esta lesion a un partido? (S/N, 0 para cancelar): ");
     char respuesta[10];
     input_string("", respuesta, sizeof(respuesta));
-    if (respuesta[0] == '\0' && feof(stdin))
+    if ((respuesta[0] == '\0' && feof(stdin)) || es_cancelar(respuesta))
     {
         return;
     }
@@ -458,33 +605,34 @@ static void modificar_todo_lesion(void)
     char estado[50];
     int camiseta_id;
 
-    solicitar_texto_no_vacio("Nuevo tipo de lesion: ", tipo, sizeof(tipo));
-    solicitar_texto_no_vacio("Nueva descripcion: ", descripcion, sizeof(descripcion));
-    input_date("Nueva fecha (DD/MM/AAAA HH:MM, Enter=ahora): ", fecha, sizeof(fecha));
-    while (1)
+    mostrar_actual_lesion(offsetof(LesionFicha, tipo));
+    if (!solicitar_texto_no_vacio("Nuevo tipo de lesion (0 para cancelar): ", tipo, sizeof(tipo)))
     {
-        camiseta_id = input_int("Nuevo ID de la Camiseta Asociada: ");
-        if (existe_id("camiseta", camiseta_id))
-        {
-            break;
-        }
-        if (camiseta_id == -1 && feof(stdin))
-        {
-            return;
-        }
-        printf("La camiseta no existe. Intente nuevamente.\n");
+        return;
+    }
+    mostrar_actual_lesion(offsetof(LesionFicha, descripcion));
+    if (!solicitar_texto_no_vacio("Nueva descripcion (0 para cancelar): ", descripcion,
+                                  sizeof(descripcion)))
+    {
+        return;
+    }
+    mostrar_actual_lesion(offsetof(LesionFicha, fecha));
+    if (!solicitar_fecha_lesion(fecha, sizeof(fecha)))
+    {
+        return;
+    }
+    mostrar_actual_lesion(offsetof(LesionFicha, camiseta));
+    camiseta_id = solicitar_camiseta_lesion();
+    if (camiseta_id == 0)
+    {
+        return;
     }
 
-    // Mostrar opciones de estado
-    printf("\nEstados disponibles:\n");
-    printf("1. ACTIVA - Lesion reciente, jugador NO apto\n");
-    printf("2. EN_TRATAMIENTO - Esta en rehabilitacion\n");
-    printf("3. MEJORANDO - Evolucion positiva\n");
-    printf("4. RECUPERADO - Alta medica\n");
-    printf("5. RECAiDA - Vuelve la lesion\n");
-
-    const char *estado_sel = solicitar_estado_lesion("Seleccione estado (1-5): ");
-    if (!estado_sel || feof(stdin))
+    mostrar_estados_lesion();
+    mostrar_actual_lesion(offsetof(LesionFicha, estado));
+    const char *estado_sel =
+        solicitar_estado_lesion("Seleccione estado (1-5, 0 para cancelar): ", 1);
+    if (!estado_sel)
     {
         return;
     }
@@ -522,7 +670,7 @@ void modificar_lesion(void)
     }
 
     printf("Lesiones disponibles:\n\n");
-    listar_lesiones();
+    listar_lesiones_sin_pausa();
 
     int id = input_int("\nID Lesion a Modificar (0 para cancelar): ");
 
@@ -539,6 +687,9 @@ void modificar_lesion(void)
     }
 
     current_lesion_id = id;
+    /* Pausa para leer la ficha: el menu limpia la pantalla. */
+    mostrar_ficha_lesion(id);
+    pause_console();
 
     MenuItem items[] = {{1, "Tipo", &modificar_tipo_lesion},
         {2, "Descripcion", &modificar_descripcion_lesion},
@@ -565,7 +716,7 @@ void eliminar_lesion(void)
     }
 
     printf("Lesiones disponibles:\n\n");
-    listar_lesiones();
+    listar_lesiones_sin_pausa();
 
     int id = input_int("\nID a eliminar (0 para cancelar): ");
     if (id == 0)
@@ -579,6 +730,8 @@ void eliminar_lesion(void)
         pause_console();
         return;
     }
+
+    mostrar_ficha_lesion(id);
 
     if (!confirmar("Seguro que desea eliminar esta lesion?"))
     {
@@ -709,7 +862,8 @@ void actualizar_estados_lesiones(void)
         const char *fecha = (const char *)sqlite3_column_text(stmt, 3);
         const char *estado = (const char *)sqlite3_column_text(stmt, 4);
 
-        printf("ID: %d | Tipo: %s | Estado actual: %s | Fecha: %s\n", id, tipo, estado, fecha);
+        printf("ID: %d | Tipo: %s | Estado actual: %s | Fecha: %s\n", id, tipo,
+               texto_estado_lesion(estado), fecha);
         printf("  Descripcion: %s\n\n", descripcion);
         lesiones_activas++;
     }
@@ -725,7 +879,7 @@ void actualizar_estados_lesiones(void)
 
     if (confirmar("Desea actualizar el estado de alguna Lesion?"))
     {
-        listar_lesiones();
+        listar_lesiones_sin_pausa();
         int id_lesion = input_int("Ingrese el ID de la lesion a actualizar (0 para cancelar): ");
 
         if (id_lesion == 0)

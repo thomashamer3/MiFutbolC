@@ -141,8 +141,8 @@ static void test_cancha_modificar_normal(void)
     ASSERT_TEXTO("Nueva", "SELECT nombre FROM cancha WHERE id = 1;");
 }
 
-/* Guion de modificar_lesion: salir del listado (0), su pausa, la lesion 1 y la opcion. */
-#define LESION_INICIO "0\n\n1\n"
+/* Guion de modificar_lesion: salir del listado (0), la lesion 1, la pausa de su ficha y la opcion. */
+#define LESION_INICIO "0\n1\n\n"
 
 static void preparar_lesion(void)
 {
@@ -157,8 +157,8 @@ static void test_lesion_modificar_eof(void)
 {
     preparar_lesion();
 
-    correr(modificar_lesion, LESION_INICIO "1\n", "Nuevo tipo de lesion: ");
-    correr(modificar_lesion, LESION_INICIO "2\n", "Nueva descripcion: ");
+    correr(modificar_lesion, LESION_INICIO "1\n", "Nuevo tipo de lesion (0 para cancelar): ");
+    correr(modificar_lesion, LESION_INICIO "2\n", "Nueva descripcion (0 para cancelar): ");
     correr(modificar_lesion, LESION_INICIO "3\n", "Nueva fecha");
     correr(modificar_lesion, LESION_INICIO "4\n0\n9\n", "La camiseta no existe");
     correr(modificar_lesion, LESION_INICIO "5\n", "Seleccione nuevo estado");
@@ -188,7 +188,7 @@ static void test_lesion_modificar_fecha_normal(void)
 
 static void test_camiseta_editar_eof(void)
 {
-    correr(editar_camiseta, "1\n", "Nuevo nombre: ");
+    correr(editar_camiseta, "1\n", "Nuevo nombre (0 para cancelar): ");
     correr(editar_camiseta, "1\n\n", "El nombre no puede estar vacio.");
 
     ASSERT_TEXTO("Titular", "SELECT nombre FROM camiseta WHERE id = 1;");
@@ -198,7 +198,7 @@ static void test_botin_editar_eof(void)
 {
     exec_ok("INSERT INTO botin(id, nombre) VALUES(1, 'Nike');");
 
-    correr(editar_botin, "1\n", "Nuevo nombre: ");
+    correr(editar_botin, "1\n", "Nuevo nombre (0 para cancelar): ");
 
     ASSERT_TEXTO("Nike", "SELECT nombre FROM botin WHERE id = 1;");
 }
