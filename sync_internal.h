@@ -31,6 +31,12 @@ int sync_http_request(const char *metodo, const char *url, const char *token,
 
 void sync_http_free(SyncHttp *respuesta);
 
+#ifdef UNIT_TEST
+/* Gancho de prueba: si no es NULL, reemplaza a curl en sync_http_request. */
+extern int (*sync_test_http)(const char *metodo, const char *url, const char *token,
+                             const char *body, SyncHttp *salida);
+#endif
+
 /** Autentica contra PocketBase y devuelve token + id de usuario. */
 int sync_http_auth(const char *base, const char *email, const char *password,
                    SyncAuthDestino *destino);
@@ -49,5 +55,7 @@ double sync_double_desde_json(const cJSON *obj, const char *clave, double defect
 /* Definidas en sync_queue.c; las comparte sync_entidades.c. */
 void sync_texto_copiar(char *destino, size_t tam, const char *origen);
 int sync_sql_ejecutar(const char *sql, const char *modulo_log);
+/* Agrega la columna si la tabla no la tiene (ALTER TABLE). */
+int sync_agregar_columna(const char *tabla, const char *columna, const char *definicion);
 
 #endif /* SYNC_INTERNAL_H */

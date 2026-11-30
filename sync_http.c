@@ -195,10 +195,11 @@ static void armar_argv_curl(const char **argv, SyncCurlBuffers *buf, const char 
     argv[argc++] = "-X";
     argv[argc++] = metodo;
     argv[argc++] = "-H";
-    argv[argc++] = "Accept: application/json";
+    /* Sin espacios: _spawnvp de Windows no entrecomilla los argumentos. */
+    argv[argc++] = "Accept:application/json";
     if (token && *token)
     {
-        snprintf(buf->encabezado_auth, sizeof(buf->encabezado_auth), "Authorization: %s", token);
+        snprintf(buf->encabezado_auth, sizeof(buf->encabezado_auth), "Authorization:%s", token);
         argv[argc++] = "-H";
         argv[argc++] = buf->encabezado_auth;
     }
@@ -206,7 +207,7 @@ static void armar_argv_curl(const char **argv, SyncCurlBuffers *buf, const char 
     {
         snprintf(buf->argumento_datos, sizeof(buf->argumento_datos), "@%s", temporal);
         argv[argc++] = "-H";
-        argv[argc++] = "Content-Type: application/json";
+        argv[argc++] = "Content-Type:application/json";
         argv[argc++] = "--data-binary";
         argv[argc++] = buf->argumento_datos;
     }
@@ -216,6 +217,11 @@ static void armar_argv_curl(const char **argv, SyncCurlBuffers *buf, const char 
     argv[argc++] = url;
     argv[argc] = NULL;
 }
+
+#ifdef UNIT_TEST
+int (*sync_test_http)(const char *, const char *, const char *, const char *,
+                      SyncHttp *) = NULL;
+#endif
 
 int sync_http_request(const char *metodo, const char *url, const char *token,
                       const char *body, SyncHttp *salida)
@@ -229,6 +235,12 @@ int sync_http_request(const char *metodo, const char *url, const char *token,
     {
         return 0;
     }
+#ifdef UNIT_TEST
+    if (sync_test_http)
+    {
+        return sync_test_http(metodo, url, token, body, salida);
+    }
+#endif
 
     char *temporal = NULL;
     if (body && *body)
