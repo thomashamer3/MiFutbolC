@@ -6402,8 +6402,13 @@ static int partido_contar_gastos_por(const char *columna, long long valor)
 
     int total = 0;
     int rc = SQLITE_DONE;
-    while (total >= 0 && (rc = sqlite3_step(stmt)) == SQLITE_ROW)
+    while (total >= 0)
     {
+        rc = sqlite3_step(stmt);
+        if (rc != SQLITE_ROW)
+        {
+            break;
+        }
         long long transaccion_id = partido_buscar_transaccion(sqlite3_column_int64(stmt, 0));
         total = transaccion_id < 0 ? -1 : total + (transaccion_id > 0);
     }

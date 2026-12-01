@@ -37,6 +37,7 @@ La última versión publicada es la 4.6.0.
 - **Agentes de OpenCode** (`.opencode/agents/`): `architect`, `developer` y `reviewer` ahora usan `deepseek-v4-pro` y tienen permisos reales. El revisor y el arquitecto no pueden editar; el desarrollador pide permiso para hacer push y crear PRs, y tiene bloqueados el merge, el push forzado y el push a `master`. Se versionan en el repo.
 - **Memoria para agentes**: `AGENTS.md` (comandos y reglas del proyecto), `CLAUDE.md` y `docs/ai-memory/` (estándares, lecciones de revisión y bugs que se repiten).
 - Se borró `process.h` de la raíz: tapaba al header del sistema y, con mingw-w64 más nuevo, `utils.c` no compilaba (`_spawnvp` y `_P_WAIT` sin declarar).
+- Los tests de Modificar y Eliminar comparten `tests/test_guion.h` (correr un menú con un guion) en lugar de copiar el mismo código en cada archivo. Además se resolvieron los hallazgos de SonarCloud que dejaban la Quality Gate del PR en rojo (un falso positivo de puntero nulo en la sincronización, una URL `http://` en un test y un `while` con efecto lateral).
 
 ### Corregido
 - Con la sesión de sincronización vencida, la sincronización terminaba sin bajar nada y sin avisar. Ahora se detiene antes de tocar nada y pide volver a iniciar sesión.

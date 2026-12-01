@@ -1031,7 +1031,7 @@ static cJSON *serializar_local(const Entidad *e, const char *uuid, int con_prese
     }
     const char *texto = (const char *)sqlite3_column_text(stmt, e->total);
     cJSON *preservado = con_preservado && texto ? cJSON_Parse(texto) : NULL;
-    if (!cJSON_IsObject(preservado) || !preservado->child)
+    if (!preservado || !cJSON_IsObject(preservado) || !preservado->child)
     {
         /* {} (lapida o fila desactivada) cuenta como nacida localmente. */
         cJSON_Delete(preservado);

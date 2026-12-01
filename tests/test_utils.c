@@ -304,11 +304,11 @@ static void test_input_texto_libre(void)
 {
     char buffer[64];
 
-    leer_con_guion(input_texto_libre, "thomashamerutn@gmail.com\r\n", buffer, (int)sizeof(buffer));
-    TEST_ASSERT_EQUAL_STRING("thomashamerutn@gmail.com", buffer);
+    leer_con_guion(input_texto_libre, "jugador@ejemplo.com\r\n", buffer, (int)sizeof(buffer));
+    TEST_ASSERT_EQUAL_STRING("jugador@ejemplo.com", buffer);
 
-    leer_con_guion(input_texto_libre, "http://192.168.0.10:8090\n", buffer, (int)sizeof(buffer));
-    TEST_ASSERT_EQUAL_STRING("http://192.168.0.10:8090", buffer);
+    leer_con_guion(input_texto_libre, "https://192.168.0.10:8090\n", buffer, (int)sizeof(buffer));
+    TEST_ASSERT_EQUAL_STRING("https://192.168.0.10:8090", buffer);
 
     leer_con_guion(input_texto_libre, "", buffer, (int)sizeof(buffer));
     TEST_ASSERT_EQUAL_STRING("", buffer);

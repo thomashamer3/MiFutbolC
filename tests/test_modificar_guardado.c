@@ -10,6 +10,7 @@
  */
 
 #include "test_db_fixture.h"
+#include "test_guion.h"
 #include "botin.h"
 #include "camiseta.h"
 #include "cancha.h"
@@ -19,57 +20,9 @@
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
-#ifdef _WIN32
-#include <io.h>
-#define fd_dup _dup
-#define fd_dup2 _dup2
-#define fd_close _close
-#define fd_fileno _fileno
-#else
-#include <unistd.h>
-#define fd_dup dup
-#define fd_dup2 dup2
-#define fd_close close
-#define fd_fileno fileno
-#endif
 
 #define PERFIL_TEST "test_modificar_guardado"
 #define EXITO "OPERACION EXITOSA"
-
-static char g_entrada_path[1024];
-static char g_salida_path[1024];
-
-/* Igual que en test_partido_modificar.c: corre @p accion con stdin leyendo
- * @p guion y stdout a un archivo; devuelve la salida (malloc). */
-static char *correr_con_guion(void (*accion)(void), const char *guion)
-{
-    FILE *f = NULL;
-    TEST_ASSERT_EQUAL_INT(0, fopen_s(&f, g_entrada_path, "wb"));
-    fputs(guion, f);
-    fclose(f);
-
-    fflush(stdout);
-    int stdin_guardado = fd_dup(fd_fileno(stdin));
-    int stdout_guardado = fd_dup(fd_fileno(stdout));
-    TEST_ASSERT_TRUE(stdin_guardado >= 0 && stdout_guardado >= 0);
-    int redirigido = freopen(g_entrada_path, "r", stdin) != NULL &&
-                     freopen(g_salida_path, "w", stdout) != NULL;
-    if (redirigido)
-    {
-        accion();
-    }
-    fflush(stdout);
-    fd_dup2(stdout_guardado, fd_fileno(stdout));
-    fd_dup2(stdin_guardado, fd_fileno(stdin));
-    fd_close(stdout_guardado);
-    fd_close(stdin_guardado);
-    clearerr(stdin);
-    clearerr(stdout);
-    remove(g_entrada_path);
-
-    TEST_ASSERT_TRUE(redirigido);
-    return leer_y_borrar(g_salida_path, NULL);
-}
 
 /* Corre el guion y comprueba que la salida tenga @p debe y no tenga @p no_debe. */
 static void correr(void (*accion)(void), const char *guion, const char *debe, const char *no_debe)
@@ -344,12 +297,10 @@ static void test_cancha_eliminar(void)
 
 int main(void)
 {
-    if (!fixture_iniciar(PERFIL_TEST, g_entrada_path, sizeof(g_entrada_path), "_entrada.txt"))
+    if (!guion_iniciar(PERFIL_TEST))
     {
         return 1;
     }
-    snprintf(g_salida_path, sizeof(g_salida_path), "%s" TEST_SEP "%s_salida.txt", get_data_dir(),
-             PERFIL_TEST);
 
     UNITY_BEGIN();
 
