@@ -79,13 +79,47 @@ static int contar_partidos_por_botin(int botin_id)
     }
 
     sqlite3_bind_int(stmt, 1, botin_id);
-    int count = 0;
+    int count = -1;
     if (sqlite3_step(stmt) == SQLITE_ROW)
     {
         count = sqlite3_column_int(stmt, 0);
     }
     sqlite3_finalize(stmt);
     return count;
+}
+
+/* Imprime la ficha del botin; si @p nombre no es NULL, copia ahi su nombre. */
+static int imprimir_ficha_botin(int id, char *nombre, size_t size)
+{
+    sqlite3_stmt *stmt;
+    if (!preparar_stmt(&stmt, "SELECT nombre, IFNULL(activa, 1) FROM botin WHERE id = ?"))
+    {
+        return 0;
+    }
+    sqlite3_bind_int(stmt, 1, id);
+
+    int ok = sqlite3_step(stmt) == SQLITE_ROW;
+    if (ok)
+    {
+        const char *nombre_db = (const char *)sqlite3_column_text(stmt, 0);
+        int activo = sqlite3_column_int(stmt, 1) == 1;
+        int partidos = contar_partidos_por_botin(id);
+        int predet = obtener_botin_predeterminado();
+
+        printf("========================================\n");
+        printf("ID              : %d\n", id);
+        printf("Nombre          : %s\n", nombre_db ? nombre_db : "");
+        printf("Estado          : %s\n", activo ? "ACTIVO" : "INACTIVO");
+        printf("Usado en        : %d partido(s)\n", partidos);
+        printf("Predeterminado  : %s\n", id == predet ? "SI" : "NO");
+        printf("========================================\n");
+        if (nombre)
+        {
+            snprintf(nombre, size, "%s", nombre_db ? nombre_db : "");
+        }
+    }
+    sqlite3_finalize(stmt);
+    return ok;
 }
 
 void crear_botin(void)
@@ -173,13 +207,24 @@ void editar_botin(void)
     }
 
     char nombre[100];
-    input_string("Nuevo nombre: ", nombre, sizeof(nombre));
-    trim_whitespace(nombre);
-    if (nombre[0] == '\0')
+    if (imprimir_ficha_botin(id, nombre, sizeof(nombre)))
     {
+        printf("Actual: %s\n", nombre);
+    }
+
+    while (1)
+    {
+        input_string("Nuevo nombre (0 para cancelar): ", nombre, sizeof(nombre));
+        trim_whitespace(nombre);
+        if (strcmp(nombre, "0") == 0 || (nombre[0] == '\0' && feof(stdin)))
+        {
+            return;
+        }
+        if (nombre[0] != '\0')
+        {
+            break;
+        }
         printf("El nombre no puede estar vacio.\n");
-        pause_console();
-        return;
     }
 
     if (!db_actualizar_texto_por_id("UPDATE botin SET nombre=? WHERE id=?", nombre, id))
@@ -194,6 +239,51 @@ void editar_botin(void)
     app_log_event("BOTIN", log_msg);
 
     mostrar_alerta_operacion("Botin", "Modificado", nombre);
+}
+
+/* Ejecuta @p sql con ?1 = @p id; con @p exigir_cambios, 0 filas es error. */
+static int ejecutar_paso_borrado(const char *sql, int id, int exigir_cambios, char *motivo,
+                                 size_t tam_motivo)
+{
+    sqlite3_stmt *stmt = NULL;
+    if (!preparar_stmt(&stmt, sql))
+    {
+        snprintf(motivo, tam_motivo, "%s", sqlite3_errmsg(db));
+        return 0;
+    }
+    sqlite3_bind_int(stmt, 1, id);
+    int rc = sqlite3_step(stmt);
+    int ok = rc == SQLITE_DONE && (!exigir_cambios || sqlite3_changes(db) > 0);
+    if (!ok)
+    {
+        snprintf(motivo, tam_motivo, "%s",
+                 rc == SQLITE_DONE ? "el botin no existe" : sqlite3_errmsg(db));
+    }
+    sqlite3_finalize(stmt);
+    return ok;
+}
+
+/* Limpia el predeterminado y borra el botin en un SAVEPOINT: o las dos cosas o ninguna. */
+static int eliminar_botin_en_transaccion(int id, char *motivo, size_t tam_motivo)
+{
+    motivo[0] = '\0';
+    if (sqlite3_exec(db, "SAVEPOINT botin_eliminar", NULL, NULL, NULL) != SQLITE_OK)
+    {
+        snprintf(motivo, tam_motivo, "%s", sqlite3_errmsg(db));
+        return 0;
+    }
+
+    int ok = ejecutar_paso_borrado("UPDATE settings SET botin_predeterminado = 0 "
+                                   "WHERE id = 1 AND botin_predeterminado = ?",
+                                   id, 0, motivo, tam_motivo) &&
+             ejecutar_paso_borrado("DELETE FROM botin WHERE id = ?", id, 1, motivo, tam_motivo);
+
+    if (!ok)
+    {
+        sqlite3_exec(db, "ROLLBACK TO botin_eliminar", NULL, NULL, NULL);
+    }
+    sqlite3_exec(db, "RELEASE botin_eliminar", NULL, NULL, NULL);
+    return ok;
 }
 
 void eliminar_botin(void)
@@ -226,6 +316,13 @@ void eliminar_botin(void)
     }
 
     int partidos_asociados = contar_partidos_por_botin(id);
+    if (partidos_asociados < 0)
+    {
+        printf("No se pudo verificar si el botin esta asociado a partidos: %s\n",
+               sqlite3_errmsg(db));
+        pause_console();
+        return;
+    }
 
     if (partidos_asociados > 0)
     {
@@ -240,27 +337,12 @@ void eliminar_botin(void)
         return;
     }
 
-    sqlite3_stmt *stmt;
-    if (!preparar_stmt(&stmt, "DELETE FROM botin WHERE id=?"))
+    char motivo[256];
+    if (!eliminar_botin_en_transaccion(id, motivo, sizeof(motivo)))
     {
-        printf("Error al eliminar el botin.\n");
+        printf("Error al eliminar el botin: %s\n", motivo);
         pause_console();
         return;
-    }
-
-    sqlite3_bind_int(stmt, 1, id);
-    sqlite3_step(stmt);
-    sqlite3_finalize(stmt);
-
-    int predet = obtener_botin_predeterminado();
-    if (id == predet)
-    {
-        sqlite3_stmt *stmt2;
-        if (preparar_stmt(&stmt2, "UPDATE settings SET botin_predeterminado = 0 WHERE id = 1"))
-        {
-            sqlite3_step(stmt2);
-            sqlite3_finalize(stmt2);
-        }
     }
 
     char log_msg[256];
@@ -268,6 +350,30 @@ void eliminar_botin(void)
     app_log_event("BOTIN", log_msg);
 
     mostrar_alerta_operacion("Botin", "Eliminado", NULL);
+}
+
+/* Upsert: en una base nueva la fila 1 de settings puede no existir todavia. */
+static int guardar_botin_predeterminado(int id)
+{
+    sqlite3_stmt *stmt;
+    if (!preparar_stmt(&stmt, "INSERT INTO settings(id, botin_predeterminado) VALUES(1, ?) "
+                       "ON CONFLICT(id) DO UPDATE SET "
+                       "botin_predeterminado = excluded.botin_predeterminado"))
+    {
+        printf("Error al guardar la configuracion: %s\n", sqlite3_errmsg(db));
+        pause_console();
+        return 0;
+    }
+
+    sqlite3_bind_int(stmt, 1, id);
+    int ok = sqlite3_step(stmt) == SQLITE_DONE;
+    if (!ok)
+    {
+        printf("Error al guardar la configuracion: %s\n", sqlite3_errmsg(db));
+        pause_console();
+    }
+    sqlite3_finalize(stmt);
+    return ok;
 }
 
 void fijar_botin_predeterminado(void)
@@ -288,14 +394,11 @@ void fijar_botin_predeterminado(void)
     int id = input_int("ID del botin a usar como predeterminado (0 para quitar): ");
     if (id == 0)
     {
-        sqlite3_stmt *stmt;
-        if (preparar_stmt(&stmt, "UPDATE settings SET botin_predeterminado = 0 WHERE id = 1"))
+        if (guardar_botin_predeterminado(0))
         {
-            sqlite3_step(stmt);
-            sqlite3_finalize(stmt);
+            printf("Botin predeterminado eliminado.\n");
+            pause_console();
         }
-        printf("Botin predeterminado eliminado.\n");
-        pause_console();
         return;
     }
 
@@ -306,17 +409,10 @@ void fijar_botin_predeterminado(void)
         return;
     }
 
-    sqlite3_stmt *stmt;
-    if (!preparar_stmt(&stmt, "UPDATE settings SET botin_predeterminado = ? WHERE id = 1"))
+    if (!guardar_botin_predeterminado(id))
     {
-        printf("Error al guardar la configuracion.\n");
-        pause_console();
         return;
     }
-
-    sqlite3_bind_int(stmt, 1, id);
-    sqlite3_step(stmt);
-    sqlite3_finalize(stmt);
 
     char log_msg[256];
     snprintf(log_msg, sizeof(log_msg), "Fijado botin predeterminado id=%d", id);
@@ -604,35 +700,10 @@ static void ver_informacion_botin(void)
         return;
     }
 
-    sqlite3_stmt *stmt;
-    if (!preparar_stmt(&stmt, "SELECT nombre, IFNULL(activa, 1) FROM botin WHERE id = ?"))
-    {
-        printf("Error al consultar la base de datos.\n");
-        pause_console();
-        return;
-    }
-    sqlite3_bind_int(stmt, 1, id);
-
-    if (sqlite3_step(stmt) == SQLITE_ROW)
-    {
-        const char *nombre = (const char *)sqlite3_column_text(stmt, 0);
-        int activo = sqlite3_column_int(stmt, 1) == 1;
-        int partidos = contar_partidos_por_botin(id);
-        int predet = obtener_botin_predeterminado();
-
-        printf("========================================\n");
-        printf("ID              : %d\n", id);
-        printf("Nombre          : %s\n", nombre);
-        printf("Estado          : %s\n", activo ? "ACTIVO" : "INACTIVO");
-        printf("Usado en        : %d partido(s)\n", partidos);
-        printf("Predeterminado  : %s\n", id == predet ? "SI" : "NO");
-        printf("========================================\n");
-    }
-    else
+    if (!imprimir_ficha_botin(id, NULL, 0))
     {
         printf("No se pudo recuperar la informacion del botin.\n");
     }
-    sqlite3_finalize(stmt);
     pause_console();
 }
 

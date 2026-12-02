@@ -2250,6 +2250,11 @@ static int pedir_botin_o_nueva(void)
     while (1)
     {
         int id = input_int("ID Botin, (-1 Nuevo Botin): ");
+        /* input_int tambien devuelve -1 en EOF: no confundirlo con "Nuevo Botin". */
+        if (id == -1 && feof(stdin))
+        {
+            return 0;
+        }
         if (id == -1)
         {
             int nuevo_id = crear_botin_inline();
@@ -4140,6 +4145,35 @@ static void modificar_camiseta_partido(void)
     mostrar_alerta_operacion("Partido", "Camiseta Modificada", NULL);
 }
 
+static void modificar_botin_partido(void)
+{
+    mostrar_valor_actual_partido(
+        "IFNULL((SELECT nombre FROM botin WHERE botin.id = partido.botin_id), 'N/A')");
+    listar_entidades_disponibles("botin", "Botines disponibles");
+    int botin = 0;
+    while (1)
+    {
+        /* 0 cancela y -1 llega por EOF o intentos agotados: tambien cancela. */
+        botin = input_int("Nuevo ID botin (0 para cancelar): ");
+        if (botin <= 0)
+        {
+            return;
+        }
+        if (existe_id("botin", botin) && entidad_esta_activa("botin", botin))
+        {
+            break;
+        }
+        printf("El botin no existe o esta inactivo. Intente nuevamente.\n");
+    }
+
+    if (!actualizar_int_partido(current_partido_id, "botin_id", botin))
+    {
+        pause_console();
+        return;
+    }
+    mostrar_alerta_operacion("Partido", "Botin Modificado", NULL);
+}
+
 static void modificar_clima_partido(void)
 {
     modificar_campo_partido("clima", "Nuevo clima (1-12): ", "Clima modificado correctamente", 1,
@@ -4727,6 +4761,15 @@ static int recopilar_datos_completos_partido(DatosPartido *datos, char *fecha, s
         printf("La camiseta no existe o esta inactiva\n");
         return 0;
     }
+    /* El botin es opcional en el partido (al crearlo, 0 se guarda como NULL). */
+    listar_entidades_disponibles("botin", "Botines disponibles");
+    datos->botin = input_int("Nuevo ID botin (0 = sin botin): ");
+    if (datos->botin != 0 &&
+            (!existe_id("botin", datos->botin) || !entidad_esta_activa("botin", datos->botin)))
+    {
+        printf("El botin no existe o esta inactivo\n");
+        return 0;
+    }
     mostrar_opciones_clima_partido();
     if (!pedir_entero_cancelable("Nuevo clima (1-12): ", 1, 12, &datos->clima) ||
             !pedir_entero_cancelable("Nuevo precio del partido (0-1000000): ", 0, 1000000,
@@ -4768,7 +4811,7 @@ static int actualizar_partido_completo(DatosPartido const *datos, char const *fe
                                  "SET cancha_id=?, fecha_hora=?, goles=?, asistencias=?, "
                                  "camiseta_id=?, resultado=?, clima=?, dia=?, precio=?, "
                                  "goles_detalle=?, asistencias_detalle=?, "
-                                 "atajaste_todo_el_partido=?, diferencia_gol=?, "
+                                 "atajaste_todo_el_partido=?, diferencia_gol=?, botin_id=?, "
                                  "mes_anio=substr(?2, 1, 7) "
                                  "WHERE id=?",
                                  &stmt))
@@ -4788,7 +4831,15 @@ static int actualizar_partido_completo(DatosPartido const *datos, char const *fe
     sqlite3_bind_text(stmt, 11, datos->asistencias_detalle, -1, DB_TRANSIENT);
     sqlite3_bind_int(stmt, 12, datos->atajaste_todo_el_partido);
     sqlite3_bind_int(stmt, 13, datos->formal.marcador.diferencia_gol);
-    sqlite3_bind_int(stmt, 14, current_partido_id);
+    if (datos->botin > 0)
+    {
+        sqlite3_bind_int(stmt, 14, datos->botin);
+    }
+    else
+    {
+        sqlite3_bind_null(stmt, 14);
+    }
+    sqlite3_bind_int(stmt, 15, current_partido_id);
     return ejecutar_update_partido(stmt);
 }
 
@@ -4831,9 +4882,10 @@ static void mostrar_ficha_partido(int id)
     if (!preparar_stmt("SELECT IFNULL(can.nombre, 'N/A'), p.fecha_hora, p.goles, p.asistencias, "
                        "p.resultado, IFNULL(p.diferencia_gol, 0), IFNULL(cam.nombre, 'N/A'), "
                        "p.clima, p.dia, p.precio, IFNULL(p.comentario_personal, ''), "
-                       "p.temperatura_c, p.weather_code "
+                       "p.temperatura_c, p.weather_code, IFNULL(b.nombre, 'N/A') "
                        "FROM partido p LEFT JOIN cancha can ON can.id = p.cancha_id "
-                       "LEFT JOIN camiseta cam ON cam.id = p.camiseta_id WHERE p.id = ?",
+                       "LEFT JOIN camiseta cam ON cam.id = p.camiseta_id "
+                       "LEFT JOIN botin b ON b.id = p.botin_id WHERE p.id = ?",
                        &stmt))
     {
         return;
@@ -4853,6 +4905,7 @@ static void mostrar_ficha_partido(int id)
         printf("Resultado: %s | Diferencia de gol: %+d\n",
                resultado_to_text(sqlite3_column_int(stmt, 4)), sqlite3_column_int(stmt, 5));
         printf("Camiseta: %s\n", (const char *)sqlite3_column_text(stmt, 6));
+        printf("Botin: %s\n", (const char *)sqlite3_column_text(stmt, 13));
         printf("Clima percibido: %s\n", clima_to_text(sqlite3_column_int(stmt, 7)));
         if (sqlite3_column_type(stmt, 11) != SQLITE_NULL)
         {
@@ -4915,10 +4968,11 @@ void modificar_partido(void)
         {13, "Detalle Ampliado", &menu_modificar_detalle_ampliado_partido},
         {14, "Atajaste Todo el Partido", &modificar_atajaste_partido},
         {15, "Modificar Todo (datos principales)", &modificar_todo_partido},
+        {16, "Botin", &modificar_botin_partido},
         {0, "Volver", NULL}
     };
 
-    ejecutar_menu("MODIFICAR PARTIDO", items, 16);
+    ejecutar_menu("MODIFICAR PARTIDO", items, 17);
 }
 
 static void buscar_por_camiseta(void)
@@ -6323,6 +6377,99 @@ int partido_eliminar_con_transaccion(long long partido_id, int borrar_gasto)
     }
     sqlite3_exec(db, "RELEASE partido_eliminar_gasto", NULL, NULL, NULL);
     return ok;
+}
+
+const char *partido_error_eliminar(void)
+{
+    return g_error_eliminar[0] ? g_error_eliminar : "error desconocido";
+}
+
+/* Cantidad de partidos con @p columna = @p valor que tienen gasto de cancha; -1 ante error. */
+static int partido_contar_gastos_por(const char *columna, long long valor)
+{
+    char sql[96];
+    sqlite3_stmt *stmt = NULL;
+    if (!partido_columna_filtro_valida(columna))
+    {
+        return -1;
+    }
+    snprintf(sql, sizeof(sql), "SELECT id FROM partido WHERE %s = ?", columna);
+    if (!db_prepare_stmt(&stmt, sql))
+    {
+        return -1;
+    }
+    sqlite3_bind_int64(stmt, 1, valor);
+
+    int total = 0;
+    int rc = SQLITE_DONE;
+    while (total >= 0)
+    {
+        rc = sqlite3_step(stmt);
+        if (rc != SQLITE_ROW)
+        {
+            break;
+        }
+        long long transaccion_id = partido_buscar_transaccion(sqlite3_column_int64(stmt, 0));
+        total = transaccion_id < 0 ? -1 : total + (transaccion_id > 0);
+    }
+    if (total >= 0 && rc != SQLITE_DONE)
+    {
+        total = -1;
+    }
+    db_stmt_release(stmt);
+    return total;
+}
+
+int partido_preguntar_borrar_gastos_por(const char *columna, long long valor)
+{
+    int con_gasto = partido_contar_gastos_por(columna, valor);
+    if (con_gasto <= 0)
+    {
+        return con_gasto;
+    }
+    char pregunta[128];
+    snprintf(pregunta, sizeof(pregunta),
+             "Borrar tambien los gastos de cancha de esos %d partido(s) en Finanzas?", con_gasto);
+    return confirmar(pregunta);
+}
+
+int partido_eliminar_todos_por(const char *columna, long long valor, int borrar_gasto)
+{
+    char sql[96];
+    g_error_eliminar[0] = '\0';
+    if (!partido_columna_filtro_valida(columna))
+    {
+        anotar_error_eliminar("columna de filtro invalida");
+        return 0;
+    }
+
+    /* Uno por vuelta: borrar filas mientras se recorre el mismo SELECT no es seguro. */
+    snprintf(sql, sizeof(sql), "SELECT id FROM partido WHERE %s = ? LIMIT 1", columna);
+    while (1)
+    {
+        sqlite3_stmt *stmt = NULL;
+        if (!db_prepare_stmt(&stmt, sql))
+        {
+            anotar_error_eliminar(sqlite3_errmsg(db));
+            return 0;
+        }
+        sqlite3_bind_int64(stmt, 1, valor);
+        int rc = sqlite3_step(stmt);
+        long long partido_id = rc == SQLITE_ROW ? sqlite3_column_int64(stmt, 0) : 0;
+        if (rc != SQLITE_ROW && rc != SQLITE_DONE)
+        {
+            anotar_error_eliminar(sqlite3_errmsg(db));
+        }
+        db_stmt_release(stmt);
+        if (rc != SQLITE_ROW)
+        {
+            return rc == SQLITE_DONE;
+        }
+        if (!partido_eliminar_con_transaccion(partido_id, borrar_gasto))
+        {
+            return 0;
+        }
+    }
 }
 
 long long partido_siguiente_id(void)

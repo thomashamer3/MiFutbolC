@@ -199,17 +199,23 @@ int db_prepare_stmt_with_error(sqlite3_stmt **stmt, const char *sql, const char 
 int db_actualizar_texto_por_id(const char *sql, const char *texto, int id)
 {
     sqlite3_stmt *stmt;
-    if (!db_prepare_stmt(&stmt, sql))
+    if (!db_prepare_stmt_with_error(&stmt, sql, "No se pudo guardar"))
     {
         return 0;
     }
 
     sqlite3_bind_text(stmt, 1, texto, -1, DB_TRANSIENT);
     sqlite3_bind_int(stmt, 2, id);
-    /* Igual que los llamadores originales: el resultado del paso no se reporta. */
-    sqlite3_step(stmt);
+    int rc = sqlite3_step(stmt);
+    /* changes() == 0 significa que el id no existe (SQLite cuenta filas coincidentes). */
+    int ok = rc == SQLITE_DONE && sqlite3_changes(db) > 0;
+    if (!ok)
+    {
+        printf("No se pudo guardar: %s\n",
+               rc == SQLITE_DONE ? "el registro no existe" : sqlite3_errmsg(db));
+    }
     sqlite3_finalize(stmt);
-    return 1;
+    return ok;
 }
 
 float utils_clamp_float(float value, float minv, float maxv)
@@ -1147,6 +1153,15 @@ static int ui_readline(char *buffer, int size)
     return fgets(buffer, size, stdin) != NULL;
 }
 
+/* fgets no toca el buffer en EOF: sin esto el llamador veria el texto anterior. */
+static void vaciar_buffer_entrada(char *buffer, int size)
+{
+    if (buffer && size > 0)
+    {
+        buffer[0] = '\0';
+    }
+}
+
 /**
  * Permite la entrada de valores numericos por parte del usuario,
  * facilitando la configuracion de parametros enteros en el sistema.
@@ -1352,7 +1367,7 @@ double input_double(const char *msg)
 
         if (!ui_readline(buffer, sizeof(buffer)))
         {
-            continue;
+            return -1.0;
         }
         buffer[strcspn(buffer, "\n")] = 0;
 
@@ -1385,7 +1400,8 @@ void input_string(const char *msg, char *buffer, int size)
 
         if (!ui_readline(buffer, size))
         {
-            continue;
+            vaciar_buffer_entrada(buffer, size);
+            return;
         }
         buffer[strcspn(buffer, "\n")] = 0;
 
@@ -1418,7 +1434,8 @@ void input_string_extended(const char *msg, char *buffer, int size)
 
         if (!ui_readline(buffer, size))
         {
-            continue;
+            vaciar_buffer_entrada(buffer, size);
+            return;
         }
         buffer[strcspn(buffer, "\n")] = 0;
 
@@ -1440,6 +1457,17 @@ void input_string_extended(const char *msg, char *buffer, int size)
         }
         ui_printf("Entrada invalida. Caracteres no permitidos.\n");
     }
+}
+
+void input_texto_libre(const char *msg, char *buffer, int size)
+{
+    ui_printf("%s", msg);
+    if (!ui_readline(buffer, size))
+    {
+        vaciar_buffer_entrada(buffer, size);
+        return;
+    }
+    buffer[strcspn(buffer, "\r\n")] = 0;
 }
 
 void convert_display_date_to_storage(const char *display_date, char *storage_buffer,
@@ -1573,7 +1601,8 @@ void input_date(const char *msg, char *buffer, int size)
 
         if (!ui_readline(buffer, size))
         {
-            continue;
+            vaciar_buffer_entrada(buffer, size);
+            return;
         }
         buffer[strcspn(buffer, "\n")] = 0;
 
@@ -1900,7 +1929,7 @@ static void leer_nombre_no_vacio(const char *prompt, const char *prompt_vacio, c
     }
 }
 
-static int leer_contrasena_no_vacia(const char *prompt, char *buffer, int size)
+int leer_contrasena_no_vacia(const char *prompt, char *buffer, int size)
 {
     if (!buffer || size <= 1)
     {

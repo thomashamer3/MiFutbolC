@@ -10,6 +10,9 @@ La última versión publicada es la 4.6.0.
 - **Modificar Partido muestra los datos actuales.** Al elegir el partido aparece una ficha con cancha, fecha, goles, asistencias, resultado, diferencia de gol, camiseta, clima, franja, precio y comentario. Cada campo muestra su valor actual ("Actual: X") antes de pedir el nuevo.
 - **Eliminar Partido ofrece borrar el gasto asociado.** Si el partido tiene un gasto de cancha en Finanzas, se pregunta si también se borra (por defecto se conserva). Las dos cosas se borran juntas o no se borra ninguna.
 - **Tests de Modificar Partido** (`tests/test_partido_modificar.c`, 14 casos). Cubren la diferencia de gol, el guardado con chequeo, la sincronización con Finanzas, el reencolado del clima y la eliminación con gasto. También recorren el menú de Modificar Partido de punta a punta, con entradas simuladas.
+- **Sincronización de canchas, camisetas y botines.** Además de los partidos, ahora se sincronizan con PocketBase las canchas, las camisetas y los botines, y se comparten con MiFutbolC#, MiFutbolMobile y MiFutbolR. El partido apunta a su cancha, camiseta y botín por un identificador estable: si alguno todavía no llegó, queda pendiente y se asigna solo en una sincronización posterior.
+- **Los borrados también se sincronizan.** Borrar una cancha, camiseta, botín o partido lo borra en los demás dispositivos. Si el registro todavía está en uso (por ejemplo, una cancha con partidos), se desactiva en lugar de borrarse.
+- **Botín en Modificar Partido.** Nueva opción "16) Botin" para cambiar el botín del partido (muestra el actual; 0 cancela). La ficha del partido muestra el botín, y "Modificar Todo" también lo pide (0 deja el partido sin botín).
 
 ### Cambiado
 - **Fecha y hora al modificar:** se valida el formato (`dd/mm/aaaa hh:mm`), Enter usa la fecha y hora actual, y la franja horaria se recalcula sola.
@@ -20,8 +23,27 @@ La última versión publicada es la 4.6.0.
 - **Cambiar la cantidad de goles o asistencias:** si pasa a 0, el detalle se limpia; si cambia, se ofrece volver a cargarlo.
 - **Camiseta al modificar:** si el ID no es válido vuelve a preguntar, igual que la cancha; 0 cancela.
 - **Eliminar Partido:** 0 cancela y, si el partido no existe, el mensaje queda en pantalla.
+- **Borrar una camiseta o una cancha con todos sus partidos** pregunta una vez si se borran también los gastos de cancha en Finanzas (por defecto se conservan). Si algo falla, no se borra nada y se muestra el motivo. Al reasignar los partidos de una camiseta, sus lesiones también pasan a la camiseta destino.
+- **La sincronización usa el formato v2 del servidor MiFutbolServidor**, que no es compatible con el anterior. Hace falta el servidor actualizado. La primera vez, "Subir todo" envía el historial completo sin duplicar.
+- **Sincronización (menú 25):** cada sincronización primero baja los cambios de los demás y después sube los propios. Si un mismo registro cambió acá y en otro dispositivo, queda como conflicto, y "Resolver conflictos" funciona para las cuatro entidades. La opción 4 pasa a llamarse "Subir todo (canchas, camisetas, botines y partidos)".
+- **Modificar en Camisetas, Botines y Lesiones muestra los datos actuales.** Al elegir el registro aparece su ficha, y cada campo muestra su valor actual ("Actual: X") antes de pedir el nuevo. Eliminar Lesión también muestra la ficha antes de confirmar.
+- **0 cancela** en todos los pedidos de Modificar de Camisetas, Botines y Lesiones (incluido "Modificar Todo" de una lesión), sin guardar nada.
+- **Botín con nombre vacío:** al modificarlo, se vuelve a pedir el nombre en lugar de salir.
+- **Lesiones:** los estados se muestran siempre con el mismo texto ("En tratamiento", "Recaída"…), y Modificar y Eliminar ya no piden un Enter de más después del listado.
+
+### Desarrollo
+- **CI en GitHub Actions** (`.github/workflows/ci.yml`): compila y corre los tests en Windows (MinGW UCRT, como en desarrollo) en cada PR y en cada push a `master`, y avisa si un PR cambia código sin tocar este CHANGELOG.
+- **Revisión de PRs con IA** (`.github/workflows/ai-pr.yml`): DeepSeek (OpenCode, agente `reviewer`) comenta cada PR. Claude Code revisa además los PRs de riesgo (más de 400 líneas o archivos que tocan datos del usuario) y responde a `@claude` cuando lo escribe el dueño del repo. La revisión de DeepSeek incluye también los issues de SonarCloud y CodeFactor del PR, cada uno marcado como real o falso positivo y con su solución. Si DeepSeek no puede revisar (por ejemplo, por falta de saldo) o está apagado (variable del repo `DEEPSEEK_ACTIVO` distinta de `true`), Claude hace la revisión completa y el PR no queda en rojo. Los agentes nunca hacen merge ni tocan `master`.
+- **Agentes de OpenCode** (`.opencode/agents/`): `architect`, `developer` y `reviewer` ahora usan `deepseek-v4-pro` y tienen permisos reales. El revisor y el arquitecto no pueden editar; el desarrollador pide permiso para hacer push y crear PRs, y tiene bloqueados el merge, el push forzado y el push a `master`. Se versionan en el repo.
+- **Memoria para agentes**: `AGENTS.md` (comandos y reglas del proyecto), `CLAUDE.md` y `docs/ai-memory/` (estándares, lecciones de revisión y bugs que se repiten).
+- Se borró `process.h` de la raíz: tapaba al header del sistema y, con mingw-w64 más nuevo, `utils.c` no compilaba (`_spawnvp` y `_P_WAIT` sin declarar).
+- Los tests de Modificar y Eliminar comparten `tests/test_guion.h` (correr un menú con un guion) en lugar de copiar el mismo código en cada archivo. Además se resolvieron los hallazgos de SonarCloud que dejaban la Quality Gate del PR en rojo (un falso positivo de puntero nulo en la sincronización, una URL `http://` en un test y un `while` con efecto lateral).
+- Revisión de PRs: un comentario nuevo en el PR ya no cancela a mitad de camino el trabajo pedido con `@claude`.
 
 ### Corregido
+- Con la sesión de sincronización vencida, la sincronización terminaba sin bajar nada y sin avisar. Ahora se detiene antes de tocar nada y pide volver a iniciar sesión.
+- Sincronización: "Iniciar sesión" rechazaba cualquier correo (no aceptaba la `@`) y "Configurar servidor" no dejaba escribir una URL (no aceptaba `:` ni `/`). Ahora se aceptan, y la contraseña se escribe oculta (con `*`) y admite símbolos.
+- En Windows, algunos pedidos al servidor de sincronización fallaban por cómo se pasaban los encabezados a `curl`.
 - "Modificar Todo" ponía en 0 la diferencia de gol del partido.
 - "Fecha y Hora" guardaba cualquier texto como fecha.
 - Goles, asistencias y precio aceptaban valores negativos y guardaban -1 cuando se agotaban los intentos. Ahora los rangos son 0–99 para goles y asistencias y 0–1.000.000 para el precio, y -1 cancela sin guardar.
@@ -30,3 +52,12 @@ La última versión publicada es la 4.6.0.
 - Varios pedidos de números (cancha, estado de cancha, arbitraje, goles en contra y los de crear partido) quedaban en un bucle infinito si se cerraba la entrada.
 - La lista de partidos (que se usa al listar, modificar y eliminar, y en Finanzas) quedaba en un bucle infinito si se cerraba la entrada.
 - Si fallaba el borrado de un partido, el mensaje de error no decía la causa real (mostraba "not an error"). Ahora muestra el motivo, por ejemplo "el partido no existe".
+- Crear partido quedaba en un bucle infinito al pedir el botín si se cerraba la entrada.
+- Modificar en Canchas, Lesiones y Camisetas quedaba en un bucle infinito si se cerraba la entrada; ahora cancela sin guardar. Lo mismo pasaba con cualquier pedido de texto, número con decimales o fecha de la app.
+- "Modificar Fecha" de una lesión aceptaba cualquier texto y, si se cerraba la entrada, guardaba basura. Ahora valida la fecha (`dd/mm/aaaa hh:mm`, Enter usa la fecha y hora actual).
+- Modificar y eliminar en Camisetas, Botines, Lesiones y Canchas decían "modificado" o "eliminado" aunque el cambio no se hubiera guardado. Ahora muestran el motivo del error.
+- Canchas: "Completar Información" (24) y "Grabación Partido" (21) no hacían nada. Ahora funcionan, y "Completar Información" también guarda las coordenadas. Al crear una cancha no se guardaba si tenía grabación.
+- Canchas: las coordenadas fuera de rango o mal escritas ya no se guardan. El marcador y la cantidad de canchas vuelven a preguntar si el valor no sirve, y en Eliminar 0 cancela.
+- Botines: "Fijar predeterminado" no se guardaba en una base nueva y siempre decía que lo había fijado.
+- Al borrar una camiseta quedaban sus lesiones sueltas. Ahora, si tiene lesiones, no se borra directo; si se borra con sus partidos, se borran también sus lesiones (avisando cuántas son), y el ítem del inventario queda sin camiseta.
+- Un botín se borraba aunque no se pudiera comprobar si tenía partidos. Además, el botín predeterminado ahora se limpia solo si el borrado se completa.

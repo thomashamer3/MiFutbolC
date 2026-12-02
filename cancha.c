@@ -15,23 +15,28 @@
 #include <stdlib.h>
 #include <string.h>
 
-static double parse_double_c_locale(const char *str)
+/* Devuelve 0 si @p str no es un numero completo (texto sobrante o vacio). */
+static int parse_double_c_locale(const char *str, double *out)
 {
     double val = 0.0;
+    int ok = 0;
     char const *saved = setlocale(LC_NUMERIC, NULL);
     char buf[64];
     if (saved)
     {
+        char *fin = NULL;
         strncpy_s(buf, sizeof(buf), saved, _TRUNCATE);
         buf[sizeof(buf) - 1] = '\0';
         setlocale(LC_NUMERIC, "C");
-        val = strtod(str, NULL);
+        val = strtod(str, &fin);
+        ok = fin != str && *fin == '\0';
         if (buf[0])
         {
             setlocale(LC_NUMERIC, buf);
         }
     }
-    return round(val * 1000000.0) / 1000000.0;
+    *out = round(val * 1000000.0) / 1000000.0;
+    return ok;
 }
 
 #define ROUND6(v) (round((v) * 1000000.0) / 1000000.0)
@@ -77,6 +82,11 @@ static void solicitar_texto_validado(const char *prompt, char *buffer, int size,
 
         if (validator(buffer))
         {
+            return;
+        }
+        if (feof(stdin))
+        {
+            buffer[0] = '\0';
             return;
         }
 
@@ -262,6 +272,10 @@ static int solicitar_tipo_cancha_codigo(void)
         trim_whitespace(entrada);
         if (entrada[0] == '\0')
         {
+            if (feof(stdin))
+            {
+                return 0;
+            }
             printf("Opcion invalida.\n");
             continue;
         }
@@ -481,6 +495,10 @@ static int solicitar_superficie_codigo(void)
         trim_whitespace(entrada);
         if (entrada[0] == '\0')
         {
+            if (feof(stdin))
+            {
+                return 0;
+            }
             printf("Opcion invalida.\n");
             continue;
         }
@@ -572,6 +590,10 @@ static int solicitar_estado_techada_codigo(void)
         case 3:
             return 2;
         default:
+            if (opcion == -1 && feof(stdin))
+            {
+                return 2;
+            }
             printf("Opcion invalida.\n");
             break;
         }
@@ -618,7 +640,7 @@ static int solicitar_si_no(const char *titulo)
         {
             return 1;
         }
-        if (opcion == 2)
+        if (opcion == 2 || (opcion == -1 && feof(stdin)))
         {
             return 0;
         }
@@ -724,6 +746,10 @@ static int solicitar_hora_minutos(const char *prompt)
         {
             return minutos;
         }
+        if (feof(stdin))
+        {
+            return -1;
+        }
         printf("Formato invalido. Use H:MM o HH:MM (ejemplo 8:00 o 09:30).\n");
     }
 }
@@ -753,6 +779,10 @@ static int solicitar_precio_centavos(const char *prompt)
         double monto = input_double(prompt);
         if (monto < 0.0)
         {
+            if (feof(stdin))
+            {
+                return 0;
+            }
             printf("El monto no puede ser negativo.\n");
             continue;
         }
@@ -804,25 +834,40 @@ typedef struct
     CanchaCoordenadas coordenadas;
 } CanchaInfoDetalle;
 
-static void cancha_pedir_coordenadas(CanchaInfoDetalle *info)
+/* Devuelve 1 si las coordenadas son numeros en rango; si no, las deja en 0,0
+ * (sin coordenadas) y avisa. */
+static int cancha_pedir_coordenadas(CanchaCoordenadas *out)
 {
     char coords[128];
     char *comma;
+    double lat = 0.0;
+    double lon = 0.0;
+    int ok = 1;
 
     input_string_extended("Coordenadas (lat, lon) ej: -34.7252, -58.3941: ", coords, sizeof(coords));
     comma = strchr(coords, ',');
     if (!comma)
     {
-        info->coordenadas.latitud = ROUND6(input_double("Latitud: "));
-        info->coordenadas.longitud = ROUND6(input_double("Longitud: "));
-        return;
+        lat = ROUND6(input_double("Latitud: "));
+        lon = ROUND6(input_double("Longitud: "));
+    }
+    else
+    {
+        *comma = '\0';
+        trim_whitespace(coords);
+        trim_whitespace(comma + 1);
+        ok = parse_double_c_locale(coords, &lat) && parse_double_c_locale(comma + 1, &lon);
     }
 
-    *comma = '\0';
-    trim_whitespace(coords);
-    trim_whitespace(comma + 1);
-    info->coordenadas.latitud = parse_double_c_locale(coords);
-    info->coordenadas.longitud = parse_double_c_locale(comma + 1);
+    ok = ok && lat >= -90.0 && lat <= 90.0 && lon >= -180.0 && lon <= 180.0;
+    if (!ok && !feof(stdin))
+    {
+        printf("Coordenadas invalidas (latitud de -90 a 90, longitud de -180 a 180): "
+               "no se guardan.\n");
+    }
+    out->latitud = ok ? lat : 0.0;
+    out->longitud = ok ? lon : 0.0;
+    return ok;
 }
 
 /* Datos de la cancha que piden el alta completa y la modificacion, salvo
@@ -857,7 +902,7 @@ static void cancha_pedir_datos_basicos(CanchaInfoDetalle *info)
     trim_whitespace(info->descripcion);
     solicitar_campo_no_vacio("Contacto alternativo (WhatsApp/Instagram): ", info->contacto_alt,
                              sizeof(info->contacto_alt));
-    if (solicitar_si_no("Grabacion de Partido (1=SI, 0=NO): "))
+    if (solicitar_si_no("Grabacion de partido?"))
     {
         info->flags |= CANCHA_FLAG_GRABACION;
     }
@@ -868,11 +913,12 @@ static void cancha_pedir_datos_basicos(CanchaInfoDetalle *info)
     }
 }
 
-static void solicitar_datos_comunes_cancha(CanchaInfoDetalle *info, int incluir_nombre)
+/* Devuelve 1 si se pidieron coordenadas y son validas (hay que guardarlas). */
+static int solicitar_datos_comunes_cancha(CanchaInfoDetalle *info, int incluir_nombre)
 {
     if (!info)
     {
-        return;
+        return 0;
     }
 
     if (incluir_nombre)
@@ -884,8 +930,9 @@ static void solicitar_datos_comunes_cancha(CanchaInfoDetalle *info, int incluir_
 
     if (settings_get()->mode != MODE_SIMPLE)
     {
-        cancha_pedir_coordenadas(info);
+        return cancha_pedir_coordenadas(&info->coordenadas);
     }
+    return 0;
 }
 
 static const char *texto_o_defecto(const char *valor, const char *defecto)
@@ -1077,6 +1124,12 @@ static int actualizar_campo_texto_cancha(int id, const char *campo, const char *
     char sql[192];
     sqlite3_stmt *stmt;
 
+    /* Con la entrada cerrada el valor no lo eligio el usuario: no se guarda. */
+    if (feof(stdin))
+    {
+        return 0;
+    }
+
     snprintf(sql, sizeof(sql), "UPDATE cancha SET %s = ? WHERE id = ?", campo);
     if (!db_prepare_stmt(&stmt, sql))
     {
@@ -1085,7 +1138,7 @@ static int actualizar_campo_texto_cancha(int id, const char *campo, const char *
 
     sqlite3_bind_text(stmt, 1, valor, -1, DB_TRANSIENT);
     sqlite3_bind_int(stmt, 2, id);
-    int flag = sqlite3_step(stmt) == SQLITE_DONE;
+    int flag = sqlite3_step(stmt) == SQLITE_DONE && sqlite3_changes(db) > 0;
     db_stmt_release(stmt);
     return flag;
 }
@@ -1095,6 +1148,12 @@ static int actualizar_campo_entero_cancha(int id, const char *campo, int valor)
     char sql[192];
     sqlite3_stmt *stmt;
 
+    /* Con la entrada cerrada el valor no lo eligio el usuario: no se guarda. */
+    if (feof(stdin))
+    {
+        return 0;
+    }
+
     snprintf(sql, sizeof(sql), "UPDATE cancha SET %s = ? WHERE id = ?", campo);
     if (!db_prepare_stmt(&stmt, sql))
     {
@@ -1103,7 +1162,7 @@ static int actualizar_campo_entero_cancha(int id, const char *campo, int valor)
 
     sqlite3_bind_int(stmt, 1, valor);
     sqlite3_bind_int(stmt, 2, id);
-    int flag = sqlite3_step(stmt) == SQLITE_DONE;
+    int flag = sqlite3_step(stmt) == SQLITE_DONE && sqlite3_changes(db) > 0;
     db_stmt_release(stmt);
     return flag;
 }
@@ -1111,7 +1170,11 @@ static int actualizar_campo_entero_cancha(int id, const char *campo, int valor)
 static int completar_informacion_cancha(int id)
 {
     CanchaInfoDetalle info = {0};
-    solicitar_datos_comunes_cancha(&info, 0);
+    int guardar_coordenadas = solicitar_datos_comunes_cancha(&info, 0);
+    if (feof(stdin))
+    {
+        return 0;
+    }
 
     sqlite3_stmt *stmt;
     if (!db_prepare_stmt(
@@ -1125,7 +1188,8 @@ static int completar_informacion_cancha(int id)
                 "tiene_estacionamiento = ?, cantidad_canchas = ?, estado = ?, descripcion = ?, "
                 "contacto_alt = ?, "
                 "tiene_grabacion = ?, "
-                "tiene_marcador = ? "
+                "tiene_marcador = ?, "
+                "latitud = COALESCE(?, latitud), longitud = COALESCE(?, longitud) "
                 "WHERE id = ?"))
     {
         return 0;
@@ -1152,9 +1216,20 @@ static int completar_informacion_cancha(int id)
     sqlite3_bind_text(stmt, 19, info.contacto_alt, -1, DB_TRANSIENT);
     sqlite3_bind_int(stmt, 20, (info.flags & CANCHA_FLAG_GRABACION) ? 1 : 0);
     sqlite3_bind_int(stmt, 21, (info.flags & CANCHA_FLAG_MARCADOR) ? 1 : 2);
-    sqlite3_bind_int(stmt, 22, id);
+    /* NULL conserva las coordenadas actuales (no se pidieron o eran invalidas). */
+    if (guardar_coordenadas)
+    {
+        sqlite3_bind_double(stmt, 22, info.coordenadas.latitud);
+        sqlite3_bind_double(stmt, 23, info.coordenadas.longitud);
+    }
+    else
+    {
+        sqlite3_bind_null(stmt, 22);
+        sqlite3_bind_null(stmt, 23);
+    }
+    sqlite3_bind_int(stmt, 24, id);
 
-    int ok = sqlite3_step(stmt) == SQLITE_DONE;
+    int ok = sqlite3_step(stmt) == SQLITE_DONE && sqlite3_changes(db) > 0;
     db_stmt_release(stmt);
     return ok;
 }
@@ -1352,58 +1427,52 @@ static int reasignar_partidos_y_eliminar_cancha(int cancha_origen, int cancha_de
     return 1;
 }
 
-static int eliminar_cancha_y_partidos_asociados(int cancha_id)
+/* Borra la cancha y sus partidos (y sus gastos si @p borrar_gastos) en un
+ * SAVEPOINT: si algo falla no se borra nada. @p motivo recibe el error antes
+ * del ROLLBACK, que pisa el mensaje de sqlite3_errmsg. */
+static int eliminar_cancha_y_partidos_asociados(int cancha_id, int borrar_gastos, char *motivo,
+        size_t tam_motivo)
 {
-    if (!ejecutar_sql_simple("BEGIN IMMEDIATE TRANSACTION;"))
+    motivo[0] = '\0';
+    if (sqlite3_exec(db, "SAVEPOINT cancha_eliminar", NULL, NULL, NULL) != SQLITE_OK)
     {
+        snprintf(motivo, tam_motivo, "%s", sqlite3_errmsg(db));
         return 0;
     }
 
-    sqlite3_stmt *stmt_delete_partidos = NULL;
-    sqlite3_stmt *stmt_delete_cancha = NULL;
-
-    /* Antes del DELETE: limpia las filas que dependen de esos partidos. */
-    if (!partido_borrar_dependencias_por("cancha_id", cancha_id))
+    int ok = partido_eliminar_todos_por("cancha_id", cancha_id, borrar_gastos);
+    if (!ok)
     {
-        ejecutar_sql_simple("ROLLBACK;");
-        return 0;
+        snprintf(motivo, tam_motivo, "%s", partido_error_eliminar());
+    }
+    else
+    {
+        sqlite3_stmt *stmt = NULL;
+        int rc = SQLITE_ERROR;
+        if (db_prepare_stmt(&stmt, "DELETE FROM cancha WHERE id = ?"))
+        {
+            sqlite3_bind_int(stmt, 1, cancha_id);
+            rc = sqlite3_step(stmt);
+            ok = rc == SQLITE_DONE && sqlite3_changes(db) > 0;
+            db_stmt_release(stmt);
+        }
+        else
+        {
+            ok = 0;
+        }
+        if (!ok)
+        {
+            snprintf(motivo, tam_motivo, "%s",
+                     rc == SQLITE_DONE ? "la cancha no existe" : sqlite3_errmsg(db));
+        }
     }
 
-    if (!db_prepare_stmt(&stmt_delete_partidos, "DELETE FROM partido WHERE cancha_id = ?"))
+    if (!ok)
     {
-        ejecutar_sql_simple("ROLLBACK;");
-        return 0;
+        sqlite3_exec(db, "ROLLBACK TO cancha_eliminar", NULL, NULL, NULL);
     }
-    sqlite3_bind_int(stmt_delete_partidos, 1, cancha_id);
-    if (sqlite3_step(stmt_delete_partidos) != SQLITE_DONE)
-    {
-        db_stmt_release(stmt_delete_partidos);
-        ejecutar_sql_simple("ROLLBACK;");
-        return 0;
-    }
-    db_stmt_release(stmt_delete_partidos);
-
-    if (!db_prepare_stmt(&stmt_delete_cancha, "DELETE FROM cancha WHERE id = ?"))
-    {
-        ejecutar_sql_simple("ROLLBACK;");
-        return 0;
-    }
-    sqlite3_bind_int(stmt_delete_cancha, 1, cancha_id);
-    if (sqlite3_step(stmt_delete_cancha) != SQLITE_DONE)
-    {
-        db_stmt_release(stmt_delete_cancha);
-        ejecutar_sql_simple("ROLLBACK;");
-        return 0;
-    }
-    db_stmt_release(stmt_delete_cancha);
-
-    if (!ejecutar_sql_simple("COMMIT;"))
-    {
-        ejecutar_sql_simple("ROLLBACK;");
-        return 0;
-    }
-
-    return 1;
+    sqlite3_exec(db, "RELEASE cancha_eliminar", NULL, NULL, NULL);
+    return ok;
 }
 
 static int abrir_imagen_en_sistema(const char *ruta)
@@ -1566,7 +1635,7 @@ static int cancha_elegir_modo(void)
         printf("2. Completo (Todos los datos)\n");
         printf("0. Volver\n");
         modo = input_int("Opcion: ");
-        if (modo == 0)
+        if (modo == 0 || (modo == -1 && feof(stdin)))
         {
             return 0;
         }
@@ -1583,7 +1652,7 @@ static void cancha_pedir_datos_simples(CanchaInfoDetalle *info)
 static void cancha_pedir_datos_completos(CanchaInfoDetalle *info)
 {
     cancha_pedir_datos_basicos(info);
-    cancha_pedir_coordenadas(info);
+    cancha_pedir_coordenadas(&info->coordenadas);
 }
 
 static int cancha_guardar(const CanchaInfoDetalle *info, long long id)
@@ -1599,8 +1668,8 @@ static int cancha_guardar(const CanchaInfoDetalle *info, long long id)
                 "tiene_vestuarios, tiene_duchas, tiene_buffet, tiene_estacionamiento, "
                 "cantidad_canchas, "
                 "estado, descripcion, contacto_alt, "
-                "latitud, longitud, tiene_marcador) "
-                "VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"))
+                "latitud, longitud, tiene_marcador, tiene_grabacion) "
+                "VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"))
     {
         return 0;
     }
@@ -1629,6 +1698,7 @@ static int cancha_guardar(const CanchaInfoDetalle *info, long long id)
     sqlite3_bind_double(stmt, 22, info->coordenadas.latitud);
     sqlite3_bind_double(stmt, 23, info->coordenadas.longitud);
     sqlite3_bind_int(stmt, 24, (info->flags & CANCHA_FLAG_MARCADOR) ? 1 : 2);
+    sqlite3_bind_int(stmt, 25, (info->flags & CANCHA_FLAG_GRABACION) ? 1 : 0);
 
     resultado = sqlite3_step(stmt);
     db_stmt_release(stmt);
@@ -1677,6 +1747,11 @@ void crear_cancha(void)
     else
     {
         cancha_pedir_datos_completos(&info);
+    }
+    if (feof(stdin))
+    {
+        printf("Entrada cerrada: no se creo la cancha.\n");
+        return;
     }
 
     cancha_informar_creacion(&info, id, cancha_guardar(&info, id));
@@ -2074,9 +2149,18 @@ static void procesar_eliminacion_con_partidos_asociados_cancha(int id, int parti
         return;
     }
 
-    if (!eliminar_cancha_y_partidos_asociados(id))
+    int borrar_gastos = partido_preguntar_borrar_gastos_por("cancha_id", id);
+    if (borrar_gastos < 0)
     {
-        printf("No se pudo eliminar la cancha y sus partidos asociados.\n");
+        printf("No se pudieron revisar los gastos en Finanzas. No se elimino nada.\n");
+        pause_console();
+        return;
+    }
+
+    char motivo[256];
+    if (!eliminar_cancha_y_partidos_asociados(id, borrar_gastos, motivo, sizeof(motivo)))
+    {
+        printf("No se pudo eliminar la cancha y sus partidos asociados: %s\n", motivo);
         pause_console();
         return;
     }
@@ -2151,8 +2235,19 @@ static void eliminar_cancha_sin_partidos_asociados(int id)
     }
 
     sqlite3_bind_int(stmt, 1, id);
-    sqlite3_step(stmt);
+    int rc = sqlite3_step(stmt);
+    int ok = rc == SQLITE_DONE && sqlite3_changes(db) > 0;
+    if (!ok)
+    {
+        printf("Error al eliminar la cancha: %s\n",
+               rc == SQLITE_DONE ? "la cancha no existe" : sqlite3_errmsg(db));
+    }
     db_stmt_release(stmt);
+    if (!ok)
+    {
+        pause_console();
+        return;
+    }
 
     mostrar_alerta_operacion("Cancha", "Eliminada", NULL);
 }
@@ -2172,10 +2267,15 @@ void eliminar_cancha(void)
     printf("\n");
 
     int id = input_int("ID Cancha a Eliminar (0 para cancelar): ");
+    if (id == 0)
+    {
+        return;
+    }
 
     if (!existe_id("cancha", id))
     {
         mostrar_no_existe("cancha");
+        pause_console();
         return;
     }
 
@@ -2387,14 +2487,15 @@ static int procesar_opcion_entero_cancha(int id, int opcion, int *actualizado)
         *actualizado = actualizar_campo_entero_cancha(id, "tiene_estacionamiento",
                        solicitar_si_no("Tiene estacionamiento?"));
         return 1;
-    case 22:
-    {
-        int val = input_int("Tiene marcador? (1=SI, 2=NO): ");
-        if (val != 1)
-            val = 2;
-        *actualizado = actualizar_campo_entero_cancha(id, "tiene_marcador", val);
+    case 21:
+        *actualizado = actualizar_campo_entero_cancha(id, "tiene_grabacion",
+                       solicitar_si_no("Grabacion de partido?"));
         return 1;
-    }
+    case 22:
+        /* tiene_marcador guarda 1=SI y 2=NO. */
+        *actualizado = actualizar_campo_entero_cancha(id, "tiene_marcador",
+                       solicitar_si_no("Tiene marcador?") ? 1 : 2);
+        return 1;
     default:
         return 0;
     }
@@ -2408,9 +2509,10 @@ static int procesar_opcion_cantidad_cancha(int id, int opcion, int *actualizado)
     }
 
     int cantidad = input_int("Cantidad de canchas del complejo: ");
-    if (cantidad <= 0)
+    while (cantidad <= 0 && !feof(stdin))
     {
-        cantidad = 1;
+        printf("La cantidad debe ser mayor a 0.\n");
+        cantidad = input_int("Cantidad de canchas del complejo: ");
     }
 
     *actualizado = actualizar_campo_entero_cancha(id, "cantidad_canchas", cantidad);
@@ -2424,37 +2526,19 @@ static int procesar_opcion_coordenadas_cancha(int id, int opcion, int *actualiza
         return 0;
     }
 
-    char coords[128];
-    input_string_extended("Coordenadas (lat, lon) ej: -34.7252, -58.3941: ", coords,
-                          sizeof(coords));
-    double lat = 0.0;
-    double lon = 0.0;
-    char *comma = strchr(coords, ',');
-    if (comma)
+    CanchaCoordenadas coords;
+    if (!cancha_pedir_coordenadas(&coords) || feof(stdin))
     {
-        *comma = '\0';
-        char *lat_str = coords;
-        char *lon_str = comma + 1;
-        trim_whitespace(lat_str);
-        trim_whitespace(lon_str);
-        lat = parse_double_c_locale(lat_str);
-        lon = parse_double_c_locale(lon_str);
-    }
-    else
-    {
-        lat = ROUND6(input_double("Latitud: "));
-        lon = ROUND6(input_double("Longitud: "));
+        return 1;
     }
 
-    char sql[128];
     sqlite3_stmt *stmt;
-    snprintf(sql, sizeof(sql), "UPDATE cancha SET latitud = ?, longitud = ? WHERE id = ?");
-    if (db_prepare_stmt(&stmt, sql))
+    if (db_prepare_stmt(&stmt, "UPDATE cancha SET latitud = ?, longitud = ? WHERE id = ?"))
     {
-        sqlite3_bind_double(stmt, 1, lat);
-        sqlite3_bind_double(stmt, 2, lon);
+        sqlite3_bind_double(stmt, 1, coords.latitud);
+        sqlite3_bind_double(stmt, 2, coords.longitud);
         sqlite3_bind_int(stmt, 3, id);
-        *actualizado = (sqlite3_step(stmt) == SQLITE_DONE);
+        *actualizado = sqlite3_step(stmt) == SQLITE_DONE && sqlite3_changes(db) > 0;
         db_stmt_release(stmt);
     }
     return 1;
@@ -2463,7 +2547,7 @@ static int procesar_opcion_coordenadas_cancha(int id, int opcion, int *actualiza
 static int procesar_opcion_completar_info_cancha(int id, int opcion, int mostrar_completar_info,
         int *actualizado)
 {
-    if (!actualizado || opcion != 23)
+    if (!actualizado || opcion != 24)
     {
         return 0;
     }
@@ -2543,6 +2627,7 @@ void modificar_cancha(void)
     if (!existe_id("cancha", id))
     {
         mostrar_no_existe("cancha");
+        pause_console();
         return;
     }
 
@@ -2560,13 +2645,20 @@ void modificar_cancha(void)
         imprimir_menu_modificar_cancha(&info, mostrar_completar_info);
 
         int opcion = input_int("Opcion: ");
-        if (opcion == 0)
+        if (opcion == 0 || (opcion == -1 && feof(stdin)))
         {
             return;
         }
 
         int actualizado = 0;
-        if (!procesar_opcion_modificar_cancha(id, opcion, mostrar_completar_info, &actualizado))
+        int procesada =
+            procesar_opcion_modificar_cancha(id, opcion, mostrar_completar_info, &actualizado);
+        if (feof(stdin))
+        {
+            printf("Entrada cerrada: no se guardo el cambio.\n");
+            return;
+        }
+        if (!procesada)
         {
             continue;
         }
@@ -3474,7 +3566,7 @@ static int cancha_export_solicitar_alcance(int *exportar_todas, int *cancha_id)
         printf("0) Cancelar\n");
 
         int opcion = input_int("Opcion: ");
-        if (opcion == 0)
+        if (opcion == 0 || (opcion == -1 && feof(stdin)))
         {
             return 0;
         }
@@ -3527,6 +3619,10 @@ static int cancha_export_solicitar_formato_especifico(void)
         if (formato >= 0 && formato <= 5)
         {
             return formato;
+        }
+        if (feof(stdin))
+        {
+            return 0;
         }
         printf("Opcion invalida.\n");
     }

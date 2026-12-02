@@ -23,6 +23,63 @@
 #include "settings.h"
 #include <string.h>
 #include <stdlib.h>
+#include <stdio.h>
+#ifdef _WIN32
+#include <io.h>
+#define fd_dup _dup
+#define fd_dup2 _dup2
+#define fd_close _close
+#define fd_fileno _fileno
+#else
+#include <unistd.h>
+#define fd_dup dup
+#define fd_dup2 dup2
+#define fd_close close
+#define fd_fileno fileno
+#endif
+
+/* Relativo al directorio de trabajo de ctest (el de build). */
+#define ENTRADA_TEST "test_utils_entrada.txt"
+
+/* Deja stdin leyendo @p guion; devuelve el descriptor original para restaurarlo. */
+static int stdin_desde_guion(const char *guion)
+{
+    FILE *f = fopen(ENTRADA_TEST, "wb");
+    TEST_ASSERT_NOT_NULL(f);
+    fputs(guion, f);
+    fclose(f);
+    int guardado = fd_dup(fd_fileno(stdin));
+    TEST_ASSERT_TRUE(guardado >= 0);
+    TEST_ASSERT_NOT_NULL(freopen(ENTRADA_TEST, "r", stdin));
+    return guardado;
+}
+
+static void restaurar_stdin(int guardado)
+{
+    fd_dup2(guardado, fd_fileno(stdin));
+    fd_close(guardado);
+    clearerr(stdin);
+    remove(ENTRADA_TEST);
+}
+
+typedef void (*LectorTexto)(const char *, char *, int);
+
+/* El buffer arranca con texto para comprobar que el EOF no deja el valor anterior. */
+static void leer_con_guion(LectorTexto leer, const char *guion, char *buffer, int size)
+{
+    int guardado = stdin_desde_guion(guion);
+    snprintf(buffer, (size_t)size, "viejo");
+    leer("> ", buffer, size);
+    restaurar_stdin(guardado);
+}
+
+static double leer_double_con_guion(const char *guion)
+{
+    int guardado = stdin_desde_guion(guion);
+    double valor = input_double("> ");
+    restaurar_stdin(guardado);
+    return valor;
+}
 
 void setUp(void)
 {
@@ -211,6 +268,60 @@ static void test_menu_custom_menus_smoke(void)
     TEST_ASSERT_TRUE(1);
 }
 
+/* Con la entrada cerrada vuelven con el buffer vacio en vez de repetir para siempre. */
+static void test_input_texto_vuelve_con_eof(void)
+{
+    LectorTexto lectores[] = {input_string, input_string_extended, input_date};
+    char buffer[32];
+
+    for (size_t i = 0; i < sizeof(lectores) / sizeof(lectores[0]); i++)
+    {
+        leer_con_guion(lectores[i], "", buffer, (int)sizeof(buffer));
+        TEST_ASSERT_EQUAL_STRING("", buffer);
+
+        /* Una entrada invalida y despues EOF tampoco deja el texto invalido. */
+        leer_con_guion(lectores[i], "@@@\n", buffer, (int)sizeof(buffer));
+        TEST_ASSERT_EQUAL_STRING("", buffer);
+    }
+}
+
+static void test_input_texto_entrada_normal(void)
+{
+    char buffer[32];
+
+    leer_con_guion(input_string, "Juan Perez\n", buffer, (int)sizeof(buffer));
+    TEST_ASSERT_EQUAL_STRING("Juan Perez", buffer);
+
+    leer_con_guion(input_string_extended, "@\n-34.6, -58.4\n", buffer, (int)sizeof(buffer));
+    TEST_ASSERT_EQUAL_STRING("-34.6, -58.4", buffer);
+
+    leer_con_guion(input_date, "31/12/2025 23:59\n", buffer, (int)sizeof(buffer));
+    TEST_ASSERT_EQUAL_STRING("2025-12-31 23:59", buffer);
+}
+
+/* La sincronizacion pide correos y URLs: '@', ':' y '/' tienen que pasar. */
+static void test_input_texto_libre(void)
+{
+    char buffer[64];
+
+    leer_con_guion(input_texto_libre, "jugador@ejemplo.com\r\n", buffer, (int)sizeof(buffer));
+    TEST_ASSERT_EQUAL_STRING("jugador@ejemplo.com", buffer);
+
+    leer_con_guion(input_texto_libre, "https://192.168.0.10:8090\n", buffer, (int)sizeof(buffer));
+    TEST_ASSERT_EQUAL_STRING("https://192.168.0.10:8090", buffer);
+
+    leer_con_guion(input_texto_libre, "", buffer, (int)sizeof(buffer));
+    TEST_ASSERT_EQUAL_STRING("", buffer);
+}
+
+static void test_input_double_eof_y_normal(void)
+{
+    TEST_ASSERT_TRUE(leer_double_con_guion("") == -1.0);
+    TEST_ASSERT_TRUE(leer_double_con_guion("abc\n") == -1.0);
+    TEST_ASSERT_TRUE(leer_double_con_guion("250\n") == 250.0);
+    TEST_ASSERT_TRUE(leer_double_con_guion("x\n12.5\n") == 12.5);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -228,6 +339,10 @@ int main(void)
     RUN_TEST(test_create_filtered_menu);
     RUN_TEST(test_menu_functions_smoke);
     RUN_TEST(test_menu_custom_menus_smoke);
+    RUN_TEST(test_input_texto_vuelve_con_eof);
+    RUN_TEST(test_input_texto_entrada_normal);
+    RUN_TEST(test_input_texto_libre);
+    RUN_TEST(test_input_double_eof_y_normal);
 
     return UNITY_END();
 }

@@ -47,48 +47,25 @@ static int ejecutar(const char *sql)
     return sync_sql_ejecutar(sql, "SYNC");
 }
 
-/* Elimina el trigger de UPDATE si fue creado sin la condicion sobre el ID. */
-static int migrar_trigger_update(void)
+int sync_agregar_columna(const char *tabla, const char *columna, const char *definicion)
 {
-    sqlite3_stmt *stmt = NULL;
-    int antiguo = 0;
-    if (sqlite3_prepare_v2(db,
-                           "SELECT 1 FROM sqlite_master WHERE type = 'trigger'"
-                           " AND name = 'trg_partido_sync_update'"
-                           " AND sql NOT LIKE '%new.id = old.id%';",
-                           -1, &stmt, NULL) != SQLITE_OK)
+    if (sync_columna_existe(db, tabla, columna))
     {
-        return 0;
+        return 1;
     }
-    antiguo = sqlite3_step(stmt) == SQLITE_ROW;
-    sqlite3_finalize(stmt);
-    return antiguo ? ejecutar("DROP TRIGGER IF EXISTS trg_partido_sync_update;") : 1;
+    char sql[512];
+    snprintf(sql, sizeof(sql), "ALTER TABLE %s ADD COLUMN %s %s;", tabla, columna, definicion);
+    return ejecutar(sql);
 }
 
+/* Tablas de apoyo: config (cursores incluidos), cola por entidad, conflictos
+ * y lapidas locales (borrados pendientes de subir con su sync_base). */
 static int asegurar_tablas(void)
 {
     if (!db)
     {
         return 0;
     }
-    if (!sync_columna_existe(db, "partido", "uuid") &&
-            !ejecutar("ALTER TABLE partido ADD COLUMN uuid TEXT;"))
-    {
-        return 0;
-    }
-    if (!sync_columna_existe(db, "partido", "actualizado_en") &&
-            !ejecutar("ALTER TABLE partido ADD COLUMN actualizado_en TEXT;"))
-    {
-        return 0;
-    }
-
-    /* Las bases creadas antes de este cambio tienen el trigger de UPDATE sin
-     * la condicion sobre el ID: se elimina para que se vuelva a crear abajo. */
-    if (!migrar_trigger_update())
-    {
-        return 0;
-    }
-
     const char *sql =
         "CREATE TABLE IF NOT EXISTS sync_config ("
         " clave TEXT PRIMARY KEY,"
@@ -97,126 +74,45 @@ static int asegurar_tablas(void)
 
         "CREATE TABLE IF NOT EXISTS sync_dirty ("
         " id INTEGER PRIMARY KEY AUTOINCREMENT,"
-        " partido_id INTEGER,"
+        " entidad TEXT NOT NULL DEFAULT 'partido',"
         " uuid TEXT,"
         " operacion TEXT NOT NULL DEFAULT 'upsert',"
         " estado TEXT NOT NULL DEFAULT 'pendiente',"
         " ultimo_error TEXT,"
         " creado_en TEXT NOT NULL);"
 
-        "CREATE INDEX IF NOT EXISTS idx_sync_dirty_estado "
-        "ON sync_dirty (estado, id);"
-        "CREATE INDEX IF NOT EXISTS idx_sync_dirty_uuid ON sync_dirty (uuid);"
-        "CREATE INDEX IF NOT EXISTS idx_partido_uuid ON partido (uuid);"
-
         "CREATE TABLE IF NOT EXISTS sync_conflicto ("
         " id INTEGER PRIMARY KEY AUTOINCREMENT,"
+        " entidad TEXT NOT NULL DEFAULT 'partido',"
         " uuid TEXT NOT NULL UNIQUE,"
         " local_json TEXT,"
         " remoto_json TEXT,"
         " descripcion TEXT,"
         " creado_en TEXT NOT NULL);"
 
-        "CREATE TRIGGER IF NOT EXISTS trg_partido_sync_insert "
-        "AFTER INSERT ON partido BEGIN "
-        " INSERT INTO sync_dirty (partido_id, uuid, operacion, estado, creado_en)"
-        " VALUES (new.id, new.uuid, 'upsert', 'pendiente',"
-        " datetime('now','localtime'));"
-        " END;"
+        "CREATE TABLE IF NOT EXISTS sync_tombstones ("
+        " id INTEGER PRIMARY KEY AUTOINCREMENT,"
+        " entidad TEXT NOT NULL,"
+        " uuid TEXT NOT NULL,"
+        " creado_en TEXT NOT NULL,"
+        " sync_base TEXT,"
+        " remoto_id TEXT);";
 
-        /* WHEN new.id = old.id: la renumeracion de IDs por fecha no es un
-         * cambio de datos y no debe encolar el partido para subirlo. */
-        "CREATE TRIGGER IF NOT EXISTS trg_partido_sync_update "
-        "AFTER UPDATE ON partido WHEN new.id = old.id BEGIN "
-        " INSERT INTO sync_dirty (partido_id, uuid, operacion, estado, creado_en)"
-        " VALUES (new.id, new.uuid, 'upsert', 'pendiente',"
-        " datetime('now','localtime'));"
-        " END;"
-
-        "CREATE TRIGGER IF NOT EXISTS trg_partido_sync_delete "
-        "AFTER DELETE ON partido BEGIN "
-        " INSERT INTO sync_dirty (partido_id, uuid, operacion, estado, creado_en)"
-        " VALUES (old.id, old.uuid, 'eliminar', 'pendiente',"
-        " datetime('now','localtime'));"
-        " END;";
-
-    return ejecutar(sql);
+    /* Las bases v1 tienen estas tablas sin las columnas nuevas. */
+    return ejecutar(sql) &&
+           sync_agregar_columna("sync_dirty", "entidad", "TEXT NOT NULL DEFAULT 'partido'") &&
+           sync_agregar_columna("sync_conflicto", "entidad", "TEXT NOT NULL DEFAULT 'partido'") &&
+           sync_agregar_columna("sync_tombstones", "sync_base", "TEXT") &&
+           sync_agregar_columna("sync_tombstones", "remoto_id", "TEXT") &&
+           ejecutar("CREATE INDEX IF NOT EXISTS idx_sync_dirty_estado ON sync_dirty (estado, id);"
+                    "CREATE INDEX IF NOT EXISTS idx_sync_dirty_entidad_uuid"
+                    " ON sync_dirty (entidad, uuid);"
+                    "CREATE UNIQUE INDEX IF NOT EXISTS idx_sync_tombstone_uuid"
+                    " ON sync_tombstones (entidad, uuid);");
 }
 
-/* Asigna uuid a los partidos que no lo tienen (los creados desde la
- * aplicacion se insertan sin uuid). Todo va en un solo SAVEPOINT: en
- * autocommit cada UPDATE era un commit a disco (~4 ms por fila en Windows). */
-static void backfill_uuid(void)
-{
-    if (!db)
-    {
-        return;
-    }
-    /* Los IDs se leen antes de actualizar: modificar uuid mientras se recorre
-     * un SELECT que filtra por esa columna puede saltear o repetir filas. */
-    sqlite3_stmt *stmt = NULL;
-    if (sqlite3_prepare_v2(db,
-                           "SELECT id FROM partido "
-                           "WHERE uuid IS NULL OR TRIM(uuid) = '';",
-                           -1, &stmt, NULL) != SQLITE_OK)
-    {
-        return;
-    }
-    int *ids = NULL;
-    size_t total = 0;
-    size_t capacidad = 0;
-    while (sqlite3_step(stmt) == SQLITE_ROW)
-    {
-        if (total == capacidad)
-        {
-            size_t nueva = capacidad ? capacidad * 2 : 64;
-            int *tmp = realloc(ids, nueva * sizeof(*ids));
-            if (!tmp)
-            {
-                break;
-            }
-            ids = tmp;
-            capacidad = nueva;
-        }
-        ids[total++] = sqlite3_column_int(stmt, 0);
-    }
-    sqlite3_finalize(stmt);
-    stmt = NULL;
-
-    if (total > 0 &&
-            sqlite3_prepare_v2(db, "UPDATE partido SET uuid=? WHERE id=?;", -1,
-                               &stmt, NULL) == SQLITE_OK &&
-            ejecutar("SAVEPOINT backfill_uuid;"))
-    {
-        int ok = 1;
-        for (size_t i = 0; i < total; i++)
-        {
-            char uuid[SYNC_UUID_SIZE];
-            sync_uuid_generar(uuid, sizeof(uuid));
-            sqlite3_bind_text(stmt, 1, uuid, -1, DB_TRANSIENT);
-            sqlite3_bind_int(stmt, 2, ids[i]);
-            int rc = sqlite3_step(stmt);
-            sqlite3_reset(stmt);
-            if (rc != SQLITE_DONE)
-            {
-                ok = 0;
-                break;
-            }
-        }
-        if (!ok)
-        {
-            ejecutar("ROLLBACK TO backfill_uuid;");
-        }
-        ejecutar("RELEASE backfill_uuid;");
-    }
-    sqlite3_finalize(stmt);
-    free(ids);
-}
-
-/* Deja en la cola una sola fila por partido, operacion y estado (la mas
- * antigua, que es la que procesa la subida) y descarta las filas sin uuid:
- * backfill_uuid ya volvio a encolar esos partidos con su uuid, y un borrado
- * sin uuid corresponde a un partido que nunca se subio. */
+/* Deja en la cola una sola fila por entidad, uuid, operacion y estado y
+ * descarta las filas sin uuid (no hay registro remoto al que referirse). */
 static void compactar_cola(void)
 {
     if (!ejecutar("BEGIN IMMEDIATE;"))
@@ -225,7 +121,8 @@ static void compactar_cola(void)
     }
     if (ejecutar("DELETE FROM sync_dirty WHERE uuid IS NULL OR TRIM(uuid) = '';") &&
             ejecutar("DELETE FROM sync_dirty WHERE id NOT IN ("
-                     " SELECT MIN(id) FROM sync_dirty GROUP BY uuid, operacion, estado);"))
+                     " SELECT MIN(id) FROM sync_dirty"
+                     " GROUP BY entidad, uuid, operacion, estado);"))
     {
         ejecutar("COMMIT;");
     }
@@ -241,16 +138,11 @@ int sync_init_db(void)
     {
         return 0;
     }
-    if (!asegurar_tablas())
+    if (!asegurar_tablas() || !sync_entidades_init_db())
     {
         return 0;
     }
-    backfill_uuid();
     compactar_cola();
-    if (!sync_entidades_init_db())
-    {
-        return 0;
-    }
 
     char valor[SYNC_URL_SIZE];
     if ((sync_config_get("url_local", valor, sizeof(valor)) != 1 || !valor[0]) &&
@@ -331,7 +223,6 @@ int sync_config_load(SyncConfig *cfg)
     sync_config_get("email", cfg->email, sizeof(cfg->email));
     sync_config_get("token", cfg->token, sizeof(cfg->token));
     sync_config_get("user_id", cfg->user_id, sizeof(cfg->user_id));
-    sync_config_get("cursor", cfg->cursor, sizeof(cfg->cursor));
     sync_config_get("servidor_activo", cfg->servidor_activo,
                     sizeof(cfg->servidor_activo));
     sync_config_get("ultima_sync", cfg->ultima_sync, sizeof(cfg->ultima_sync));
@@ -354,7 +245,6 @@ int sync_config_save(const SyncConfig *cfg)
            sync_config_set("email", cfg->email) &&
            sync_config_set("token", cfg->token) &&
            sync_config_set("user_id", cfg->user_id) &&
-           sync_config_set("cursor", cfg->cursor) &&
            sync_config_set("servidor_activo", cfg->servidor_activo) &&
            sync_config_set("ultima_sync", cfg->ultima_sync) &&
            sync_config_set("auto_sync", auto_sync);
@@ -369,7 +259,7 @@ int sync_queue_next(SyncDirty *salida)
     memset(salida, 0, sizeof(*salida));
     sqlite3_stmt *stmt = NULL;
     if (sqlite3_prepare_v2(db,
-                           "SELECT id, partido_id, uuid, operacion, estado,"
+                           "SELECT id, entidad, uuid, operacion, estado,"
                            " COALESCE(ultimo_error,''), COALESCE(creado_en,'')"
                            " FROM sync_dirty"
                            " WHERE estado IN ('pendiente','error')"
@@ -382,7 +272,8 @@ int sync_queue_next(SyncDirty *salida)
     if (sqlite3_step(stmt) == SQLITE_ROW)
     {
         salida->id = sqlite3_column_int(stmt, 0);
-        salida->partido_id = sqlite3_column_int(stmt, 1);
+        sync_texto_copiar(salida->entidad, sizeof(salida->entidad),
+                          (const char *)sqlite3_column_text(stmt, 1));
         sync_texto_copiar(salida->uuid, sizeof(salida->uuid),
                           (const char *)sqlite3_column_text(stmt, 2));
         sync_texto_copiar(salida->operacion, sizeof(salida->operacion),
@@ -423,23 +314,23 @@ int sync_queue_mark_done(const char *uuid)
     return ok;
 }
 
-int sync_queue_mark_error(int id, const char *error)
+int sync_queue_mark_error(const char *uuid, const char *error)
 {
-    if (!db)
+    if (!db || !uuid)
     {
         return 0;
     }
     sqlite3_stmt *stmt = NULL;
     if (sqlite3_prepare_v2(db,
                            "UPDATE sync_dirty SET estado='error', ultimo_error=?"
-                           " WHERE uuid=(SELECT uuid FROM sync_dirty WHERE id=?);",
+                           " WHERE uuid=?;",
                            -1, &stmt, NULL) != SQLITE_OK)
     {
         return 0;
     }
     sqlite3_bind_text(stmt, 1, error ? error : "Error de sincronizacion", -1,
                       DB_TRANSIENT);
-    sqlite3_bind_int(stmt, 2, id);
+    sqlite3_bind_text(stmt, 2, uuid, -1, DB_TRANSIENT);
     int ok = sqlite3_step(stmt) == SQLITE_DONE;
     sqlite3_finalize(stmt);
     return ok;
@@ -508,18 +399,6 @@ int sync_queue_count_conflicts(void)
     return total;
 }
 
-int sync_queue_enqueue_all(void)
-{
-    if (!db)
-    {
-        return 0;
-    }
-    return ejecutar(
-               "INSERT INTO sync_dirty (partido_id, uuid, operacion, estado, creado_en)"
-               " SELECT id, uuid, 'upsert', 'pendiente', datetime('now','localtime')"
-               " FROM partido WHERE uuid IS NOT NULL AND TRIM(uuid) <> '';");
-}
-
 int sync_conflict_first(SyncConflicto *salida)
 {
     if (!db || !salida)
@@ -530,7 +409,7 @@ int sync_conflict_first(SyncConflicto *salida)
     sqlite3_stmt *stmt = NULL;
     if (sqlite3_prepare_v2(db,
                            "SELECT id, uuid, COALESCE(local_json,''),"
-                           " COALESCE(remoto_json,'')"
+                           " COALESCE(remoto_json,''), entidad"
                            " FROM sync_conflicto ORDER BY id ASC LIMIT 1;",
                            -1, &stmt, NULL) != SQLITE_OK)
     {
@@ -546,6 +425,8 @@ int sync_conflict_first(SyncConflicto *salida)
         const char *remoto = (const char *)sqlite3_column_text(stmt, 3);
         salida->local_json = local ? strdup(local) : NULL;
         salida->remoto_json = remoto ? strdup(remoto) : NULL;
+        sync_texto_copiar(salida->entidad, sizeof(salida->entidad),
+                          (const char *)sqlite3_column_text(stmt, 4));
         ok = 1;
     }
     sqlite3_finalize(stmt);
