@@ -12,45 +12,6 @@
 #include <stdlib.h>
 #include <time.h>
 
-#define UPDATE_CHECK_INTERVALO_SEG (24LL * 60LL * 60LL)
-#define UPDATE_CHECK_ARCHIVO "update_check.stamp"
-
-/* La consulta de actualizaciones es una llamada de red que bloquea el
- * arranque. Se limita a una vez por dia guardando la hora del ultimo intento
- * en el directorio de datos; la opcion Actualizar de Ajustes consulta siempre. */
-static int actualizacion_corresponde_verificar(void)
-{
-    char ruta[1200];
-    char linea[32] = {0};
-    FILE *f = NULL;
-    long long ahora = (long long)time(NULL);
-    long long ultimo = 0;
-
-    app_build_path(ruta, sizeof(ruta), get_data_dir(), UPDATE_CHECK_ARCHIVO);
-
-    if (fopen_s(&f, ruta, "r") == 0 && f)
-    {
-        if (fgets(linea, sizeof(linea), f))
-        {
-            ultimo = strtoll(linea, NULL, 10);
-        }
-        fclose(f);
-    }
-
-    if (ultimo > 0 && ahora >= ultimo && ahora - ultimo < UPDATE_CHECK_INTERVALO_SEG)
-    {
-        return 0;
-    }
-
-    f = NULL;
-    if (fopen_s(&f, ruta, "w") == 0 && f)
-    {
-        fprintf(f, "%lld\n", ahora);
-        fclose(f);
-    }
-    return 1;
-}
-
 #ifndef _WIN32
 #include <errno.h>
 #include <stdio.h>
@@ -142,11 +103,8 @@ int main(void)
     initialize_application();
     handle_user_name();
 
-    // Verificar actualizaciones al inicio (modo silencioso - solo muestra si hay actualización)
-    if (actualizacion_corresponde_verificar())
-    {
-        verificar_actualizacion_disponible(0);
-    }
+    // Busca actualizaciones sin frenar el arranque; el menu principal muestra el aviso.
+    actualizacion_iniciar();
 
     // Aviso opcional de recuerdos historicos para abrir Modo Retro
     carrera_notificar_modo_retro_inicio();

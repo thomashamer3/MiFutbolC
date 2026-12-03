@@ -521,10 +521,15 @@ void ejecutar_menu(const char *titulo, const MenuItem *items, int cantidad)
     {
         /* Sondeo no bloqueante del clima en segundo plano. */
         clima_diferido_procesar();
+        int es_principal = titulo && strcmp(titulo, get_text("menu_title")) == 0;
+        if (es_principal)
+        {
+            actualizacion_procesar();
+        }
         clear_screen();
         print_header(titulo);
 
-        if (titulo && strcmp(titulo, get_text("menu_title")) == 0)
+        if (es_principal)
         {
             imprimir_racha();
         }

@@ -118,9 +118,7 @@ void input_date_default(const char *msg, const char *default_val, char *buffer, 
  */
 int db_prepare_stmt(sqlite3_stmt **stmt, const char *sql);
 
-sqlite3_stmt *db_prepare_cached(const char *sql);
 void db_stmt_release(sqlite3_stmt *stmt);
-void db_clear_stmt_cache(void);
 
 /**
  * @brief Prepara una sentencia SQLite e imprime un mensaje descriptivo si falla.
