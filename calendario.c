@@ -249,7 +249,15 @@ static int es_dia_hoy(int dia, int mes, int anio, int hay_hoy, const struct tm *
 
 static void imprimir_celda_dia(int dia, char icono, int es_hoy)
 {
-    Estilo color = icono == 'P' ? ESTILO_EXITO : icono == '$' ? ESTILO_AVISO : ESTILO_NORMAL;
+    Estilo color = ESTILO_NORMAL;
+    if (icono == 'P')
+    {
+        color = ESTILO_EXITO;
+    }
+    else if (icono == '$')
+    {
+        color = ESTILO_AVISO;
+    }
 
     if (es_hoy)
     {

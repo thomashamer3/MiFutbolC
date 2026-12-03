@@ -79,7 +79,6 @@ static void modificar_detalle_evento_partido(const char *campo, const char *etiq
 
 // Declaracion externa para funcion de financiamiento
 extern void obtener_fecha_actual(char *fecha);
-extern char *formato_monto(int monto);
 
 static int preparar_stmt(const char *sql, sqlite3_stmt **stmt)
 {

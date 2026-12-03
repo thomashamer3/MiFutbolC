@@ -120,6 +120,12 @@ const char* get_nombre_categoria(CategoriaFinanciera categoria);
 void mostrar_transaccion(TransaccionFinanciera *transaccion);
 
 /**
+ * @brief Monto con puntos de miles ("-1.500")
+ * @return Buffer estatico: se pisa en la proxima llamada
+ */
+char *formato_monto(int monto);
+
+/**
  * @brief Gestión de presupuestos mensuales - menú principal
  */
 void menu_presupuestos_mensuales(void);

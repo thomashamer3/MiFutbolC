@@ -47,6 +47,7 @@ La última versión publicada es la 4.6.0.
 - Revisión de PRs: un comentario nuevo en el PR ya no cancela a mitad de camino el trabajo pedido con `@claude`.
 
 ### Corregido
+- Los montos negativos con grupos completos de tres cifras se veían mal: `-500` salía como `-.500`.
 - El calendario nunca marcaba los días con partido ni los mostraba al ver un día, y el recuadro salía desparejo.
 - Cambiar el tema, el idioma o cualquier otro ajuste borraba el botín predeterminado y el visor de imágenes elegido.
 - Los temas Oscuro y Alto Contraste se veían casi ilegibles (gris sobre gris y amarillo sobre gris).

@@ -70,7 +70,8 @@ char *formato_monto(int monto)
     {
         buf[idx++] = temp[i];
         cont++;
-        if (cont == 3 && i != 0)
+        /* Sin punto despues del ultimo digito, que en los negativos no esta en 0. */
+        if (cont == 3 && i > (monto < 0))
         {
             buf[idx++] = '.';
             cont = 0;
@@ -166,8 +167,16 @@ static Estilo estilo_de_balance(int balance)
 
 static void mostrar_barra_gasto(double porcentaje)
 {
-    barra_imprimir(porcentaje, 30, porcentaje > 100.0 ? ESTILO_ERROR : porcentaje > 80.0 ? ESTILO_AVISO
-                   : ESTILO_EXITO);
+    Estilo color = ESTILO_EXITO;
+    if (porcentaje > 100.0)
+    {
+        color = ESTILO_ERROR;
+    }
+    else if (porcentaje > 80.0)
+    {
+        color = ESTILO_AVISO;
+    }
+    barra_imprimir(porcentaje, 30, color);
 }
 
 void mostrar_transaccion(TransaccionFinanciera *transaccion)

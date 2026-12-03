@@ -314,6 +314,17 @@ static void test_input_texto_libre(void)
     TEST_ASSERT_EQUAL_STRING("", buffer);
 }
 
+static void test_formato_monto(void)
+{
+    TEST_ASSERT_EQUAL_STRING("0", formato_monto(0));
+    TEST_ASSERT_EQUAL_STRING("500", formato_monto(500));
+    TEST_ASSERT_EQUAL_STRING("1.234.567", formato_monto(1234567));
+    TEST_ASSERT_EQUAL_STRING("-5", formato_monto(-5));
+    TEST_ASSERT_EQUAL_STRING("-500", formato_monto(-500));
+    TEST_ASSERT_EQUAL_STRING("-1.500", formato_monto(-1500));
+    TEST_ASSERT_EQUAL_STRING("-123.456", formato_monto(-123456));
+}
+
 static void test_input_double_eof_y_normal(void)
 {
     TEST_ASSERT_TRUE(leer_double_con_guion("") == -1.0);
@@ -343,6 +354,7 @@ int main(void)
     RUN_TEST(test_input_texto_entrada_normal);
     RUN_TEST(test_input_texto_libre);
     RUN_TEST(test_input_double_eof_y_normal);
+    RUN_TEST(test_formato_monto);
 
     return UNITY_END();
 }
