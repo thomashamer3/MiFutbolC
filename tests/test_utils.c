@@ -44,8 +44,8 @@
 /* Deja stdin leyendo @p guion; devuelve el descriptor original para restaurarlo. */
 static int stdin_desde_guion(const char *guion)
 {
-    FILE *f = fopen(ENTRADA_TEST, "wb");
-    TEST_ASSERT_NOT_NULL(f);
+    FILE *f = NULL;
+    TEST_ASSERT_EQUAL_INT(0, fopen_s(&f, ENTRADA_TEST, "wb"));
     fputs(guion, f);
     fclose(f);
     int guardado = fd_dup(fd_fileno(stdin));

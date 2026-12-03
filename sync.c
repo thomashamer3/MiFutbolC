@@ -348,7 +348,7 @@ int sync_ejecutar(SyncResultado *resultado)
             printf("Sesion vencida: vuelve a iniciar sesion de sincronizacion.\n");
             return 0;
         }
-        /* Regla 7: primero se baja todo y despues se sube. */
+        /* Regla 7: primero se baja y despues se sube. */
         if (sesion > 0 && sync_fase(sync_entidades_bajar, servidores[i], &cfg, resultado) > 0 &&
                 sync_fase(sync_entidades_subir, servidores[i], &cfg, resultado) > 0)
         {

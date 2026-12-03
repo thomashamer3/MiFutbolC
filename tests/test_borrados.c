@@ -113,7 +113,7 @@ void tearDown(void)
     cerrar_y_borrar_base();
 }
 
-/* Todo lo del setUp sigue en su lugar. */
+/* Lo del setUp sigue en su lugar. */
 static void assert_nada_borrado(void)
 {
     CONTAR(2, "SELECT COUNT(*) FROM camiseta;");
@@ -187,7 +187,7 @@ static void test_camiseta_cascada_sin_gastos_no_pregunta(void)
     CONTAR(0, "SELECT COUNT(*) FROM camiseta WHERE id = 1;");
 }
 
-/* El segundo partido no se puede borrar: el primero, los gastos y todo lo demas vuelven. */
+/* El segundo partido no se puede borrar: el primero, los gastos y lo demas vuelven. */
 static void test_camiseta_cascada_falla_en_partido(void)
 {
     bloquear("partido", "OLD.id = 2", "partido bloqueado");

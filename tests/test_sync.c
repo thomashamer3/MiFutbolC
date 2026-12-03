@@ -196,7 +196,7 @@ static void test_migracion_desde_v1(void)
     TEST_ASSERT_EQUAL_INT(1, consultar_int("SELECT actualizado_en = strftime('%Y-%m-%dT%H:%M:%fZ',"
                                            " '2026-01-10 12:00:00', 'utc') FROM partido WHERE id = 1;"));
     TEST_ASSERT_EQUAL_INT(1, consultar_int("SELECT favorito FROM partido WHERE id = 2;"));
-    /* Primera migracion: todo queda pendiente de subir una vez, por entidad. */
+    /* Primera migracion: cada registro queda pendiente de subir una vez, por entidad. */
     TEST_ASSERT_EQUAL_INT(7, sync_queue_count_pending());
     TEST_ASSERT_EQUAL_INT(3, consultar_int("SELECT COUNT(DISTINCT uuid) FROM sync_dirty"
                                            " WHERE entidad = 'partido';"));

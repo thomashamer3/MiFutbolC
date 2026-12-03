@@ -53,8 +53,8 @@ static char *correr_con_guion(void (*accion)(void), const char *guion, int *sobr
     int stdin_guardado = fd_dup(fd_fileno(stdin));
     int stdout_guardado = fd_dup(fd_fileno(stdout));
     TEST_ASSERT_TRUE(stdin_guardado >= 0 && stdout_guardado >= 0);
-    int redirigido = freopen(g_entrada_path, "r", stdin) != NULL &&
-                     freopen(g_salida_path, "w", stdout) != NULL;
+    int redirigido = freopen(g_entrada_path, "r", stdin) != NULL && // NOSONAR: redirige stdin, freopen_s no aplica
+                     freopen(g_salida_path, "w", stdout) != NULL; // NOSONAR
     if (redirigido)
     {
         accion();
@@ -550,7 +550,7 @@ static void test_flujo_botin_invalido_y_eof(void)
 }
 
 /*
- * Modificar Todo (opcion 15) guarda el botin y con 0 lo deja sin botin.
+ * La opcion 15 (modificar los datos principales) guarda el botin y con 0 lo deja sin botin.
  * Guion: cancha, fecha, goles 0, asistencias 0 (sin detalle que confirmar),
  * resultado, diferencia, camiseta, botin, clima, precio, atajaste y la pausa.
  */
@@ -582,7 +582,7 @@ static void test_flujo_modificar_todo_botin(void)
     TEST_ASSERT_FALSE(sobrante);
     free(salida);
 
-    /* Un botin inactivo cancela todo el cambio, como la camiseta. */
+    /* Un botin inactivo cancela el cambio completo, como la camiseta. */
     salida = correr_con_guion(modificar_partido,
                               "0\n1\n\n"
                               "15\n2\n01/10/2025 10:00\n0\n0\n1\n5\n1\n8\n\n"

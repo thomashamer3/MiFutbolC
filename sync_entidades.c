@@ -329,11 +329,12 @@ static int id_valido(const char *s)
     return 1;
 }
 
-/* Codifica todo lo que no es "unreserved" (RFC 3986) como %XX. */
+/* Codifica lo que no es "unreserved" (RFC 3986) como %XX. */
 static void url_codificar(const char *texto, char *salida, size_t tam)
 {
     size_t j = 0;
-    for (const unsigned char *p = (const unsigned char *)texto; *p && j + 4 < tam; p++)
+    const unsigned char *p = (const unsigned char *)texto;
+    while (*p && j + 4 < tam)
     {
         if (isalnum(*p) || *p == '-' || *p == '_' || *p == '.' || *p == '~')
         {
@@ -344,6 +345,7 @@ static void url_codificar(const char *texto, char *salida, size_t tam)
             snprintf(salida + j, tam - j, "%%%02X", *p);
             j += 3;
         }
+        p++;
     }
     salida[j] = '\0';
 }
@@ -547,23 +549,23 @@ int sync_entidades_init_db(void)
     {
         return 0;
     }
-    /* Una base sin sync_base viene de v1 (o es nueva): todo se sube una vez. */
+    /* Una base sin sync_base viene de v1 (o es nueva): se sube completa una vez. */
     int primera = !sync_columna_existe(db, "partido", "sync_base");
     int ok = 1;
     /* Sin triggers mientras se migra: normalizar no es un cambio local. */
-    for (int t = 0; ok && t < TOTAL(TABLAS); t++)
+    for (int t = 0; t < TOTAL(TABLAS); t++)
     {
-        ok = ejecutar_plantilla(PLANTILLA_SIN_TRIGGERS, TABLAS[t]);
+        ok = ok && ejecutar_plantilla(PLANTILLA_SIN_TRIGGERS, TABLAS[t]);
     }
     ok = ok && agregar_columnas() && migrar_favorito();
-    for (int t = 0; ok && t < TOTAL(TABLAS); t++)
+    for (int t = 0; t < TOTAL(TABLAS); t++)
     {
-        ok = ejecutar_plantilla(PLANTILLA_NORMALIZAR, TABLAS[t]);
+        ok = ok && ejecutar_plantilla(PLANTILLA_NORMALIZAR, TABLAS[t]);
     }
     ok = ok && ejecutar_plantilla(PLANTILLA_LAPIDAS, "");
-    for (int t = 0; ok && t < TOTAL(TABLAS); t++)
+    for (int t = 0; t < TOTAL(TABLAS); t++)
     {
-        ok = ejecutar_plantilla(PLANTILLA_TRIGGERS, TABLAS[t]);
+        ok = ok && ejecutar_plantilla(PLANTILLA_TRIGGERS, TABLAS[t]);
     }
     ok = ok && ejecutar(SQL_META);
     if (ok && primera)
@@ -583,9 +585,9 @@ int sync_queue_enqueue_all(void)
         " (SELECT 1 FROM sync_dirty d WHERE d.entidad = '{T}' AND d.uuid = t.uuid"
         " AND d.estado = 'pendiente');";
     int ok = db != NULL;
-    for (int t = 0; ok && t < TOTAL(TABLAS); t++)
+    for (int t = 0; t < TOTAL(TABLAS); t++)
     {
-        ok = ejecutar_plantilla(plantilla, TABLAS[t]);
+        ok = ok && ejecutar_plantilla(plantilla, TABLAS[t]);
     }
     return ok;
 }
@@ -840,51 +842,81 @@ static int fecha_hora_valida(const char *s)
     return cumple_patron(s, "0000-00-00T00:00");
 }
 
-/** Valor de la clave en el payload, en la representacion local. */
-static Valor parsear(const Campo *c, const cJSON *item, int crear)
+static Valor parsear_fecha_hora(const char *texto)
+{
+    char local[32] = "";
+    if (texto && fecha_hora_valida(texto))
+    {
+        snprintf(local, sizeof(local), "%.10s %.5s:00", texto, texto + 11);
+    }
+    return v_texto(local);
+}
+
+static Valor parsear_formato(const Campo *c, const char *texto)
+{
+    char local[32] = "";
+    int n = texto ? enum_codigo(c->tabla, texto, 0) : 0;
+    if (n)
+    {
+        snprintf(local, sizeof(local), "Futbol %d", n);
+    }
+    return v_texto(local);
+}
+
+static Valor parsear_tri(const cJSON *item)
+{
+    if (cJSON_IsTrue(item))
+    {
+        return v_int(1);
+    }
+    return v_int(cJSON_IsFalse(item) ? 2 : 0);
+}
+
+static Valor parsear_numero(const Campo *c, const cJSON *item)
 {
     int numero = cJSON_IsNumber(item);
     long long entero = numero ? (long long)item->valuedouble : 0;
-    char local[32] = "";
     switch (c->tipo)
     {
-    case C_TEXTO:
-        return v_texto(cJSON_IsString(item) ? item->valuestring : "");
-    case C_FECHA_HORA:
-        if (cJSON_IsString(item) && fecha_hora_valida(item->valuestring))
-        {
-            snprintf(local, sizeof(local), "%.10s %.5s:00", item->valuestring,
-                     item->valuestring + 11);
-        }
-        return v_texto(local);
-    case C_FORMATO:
-    {
-        int n = cJSON_IsString(item) ? enum_codigo(c->tabla, item->valuestring, 0) : 0;
-        if (n)
-        {
-            snprintf(local, sizeof(local), "Futbol %d", n);
-        }
-        return v_texto(local);
-    }
-    case C_ENTERO:
-        return v_int(numero ? entero : c->defecto);
     case C_ENTERO_NEG:
         return v_int(numero && entero >= 0 ? entero : -1);
     case C_ENTERO_NULL:
         return numero ? v_int(entero) : v_null();
     case C_NUMERO_NULL:
         return numero ? v_real(item->valuedouble) : v_null();
+    case C_PESOS:
+        return v_int(entero / 100);
+    default:
+        return v_int(numero ? entero : c->defecto);
+    }
+}
+
+/** Valor de la clave en el payload, en la representacion local. */
+static Valor parsear(const Campo *c, const cJSON *item, int crear)
+{
+    const char *texto = cJSON_IsString(item) ? item->valuestring : NULL;
+    switch (c->tipo)
+    {
+    case C_TEXTO:
+        return v_texto(texto ? texto : "");
+    case C_FECHA_HORA:
+        return parsear_fecha_hora(texto);
+    case C_FORMATO:
+        return parsear_formato(c, texto);
+    case C_ENTERO:
+    case C_ENTERO_NEG:
+    case C_ENTERO_NULL:
+    case C_NUMERO_NULL:
+    case C_PESOS:
+        return parsear_numero(c, item);
     case C_BOOL:
         return v_int(cJSON_IsBool(item) ? cJSON_IsTrue(item) : c->defecto);
     case C_TRI:
-        return v_int(cJSON_IsTrue(item) ? 1 : (cJSON_IsFalse(item) ? 2 : 0));
+        return parsear_tri(item);
     case C_ENUM:
-        return v_int(cJSON_IsString(item) ? enum_codigo(c->tabla, item->valuestring, c->defecto)
-                     : c->defecto);
+        return v_int(texto ? enum_codigo(c->tabla, texto, c->defecto) : c->defecto);
     case C_MASCARA:
         return v_int(mascara_parsear(c, item));
-    case C_PESOS:
-        return v_int(numero ? entero / 100 : 0);
     case C_RELACION:
         return rel_parsear(c, item, crear);
     }
@@ -1202,7 +1234,7 @@ static int escribir_remoto(const Entidad *e, const cJSON *payload, const char *u
     }
     for (int i = 0; i < e->total + 5 + secuencia; i++)
     {
-        strcat(marcas, i ? ", ?" : "?");
+        strcat_s(marcas, sizeof(marcas), i ? ", ?" : "?");
     }
     if (insertar)
     {
@@ -1283,6 +1315,40 @@ static int borrar_o_desactivar(const Entidad *e, const Local *l, const char *mar
     return sql_param(sql, 3, (const char *[]){marca, remoto_id, id}, 0);
 }
 
+/* Eco de lo que ya hay: solo se acuerda la base. */
+static void acordar_eco(const Entidad *e, const char *uuid, const char *marca,
+                        const char *remoto_id)
+{
+    char sql[160];
+    snprintf(sql, sizeof(sql),
+             "UPDATE %s SET sync_base = ?1, remoto_id = COALESCE(?2, remoto_id)"
+             " WHERE uuid = ?3;",
+             e->tabla);
+    sql_param(sql, 3, (const char *[]){marca, remoto_id, uuid}, 0);
+}
+
+/* Con un cambio local pendiente: 0 se ignora el remoto, 2 conflicto y 1 se sigue. */
+static int revisar_pendiente(const Entidad *e, const Local *l, const cJSON *r, const char *marca,
+                             SyncResultado *res)
+{
+    const char *uuid = sync_json_texto(r, "uuid");
+    if (!hay_pendiente(e, uuid))
+    {
+        return 1;
+    }
+    if (!l->existe)
+    {
+        sync_queue_mark_done(uuid); /* pendiente sin fila ni lapida: no hay nada local */
+        return 1;
+    }
+    if (strcmp(marca, l->base) == 0)
+    {
+        return 0; /* el servidor no cambio: el pendiente se sube despues */
+    }
+    registrar_conflicto(e, uuid, l, r, res);
+    return 2;
+}
+
 /**
  * Aplica un registro remoto (seccion 5, aplicar_remoto). Nunca encola: el
  * llamador tiene "aplicando" en 1. Con @p forzar se aplica sin mirar el
@@ -1304,18 +1370,10 @@ static int aplicar_remoto(const Entidad *e, const cJSON *r, int forzar, SyncResu
         return -1;
     }
     buscar_local(e, uuid, &l);
-    if (!forzar && hay_pendiente(e, uuid))
+    int seguir = forzar ? 1 : revisar_pendiente(e, &l, r, marca, res);
+    if (seguir != 1)
     {
-        if (l.existe)
-        {
-            if (strcmp(marca, l.base) == 0)
-            {
-                return 0; /* el servidor no cambio: el pendiente se sube despues */
-            }
-            registrar_conflicto(e, uuid, &l, r, res);
-            return 2;
-        }
-        sync_queue_mark_done(uuid); /* pendiente sin fila ni lapida: no hay nada local */
+        return seguir;
     }
     int ok = 1;
     if (l.existe != 1)
@@ -1333,15 +1391,9 @@ static int aplicar_remoto(const Entidad *e, const cJSON *r, int forzar, SyncResu
     }
     else
     {
-        char sql[160];
         if (strcmp(marca, l.actualizado) == 0)
         {
-            /* Eco de lo que ya hay: solo se acuerda la base. */
-            snprintf(sql, sizeof(sql),
-                     "UPDATE %s SET sync_base = ?1, remoto_id = COALESCE(?2, remoto_id)"
-                     " WHERE uuid = ?3;",
-                     e->tabla);
-            sql_param(sql, 3, (const char *[]){marca, remoto_id, uuid}, 0);
+            acordar_eco(e, uuid, marca, remoto_id);
         }
         return 0; /* el local es mas nuevo y sin pendiente: se ignora */
     }
@@ -1482,7 +1534,7 @@ static int bajar_coleccion(const char *base, const SyncConfig *cfg, const Entida
             snprintf(crudo, sizeof(crudo),
                      "(updated > \"%s\" || (updated = \"%s\" && id > \"%s\"))", cursor,
                      cursor, separador + 1);
-            strcpy(filtro, "&filter=");
+            strcpy_s(filtro, sizeof(filtro), "&filter=");
             url_codificar(crudo, filtro + 8, sizeof(filtro) - 8);
         }
         snprintf(url, sizeof(url),
@@ -1495,7 +1547,11 @@ static int bajar_coleccion(const char *base, const SyncConfig *cfg, const Entida
         int rc = r.status == 401 ? -2 : -1;
         if (r.status >= 200 && r.status < 300 && cJSON_IsArray(items))
         {
-            rc = total == 0 ? 1 : (aplicar_pagina(e, items, res) ? 0 : -1);
+            rc = total == 0;
+            if (total > 0 && !aplicar_pagina(e, items, res))
+            {
+                rc = -1;
+            }
         }
         cJSON_Delete(r.json);
         if (rc != 0)
@@ -1517,10 +1573,13 @@ int sync_entidades_bajar(const char *base, const SyncConfig *cfg, SyncResultado 
     }
     int rc = 1;
     aplicando(1);
-    for (int i = 0; rc > 0 && i < TOTAL_ENTIDADES; i++)
+    for (int i = 0; i < TOTAL_ENTIDADES; i++)
     {
-        progreso_actualizar(ENTIDADES[i].coleccion, i, TOTAL_ENTIDADES);
-        rc = bajar_coleccion(base, cfg, &ENTIDADES[i], res);
+        if (rc > 0)
+        {
+            progreso_actualizar(ENTIDADES[i].coleccion, i, TOTAL_ENTIDADES);
+            rc = bajar_coleccion(base, cfg, &ENTIDADES[i], res);
+        }
     }
     progreso_fin();
     resolver_relaciones();
@@ -1616,6 +1675,63 @@ static void marcar_error(const char *uuid, const char *error, SyncResultado *res
     res->errores++;
 }
 
+/* Compara con lo que ya tiene el servidor. Devuelve 1 si no queda nada por subir. */
+static int conciliar_con_remoto(const Entidad *e, const Local *l, const char *uuid,
+                                const cJSON *rem, SyncResultado *res)
+{
+    const char *marca = sync_json_texto(rem, "updated_at_client");
+    marca = marca ? marca : "";
+    if (strcmp(marca, l->actualizado) == 0)
+    {
+        confirmar_subida(e, l, uuid, marca, cJSON_GetObjectItemCaseSensitive(rem, "payload"),
+                         sync_json_texto(rem, "id"));
+        return 1;
+    }
+    if (strcmp(marca, l->base) != 0)
+    {
+        registrar_conflicto(e, uuid, l, rem, res); /* alguien subio en el medio */
+        return 1;
+    }
+    return 0;
+}
+
+/* PATCH si el servidor lo conoce y, si no (o dio 404), POST. Devuelve 1 si fue POST. */
+static int enviar_registro(const char *base, const SyncConfig *cfg, const Entidad *e,
+                           const char *rem_id, cJSON *cuerpo, Respuesta *r)
+{
+    char url[SYNC_URL_SIZE + 256];
+    if (id_valido(rem_id))
+    {
+        snprintf(url, sizeof(url), "%s/api/collections/%s/records/%s", base, e->coleccion,
+                 rem_id);
+        http("PATCH", url, cfg->token, cuerpo, r);
+        if (r->status != 404)
+        {
+            return 0;
+        }
+    }
+    cJSON_Delete(r->json);
+    cJSON_AddStringToObject(cuerpo, "owner", cfg->user_id);
+    snprintf(url, sizeof(url), "%s/api/collections/%s/records", base, e->coleccion);
+    http("POST", url, cfg->token, cuerpo, r);
+    return 1;
+}
+
+/* 1 seguir, -1 cortar (red o servidor), -2 sesion vencida. */
+static int resultado_rechazo(const char *uuid, const Respuesta *r, SyncResultado *res)
+{
+    if (r->status == 401)
+    {
+        return -2;
+    }
+    if (r->status == 0 || r->status >= 500)
+    {
+        return -1;
+    }
+    marcar_error(uuid, r->error, res);
+    return 1;
+}
+
 /* Sube un pendiente (seccion 5, subir). Devuelve 1 para seguir, -1 si hay
  * que cortar (red o servidor) y -2 si la sesion vencio. */
 static int subir_uno(const char *base, const SyncConfig *cfg, const Entidad *e,
@@ -1633,24 +1749,10 @@ static int subir_uno(const char *base, const SyncConfig *cfg, const Entidad *e,
     {
         return rc;
     }
-    if (rem)
+    if (rem && conciliar_con_remoto(e, &l, uuid, rem, res))
     {
-        const char *marca = sync_json_texto(rem, "updated_at_client");
-        marca = marca ? marca : "";
-        if (strcmp(marca, l.actualizado) == 0)
-        {
-            confirmar_subida(e, &l, uuid, marca, cJSON_GetObjectItemCaseSensitive(rem, "payload"),
-                      sync_json_texto(rem, "id"));
-        }
-        else if (strcmp(marca, l.base) != 0)
-        {
-            registrar_conflicto(e, uuid, &l, rem, res); /* alguien subio en el medio */
-        }
-        if (strcmp(marca, l.actualizado) == 0 || strcmp(marca, l.base) != 0)
-        {
-            cJSON_Delete(rem);
-            return 1;
-        }
+        cJSON_Delete(rem);
+        return 1;
     }
     int borrado = l.existe == 2;
     cJSON *payload = borrado ? cJSON_CreateObject() : serializar_local(e, uuid, 1);
@@ -1667,45 +1769,24 @@ static int subir_uno(const char *base, const SyncConfig *cfg, const Entidad *e,
     cJSON_AddNumberToObject(cuerpo, "schema_version", 2);
     cJSON_AddItemToObject(cuerpo, "payload", payload);
 
-    char url[SYNC_URL_SIZE + 256];
     Respuesta r = {0};
-    const char *rem_id = sync_json_texto(rem, "id");
-    if (id_valido(rem_id))
-    {
-        snprintf(url, sizeof(url), "%s/api/collections/%s/records/%s", base, e->coleccion,
-                 rem_id);
-        http("PATCH", url, cfg->token, cuerpo, &r);
-    }
-    int post = !id_valido(rem_id) || r.status == 404;
-    if (post)
-    {
-        cJSON_Delete(r.json);
-        cJSON_AddStringToObject(cuerpo, "owner", cfg->user_id);
-        snprintf(url, sizeof(url), "%s/api/collections/%s/records", base, e->coleccion);
-        http("POST", url, cfg->token, cuerpo, &r);
-    }
+    int post = enviar_registro(base, cfg, e, sync_json_texto(rem, "id"), cuerpo, &r);
     cJSON_Delete(rem);
+    /* Ya existe con ese uuid: se repite una vez como PATCH. */
+    int repetir = post && r.status == 400 && r.no_unico && !reintento;
     rc = 1;
     if (r.status >= 200 && r.status < 300)
     {
         confirmar_subida(e, &l, uuid, l.actualizado, payload, sync_json_texto(r.json, "id"));
         res->enviados++;
     }
-    else if (post && r.status == 400 && r.no_unico && !reintento)
+    else if (!repetir)
     {
-        rc = 2; /* ya existe con ese uuid: se repite una vez como PATCH */
-    }
-    else if (r.status == 401 || r.status == 0 || r.status >= 500)
-    {
-        rc = r.status == 401 ? -2 : -1;
-    }
-    else
-    {
-        marcar_error(uuid, r.error, res);
+        rc = resultado_rechazo(uuid, &r, res);
     }
     cJSON_Delete(r.json);
     cJSON_Delete(cuerpo);
-    return rc == 2 ? subir_uno(base, cfg, e, uuid, res, 1) : rc;
+    return repetir ? subir_uno(base, cfg, e, uuid, res, 1) : rc;
 }
 
 static int subir_coleccion(const char *base, const SyncConfig *cfg, const Entidad *e,
@@ -1743,10 +1824,13 @@ static int subir_coleccion(const char *base, const SyncConfig *cfg, const Entida
                           (const char *)sqlite3_column_text(stmt, 0));
     }
     sqlite3_finalize(stmt);
-    for (size_t i = 0; rc > 0 && i < total; i++)
+    for (size_t i = 0; i < total; i++)
     {
-        progreso_actualizar(e->coleccion, (long)i, (long)total);
-        rc = subir_uno(base, cfg, e, uuids[i], res, 0);
+        if (rc > 0)
+        {
+            progreso_actualizar(e->coleccion, (long)i, (long)total);
+            rc = subir_uno(base, cfg, e, uuids[i], res, 0);
+        }
     }
     progreso_fin();
     free(uuids);
@@ -1761,9 +1845,12 @@ int sync_entidades_subir(const char *base, const SyncConfig *cfg, SyncResultado 
     }
     int rc = 1;
     aplicando(1);
-    for (int i = 0; rc > 0 && i < TOTAL_ENTIDADES; i++)
+    for (int i = 0; i < TOTAL_ENTIDADES; i++)
     {
-        rc = subir_coleccion(base, cfg, &ENTIDADES[i], res);
+        if (rc > 0)
+        {
+            rc = subir_coleccion(base, cfg, &ENTIDADES[i], res);
+        }
     }
     aplicando(0);
     return rc;

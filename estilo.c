@@ -6,7 +6,7 @@
 #include <string.h>
 #ifdef _WIN32
 #include <io.h>
-#include <windows.h>
+#include <windows.h> // NOSONAR: Windows no distingue mayusculas
 #ifndef ENABLE_VIRTUAL_TERMINAL_PROCESSING
 #define ENABLE_VIRTUAL_TERMINAL_PROCESSING 0x0004
 #endif

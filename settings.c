@@ -177,6 +177,16 @@ static int extraer_primer_caracter(const char *input, char *out)
     return 0;
 }
 
+/* Los tests no abren estas pantallas (piden datos o usan la red). */
+static int en_pruebas(void)
+{
+#ifdef UNIT_TEST
+    return 1;
+#else
+    return 0;
+#endif
+}
+
 static const struct MenuOption *buscar_opcion_menu(const struct MenuOption *options, int opcion)
 {
     for (int j = 0; options[j].name != NULL; j++)
@@ -1326,9 +1336,10 @@ static void menu_mode_settings(void)
 
 void menu_custom_menus(void)
 {
-#if defined(UNIT_TEST)
-    return;
-#else
+    if (en_pruebas())
+    {
+        return;
+    }
     clear_screen();
     print_header(get_text("menu_settings"));
 
@@ -1393,14 +1404,14 @@ void menu_custom_menus(void)
     printf("Menu %s %s.\n", option->display_name, !current_state ? "habilitado" : "deshabilitado");
     pause_console();
     menu_custom_menus(); // Recargar menu
-#endif
 }
 
 void menu_update(void)
 {
-#if defined(UNIT_TEST)
-    return;
-#else
+    if (en_pruebas())
+    {
+        return;
+    }
 #ifdef _WIN32
     clear_screen();
     print_header(get_text("menu_update"));
@@ -1457,7 +1468,6 @@ void menu_update(void)
     printf("Actualizar solo esta soportado en Windows.\n");
     pause_console();
 #endif
-#endif
 }
 
 void menu_settings(void)
@@ -1490,9 +1500,10 @@ void menu_settings(void)
 
 void verificar_actualizacion_disponible(int mostrar_mensaje)
 {
-#if defined(UNIT_TEST)
-    return;
-#else
+    if (en_pruebas())
+    {
+        return;
+    }
 #ifdef _WIN32
     const char *owner_repo = UPDATE_REPO;
     char repo_name[128] = {0};
@@ -1553,6 +1564,5 @@ void verificar_actualizacion_disponible(int mostrar_mensaje)
         printf("La verificación automatica solo esta disponible en Windows.\n");
         pause_console();
     }
-#endif
 #endif
 }

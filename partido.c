@@ -3263,51 +3263,50 @@ int partido_sincronizar_transaccion(long long partido_id, int precio)
     return ok;
 }
 
-static int parsear_fecha_hora_partido(const char *fecha, int *anio, int *mes, int *dia, int *hora,
-                                      int *minuto)
+/* Con %d, sscanf y sscanf_s leen igual. */
+#if defined(_WIN32) && defined(_MSC_VER)
+#define LEER_ENTEROS sscanf_s
+#else
+#define LEER_ENTEROS sscanf
+#endif
+
+/* AAAA-MM-DD o DD/MM/AAAA. */
+static int parsear_solo_fecha(const char *fecha, int *anio, int *mes, int *dia)
 {
     /*
      * La fecha puede llegar vacia o con rellenos cortos como "N/A", asi que se
      * comprueba la longitud antes de indexar (S3519: acceso fuera del literal).
      */
     if (!fecha || strnlen_s(fecha, 16) < 8)
+    {
         return 0;
+    }
+    if (fecha[4] == '-' && fecha[7] == '-')
+    {
+        return LEER_ENTEROS(fecha, "%d-%d-%d", anio, mes, dia) >= 3;
+    }
+    if (fecha[2] == '/' && fecha[5] == '/')
+    {
+        return LEER_ENTEROS(fecha, "%d/%d/%d", dia, mes, anio) >= 3;
+    }
+    return 0;
+}
+
+static int parsear_fecha_hora_partido(const char *fecha, int *anio, int *mes, int *dia, int *hora,
+                                      int *minuto)
+{
     *anio = 0;
     *mes = 0;
     *dia = 0;
     *hora = 12;
     *minuto = 0;
-    if (fecha[4] == '-' && fecha[7] == '-')
-    {
-#if defined(_WIN32) && defined(_MSC_VER)
-        if (sscanf_s(fecha, "%d-%d-%d", anio, mes, dia) < 3)
-            return 0;
-#else
-        if (sscanf(fecha, "%d-%d-%d", anio, mes, dia) < 3)
-            return 0;
-#endif
-    }
-    else if (fecha[2] == '/' && fecha[5] == '/')
-    {
-#if defined(_WIN32) && defined(_MSC_VER)
-        if (sscanf_s(fecha, "%d/%d/%d", dia, mes, anio) < 3)
-            return 0;
-#else
-        if (sscanf(fecha, "%d/%d/%d", dia, mes, anio) < 3)
-            return 0;
-#endif
-    }
-    else
+    if (!parsear_solo_fecha(fecha, anio, mes, dia))
     {
         return 0;
     }
     if (strlen(fecha) >= 16 && fecha[4] == '-' && fecha[10] == ' ')
     {
-#if defined(_WIN32) && defined(_MSC_VER)
-        sscanf_s(fecha + 11, "%d:%d", hora, minuto);
-#else
-        sscanf(fecha + 11, "%d:%d", hora, minuto);
-#endif
+        LEER_ENTEROS(fecha + 11, "%d:%d", hora, minuto);
     }
     return 1;
 }
@@ -4680,6 +4679,53 @@ static void cargar_detalle_partido_actual(char *goles_detalle, size_t goles_size
     sqlite3_finalize(stmt);
 }
 
+/* Muestra el detalle guardado y ofrece volver a cargarlo. Con 0 lo vacia, porque
+ * ya no describe nada. */
+static void actualizar_detalle_evento(int cantidad, int es_asistencia, char *detalle, size_t tam)
+{
+    const char *nombre = es_asistencia ? "asistencias" : "goles";
+    char pregunta[96];
+
+    if (cantidad == 0)
+    {
+        detalle[0] = '\0';
+    }
+    if (cantidad <= 0)
+    {
+        return;
+    }
+    printf("Detalle actual de %s: %s\n", nombre, detalle[0] ? detalle : "(sin detalle)");
+    snprintf(pregunta, sizeof(pregunta), "Desea modificar el detalle de %s %s?",
+             es_asistencia ? "las" : "los", nombre);
+    if (confirmar(pregunta))
+    {
+        pedir_detalle_evento(cantidad, es_asistencia, detalle, tam);
+    }
+}
+
+/* Cada ID se pide una vez: si no sirve, se cancela la modificacion. */
+static int pedir_camiseta_y_botin(DatosPartido *datos)
+{
+    listar_camisetas_disponibles();
+    datos->camiseta = input_int("Nuevo ID camiseta: ");
+    if (!existe_id("camiseta", datos->camiseta) ||
+            !entidad_esta_activa("camiseta", datos->camiseta))
+    {
+        ui_error("La camiseta no existe o esta inactiva\n");
+        return 0;
+    }
+    /* El botin es opcional en el partido (al crearlo, 0 se guarda como NULL). */
+    listar_entidades_disponibles("botin", "Botines disponibles");
+    datos->botin = input_int("Nuevo ID botin (0 = sin botin): ");
+    if (datos->botin != 0 &&
+            (!existe_id("botin", datos->botin) || !entidad_esta_activa("botin", datos->botin)))
+    {
+        ui_error("El botin no existe o esta inactivo\n");
+        return 0;
+    }
+    return 1;
+}
+
 static int recopilar_datos_completos_partido(DatosPartido *datos, char *fecha, size_t fecha_size)
 {
     if (!datos)
@@ -4705,36 +4751,9 @@ static int recopilar_datos_completos_partido(DatosPartido *datos, char *fecha, s
 
     cargar_detalle_partido_actual(datos->goles_detalle, sizeof(datos->goles_detalle),
                                   datos->asistencias_detalle, sizeof(datos->asistencias_detalle));
-    /* Sin goles o asistencias, el detalle anterior ya no describe nada. */
-    if (datos->goles == 0)
-    {
-        datos->goles_detalle[0] = '\0';
-    }
-    if (datos->asistencias == 0)
-    {
-        datos->asistencias_detalle[0] = '\0';
-    }
-
-    if (datos->goles > 0)
-    {
-        printf("Detalle actual de goles: %s\n",
-               datos->goles_detalle[0] ? datos->goles_detalle : "(sin detalle)");
-        if (confirmar("Desea modificar el detalle de los goles?"))
-        {
-            pedir_detalle_evento(datos->goles, 0, datos->goles_detalle,
-                                 sizeof(datos->goles_detalle));
-        }
-    }
-    if (datos->asistencias > 0)
-    {
-        printf("Detalle actual de asistencias: %s\n",
-               datos->asistencias_detalle[0] ? datos->asistencias_detalle : "(sin detalle)");
-        if (confirmar("Desea modificar el detalle de las asistencias?"))
-        {
-            pedir_detalle_evento(datos->asistencias, 1, datos->asistencias_detalle,
-                                 sizeof(datos->asistencias_detalle));
-        }
-    }
+    actualizar_detalle_evento(datos->goles, 0, datos->goles_detalle, sizeof(datos->goles_detalle));
+    actualizar_detalle_evento(datos->asistencias, 1, datos->asistencias_detalle,
+                              sizeof(datos->asistencias_detalle));
 
     if (!pedir_entero_cancelable("Nuevo resultado (1=VICTORIA, 2=EMPATE, 3=DERROTA): ", 1, 3,
                                  &datos->resultado))
@@ -4752,21 +4771,8 @@ static int recopilar_datos_completos_partido(DatosPartido *datos, char *fecha, s
         datos->formal.marcador.diferencia_gol =
             partido_diferencia_con_signo(datos->resultado, diferencia);
     }
-    listar_camisetas_disponibles();
-    datos->camiseta = input_int("Nuevo ID camiseta: ");
-    if (!existe_id("camiseta", datos->camiseta) ||
-            !entidad_esta_activa("camiseta", datos->camiseta))
+    if (!pedir_camiseta_y_botin(datos))
     {
-        ui_error("La camiseta no existe o esta inactiva\n");
-        return 0;
-    }
-    /* El botin es opcional en el partido (al crearlo, 0 se guarda como NULL). */
-    listar_entidades_disponibles("botin", "Botines disponibles");
-    datos->botin = input_int("Nuevo ID botin (0 = sin botin): ");
-    if (datos->botin != 0 &&
-            (!existe_id("botin", datos->botin) || !entidad_esta_activa("botin", datos->botin)))
-    {
-        ui_error("El botin no existe o esta inactivo\n");
         return 0;
     }
     mostrar_opciones_clima_partido();
@@ -6085,31 +6091,7 @@ static int procesar_clima_partido_historico(long long partido_id, int cancha_id,
     int anio = 0;
     int mes = 0;
     int dia = 0;
-    int parsed = 0;
-
-    /* Igual que en parsear_fecha_hora_partido: sin longitud minima no se indexa. */
-    if (!fecha_hora || strnlen_s(fecha_hora, 16) < 8)
-    {
-        return 0;
-    }
-
-    if (fecha_hora[4] == '-' && fecha_hora[7] == '-')
-    {
-#if defined(_WIN32) && defined(_MSC_VER)
-        parsed = (sscanf_s(fecha_hora, "%d-%d-%d", &anio, &mes, &dia) >= 3);
-#else
-        parsed = (sscanf(fecha_hora, "%d-%d-%d", &anio, &mes, &dia) >= 3);
-#endif
-    }
-    else if (fecha_hora[2] == '/' && fecha_hora[5] == '/')
-    {
-#if defined(_WIN32) && defined(_MSC_VER)
-        parsed = (sscanf_s(fecha_hora, "%d/%d/%d", &dia, &mes, &anio) >= 3);
-#else
-        parsed = (sscanf(fecha_hora, "%d/%d/%d", &dia, &mes, &anio) >= 3);
-#endif
-    }
-    if (!parsed)
+    if (!parsear_solo_fecha(fecha_hora, &anio, &mes, &dia))
     {
         return 0;
     }
