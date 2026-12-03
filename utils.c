@@ -914,9 +914,7 @@ static int listado_render_pagina(const char *sql_pagina, ListadoFilaFn render_fi
         {
             ids_pagina[filas_pagina] = sqlite3_column_int(stmt, 0);
         }
-        fputs(filas_pagina % 2 ? estilo(ESTILO_TENUE) : "", stdout);
         render_fila(stmt, ctx);
-        fputs(filas_pagina % 2 ? estilo_fin() : "", stdout);
         filas_pagina++;
     }
 

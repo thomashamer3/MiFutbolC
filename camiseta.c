@@ -2,6 +2,7 @@
 #include "ascii_charts.h"
 #include "db.h"
 #include "export_camisetas.h"
+#include "estilo.h"
 #include "menu.h"
 #include "partido.h"
 #include "settings.h"
@@ -1345,12 +1346,16 @@ static void render_camiseta_fila(sqlite3_stmt *stmt, void *ctx)
     ui_printf_centered_line("%2d - %-22s%s%sPartidos: %2d%sGoles: %2d%sAsist: %2d", id,
                             nombre ? nombre : "(sin nombre)", etiqueta, sep, partidos, sep, goles,
                             sep, asistencias);
-    ui_printf_centered_line("Victoria: %2d (%.1f%%)%sEmpate: %2d (%.1f%%)%sDerrota: %2d "
-                            "(%.1f%%)%sProm (Goles+Asist)/Partido: %.2f",
-                            victorias, pv, sep, empates, pe, sep, derrotas, pd, sep, prom);
+    const char *fin = estilo_fin();
+    ui_printf_centered_line("%sVictoria: %2d (%.1f%%)%s%s%sEmpate: %2d (%.1f%%)%s%s"
+                            "%sDerrota: %2d (%.1f%%)%s%sProm (Goles+Asist)/Partido: %.2f",
+                            estilo(estilo_de_resultado(1)), victorias, pv, fin, sep,
+                            estilo(estilo_de_resultado(2)), empates, pe, fin, sep,
+                            estilo(estilo_de_resultado(3)), derrotas, pd, fin, sep, prom);
     if (lista && id == lista->mejor_id)
     {
-        ui_printf_centered_line("     >>> MAS EFECTIVA (mayor goles+asistencias) <<<");
+        ui_printf_centered_line("     %s>>> MAS EFECTIVA (mayor goles+asistencias) <<<%s",
+                                estilo(ESTILO_DESTACADO), fin);
     }
     ui_printf_centered_line("======================================================================"
                             "==========================");
@@ -1399,11 +1404,15 @@ static int camiseta_listado_resumen(void *ctx)
             int derrotas = sqlite3_column_int(stmt, 6);
             ui_printf_centered_line("Camisetas: %d | Partidos: %d | Goles: %d | Asistencias: %d",
                                     camisetas, partidos, goles, asistencias);
+            const char *fin = estilo_fin();
             ui_printf_centered_line(
-                "V: %d (%.1f%%) | E: %d (%.1f%%) | D: %d (%.1f%%)", victorias,
-                partidos > 0 ? (double)victorias * 100.0 / partidos : 0.0, empates,
-                partidos > 0 ? (double)empates * 100.0 / partidos : 0.0, derrotas,
-                partidos > 0 ? (double)derrotas * 100.0 / partidos : 0.0);
+                "%sV: %d (%.1f%%)%s | %sE: %d (%.1f%%)%s | %sD: %d (%.1f%%)%s",
+                estilo(estilo_de_resultado(1)), victorias,
+                partidos > 0 ? (double)victorias * 100.0 / partidos : 0.0, fin,
+                estilo(estilo_de_resultado(2)), empates,
+                partidos > 0 ? (double)empates * 100.0 / partidos : 0.0, fin,
+                estilo(estilo_de_resultado(3)), derrotas,
+                partidos > 0 ? (double)derrotas * 100.0 / partidos : 0.0, fin);
         }
         db_stmt_release(stmt);
     }

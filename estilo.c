@@ -36,6 +36,7 @@ static const EstiloCodigos CODIGOS[ESTILO_TOTAL] =
     [ESTILO_ORO] = {"\033[1;33m", "\033[0;40;1;93m"},
     [ESTILO_PLATA] = {"\033[1;37m", "\033[0;40;1;97m"},
     [ESTILO_BRONCE] = {"\033[33m", "\033[0;40;33m"},
+    [ESTILO_DESTACADO] = {"\033[1;35m", "\033[0;40;1;95m"},
     [ESTILO_NORMAL] = {"", ""}
 };
 

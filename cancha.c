@@ -2,6 +2,7 @@
 #include "cJSON.h"
 #include "db.h"
 #include "export.h"
+#include "estilo.h"
 #include "menu.h"
 #include "partido.h"
 #include "pdfgen.h"
@@ -1801,9 +1802,12 @@ static void render_cancha_fila(sqlite3_stmt *stmt, void *ctx)
     ui_printf_centered_line("%2d - %-24s%sPartidos: %2d%sGoles: %2d%sAsistencias: %2d", id,
                             nombre ? nombre : "(sin nombre)", sep, partidos, sep, goles, sep,
                             asistencias);
-    ui_printf_centered_line("     Victorias: %2d (%.1f%%)%sEmpates: %2d (%.1f%%)%sDerrotas: %2d (%.1f%%)",
-                            victorias, prom_v * 100.0, sep, empates, prom_e * 100.0, sep, derrotas,
-                            prom_d * 100.0);
+    const char *fin = estilo_fin();
+    ui_printf_centered_line("     %sVictorias: %2d (%.1f%%)%s%s%sEmpates: %2d (%.1f%%)%s%s"
+                            "%sDerrotas: %2d (%.1f%%)%s",
+                            estilo(estilo_de_resultado(1)), victorias, prom_v * 100.0, fin, sep,
+                            estilo(estilo_de_resultado(2)), empates, prom_e * 100.0, fin, sep,
+                            estilo(estilo_de_resultado(3)), derrotas, prom_d * 100.0, fin);
     ui_printf_centered_line(
         "==========================================================================");
 }
@@ -1848,11 +1852,15 @@ static int cancha_listado_resumen(void *ctx)
             int derrotas = sqlite3_column_int(stmt, 5);
             ui_printf_centered_line("Partidos: %d | Goles: %d | Asistencias: %d", partidos, goles,
                                     asistencias);
+            const char *fin = estilo_fin();
             ui_printf_centered_line(
-                "Victorias: %d (%.1f%%) | Empates: %d (%.1f%%) | Derrotas: %d (%.1f%%)", victorias,
-                partidos > 0 ? (double)victorias * 100.0 / partidos : 0.0, empates,
-                partidos > 0 ? (double)empates * 100.0 / partidos : 0.0, derrotas,
-                partidos > 0 ? (double)derrotas * 100.0 / partidos : 0.0);
+                "%sVictorias: %d (%.1f%%)%s | %sEmpates: %d (%.1f%%)%s | %sDerrotas: %d (%.1f%%)%s",
+                estilo(estilo_de_resultado(1)), victorias,
+                partidos > 0 ? (double)victorias * 100.0 / partidos : 0.0, fin,
+                estilo(estilo_de_resultado(2)), empates,
+                partidos > 0 ? (double)empates * 100.0 / partidos : 0.0, fin,
+                estilo(estilo_de_resultado(3)), derrotas,
+                partidos > 0 ? (double)derrotas * 100.0 / partidos : 0.0, fin);
             if (partidos > 0)
             {
                 ui_printf_centered_line("Promedio goles/partido: %.2f", (double)goles / partidos);

@@ -23,6 +23,7 @@ typedef enum
     ESTILO_ORO,
     ESTILO_PLATA,
     ESTILO_BRONCE,
+    ESTILO_DESTACADO, /**< El mejor de un listado. */
     ESTILO_NORMAL, /**< Sin color propio. */
     ESTILO_TOTAL
 } Estilo;
