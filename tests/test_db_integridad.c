@@ -42,17 +42,6 @@
 #define FILAS_EXTRA 25
 
 static char g_db_path[1024];
-#ifdef _WIN32
-#include <windows.h>
-#define MKDIR_TEST(p) (CreateDirectoryA((p), NULL) ? 0 : -1)
-#define RMDIR_TEST(p) RemoveDirectoryA(p)
-#else
-#include <sys/stat.h>
-#include <unistd.h>
-#define MKDIR_TEST(p) mkdir((p), 0755)
-#define RMDIR_TEST(p) rmdir(p)
-#endif
-
 static char g_backup_path[1024];
 static char g_inicio_path[1100]; /* backup de inicio de db_init en Backups */
 static char g_historial_base[1100]; /* Backups/Historial/mifutbol_<perfil> */
@@ -232,10 +221,10 @@ static void test_backup_fallido_conserva_el_anterior(void)
     TEST_ASSERT_EQUAL_INT(SQLITE_OK, db_backup_a_archivo(g_backup_path));
     TEST_ASSERT_EQUAL_INT(SQLITE_OK, sqlite3_exec(db, "INSERT INTO camiseta(nombre) VALUES('X');",
                           NULL, NULL, NULL));
-    TEST_ASSERT_EQUAL_INT(0, MKDIR_TEST(tmp)); /* ocupa el lugar del temporal */
-    int rc = db_backup_a_archivo(g_backup_path);
-    RMDIR_TEST(tmp);
-    TEST_ASSERT_NOT_EQUAL(SQLITE_OK, rc);
+    TEST_ASSERT_EQUAL_INT(0, test_mkdir(tmp)); /* ocupa el lugar del temporal */
+    int copiado = db_backup_a_archivo(g_backup_path) == SQLITE_OK;
+    test_rmdir(tmp);
+    TEST_ASSERT_FALSE(copiado);
     TEST_ASSERT_EQUAL_INT(0, camisetas_en(g_backup_path));
 }
 

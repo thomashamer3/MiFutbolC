@@ -2752,6 +2752,7 @@ int db_backup_a_archivo(const char *dest_path)
         rc = copiar_a_ruta(dest_path);
     }
     borrar_con_sufijo(vfs, tmp, "");
+    borrar_con_sufijo(vfs, tmp, "-journal");
     return rc;
 }
 

@@ -85,6 +85,7 @@ static void test_el_fin_vuelve_al_color_del_tema(void)
     TEST_ASSERT_EQUAL_STRING("", estilo(ESTILO_EXITO));
 }
 
+#ifdef _WIN32
 static const char *g_release_json;
 
 static void avisar_release(void)
@@ -118,6 +119,7 @@ static void test_aviso_de_actualizacion(void)
     TEST_ASSERT_FALSE(avisa_version_nueva("no es json"));
     TEST_ASSERT_FALSE(avisa_version_nueva(""));
 }
+#endif
 
 static void test_barra_limites(void)
 {
@@ -250,7 +252,9 @@ int main(void)
     RUN_TEST(test_con_color_el_codigo_rodea_solo_el_texto);
     RUN_TEST(test_el_fin_vuelve_al_color_del_tema);
     RUN_TEST(test_barra_limites);
+#ifdef _WIN32
     RUN_TEST(test_aviso_de_actualizacion);
+#endif
     RUN_TEST(test_progreso_no_escribe_sin_consola);
     RUN_TEST(test_racha_sin_entrenamientos_y_del_mas_reciente);
     RUN_TEST(test_calendario_marca_los_dias_con_partido);

@@ -1528,7 +1528,7 @@ static int actualizacion_corresponde_verificar(void)
     return !(ultimo > 0 && ahora >= ultimo && ahora - ultimo < UPDATE_CHECK_INTERVALO_SEG);
 }
 
-/* Al terminar la consulta y no al lanzarla: si se sale antes, se repite la
+/* Solo tras una respuesta: si se sale antes o falla la red, se repite la
  * proxima vez. */
 static void actualizacion_marcar_verificada(void)
 {
@@ -1614,9 +1614,9 @@ void actualizacion_procesar(void)
         return;
     }
     g_consulta_activa = 0;
-    actualizacion_marcar_verificada();
     if (estado == 1 && codigo == 0)
     {
+        actualizacion_marcar_verificada();
         avisar_si_hay_version_nueva(g_consulta_ruta);
     }
     remove(g_consulta_ruta);

@@ -172,7 +172,7 @@ void actualizacion_iniciar(void);
  */
 void actualizacion_procesar(void);
 
-#ifdef UNIT_TEST
+#if defined(UNIT_TEST) && defined(_WIN32)
 /* Muestra el aviso segun una respuesta de GitHub guardada en archivo. */
 void actualizacion_test_avisar(const char *json_path);
 #endif
