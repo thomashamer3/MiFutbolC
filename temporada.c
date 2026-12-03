@@ -265,7 +265,7 @@ void crear_temporada(void)
         }
         else
         {
-            printf("Error al crear la temporada: %s\n", sqlite3_errmsg(db));
+            ui_error("Error al crear la temporada: %s\n", sqlite3_errmsg(db));
             pause_console();
         }
         sqlite3_finalize(stmt);
@@ -424,7 +424,7 @@ void listar_temporadas(void)
     }
     else
     {
-        printf("Error al obtener las temporadas: %s\n", sqlite3_errmsg(db));
+        ui_error("Error al obtener las temporadas: %s\n", sqlite3_errmsg(db));
     }
 
     sqlite3_finalize(stmt);
@@ -516,7 +516,7 @@ static int actualizar_estado_temporada(int temporada_id)
         nuevo_estado = "Finalizada";
         break;
     default:
-        printf("Opcion invalida.\n");
+        ui_error("Opcion invalida.\n");
         pause_console();
         return 0;
     }
@@ -551,7 +551,7 @@ void modificar_temporada(void)
 
     if (!existe_id("temporada", temporada_id))
     {
-        printf("ID de temporada invalido.\n");
+        ui_error("ID de temporada invalido.\n");
         pause_console();
         return;
     }
@@ -582,7 +582,7 @@ void modificar_temporada(void)
         }
         break;
     default:
-        printf("Opcion invalida.\n");
+        ui_error("Opcion invalida.\n");
     }
 
     pause_console();
@@ -603,7 +603,7 @@ void eliminar_temporada(void)
 
     if (!existe_id("temporada", temporada_id))
     {
-        printf("ID de temporada invalido.\n");
+        ui_error("ID de temporada invalido.\n");
         pause_console();
         return;
     }
@@ -641,7 +641,7 @@ void eliminar_temporada(void)
     }
     else
     {
-        printf("Eliminacion cancelada.\n");
+        ui_aviso("Eliminacion cancelada.\n");
         pause_console();
     }
 }
@@ -1239,12 +1239,12 @@ void exportar_resumen_temporada(int temporada_id)
     errno_t err = fopen_s(&file, filepath, "w");
     if (err != 0)
     {
-        printf("Error al crear archivo de resumen.\n");
+        ui_error("Error al crear archivo de resumen.\n");
         return;
     }
     if (!file)
     {
-        printf("Error al crear archivo de resumen.\n");
+        ui_error("Error al crear archivo de resumen.\n");
         return;
     }
 
@@ -1309,7 +1309,7 @@ void administrar_temporada(void)
 
     if (!existe_id("temporada", temporada_id))
     {
-        printf("ID de temporada invalido.\n");
+        ui_error("ID de temporada invalido.\n");
         pause_console();
         return;
     }
@@ -1392,7 +1392,7 @@ void administrar_temporada(void)
         case 0:
             return;
         default:
-            printf("Opcion invalida.\n");
+            ui_error("Opcion invalida.\n");
             pause_console();
         }
     }
@@ -1451,7 +1451,7 @@ void asociar_torneo_temporada(int torneo_id)
 
     if (!existe_id("temporada", temporada_id))
     {
-        printf("ID de temporada invalido.\n");
+        ui_error("ID de temporada invalido.\n");
         pause_console();
         return;
     }
@@ -1471,7 +1471,7 @@ void asociar_torneo_temporada(int torneo_id)
         }
         else
         {
-            printf("Error al asociar torneo: %s\n", sqlite3_errmsg(db));
+            ui_error("Error al asociar torneo: %s\n", sqlite3_errmsg(db));
             pause_console();
         }
         sqlite3_finalize(stmt);
@@ -1813,12 +1813,12 @@ void exportar_resumen_mensual(int temporada_id, const char *mes_anio)
     errno_t err = fopen_s(&file, filepath, "w");
     if (err != 0)
     {
-        printf("Error al crear archivo de resumen mensual.\n");
+        ui_error("Error al crear archivo de resumen mensual.\n");
         return;
     }
     if (!file)
     {
-        printf("Error al crear archivo de resumen mensual.\n");
+        ui_error("Error al crear archivo de resumen mensual.\n");
         return;
     }
 
@@ -1892,7 +1892,7 @@ void seleccionar_comparar_temporadas(void)
 
     if (!existe_id("temporada", temporada1_id))
     {
-        printf("ID de temporada invalido.\n");
+        ui_error("ID de temporada invalido.\n");
         pause_console();
         return;
     }
@@ -1907,7 +1907,7 @@ void seleccionar_comparar_temporadas(void)
 
     if (!existe_id("temporada", temporada2_id))
     {
-        printf("ID de temporada invalido.\n");
+        ui_error("ID de temporada invalido.\n");
         pause_console();
         return;
     }

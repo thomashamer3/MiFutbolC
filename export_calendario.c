@@ -189,7 +189,7 @@ static int exportar_calendario_base(const char *filename, const char *error_msg,
     EventoCalendario *eventos = malloc(sizeof(EventoCalendario) * MAX_EVENTOS);
     if (!eventos)
     {
-        printf("Error de memoria.\n");
+        ui_error("Error de memoria.\n");
         return 0;
     }
     int total = cargar_eventos(eventos, MAX_EVENTOS);
@@ -290,7 +290,7 @@ void exportar_calendario_all(void)
     EventoCalendario *eventos = malloc(sizeof(EventoCalendario) * MAX_EVENTOS);
     if (!eventos)
     {
-        printf("Error de memoria.\n");
+        ui_error("Error de memoria.\n");
         return;
     }
 

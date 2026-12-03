@@ -54,7 +54,7 @@ static int preparar_stmt_msg(sqlite3_stmt **stmt, const char *sql)
     {
         return 1;
     }
-    printf("Error al consultar la base de datos.\n");
+    ui_error("Error al consultar la base de datos.\n");
     return 0;
 }
 
@@ -559,7 +559,7 @@ static void mostrar_ficha_identidad(void)
     CarreraIdentidad identidad;
     if (!cargar_identidad(&identidad))
     {
-        printf("No se pudo cargar la ficha de identidad.\n");
+        ui_error("No se pudo cargar la ficha de identidad.\n");
         pause_console();
         return;
     }
@@ -686,7 +686,7 @@ static void editar_ficha_identidad(void)
     }
     else
     {
-        printf("No se pudo actualizar la ficha de identidad.\n");
+        ui_error("No se pudo actualizar la ficha de identidad.\n");
     }
 
     pause_console();
@@ -918,7 +918,7 @@ static void listar_partidos_simple(int limite)
 
     if (!preparar_stmt(&stmt, sql))
     {
-        printf("No se pudieron listar partidos.\n");
+        ui_error("No se pudieron listar partidos.\n");
         return;
     }
 
@@ -936,7 +936,7 @@ static void listar_partidos_simple(int limite)
         int resultado = sqlite3_column_int(stmt, 5);
 
         printf("%d | %s | %d | %d | %d | %s\n", id, fecha ? fecha : "N/A", goles, asistencias,
-               rendimiento, resultado_to_text(resultado));
+               rendimiento, resultado_con_color(resultado));
     }
 
     sqlite3_finalize(stmt);
@@ -1005,7 +1005,7 @@ static void guardar_hito_partido(void)
 
     if (!existe_id("partido", partido_id))
     {
-        printf("El partido no existe.\n");
+        ui_error("El partido no existe.\n");
         pause_console();
         return;
     }
@@ -1025,7 +1025,7 @@ static void guardar_hito_partido(void)
 
     if (!preparar_stmt(&stmt, sql))
     {
-        printf("No se pudo guardar el hito.\n");
+        ui_error("No se pudo guardar el hito.\n");
         pause_console();
         return;
     }
@@ -1040,7 +1040,7 @@ static void guardar_hito_partido(void)
     }
     else
     {
-        printf("Error guardando hito: %s\n", sqlite3_errmsg(db));
+        ui_error("Error guardando hito: %s\n", sqlite3_errmsg(db));
     }
 
     sqlite3_finalize(stmt);
@@ -1063,7 +1063,7 @@ static void listar_partidos_hito(void)
 
     if (!preparar_stmt(&stmt, sql))
     {
-        printf("No se pudieron cargar hitos.\n");
+        ui_error("No se pudieron cargar hitos.\n");
         pause_console();
         return;
     }
@@ -1115,7 +1115,7 @@ static void eliminar_hito_partido(void)
     const char *sql = "DELETE FROM carrera_partido_hito WHERE partido_id = ?";
     if (!preparar_stmt(&stmt, sql))
     {
-        printf("No se pudo eliminar el hito.\n");
+        ui_error("No se pudo eliminar el hito.\n");
         pause_console();
         return;
     }
@@ -1127,7 +1127,7 @@ static void eliminar_hito_partido(void)
     }
     else
     {
-        printf("Error al eliminar hito: %s\n", sqlite3_errmsg(db));
+        ui_error("Error al eliminar hito: %s\n", sqlite3_errmsg(db));
     }
 
     sqlite3_finalize(stmt);
@@ -1239,7 +1239,7 @@ static void mostrar_timeline_carrera(void)
 
     if (!preparar_stmt(&stmt, sql))
     {
-        printf("No se pudo generar timeline.\n");
+        ui_error("No se pudo generar timeline.\n");
         pause_console();
         return;
     }
@@ -1490,7 +1490,7 @@ static void hof_mostrar_vitrina_trofeos(void)
 
     if (!preparar_stmt(&stmt, sql))
     {
-        printf("No se pudo consultar el historial de torneos.\n");
+        ui_error("No se pudo consultar el historial de torneos.\n");
         return;
     }
 
@@ -1728,7 +1728,7 @@ static void listar_resumenes_narrativos(void)
 
     if (!preparar_stmt(&stmt, sql))
     {
-        printf("No se pudo listar resumenes narrativos.\n");
+        ui_error("No se pudo listar resumenes narrativos.\n");
         pause_console();
         return;
     }
@@ -2388,7 +2388,7 @@ static void retro_mostrar_detalle_partido(int partido_id)
 
     if (!preparar_stmt(&stmt, sql))
     {
-        printf("No se pudo abrir el detalle del partido.\n");
+        ui_error("No se pudo abrir el detalle del partido.\n");
         pause_console();
         return;
     }
@@ -2397,7 +2397,7 @@ static void retro_mostrar_detalle_partido(int partido_id)
     if (sqlite3_step(stmt) != SQLITE_ROW)
     {
         sqlite3_finalize(stmt);
-        printf("Partido no encontrado.\n");
+        ui_error("Partido no encontrado.\n");
         pause_console();
         return;
     }
@@ -2407,7 +2407,7 @@ static void retro_mostrar_detalle_partido(int partido_id)
 
     printf("Partido #%d\n", sqlite3_column_int(stmt, 0));
     printf("Fecha: %s\n", fecha_fmt);
-    printf("Resultado: %s\n", resultado_to_text(sqlite3_column_int(stmt, 5)));
+    printf("Resultado: %s\n", resultado_con_color(sqlite3_column_int(stmt, 5)));
 
     if (sqlite3_column_int(stmt, 6) >= 0 && sqlite3_column_int(stmt, 7) >= 0)
     {
@@ -2499,7 +2499,7 @@ static void retro_comparar_partidos(int partido_a, int partido_b)
     if (!retro_cargar_partido_para_comparacion(partido_a, &retro_partido_a) ||
             !retro_cargar_partido_para_comparacion(partido_b, &retro_partido_b))
     {
-        printf("No se pudieron cargar ambos partidos para comparar.\n");
+        ui_error("No se pudieron cargar ambos partidos para comparar.\n");
         pause_console();
         return;
     }
@@ -2511,8 +2511,8 @@ static void retro_comparar_partidos(int partido_a, int partido_b)
     printf("   Rival: %s | Cancha: %s | Camiseta: %s\n", retro_partido_b.rival,
            retro_partido_b.cancha, retro_partido_b.camiseta);
     printf("%s", SEP_MENOR);
-    printf("Resultado: %s vs %s\n", resultado_to_text(retro_partido_a.resultado),
-           resultado_to_text(retro_partido_b.resultado));
+    printf("Resultado: %s vs %s\n", resultado_con_color(retro_partido_a.resultado),
+           resultado_con_color(retro_partido_b.resultado));
     printf("Goles: %d vs %d (delta %+d)\n", retro_partido_a.goles, retro_partido_b.goles,
            retro_partido_b.goles - retro_partido_a.goles);
     printf("Asistencias: %d vs %d (delta %+d)\n", retro_partido_a.asistencias,
@@ -2556,7 +2556,7 @@ static void retro_ver_recuerdos_mes(int mes_actual, int anio_actual)
 
     if (!preparar_stmt(&stmt, sql))
     {
-        printf("No se pudieron consultar recuerdos del mes.\n");
+        ui_error("No se pudieron consultar recuerdos del mes.\n");
         pause_console();
         return;
     }
@@ -2582,7 +2582,7 @@ static void retro_ver_recuerdos_mes(int mes_actual, int anio_actual)
         format_date_for_display(fecha_raw, fecha_fmt, (int)sizeof(fecha_fmt));
         printf("[%d] %s (hace %d anios)\n", sqlite3_column_int(stmt, 0), fecha_fmt,
                anio_actual - anio_evento);
-        printf("    %s | Rival: %s | Cancha: %s\n", resultado_to_text(sqlite3_column_int(stmt, 7)),
+        printf("    %s | Rival: %s | Cancha: %s\n", resultado_con_color(sqlite3_column_int(stmt, 7)),
                (rival && rival[0] != '\0') ? rival : "N/A",
                (cancha && cancha[0] != '\0') ? cancha : "N/A");
         printf("    Actuacion: %d goles | %d asistencias | rendimiento %d/10\n",
@@ -2796,7 +2796,7 @@ static void mostrar_modo_retro_hoy(void)
             continue;
         }
 
-        printf("Opcion invalida.\n");
+        ui_error("Opcion invalida.\n");
         pause_console();
     }
 }
@@ -2851,7 +2851,7 @@ static void mostrar_estadisticas_temporada_visual(void)
 
     if (!preparar_stmt(&stmt, sql))
     {
-        printf("No se pudieron calcular las estadisticas por temporada.\n");
+        ui_error("No se pudieron calcular las estadisticas por temporada.\n");
         pause_console();
         return;
     }

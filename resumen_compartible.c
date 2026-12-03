@@ -2262,7 +2262,7 @@ static void generar_resumen_formato(int es_markdown)
     ResumenGeneral r;
     if (!resumen_general_calcular(&r))
     {
-        printf("No se pudieron leer los partidos para el resumen.\n");
+        ui_error("No se pudieron leer los partidos para el resumen.\n");
         pause_console();
         return;
     }
@@ -2273,7 +2273,7 @@ static void generar_resumen_formato(int es_markdown)
     fopen_s(&f, filepath, "w");
     if (!f)
     {
-        printf("Error al crear el archivo %s: %s\n", es_markdown ? "Markdown" : "HTML", filepath);
+        ui_error("Error al crear el archivo %s: %s\n", es_markdown ? "Markdown" : "HTML", filepath);
         pause_console();
         return;
     }
@@ -2281,12 +2281,12 @@ static void generar_resumen_formato(int es_markdown)
     if (es_markdown)
     {
         resumen_general_escribir_markdown(f, &r);
-        ui_printf("\nResumen Markdown generado correctamente.\n");
+        ui_exito("\nResumen Markdown generado correctamente.\n");
     }
     else
     {
         resumen_general_escribir_html(f, &r);
-        ui_printf("\nResumen HTML generado correctamente.\n");
+        ui_exito("\nResumen HTML generado correctamente.\n");
     }
 
     fclose(f);
@@ -4682,8 +4682,8 @@ static void resumen_pdf_texto(ResumenAnioPdfCtx *ctx, float x, float y, const ch
     {
         int errval = 0;
         const char *err = pdf_get_err(ctx->pdf, &errval);
-        printf("Advertencia PDF: no se pudo escribir texto (%d): %s\n", errval,
-               err ? err : "error desconocido");
+        ui_aviso("Advertencia PDF: no se pudo escribir texto (%d): %s\n", errval,
+                 err ? err : "error desconocido");
         ctx->warned = 1;
     }
 }
@@ -5589,7 +5589,7 @@ static void resumen_pdf_detalle(void *destino, const char *etiqueta, const char 
     if (pdf_add_text_wrap(ctx->pdf, ctx->page, texto, 9.0f, ctx->margin + sangria, ctx->y, 0.0f,
                           PDF_C_TINTA, ancho, PDF_ALIGN_LEFT, NULL) < 0 && !ctx->warned)
     {
-        printf("Advertencia PDF: no se pudo escribir el detalle '%s'.\n", etiqueta);
+        ui_aviso("Advertencia PDF: no se pudo escribir el detalle '%s'.\n", etiqueta);
         ctx->warned = 1;
     }
     ctx->y -= alto + 6.0f;
@@ -5650,7 +5650,7 @@ int resumen_anio_escribir_pdf(const ResumenAnio *r, const char *ruta)
     ctx.pdf = pdf_create(PDF_A4_WIDTH, PDF_A4_HEIGHT, &info);
     if (!ctx.pdf)
     {
-        printf("Error al crear el documento PDF.\n");
+        ui_error("Error al crear el documento PDF.\n");
         return 0;
     }
     ctx.margin = RESUMEN_PDF_MARGEN;
@@ -5659,7 +5659,7 @@ int resumen_anio_escribir_pdf(const ResumenAnio *r, const char *ruta)
     if (!resumen_pdf_nueva_pagina(&ctx))
     {
         pdf_destroy(ctx.pdf);
-        printf("Error al crear la pagina del PDF.\n");
+        ui_error("Error al crear la pagina del PDF.\n");
         return 0;
     }
 
@@ -5690,7 +5690,7 @@ int resumen_anio_escribir_pdf(const ResumenAnio *r, const char *ruta)
         int errval = 0;
         const char *err = pdf_get_err(ctx.pdf, &errval);
 
-        printf("Error al guardar el PDF (%d): %s\n", errval, err ? err : "error desconocido");
+        ui_error("Error al guardar el PDF (%d): %s\n", errval, err ? err : "error desconocido");
         pdf_destroy(ctx.pdf);
         return 0;
     }
@@ -5712,7 +5712,7 @@ static int resumen_anio_generar_txt(const ResumenAnio *r)
     fopen_s(&f, ruta, "w");
     if (!f)
     {
-        printf("Error al crear el archivo TXT: %s\n", ruta);
+        ui_error("Error al crear el archivo TXT: %s\n", ruta);
         return 0;
     }
 
@@ -5733,7 +5733,7 @@ static int resumen_anio_generar_html(const ResumenAnio *r)
     fopen_s(&f, ruta, "w");
     if (!f)
     {
-        printf("Error al crear el archivo HTML: %s\n", ruta);
+        ui_error("Error al crear el archivo HTML: %s\n", ruta);
         return 0;
     }
 
@@ -5807,7 +5807,7 @@ static void generar_resumen_anio_formato(int modo)
     r = malloc(sizeof(*r));
     if (!r || !resumen_anio_calcular(r, anio))
     {
-        printf("\nNo se pudo calcular el resumen del año.\n");
+        ui_error("\nNo se pudo calcular el resumen del año.\n");
         free(r);
         pause_console();
         return;
@@ -5828,7 +5828,7 @@ static void generar_resumen_anio_formato(int modo)
 
     if (generados == 0)
     {
-        printf("\nNo se pudo generar ningun archivo del resumen.\n");
+        ui_error("\nNo se pudo generar ningun archivo del resumen.\n");
     }
     else
     {

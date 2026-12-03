@@ -42,7 +42,7 @@ static void configurar_reporte_automatico(void)
     }
     else
     {
-        printf("Error al configurar reporte: %s\n", sqlite3_errmsg(db));
+        ui_error("Error al configurar reporte: %s\n", sqlite3_errmsg(db));
     }
     sqlite3_finalize(stmt);
 }
@@ -92,7 +92,7 @@ static void toggle_reporte(int id, int habilitado)
     }
     else
     {
-        printf("Error al actualizar reporte: %s\n", sqlite3_errmsg(db));
+        ui_error("Error al actualizar reporte: %s\n", sqlite3_errmsg(db));
     }
     sqlite3_finalize(stmt);
 }
@@ -142,7 +142,7 @@ static void generar_reporte_general_html(void)
     FILE *f = NULL;
     if (fopen_s(&f, path, "w") != 0 || !f)
     {
-        printf("Error al crear archivo: %s\n", path);
+        ui_error("Error al crear archivo: %s\n", path);
         return;
     }
 
@@ -229,7 +229,7 @@ static void generar_reporte_rendimiento_txt(void)
     FILE *f = NULL;
     if (fopen_s(&f, path, "w") != 0 || !f)
     {
-        printf("Error al crear archivo: %s\n", path);
+        ui_error("Error al crear archivo: %s\n", path);
         return;
     }
 

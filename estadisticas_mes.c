@@ -84,7 +84,7 @@ void mostrar_estadisticas_por_mes(void)
     preparar_consulta(&stmt);
     if (!stmt)
     {
-        printf("Error al consultar la base de datos.\n");
+        ui_error("Error al consultar la base de datos.\n");
         pause_console();
         return;
     }

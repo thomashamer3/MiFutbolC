@@ -50,7 +50,7 @@ void media_crear(void)
     input_string("Titulo: ", titulo, (int)sizeof(titulo));
     if (titulo[0] == '\0')
     {
-        printf("Operacion cancelada.\n");
+        ui_aviso("Operacion cancelada.\n");
         pause_console();
         return;
     }

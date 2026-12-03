@@ -1415,7 +1415,7 @@ void exportar_para_mifutbolmobile(void)
     cJSON *root = cJSON_CreateObject();
     if (!root)
     {
-        printf("No se pudo crear el JSON para MiFutbolMobile.\n");
+        ui_error("No se pudo crear el JSON para MiFutbolMobile.\n");
         return;
     }
 
@@ -1463,7 +1463,7 @@ void exportar_para_mifutbolmobile(void)
 #endif
     if (!file)
     {
-        printf("No se pudo crear el archivo %s\n", ruta);
+        ui_error("No se pudo crear el archivo %s\n", ruta);
         cJSON_Delete(root);
         return;
     }

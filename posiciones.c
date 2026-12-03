@@ -23,7 +23,7 @@ void mostrar_tabla_posiciones_global(void)
 
     if (!preparar_stmt_export(&stmt, sql))
     {
-        printf("Error al consultar la base de datos.\n");
+        ui_error("Error al consultar la base de datos.\n");
         pause_console();
         return;
     }
@@ -89,7 +89,7 @@ void mostrar_tabla_posiciones_global(void)
 
     if (!preparar_stmt_export(&stmt, sql_anio))
     {
-        printf("Error al consultar desglose.\n");
+        ui_error("Error al consultar desglose.\n");
         pause_console();
         return;
     }

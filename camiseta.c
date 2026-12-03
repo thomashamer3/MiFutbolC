@@ -341,7 +341,7 @@ static void configurar_visor_preferido_imagen(void)
 
     if (!guardar_visor_preferido(valor))
     {
-        printf("No se pudo guardar la configuracion del visor.\n");
+        ui_error("No se pudo guardar la configuracion del visor.\n");
         pause_console();
         return;
     }
@@ -367,7 +367,7 @@ static int pedir_imagen_camiseta_y_resolver_ruta(char *ruta_absoluta, size_t siz
 
     if (!existe_id("camiseta", id))
     {
-        printf("ID inexistente.\n");
+        ui_error("ID inexistente.\n");
         return 0;
     }
 
@@ -394,7 +394,7 @@ static void previsualizar_imagen_camiseta_consola(void)
 
     if (!app_validate_file_exists(ruta_absoluta))
     {
-        printf("Ruta de imagen invalida o no existe.\n");
+        ui_error("Ruta de imagen invalida o no existe.\n");
         pause_console();
         return;
     }
@@ -415,7 +415,7 @@ static void previsualizar_imagen_camiseta_consola(void)
         printf("Instalando 'chafa'...\n");
         if (!instalar_paquete_linux("chafa"))
         {
-            printf("No se pudo instalar 'chafa'.\n");
+            ui_error("No se pudo instalar 'chafa'.\n");
             pause_console();
             return;
         }
@@ -424,7 +424,7 @@ static void previsualizar_imagen_camiseta_consola(void)
     const char *chafa_argv[] = {"chafa", "--size", "80x40", ruta_absoluta, NULL};
     if (!run_command_posix_argv(chafa_argv))
     {
-        printf("No se pudo previsualizar con chafa.\n");
+        ui_error("No se pudo previsualizar con chafa.\n");
         pause_console();
         return;
     }
@@ -447,12 +447,12 @@ static void probar_visor_imagen_actual(void)
 
     if (!abrir_imagen_en_sistema(ruta_absoluta))
     {
-        printf("No se pudo abrir la imagen con el visor actual.\n");
+        ui_error("No se pudo abrir la imagen con el visor actual.\n");
         pause_console();
         return;
     }
 
-    printf("Visor ejecutado correctamente.\n");
+    ui_exito("Visor ejecutado correctamente.\n");
     pause_console();
 }
 
@@ -542,7 +542,7 @@ static void listar_camisetas_excluyendo(int camiseta_excluida)
     if (!preparar_stmt(&stmt, "SELECT id, nombre FROM camiseta WHERE id <> ? AND "
                        "IFNULL(activa, 1) = 1 ORDER BY id"))
     {
-        printf("Error al consultar la base de datos.\n");
+        ui_error("Error al consultar la base de datos.\n");
         return;
     }
 
@@ -588,7 +588,7 @@ static int confirmar_borrado_irreversible_camiseta(int camiseta_id, const char *
 
     if (strcmp(ingreso, esperado) != 0)
     {
-        printf("Confirmacion incorrecta. Operacion cancelada.\n");
+        ui_aviso("Confirmacion incorrecta. Operacion cancelada.\n");
         pause_console();
         return 0;
     }
@@ -753,7 +753,7 @@ static int solicitar_si_no(const char *titulo)
         {
             return 0;
         }
-        printf("Opcion invalida.\n");
+        ui_error("Opcion invalida.\n");
     }
 }
 
@@ -792,7 +792,7 @@ static void solicitar_estado_fisico(char *buffer, int size)
                 buffer[0] = '\0';
                 return;
             }
-            printf("Opcion invalida.\n");
+            ui_error("Opcion invalida.\n");
             break;
         }
     }
@@ -995,7 +995,7 @@ static int listar_camisetas_con_info_pendiente(void)
     sqlite3_stmt *stmt;
     if (!preparar_stmt(&stmt, "SELECT id, nombre FROM camiseta ORDER BY id"))
     {
-        printf("Error al consultar la base de datos.\n");
+        ui_error("Error al consultar la base de datos.\n");
         return -1;
     }
 
@@ -1028,7 +1028,7 @@ static void listar_camisetas_simple(void)
 
     if (!preparar_stmt(&stmt, "SELECT id, nombre, IFNULL(activa, 1) FROM camiseta ORDER BY id"))
     {
-        printf("Error al consultar la base de datos.\n");
+        ui_error("Error al consultar la base de datos.\n");
         return;
     }
 
@@ -1062,7 +1062,7 @@ static void crear_camiseta_simple(void)
     sqlite3_stmt *stmt;
     if (!preparar_stmt(&stmt, "INSERT INTO camiseta(id, nombre) VALUES(?, ?)"))
     {
-        printf("Error al crear la camiseta.\n");
+        ui_error("Error al crear la camiseta.\n");
         pause_console();
         return;
     }
@@ -1082,7 +1082,7 @@ static void crear_camiseta_simple(void)
         if (confirmar("Desea cargar imagen para esta camiseta ahora?") &&
                 !cargar_imagen_para_camiseta_id((int)id))
         {
-            printf("No se pudo cargar la imagen en este momento.\n");
+            ui_error("No se pudo cargar la imagen en este momento.\n");
         }
 
         mostrar_alerta_operacion("Camiseta", "Creada (Simple)", nombre);
@@ -1093,7 +1093,7 @@ static void crear_camiseta_simple(void)
         snprintf(log_msg, sizeof(log_msg), "Error al crear camiseta nombre=%.180s (simple)",
                  nombre);
         app_log_event("CAMISETA", log_msg);
-        printf("\nError al crear la camiseta en la base de datos.\n");
+        ui_error("\nError al crear la camiseta en la base de datos.\n");
         pause_console();
     }
 }
@@ -1140,7 +1140,7 @@ static void crear_camiseta_avanzada(void)
                        "observaciones, proveedor, fue_regalo, regalo_de) "
                        "VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"))
     {
-        printf("Error al crear la camiseta.\n");
+        ui_error("Error al crear la camiseta.\n");
         pause_console();
         return;
     }
@@ -1185,7 +1185,7 @@ static void crear_camiseta_avanzada(void)
         {
             if (!cargar_imagen_para_camiseta_id((int)id))
             {
-                printf("No se pudo cargar la imagen en este momento.\n");
+                ui_error("No se pudo cargar la imagen en este momento.\n");
                 snprintf(log_msg, sizeof(log_msg),
                          "Camiseta id=%lld creada, pero fallo carga de imagen inicial", id);
                 app_log_event("CAMISETA", log_msg);
@@ -1211,7 +1211,7 @@ static void crear_camiseta_avanzada(void)
         char log_msg[256];
         snprintf(log_msg, sizeof(log_msg), "Error al crear camiseta nombre=%.180s", nombre);
         app_log_event("CAMISETA", log_msg);
-        printf("\nError al crear la camiseta en la base de datos.\n");
+        ui_error("\nError al crear la camiseta en la base de datos.\n");
         pause_console();
     }
 }
@@ -1240,7 +1240,7 @@ void crear_camiseta(void)
     }
     else
     {
-        printf("Opcion invalida.\n");
+        ui_error("Opcion invalida.\n");
     }
 }
 
@@ -1425,7 +1425,7 @@ static int camiseta_listado_detalle(int id, void *ctx)
     CamisetaInfoDetalle info;
     if (!cargar_info_camiseta_detalle(id, &info))
     {
-        printf("No se pudo recuperar la informacion de la camiseta.\n");
+        ui_error("No se pudo recuperar la informacion de la camiseta.\n");
         pause_console();
         return 1;
     }
@@ -1465,7 +1465,7 @@ static int camiseta_pedir_filtro_estado(int *filtro_estado)
     }
     if (opcion < 1 || opcion > 3)
     {
-        printf("Opcion invalida.\n");
+        ui_error("Opcion invalida.\n");
         pause_console();
         return 0;
     }
@@ -1493,7 +1493,7 @@ static int camiseta_pedir_orden(int *orden)
     }
     if (opcion < 1 || opcion > 5)
     {
-        printf("Opcion invalida.\n");
+        ui_error("Opcion invalida.\n");
         pause_console();
         return 0;
     }
@@ -1636,7 +1636,7 @@ static void mostrar_grafico_uso_camisetas(void)
                        "FROM camiseta c LEFT JOIN partido p ON c.id = p.camiseta_id "
                        "GROUP BY c.id, c.nombre ORDER BY uso DESC, c.nombre ASC LIMIT 12"))
     {
-        printf("Error al consultar la base de datos.\n");
+        ui_error("Error al consultar la base de datos.\n");
         pause_console();
         return;
     }
@@ -1687,7 +1687,7 @@ void editar_camiseta(void)
     }
     if (!existe_id("camiseta", id))
     {
-        printf("ID inexistente\n");
+        ui_error("ID inexistente\n");
         pause_console();
         return;
     }
@@ -1708,7 +1708,7 @@ void editar_camiseta(void)
 
     if (!db_actualizar_texto_por_id("UPDATE camiseta SET nombre=? WHERE id=?", nombre, id))
     {
-        printf("Error al actualizar la camiseta.\n");
+        ui_error("Error al actualizar la camiseta.\n");
         pause_console();
         return;
     }
@@ -1741,14 +1741,14 @@ void cargar_imagen_camiseta(void)
 
     if (!existe_id("camiseta", id))
     {
-        printf("ID inexistente.\n");
+        ui_error("ID inexistente.\n");
         pause_console();
         return;
     }
 
     if (!cargar_imagen_para_camiseta_id(id))
     {
-        printf("No se pudo completar la carga de imagen.\n");
+        ui_error("No se pudo completar la carga de imagen.\n");
     }
 
     pause_console();
@@ -1768,7 +1768,7 @@ void ver_imagen_camiseta(void)
 
     if (!abrir_imagen_en_sistema(ruta_absoluta))
     {
-        printf("No se pudo abrir la imagen en el sistema.\n");
+        ui_error("No se pudo abrir la imagen en el sistema.\n");
         pause_console();
         return;
     }
@@ -1800,7 +1800,7 @@ static void procesar_eliminacion_reasignando_partidos(int id, int partidos_asoci
     if (camiseta_destino == id || !existe_id("camiseta", camiseta_destino) ||
             !camiseta_esta_activa(camiseta_destino))
     {
-        printf("Camiseta destino invalida.\n");
+        ui_error("Camiseta destino invalida.\n");
         pause_console();
         return;
     }
@@ -1817,7 +1817,7 @@ static void procesar_eliminacion_reasignando_partidos(int id, int partidos_asoci
 
     if (!eliminar_camiseta_en_transaccion(id, camiseta_destino, 0))
     {
-        printf("No se pudo completar la reasignacion y eliminacion: %s\n", g_motivo_borrado);
+        ui_error("No se pudo completar la reasignacion y eliminacion: %s\n", g_motivo_borrado);
         pause_console();
         return;
     }
@@ -1845,15 +1845,15 @@ static void procesar_eliminacion_con_partidos_asociados(int id, int partidos_aso
     int borrar_gastos = partido_preguntar_borrar_gastos_por("camiseta_id", id);
     if (borrar_gastos < 0)
     {
-        printf("No se pudieron revisar los gastos en Finanzas. No se elimino nada.\n");
+        ui_error("No se pudieron revisar los gastos en Finanzas. No se elimino nada.\n");
         pause_console();
         return;
     }
 
     if (!eliminar_camiseta_en_transaccion(id, 0, borrar_gastos))
     {
-        printf("No se pudo eliminar la camiseta y sus partidos asociados: %s\n",
-               g_motivo_borrado);
+        ui_error("No se pudo eliminar la camiseta y sus partidos asociados: %s\n",
+                 g_motivo_borrado);
         pause_console();
         return;
     }
@@ -1875,7 +1875,7 @@ static void procesar_retiro_camiseta(int id)
 
     if (!actualizar_estado_camiseta(id, 0))
     {
-        printf("No se pudo marcar la camiseta como inactiva.\n");
+        ui_error("No se pudo marcar la camiseta como inactiva.\n");
         pause_console();
         return;
     }
@@ -1915,7 +1915,7 @@ static void procesar_camiseta_con_partidos(int id, int partidos_asociados, int l
         procesar_retiro_camiseta(id);
         return;
     default:
-        printf("Opcion invalida.\n");
+        ui_error("Opcion invalida.\n");
         pause_console();
         return;
     }
@@ -1930,7 +1930,7 @@ static void eliminar_camiseta_sin_partidos(int id)
 
     if (!eliminar_camiseta_en_transaccion(id, 0, 0))
     {
-        printf("Error al eliminar la camiseta: %s\n", g_motivo_borrado);
+        ui_error("Error al eliminar la camiseta: %s\n", g_motivo_borrado);
         pause_console();
         return;
     }
@@ -1965,7 +1965,7 @@ void eliminar_camiseta(void)
     }
     if (!existe_id("camiseta", id))
     {
-        printf("ID inexistente\n");
+        ui_error("ID inexistente\n");
         pause_console();
         return;
     }
@@ -1981,7 +1981,7 @@ void eliminar_camiseta(void)
     int lesiones = contar_lesiones_por_camiseta(id);
     if (partidos_asociados < 0 || lesiones < 0)
     {
-        printf("No se pudo verificar si la camiseta tiene partidos o lesiones.\n");
+        ui_error("No se pudo verificar si la camiseta tiene partidos o lesiones.\n");
         pause_console();
         return;
     }
@@ -2017,7 +2017,7 @@ static void reactivar_camiseta(void)
     }
     if (!existe_id("camiseta", id))
     {
-        printf("ID inexistente\n");
+        ui_error("ID inexistente\n");
         pause_console();
         return;
     }
@@ -2042,7 +2042,7 @@ static void reactivar_camiseta(void)
 
     if (!actualizar_estado_camiseta(id, nuevo_estado))
     {
-        printf("No se pudo actualizar el estado de la camiseta.\n");
+        ui_error("No se pudo actualizar el estado de la camiseta.\n");
         pause_console();
         return;
     }
@@ -2085,7 +2085,7 @@ static void ver_informacion_camiseta(void)
 
     if (!existe_id("camiseta", id))
     {
-        printf("ID inexistente\n");
+        ui_error("ID inexistente\n");
         pause_console();
         return;
     }
@@ -2093,7 +2093,7 @@ static void ver_informacion_camiseta(void)
     CamisetaInfoDetalle info;
     if (!cargar_info_camiseta_detalle(id, &info))
     {
-        printf("No se pudo recuperar la informacion de la camiseta.\n");
+        ui_error("No se pudo recuperar la informacion de la camiseta.\n");
         pause_console();
         return;
     }
@@ -2138,7 +2138,7 @@ static void cargar_informacion_camiseta(void)
 
     if (!existe_id("camiseta", id))
     {
-        printf("ID inexistente\n");
+        ui_error("ID inexistente\n");
         pause_console();
         return;
     }
@@ -2146,7 +2146,7 @@ static void cargar_informacion_camiseta(void)
     CamisetaInfoDetalle info;
     if (!cargar_info_camiseta_detalle(id, &info))
     {
-        printf("No se pudo recuperar la informacion actual de la camiseta.\n");
+        ui_error("No se pudo recuperar la informacion actual de la camiseta.\n");
         pause_console();
         return;
     }
@@ -2160,7 +2160,7 @@ static void cargar_informacion_camiseta(void)
 
     if (!completar_informacion_camiseta(id))
     {
-        printf("No se pudo completar la informacion de la camiseta.\n");
+        ui_error("No se pudo completar la informacion de la camiseta.\n");
         pause_console();
         return;
     }
@@ -2196,14 +2196,14 @@ static void reiniciar_sorteo_camiseta(void)
 
     if (!confirmar("Desea reiniciar el sorteo? Todas las camisetas volveran a estar disponibles."))
     {
-        printf("Operacion cancelada. El sorteo continua como estaba.\n");
+        ui_aviso("Operacion cancelada. El sorteo continua como estaba.\n");
         pause_console();
         return;
     }
 
     if (sorteo_reiniciar("camiseta") < 0)
     {
-        printf("No se pudo reiniciar el sorteo: %s\n", sqlite3_errmsg(db));
+        ui_error("No se pudo reiniciar el sorteo: %s\n", sqlite3_errmsg(db));
         app_log_event("CAMISETA", "Error al reiniciar el sorteo");
         pause_console();
         return;
@@ -2240,7 +2240,7 @@ static void realizar_sorteo_camiseta(void)
 
     if (seleccionado < 0)
     {
-        printf("Error al seleccionar camiseta aleatoria.\n");
+        ui_error("Error al seleccionar camiseta aleatoria.\n");
         pause_console();
         return;
     }

@@ -36,9 +36,9 @@ static int asegurar_backup_dir(const char *path)
 #ifdef _WIN32
         char err_buf[128];
         strerror_s(err_buf, sizeof(err_buf), errno);
-        printf("Error creando directorio de backups: %s\n", err_buf);
+        ui_error("Error creando directorio de backups: %s\n", err_buf);
 #else
-        printf("Error creando directorio de backups: %s\n", strerror(errno));
+        ui_error("Error creando directorio de backups: %s\n", strerror(errno));
 #endif
         return 0;
     }
@@ -268,13 +268,13 @@ static int preparar_backup_paths(const char *descripcion, char *backup_dir, char
 {
     if (!get_backup_dir(backup_dir, size))
     {
-        printf("Error: No se pudo obtener el directorio de backups.\n");
+        ui_error("Error: No se pudo obtener el directorio de backups.\n");
         app_log_event("BACKUP", "No se pudo obtener directorio de backups");
         return 0;
     }
     if (!asegurar_backup_dir(backup_dir))
     {
-        printf("Error: No se pudo crear el directorio de backups.\n");
+        ui_error("Error: No se pudo crear el directorio de backups.\n");
         app_log_event("BACKUP", "No se pudo crear directorio de backups");
         return 0;
     }
@@ -297,7 +297,7 @@ static int preparar_backup_paths(const char *descripcion, char *backup_dir, char
 
     if (!construir_ruta_db(db_path, size))
     {
-        printf("Error: No se pudo determinar la ruta de la base de datos.\n");
+        ui_error("Error: No se pudo determinar la ruta de la base de datos.\n");
         app_log_event("BACKUP", "No se pudo determinar ruta de DB");
         return 0;
     }
@@ -311,14 +311,14 @@ static int ejecutar_backup_db(const char *dest_path, const char *db_path)
         // Ya usaba la API de backup; ahora comparte el helper de db.c.
         if (db_backup_a_archivo(dest_path) != SQLITE_OK)
         {
-            printf("Error: Fallo la copia de seguridad SQLite.\n");
+            ui_error("Error: Fallo la copia de seguridad SQLite.\n");
             app_log_event("BACKUP", "Fallo backup via SQLite backup API");
             return 0;
         }
     }
     else if (!app_copy_binary_file(db_path, dest_path))
     {
-        printf("Error: No se pudo copiar la base de datos.\n");
+        ui_error("Error: No se pudo copiar la base de datos.\n");
         app_log_event("BACKUP", "Fallo copia directa del archivo DB");
         return 0;
     }
@@ -333,7 +333,7 @@ static int agregar_entrada_manifest(const char *backup_dir, const char *filename
     cJSON *manifest = leer_manifest(backup_dir);
     if (!manifest)
     {
-        printf("Error: No se pudo leer el manifiesto de backups.\n");
+        ui_error("Error: No se pudo leer el manifiesto de backups.\n");
         return 0;
     }
 
@@ -359,7 +359,7 @@ static int agregar_entrada_manifest(const char *backup_dir, const char *filename
 
     if (!success)
     {
-        printf("Error: No se pudo actualizar el manifiesto de backups.\n");
+        ui_error("Error: No se pudo actualizar el manifiesto de backups.\n");
         app_log_event("BACKUP", "No se pudo guardar el manifiesto");
         return 0;
     }
@@ -397,7 +397,7 @@ int crear_backup(const char *descripcion)
         return 0;
     }
 
-    printf("Backup creado exitosamente:\n");
+    ui_exito("Backup creado exitosamente:\n");
     printf("  Archivo: %s\n", filename);
     printf("  Ruta: %s\n", dest_path);
     printf("  Tamano: %lld bytes\n", file_size);
@@ -482,7 +482,7 @@ int restaurar_backup(const char *filename)
 {
     if (!filename || filename[0] == '\0')
     {
-        printf("Error: Nombre de archivo invalido.\n");
+        ui_error("Error: Nombre de archivo invalido.\n");
         return 0;
     }
 
@@ -491,7 +491,7 @@ int restaurar_backup(const char *filename)
     char backup_dir[MAX_BUFFER];
     if (!get_backup_dir(backup_dir, sizeof(backup_dir)))
     {
-        printf("Error: No se pudo obtener el directorio de backups.\n");
+        ui_error("Error: No se pudo obtener el directorio de backups.\n");
         return 0;
     }
 
@@ -500,7 +500,7 @@ int restaurar_backup(const char *filename)
 
     if (!file_exists_regular(source_path))
     {
-        printf("Error: El archivo de backup no existe:\n%s\n", source_path);
+        ui_error("Error: El archivo de backup no existe:\n%s\n", source_path);
         app_log_event("BACKUP", "Archivo de backup no encontrado para restaurar");
         return 0;
     }
@@ -511,17 +511,17 @@ int restaurar_backup(const char *filename)
 
     if (!encontrado)
     {
-        printf("Error: El backup no esta registrado en el manifiesto.\n");
+        ui_error("Error: El backup no esta registrado en el manifiesto.\n");
         return 0;
     }
 
-    printf("ADVERTENCIA: Restaurar este backup reemplazara la base de datos actual.\n");
+    ui_aviso("ADVERTENCIA: Restaurar este backup reemplazara la base de datos actual.\n");
     printf("  Backup: %s\n", filename);
     printf("  Esta accion no se puede deshacer.\n");
 
     if (!confirmar("  Desea continuar"))
     {
-        printf("Restauracion cancelada.\n");
+        ui_aviso("Restauracion cancelada.\n");
         app_log_event("BACKUP", "Restauracion cancelada por el usuario");
         return 0;
     }
@@ -529,7 +529,7 @@ int restaurar_backup(const char *filename)
     char db_path[MAX_BUFFER];
     if (!construir_ruta_db(db_path, sizeof(db_path)))
     {
-        printf("Error: No se pudo determinar la ruta de la base de datos.\n");
+        ui_error("Error: No se pudo determinar la ruta de la base de datos.\n");
         return 0;
     }
 
@@ -560,13 +560,13 @@ int restaurar_backup(const char *filename)
 
     if (!restaurado)
     {
-        printf("Error: No se pudo restaurar la base de datos desde el backup.\n");
+        ui_error("Error: No se pudo restaurar la base de datos desde el backup.\n");
         snprintf_s(backup_dir, sizeof(backup_dir), "Fallo restauracion desde: %.970s", source_path);
         app_log_event("BACKUP", backup_dir);
         return 0;
     }
 
-    printf("Base de datos restaurada exitosamente desde:\n");
+    ui_exito("Base de datos restaurada exitosamente desde:\n");
     printf("  %s\n", source_path);
     printf("  -> %s\n", db_path);
     printf("\nIMPORTANTE: Reinicie la aplicacion para usar la base de datos restaurada.\n");
@@ -581,7 +581,7 @@ int eliminar_backup(const char *filename)
 {
     if (!filename || filename[0] == '\0')
     {
-        printf("Error: Nombre de archivo invalido.\n");
+        ui_error("Error: Nombre de archivo invalido.\n");
         return 0;
     }
 
@@ -590,7 +590,7 @@ int eliminar_backup(const char *filename)
     char backup_dir[MAX_BUFFER];
     if (!get_backup_dir(backup_dir, sizeof(backup_dir)))
     {
-        printf("Error: No se pudo obtener el directorio de backups.\n");
+        ui_error("Error: No se pudo obtener el directorio de backups.\n");
         return 0;
     }
 
@@ -599,7 +599,7 @@ int eliminar_backup(const char *filename)
 
     if (!file_exists_regular(filepath))
     {
-        printf("Error: El archivo de backup no existe:\n%s\n", filepath);
+        ui_error("Error: El archivo de backup no existe:\n%s\n", filepath);
         app_log_event("BACKUP", "Archivo de backup no encontrado para eliminar");
         return 0;
     }
@@ -610,7 +610,7 @@ int eliminar_backup(const char *filename)
     if (!encontrado)
     {
         cJSON_Delete(manifest);
-        printf("Error: El backup no esta registrado en el manifiesto.\n");
+        ui_error("Error: El backup no esta registrado en el manifiesto.\n");
         return 0;
     }
 
@@ -620,7 +620,7 @@ int eliminar_backup(const char *filename)
     if (!confirmar("  Esta accion es irreversible"))
     {
         cJSON_Delete(manifest);
-        printf("Eliminacion cancelada.\n");
+        ui_aviso("Eliminacion cancelada.\n");
         app_log_event("BACKUP", "Eliminacion cancelada por el usuario");
         return 0;
     }
@@ -628,7 +628,7 @@ int eliminar_backup(const char *filename)
     if (remove(filepath) != 0)
     {
         cJSON_Delete(manifest);
-        printf("Error: No se pudo eliminar el archivo de backup.\n");
+        ui_error("Error: No se pudo eliminar el archivo de backup.\n");
         app_log_event("BACKUP", "Fallo eliminacion de archivo de backup");
         return 0;
     }
@@ -650,12 +650,12 @@ int eliminar_backup(const char *filename)
 
     if (!success)
     {
-        printf("Error: No se pudo actualizar el manifiesto de backups.\n");
+        ui_error("Error: No se pudo actualizar el manifiesto de backups.\n");
         app_log_event("BACKUP", "No se pudo guardar el manifiesto tras eliminacion");
         return 0;
     }
 
-    printf("Backup eliminado exitosamente:\n");
+    ui_exito("Backup eliminado exitosamente:\n");
     printf("  %s\n", filename);
 
     snprintf_s(backup_dir, sizeof(backup_dir), "Backup eliminado: %.970s", filename);
@@ -823,7 +823,7 @@ static void configurar_auto_backup(void)
         }
         else
         {
-            printf("Error al configurar auto-backup: %s\n", sqlite3_errmsg(db));
+            ui_error("Error al configurar auto-backup: %s\n", sqlite3_errmsg(db));
         }
         sqlite3_finalize(stmt);
     }
@@ -955,13 +955,13 @@ static void importar_db_externa(void)
     input_string("Ruta completa del archivo .db: ", ruta, sizeof(ruta));
     if (ruta[0] == '\0')
     {
-        printf("Importacion cancelada.\n");
+        ui_aviso("Importacion cancelada.\n");
         pause_console();
         return;
     }
     if (!file_exists_regular(ruta))
     {
-        printf("Error: el archivo no existe:\n  %s\n", ruta);
+        ui_error("Error: el archivo no existe:\n  %s\n", ruta);
         pause_console();
         return;
     }
@@ -969,17 +969,17 @@ static void importar_db_externa(void)
     char db_path[MAX_BUFFER];
     if (!construir_ruta_db(db_path, sizeof(db_path)))
     {
-        printf("Error: no se pudo determinar la ruta de la base de datos.\n");
+        ui_error("Error: no se pudo determinar la ruta de la base de datos.\n");
         pause_console();
         return;
     }
 
-    printf("\nADVERTENCIA: se reemplazara la base actual:\n  %s\n", db_path);
+    ui_aviso("\nADVERTENCIA: se reemplazara la base actual:\n  %s\n", db_path);
     printf("  por el archivo:\n  %s\n", ruta);
     printf("  Se creara un backup de seguridad antes de continuar.\n");
     if (!confirmar("  Desea continuar"))
     {
-        printf("Importacion cancelada.\n");
+        ui_aviso("Importacion cancelada.\n");
         app_log_event("BACKUP", "Importacion de DB externa cancelada");
         pause_console();
         return;
@@ -987,13 +987,13 @@ static void importar_db_externa(void)
 
     if (!crear_backup("Antes de importar DB externa"))
     {
-        printf("Error: no se pudo crear el backup de seguridad.\n");
+        ui_error("Error: no se pudo crear el backup de seguridad.\n");
         pause_console();
         return;
     }
     if (!app_copy_binary_file(ruta, db_path))
     {
-        printf("Error: no se pudo copiar la base externa.\n");
+        ui_error("Error: no se pudo copiar la base externa.\n");
         app_log_event("BACKUP", "Fallo importacion de DB externa");
         pause_console();
         return;
@@ -1005,7 +1005,7 @@ static void importar_db_externa(void)
     snprintf_s(sidecar, sizeof(sidecar), "%s-shm", db_path);
     remove(sidecar);
 
-    printf("\nBase de datos importada correctamente.\n");
+    ui_exito("\nBase de datos importada correctamente.\n");
     printf("IMPORTANTE: reinicie MiFutbolC para usar los datos importados.\n");
     app_log_event("BACKUP", "DB externa importada correctamente");
     pause_console();

@@ -41,7 +41,7 @@ static void crear_plan_entrenamiento(void)
     }
     else
     {
-        printf("Error al crear plan: %s\n", sqlite3_errmsg(db));
+        ui_error("Error al crear plan: %s\n", sqlite3_errmsg(db));
     }
     sqlite3_finalize(stmt);
 }
@@ -90,7 +90,7 @@ static void eliminar_plan_entrenamiento(void)
     }
     else
     {
-        printf("Error al eliminar plan: %s\n", sqlite3_errmsg(db));
+        ui_error("Error al eliminar plan: %s\n", sqlite3_errmsg(db));
     }
     sqlite3_finalize(stmt);
 }
@@ -148,7 +148,7 @@ static void registrar_progresion(void)
     }
     else
     {
-        printf("Error al registrar progresion: %s\n", sqlite3_errmsg(db));
+        ui_error("Error al registrar progresion: %s\n", sqlite3_errmsg(db));
     }
     sqlite3_finalize(stmt);
 }

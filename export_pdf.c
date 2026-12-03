@@ -132,8 +132,8 @@ static int pdf_add_text_safe(PdfCtx *ctx, struct pdf_object *page, const char *t
     {
         int errval = 0;
         const char *err = pdf_get_err(ctx->pdf, &errval);
-        printf("Advertencia PDF: no se pudo escribir texto (%d): %s\n", errval,
-               err ? err : "error desconocido");
+        ui_aviso("Advertencia PDF: no se pudo escribir texto (%d): %s\n", errval,
+                 err ? err : "error desconocido");
         ctx->warned_pdf_error = 1;
     }
 
@@ -836,7 +836,7 @@ static int init_pdf_export(PdfCtx *ctx, const PdfExportOptions *opts)
     ctx->pdf = pdf_create(PDF_A4_WIDTH, PDF_A4_HEIGHT, &pdf_info);
     if (!ctx->pdf)
     {
-        printf("No se pudo crear el documento PDF.\n");
+        ui_error("No se pudo crear el documento PDF.\n");
         return 0;
     }
 
@@ -1001,11 +1001,11 @@ int generar_informe_total_pdf(void)
 
     if (!flag)
     {
-        printf("No se pudo generar el informe PDF.\n");
+        ui_error("No se pudo generar el informe PDF.\n");
         return 0;
     }
 
-    printf("Informe PDF generado exitosamente: %s\n", pdf_path);
+    ui_exito("Informe PDF generado exitosamente: %s\n", pdf_path);
     return 1;
 }
 
@@ -1013,14 +1013,14 @@ int generar_informe_personal_mensual_pdf(const char *mes_yyyy_mm)
 {
     if (!mes_yyyy_mm || safe_strnlen(mes_yyyy_mm, 8) < 7)
     {
-        printf("Mes invalido para informe mensual.\n");
+        ui_error("Mes invalido para informe mensual.\n");
         return 0;
     }
 
     const char *export_dir = get_export_dir();
     if (!export_dir)
     {
-        printf("No se pudo obtener el directorio de exportacion.\n");
+        ui_error("No se pudo obtener el directorio de exportacion.\n");
         return 0;
     }
 
@@ -1090,6 +1090,6 @@ int generar_informe_personal_mensual_pdf(const char *mes_yyyy_mm)
         return 1;
     }
 
-    printf("No se pudo guardar el informe mensual.\n");
+    ui_error("No se pudo guardar el informe mensual.\n");
     return 0;
 }

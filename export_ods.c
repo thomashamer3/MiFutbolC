@@ -1,4 +1,5 @@
 #include "export_ods.h"
+#include "estilo.h"
 #include "db.h"
 #include "export.h"
 #include "menu.h"
@@ -239,14 +240,14 @@ static int ods_exportar_tabla(const char *nombre_hoja, const char *sql, const ch
 
     if (!path || !path[0])
     {
-        printf("Error al obtener ruta de exportacion.\n");
+        ui_error("Error al obtener ruta de exportacion.\n");
         return 0;
     }
 
     FILE *file = NULL;
     if (fopen_s(&file, path, "w") != 0 || !file)
     {
-        printf("Error al crear archivo: %s\n", path);
+        ui_error("Error al crear archivo: %s\n", path);
         return 0;
     }
 
@@ -603,7 +604,7 @@ static int xlsx_exportar_tabla(const char *nombre_hoja, const char *sql, const c
     char *path = get_export_path(filename);
     if (!path || !path[0])
     {
-        printf("Error al obtener ruta de exportacion.\n");
+        ui_error("Error al obtener ruta de exportacion.\n");
         return 0;
     }
 
@@ -619,7 +620,7 @@ static int xlsx_exportar_tabla(const char *nombre_hoja, const char *sql, const c
     FILE *file = NULL;
     if (fopen_s(&file, path, "wb") != 0 || !file)
     {
-        printf("Error al crear archivo: %s\n", path);
+        ui_error("Error al crear archivo: %s\n", path);
         dynbuf_free(&buf);
         return 0;
     }

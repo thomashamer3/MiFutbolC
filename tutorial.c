@@ -244,7 +244,7 @@ void reiniciar_tutorial(void)
 
     if (!confirmar("Deseas reiniciar el tutorial? (S/N): "))
     {
-        ui_printf("Operacion cancelada.\n");
+        ui_aviso("Operacion cancelada.\n");
         pause_console();
         return;
     }
@@ -258,7 +258,7 @@ void reiniciar_tutorial(void)
         sqlite3_finalize(stmt);
     }
 
-    ui_printf("Tutorial reiniciado correctamente.\n");
+    ui_exito("Tutorial reiniciado correctamente.\n");
     ui_printf("Podras volver a recorrerlo cuando lo desees.\n");
     pause_console();
 

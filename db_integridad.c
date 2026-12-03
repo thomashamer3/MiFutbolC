@@ -73,7 +73,7 @@ static int ejecutar_pragma(const char *pragma, const char *titulo,
     int flag = sqlite3_exec(db, pragma, callback, data, &errmsg);
     if (flag != SQLITE_OK)
     {
-        ui_printf("  Error: %s\n", errmsg ? errmsg : "desconocido");
+        ui_error("  Error: %s\n", errmsg ? errmsg : "desconocido");
         app_log_event("INTEGRIDAD", errmsg ? errmsg : "Error al ejecutar PRAGMA");
         sqlite3_free(errmsg);
         return 0;
@@ -141,18 +141,18 @@ void reconstruir_bd(void)
         ui_printf("  Creando backup...\n");
         if (backup_base_datos_automatico("antes de VACUUM"))
         {
-            ui_printf("  Backup creado exitosamente.\n");
+            ui_exito("  Backup creado exitosamente.\n");
         }
         else
         {
-            ui_printf("  No se pudo crear el backup.\n");
+            ui_error("  No se pudo crear el backup.\n");
         }
         ui_printf("\n");
     }
 
     if (!confirmar("  Confirmar VACUUM"))
     {
-        ui_printf("  Operacion cancelada.\n\n");
+        ui_aviso("  Operacion cancelada.\n\n");
         app_log_event("INTEGRIDAD", "VACUUM cancelado por el usuario");
         pause_console();
         return;
@@ -166,7 +166,7 @@ void reconstruir_bd(void)
 
     if (flag == SQLITE_OK)
     {
-        ui_printf("  [OK] Base de datos reconstruida exitosamente.\n");
+        ui_exito("  [OK] Base de datos reconstruida exitosamente.\n");
         app_log_event("INTEGRIDAD", "VACUUM completado exitosamente");
     }
     else
@@ -191,7 +191,7 @@ void analizar_bd(void)
 
     if (flag == SQLITE_OK)
     {
-        ui_printf("  [OK] Tablas analizadas exitosamente.\n");
+        ui_exito("  [OK] Tablas analizadas exitosamente.\n");
         app_log_event("INTEGRIDAD", "ANALYZE completado");
     }
     else
@@ -217,7 +217,7 @@ void reparar_bd(void)
 
     if (flag != SQLITE_OK)
     {
-        ui_printf("  Error al verificar integridad: %s\n", errmsg ? errmsg : "desconocido");
+        ui_error("  Error al verificar integridad: %s\n", errmsg ? errmsg : "desconocido");
         sqlite3_free(errmsg);
         pause_console();
         return;
@@ -254,7 +254,7 @@ void reparar_bd(void)
     flag = sqlite3_exec(db, "PRAGMA integrity_check;", callback_integridad, &errores, &errmsg);
     if (flag != SQLITE_OK)
     {
-        ui_printf("  Error al verificar integridad: %s\n", errmsg ? errmsg : "desconocido");
+        ui_error("  Error al verificar integridad: %s\n", errmsg ? errmsg : "desconocido");
         sqlite3_free(errmsg);
         pause_console();
         return;

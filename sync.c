@@ -316,7 +316,7 @@ int sync_ejecutar(SyncResultado *resultado)
     memset(resultado, 0, sizeof(*resultado));
     if (!sync_init_db())
     {
-        printf("No se pudo inicializar la sincronizacion.\n");
+        ui_error("No se pudo inicializar la sincronizacion.\n");
         return 0;
     }
     SyncConfig cfg;
@@ -361,10 +361,10 @@ int sync_ejecutar(SyncResultado *resultado)
                    resultado->conflictos, resultado->errores);
             return 1;
         }
-        printf("No se pudo completar con %s; se probara la otra direccion.\n",
-               servidores[i]);
+        ui_error("No se pudo completar con %s; se probara la otra direccion.\n",
+                 servidores[i]);
     }
-    printf("No se pudo sincronizar con ninguna direccion.\n");
+    ui_error("No se pudo sincronizar con ninguna direccion.\n");
     return 0;
 }
 
@@ -376,7 +376,7 @@ int sync_subir_todos(SyncResultado *resultado)
     }
     if (!sync_queue_enqueue_all())
     {
-        printf("No se pudo preparar la cola de subida.\n");
+        ui_error("No se pudo preparar la cola de subida.\n");
         return 0;
     }
     return sync_ejecutar(resultado);
@@ -413,7 +413,7 @@ static void sync_menu_configurar(void)
         }
         else
         {
-            printf("URL local invalida (usa http:// o https://).\n");
+            ui_error("URL local invalida (usa http:// o https://).\n");
         }
     }
     sync_pedir_texto("URL remota (HTTPS, vacio para conservar)", cfg.url_remota, entrada,
@@ -426,7 +426,7 @@ static void sync_menu_configurar(void)
         }
         else
         {
-            printf("URL remota invalida.\n");
+            ui_error("URL remota invalida.\n");
         }
     }
     sync_config_save(&cfg);
@@ -478,9 +478,9 @@ static void sync_menu_login(void)
             printf("Sesion iniciada contra %s\n", servidores[i]);
             return;
         }
-        printf("Fallo con %s: %s\n", servidores[i], error);
+        ui_error("Fallo con %s: %s\n", servidores[i], error);
     }
-    printf("No se pudo iniciar sesion.\n");
+    ui_error("No se pudo iniciar sesion.\n");
 }
 
 static void sync_menu_estado(void)

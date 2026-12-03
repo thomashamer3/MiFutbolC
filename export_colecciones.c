@@ -187,7 +187,7 @@ void exportar_colecciones_json(void)
     errno_t err = fopen_s(&file, get_export_path("colecciones.json"), "w");
     if (err != 0 || file == NULL)
     {
-        printf("Error al crear el archivo JSON.\n");
+        ui_error("Error al crear el archivo JSON.\n");
         cJSON_Delete(root);
         return;
     }
@@ -358,18 +358,18 @@ void exportar_colecciones_all(void)
     sqlite3_stmt *stmt_inv;
     if (sqlite3_prepare_v2(db, SQL_COLECCIONES, -1, &stmt_colec, NULL) != SQLITE_OK)
     {
-        printf("Error al preparar la consulta de colecciones: %s\n", sqlite3_errmsg(db));
+        ui_error("Error al preparar la consulta de colecciones: %s\n", sqlite3_errmsg(db));
         return;
     }
     if (sqlite3_prepare_v2(db, SQL_ITEMS, -1, &stmt_items, NULL) != SQLITE_OK)
     {
-        printf("Error al preparar la consulta de items: %s\n", sqlite3_errmsg(db));
+        ui_error("Error al preparar la consulta de items: %s\n", sqlite3_errmsg(db));
         sqlite3_finalize(stmt_colec);
         return;
     }
     if (sqlite3_prepare_v2(db, SQL_INVENTARIO, -1, &stmt_inv, NULL) != SQLITE_OK)
     {
-        printf("Error al preparar la consulta de inventario: %s\n", sqlite3_errmsg(db));
+        ui_error("Error al preparar la consulta de inventario: %s\n", sqlite3_errmsg(db));
         sqlite3_finalize(stmt_colec);
         sqlite3_finalize(stmt_items);
         return;

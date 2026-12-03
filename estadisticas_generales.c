@@ -78,7 +78,7 @@ static void mostrar_por_dia_semana(const char *titulo, const char *columna, cons
 
     if (!preparar_stmt_export(&stmt, sql))
     {
-        printf("Error al consultar la base de datos.\n");
+        ui_error("Error al consultar la base de datos.\n");
         pause_console();
         return;
     }
@@ -109,7 +109,7 @@ static void query(const char *titulo, const char *sql)
 
     if (!preparar_stmt_export(&stmt, sql))
     {
-        printf("Error al consultar la base de datos.\n");
+        ui_error("Error al consultar la base de datos.\n");
         return;
     }
     num_cols = sqlite3_column_count(stmt);
@@ -338,7 +338,7 @@ void mostrar_rendimiento_promedio_por_clima(void)
                            get_clima_case_sql());
     if (written < 0 || (size_t)written >= sizeof(sql))
     {
-        printf("Error: no se pudo construir la consulta SQL completa.\n");
+        ui_error("Error: no se pudo construir la consulta SQL completa.\n");
         pause_console();
         return;
     }
@@ -354,7 +354,7 @@ void mostrar_goles_por_clima(void)
                            get_clima_case_sql());
     if (written < 0 || (size_t)written >= sizeof(sql))
     {
-        printf("Error: no se pudo construir la consulta SQL completa.\n");
+        ui_error("Error: no se pudo construir la consulta SQL completa.\n");
         pause_console();
         return;
     }
@@ -370,7 +370,7 @@ void mostrar_asistencias_por_clima(void)
                            get_clima_case_sql());
     if (written < 0 || (size_t)written >= sizeof(sql))
     {
-        printf("Error: no se pudo construir la consulta SQL completa.\n");
+        ui_error("Error: no se pudo construir la consulta SQL completa.\n");
         pause_console();
         return;
     }
@@ -386,7 +386,7 @@ void mostrar_clima_mejor_rendimiento(void)
                            get_clima_case_sql());
     if (written < 0 || (size_t)written >= sizeof(sql))
     {
-        printf("Error: no se pudo construir la consulta SQL completa.\n");
+        ui_error("Error: no se pudo construir la consulta SQL completa.\n");
         pause_console();
         return;
     }
@@ -402,7 +402,7 @@ void mostrar_clima_peor_rendimiento(void)
                            get_clima_case_sql());
     if (written < 0 || (size_t)written >= sizeof(sql))
     {
-        printf("Error: no se pudo construir la consulta SQL completa.\n");
+        ui_error("Error: no se pudo construir la consulta SQL completa.\n");
         pause_console();
         return;
     }
@@ -444,7 +444,7 @@ void mostrar_rendimiento_por_nivel_cansancio(void)
                            get_nivel_case_sql("cansancio"), get_nivel_case_sql("cansancio"));
     if (written < 0 || (size_t)written >= sizeof(sql))
     {
-        printf("Error: no se pudo construir la consulta SQL completa.\n");
+        ui_error("Error: no se pudo construir la consulta SQL completa.\n");
         pause_console();
         return;
     }
@@ -475,7 +475,7 @@ void mostrar_goles_cansancio_alto_vs_bajo(void)
 
     if (!preparar_stmt_export(&stmt, sql))
     {
-        printf("Error al consultar la base de datos.\n");
+        ui_error("Error al consultar la base de datos.\n");
         pause_console();
         return;
     }
@@ -534,7 +534,7 @@ void mostrar_caida_rendimiento_cansancio_acumulado(void)
 
     if (!preparar_stmt_export(&stmt, sql))
     {
-        printf("Error al consultar la base de datos.\n");
+        ui_error("Error al consultar la base de datos.\n");
         pause_console();
         return;
     }
@@ -563,7 +563,7 @@ void mostrar_rendimiento_por_estado_animo(void)
                            get_nivel_case_sql("estado_animo"), get_nivel_case_sql("estado_animo"));
     if (written < 0 || (size_t)written >= sizeof(sql))
     {
-        printf("Error: no se pudo construir la consulta SQL completa.\n");
+        ui_error("Error: no se pudo construir la consulta SQL completa.\n");
         pause_console();
         return;
     }
@@ -580,7 +580,7 @@ void mostrar_goles_por_estado_animo(void)
                            get_nivel_case_sql("estado_animo"), get_nivel_case_sql("estado_animo"));
     if (written < 0 || (size_t)written >= sizeof(sql))
     {
-        printf("Error: no se pudo construir la consulta SQL completa.\n");
+        ui_error("Error: no se pudo construir la consulta SQL completa.\n");
         pause_console();
         return;
     }
@@ -597,7 +597,7 @@ void mostrar_asistencias_por_estado_animo(void)
                            get_nivel_case_sql("estado_animo"), get_nivel_case_sql("estado_animo"));
     if (written < 0 || (size_t)written >= sizeof(sql))
     {
-        printf("Error: no se pudo construir la consulta SQL completa.\n");
+        ui_error("Error: no se pudo construir la consulta SQL completa.\n");
         pause_console();
         return;
     }
@@ -614,7 +614,7 @@ void mostrar_estado_animo_ideal(void)
                            get_nivel_case_sql("estado_animo"), get_nivel_case_sql("estado_animo"));
     if (written < 0 || (size_t)written >= sizeof(sql))
     {
-        printf("Error: no se pudo construir la consulta SQL completa.\n");
+        ui_error("Error: no se pudo construir la consulta SQL completa.\n");
         pause_console();
         return;
     }

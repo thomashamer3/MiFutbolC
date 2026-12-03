@@ -276,7 +276,7 @@ static int solicitar_tipo_cancha_codigo(void)
             {
                 return 0;
             }
-            printf("Opcion invalida.\n");
+            ui_error("Opcion invalida.\n");
             continue;
         }
 
@@ -284,7 +284,7 @@ static int solicitar_tipo_cancha_codigo(void)
         int count = 0;
         if (!parsear_seleccion_tipo_cancha(entrada, &mask, &count))
         {
-            printf("Opcion invalida.\n");
+            ui_error("Opcion invalida.\n");
             continue;
         }
 
@@ -499,7 +499,7 @@ static int solicitar_superficie_codigo(void)
             {
                 return 0;
             }
-            printf("Opcion invalida.\n");
+            ui_error("Opcion invalida.\n");
             continue;
         }
 
@@ -508,7 +508,7 @@ static int solicitar_superficie_codigo(void)
         int no_se = 0;
         if (!parsear_seleccion_superficie(entrada, &mask, &count, &no_se))
         {
-            printf("Opcion invalida.\n");
+            ui_error("Opcion invalida.\n");
             continue;
         }
 
@@ -594,7 +594,7 @@ static int solicitar_estado_techada_codigo(void)
             {
                 return 2;
             }
-            printf("Opcion invalida.\n");
+            ui_error("Opcion invalida.\n");
             break;
         }
     }
@@ -644,7 +644,7 @@ static int solicitar_si_no(const char *titulo)
         {
             return 0;
         }
-        printf("Opcion invalida.\n");
+        ui_error("Opcion invalida.\n");
     }
 }
 
@@ -750,7 +750,7 @@ static int solicitar_hora_minutos(const char *prompt)
         {
             return -1;
         }
-        printf("Formato invalido. Use H:MM o HH:MM (ejemplo 8:00 o 09:30).\n");
+        ui_error("Formato invalido. Use H:MM o HH:MM (ejemplo 8:00 o 09:30).\n");
     }
 }
 
@@ -862,8 +862,8 @@ static int cancha_pedir_coordenadas(CanchaCoordenadas *out)
     ok = ok && lat >= -90.0 && lat <= 90.0 && lon >= -180.0 && lon <= 180.0;
     if (!ok && !feof(stdin))
     {
-        printf("Coordenadas invalidas (latitud de -90 a 90, longitud de -180 a 180): "
-               "no se guardan.\n");
+        ui_error("Coordenadas invalidas (latitud de -90 a 90, longitud de -180 a 180): "
+                 "no se guardan.\n");
     }
     out->latitud = ok ? lat : 0.0;
     out->longitud = ok ? lon : 0.0;
@@ -1309,7 +1309,7 @@ static void listar_canchas_excluyendo(int cancha_excluida)
                 &stmt,
                 "SELECT id, nombre FROM cancha WHERE id <> ? AND IFNULL(activa, 1) = 1 ORDER BY id"))
     {
-        printf("Error al consultar la base de datos.\n");
+        ui_error("Error al consultar la base de datos.\n");
         return;
     }
 
@@ -1338,7 +1338,7 @@ static int ejecutar_sql_simple(const char *sql)
     {
         if (errmsg)
         {
-            printf("Error SQL: %s\n", errmsg);
+            ui_error("Error SQL: %s\n", errmsg);
             sqlite3_free(errmsg);
         }
         return 0;
@@ -1371,7 +1371,7 @@ static int confirmar_borrado_irreversible_cancha(int cancha_id, const char *deta
 
     if (strcmp(ingreso, esperado) != 0)
     {
-        printf("Confirmacion incorrecta. Operacion cancelada.\n");
+        ui_aviso("Confirmacion incorrecta. Operacion cancelada.\n");
         pause_console();
         return 0;
     }
@@ -1565,14 +1565,14 @@ void cargar_imagen_cancha(void)
 
     if (!existe_id("cancha", id))
     {
-        printf("ID inexistente.\n");
+        ui_error("ID inexistente.\n");
         pause_console();
         return;
     }
 
     if (!cargar_imagen_para_cancha_id(id))
     {
-        printf("No se pudo completar la carga de imagen.\n");
+        ui_error("No se pudo completar la carga de imagen.\n");
     }
 
     pause_console();
@@ -1598,7 +1598,7 @@ void ver_imagen_cancha(void)
 
     if (!existe_id("cancha", id))
     {
-        printf("ID inexistente.\n");
+        ui_error("ID inexistente.\n");
         pause_console();
         return;
     }
@@ -1613,7 +1613,7 @@ void ver_imagen_cancha(void)
 
     if (!abrir_imagen_en_sistema(ruta_absoluta))
     {
-        printf("No se pudo abrir la imagen en el sistema.\n");
+        ui_error("No se pudo abrir la imagen en el sistema.\n");
         pause_console();
         return;
     }
@@ -1716,7 +1716,7 @@ static void cancha_informar_creacion(const CanchaInfoDetalle *info, long long id
         if (confirmar("Desea cargar imagen para esta cancha ahora?") &&
                 !cargar_imagen_para_cancha_id((int)id))
         {
-            printf("No se pudo cargar la imagen en este momento.\n");
+            ui_error("No se pudo cargar la imagen en este momento.\n");
         }
         mostrar_alerta_operacion("Cancha", "Creada", info->nombre);
         return;
@@ -1724,7 +1724,7 @@ static void cancha_informar_creacion(const CanchaInfoDetalle *info, long long id
 
     snprintf(log_msg, sizeof(log_msg), "Error al crear cancha nombre=%.180s", info->nombre);
     app_log_event("CANCHA", log_msg);
-    printf("Error al crear la cancha.\n");
+    ui_error("Error al crear la cancha.\n");
     pause_console();
 }
 
@@ -1878,7 +1878,7 @@ static int cancha_listado_detalle(int id, void *ctx)
     CanchaInfoDetalle info;
     if (!cargar_info_cancha_detalle(id, &info))
     {
-        printf("No se pudo recuperar la informacion de la cancha.\n");
+        ui_error("No se pudo recuperar la informacion de la cancha.\n");
         pause_console();
         return 1;
     }
@@ -1907,7 +1907,7 @@ static int cancha_listado_exportar(void *ctx)
     }
     else
     {
-        printf("No se pudo completar la exportacion.\n");
+        ui_error("No se pudo completar la exportacion.\n");
         pause_console();
     }
 
@@ -1963,7 +1963,7 @@ static int cancha_pedir_filtro_estado(int *filtro_estado)
     }
     if (opcion < 1 || opcion > 3)
     {
-        printf("Opcion invalida.\n");
+        ui_error("Opcion invalida.\n");
         pause_console();
         return 0;
     }
@@ -1989,7 +1989,7 @@ static int cancha_pedir_orden(int *orden)
     }
     if (opcion < 1 || opcion > 5)
     {
-        printf("Opcion invalida.\n");
+        ui_error("Opcion invalida.\n");
         pause_console();
         return 0;
     }
@@ -2068,7 +2068,7 @@ static void listar_canchas_simple(void)
     if (!db_prepare_stmt(&stmt, "SELECT id, nombre, IFNULL(activa, 1), IFNULL(tipo_cancha_codigo, "
                          "0) FROM cancha ORDER BY id"))
     {
-        printf("Error al consultar la base de datos.\n");
+        ui_error("Error al consultar la base de datos.\n");
         return;
     }
 
@@ -2114,7 +2114,7 @@ static void procesar_eliminacion_reasignando_partidos_cancha(int id, int partido
     if (cancha_destino == id || !existe_id("cancha", cancha_destino) ||
             !cancha_esta_activa(cancha_destino))
     {
-        printf("Cancha destino invalida.\n");
+        ui_error("Cancha destino invalida.\n");
         pause_console();
         return;
     }
@@ -2130,7 +2130,7 @@ static void procesar_eliminacion_reasignando_partidos_cancha(int id, int partido
 
     if (!reasignar_partidos_y_eliminar_cancha(id, cancha_destino))
     {
-        printf("No se pudo completar la reasignacion y eliminacion.\n");
+        ui_error("No se pudo completar la reasignacion y eliminacion.\n");
         pause_console();
         return;
     }
@@ -2152,7 +2152,7 @@ static void procesar_eliminacion_con_partidos_asociados_cancha(int id, int parti
     int borrar_gastos = partido_preguntar_borrar_gastos_por("cancha_id", id);
     if (borrar_gastos < 0)
     {
-        printf("No se pudieron revisar los gastos en Finanzas. No se elimino nada.\n");
+        ui_error("No se pudieron revisar los gastos en Finanzas. No se elimino nada.\n");
         pause_console();
         return;
     }
@@ -2160,7 +2160,7 @@ static void procesar_eliminacion_con_partidos_asociados_cancha(int id, int parti
     char motivo[256];
     if (!eliminar_cancha_y_partidos_asociados(id, borrar_gastos, motivo, sizeof(motivo)))
     {
-        printf("No se pudo eliminar la cancha y sus partidos asociados: %s\n", motivo);
+        ui_error("No se pudo eliminar la cancha y sus partidos asociados: %s\n", motivo);
         pause_console();
         return;
     }
@@ -2178,7 +2178,7 @@ static void procesar_retiro_cancha(int id)
 
     if (!actualizar_estado_cancha(id, 0))
     {
-        printf("No se pudo marcar la cancha como inactiva.\n");
+        ui_error("No se pudo marcar la cancha como inactiva.\n");
         pause_console();
         return;
     }
@@ -2213,7 +2213,7 @@ static void procesar_cancha_con_partidos_asociados(int id, int partidos_asociado
         procesar_retiro_cancha(id);
         return;
     default:
-        printf("Opcion invalida.\n");
+        ui_error("Opcion invalida.\n");
         pause_console();
         return;
     }
@@ -2229,7 +2229,7 @@ static void eliminar_cancha_sin_partidos_asociados(int id)
     sqlite3_stmt *stmt;
     if (!db_prepare_stmt(&stmt, "DELETE FROM cancha WHERE id = ?"))
     {
-        printf("Error al eliminar la cancha.\n");
+        ui_error("Error al eliminar la cancha.\n");
         pause_console();
         return;
     }
@@ -2239,8 +2239,8 @@ static void eliminar_cancha_sin_partidos_asociados(int id)
     int ok = rc == SQLITE_DONE && sqlite3_changes(db) > 0;
     if (!ok)
     {
-        printf("Error al eliminar la cancha: %s\n",
-               rc == SQLITE_DONE ? "la cancha no existe" : sqlite3_errmsg(db));
+        ui_error("Error al eliminar la cancha: %s\n",
+                 rc == SQLITE_DONE ? "la cancha no existe" : sqlite3_errmsg(db));
     }
     db_stmt_release(stmt);
     if (!ok)
@@ -2289,7 +2289,7 @@ void eliminar_cancha(void)
     int partidos_asociados = contar_partidos_por_cancha(id);
     if (partidos_asociados < 0)
     {
-        printf("No se pudo verificar si la cancha esta asociada a partidos.\n");
+        ui_error("No se pudo verificar si la cancha esta asociada a partidos.\n");
         pause_console();
         return;
     }
@@ -2599,7 +2599,7 @@ static int procesar_opcion_modificar_cancha(int id, int opcion, int mostrar_comp
                 actualizado);
     }
 
-    printf("Opcion invalida.\n");
+    ui_error("Opcion invalida.\n");
     pause_console();
     return 0;
 }
@@ -2636,7 +2636,7 @@ void modificar_cancha(void)
         CanchaInfoDetalle info;
         if (!cargar_info_cancha_detalle(id, &info))
         {
-            printf("No se pudo cargar la informacion actual de la cancha.\n");
+            ui_error("No se pudo cargar la informacion actual de la cancha.\n");
             pause_console();
             return;
         }
@@ -2665,11 +2665,11 @@ void modificar_cancha(void)
 
         if (actualizado)
         {
-            printf("Campo actualizado correctamente.\n");
+            ui_exito("Campo actualizado correctamente.\n");
         }
         else
         {
-            printf("No se pudo actualizar el campo seleccionado.\n");
+            ui_error("No se pudo actualizar el campo seleccionado.\n");
         }
         pause_console();
     }
@@ -2704,7 +2704,7 @@ static void ver_informacion_cancha(void)
     CanchaInfoDetalle info;
     if (!cargar_info_cancha_detalle(id, &info))
     {
-        printf("No se pudo recuperar la informacion de la cancha.\n");
+        ui_error("No se pudo recuperar la informacion de la cancha.\n");
         pause_console();
         return;
     }
@@ -2759,7 +2759,7 @@ static void reactivar_cancha(void)
 
     if (!actualizar_estado_cancha(id, nuevo_estado))
     {
-        printf("No se pudo actualizar el estado de la cancha.\n");
+        ui_error("No se pudo actualizar el estado de la cancha.\n");
         pause_console();
         return;
     }
@@ -2949,7 +2949,7 @@ static int cancha_export_info_txt(int exportar_todas, int cancha_id, int filtro_
     if (!cancha_export_preparar_stmt(&stmt, exportar_todas, cancha_id, filtro_estado))
     {
         fclose(file);
-        printf("Error al consultar canchas para exportar.\n");
+        ui_error("Error al consultar canchas para exportar.\n");
         return 0;
     }
 
@@ -3027,7 +3027,7 @@ static int cancha_export_info_csv(int exportar_todas, int cancha_id, int filtro_
     if (!cancha_export_preparar_stmt(&stmt, exportar_todas, cancha_id, filtro_estado))
     {
         fclose(file);
-        printf("Error al consultar canchas para exportar.\n");
+        ui_error("Error al consultar canchas para exportar.\n");
         return 0;
     }
 
@@ -3166,7 +3166,7 @@ static int cancha_export_info_json(int exportar_todas, int cancha_id, int filtro
     if (!cancha_export_preparar_stmt(&stmt, exportar_todas, cancha_id, filtro_estado))
     {
         fclose(file);
-        printf("Error al consultar canchas para exportar.\n");
+        ui_error("Error al consultar canchas para exportar.\n");
         return 0;
     }
 
@@ -3184,7 +3184,7 @@ static int cancha_export_info_json(int exportar_todas, int cancha_id, int filtro
         }
         db_stmt_release(stmt);
         fclose(file);
-        printf("Error al construir el JSON de canchas.\n");
+        ui_error("Error al construir el JSON de canchas.\n");
         return 0;
     }
 
@@ -3225,7 +3225,7 @@ static int cancha_export_info_json(int exportar_todas, int cancha_id, int filtro
     {
         cJSON_Delete(root);
         fclose(file);
-        printf("Error al serializar el JSON de canchas.\n");
+        ui_error("Error al serializar el JSON de canchas.\n");
         return 0;
     }
 
@@ -3254,7 +3254,7 @@ static int cancha_export_info_html(int exportar_todas, int cancha_id, int filtro
     if (!cancha_export_preparar_stmt(&stmt, exportar_todas, cancha_id, filtro_estado))
     {
         fclose(file);
-        printf("Error al consultar canchas para exportar.\n");
+        ui_error("Error al consultar canchas para exportar.\n");
         return 0;
     }
 
@@ -3374,8 +3374,8 @@ static CanchaExportPdfCtx cancha_export_pdf_add_line(CanchaExportPdfCtx ctx, con
         {
             int errval = 0;
             const char *err = pdf_get_err(ctx.pdf, &errval);
-            printf("Advertencia PDF: no se pudo escribir texto (%d): %s\n", errval,
-                   err ? err : "error desconocido");
+            ui_aviso("Advertencia PDF: no se pudo escribir texto (%d): %s\n", errval,
+                     err ? err : "error desconocido");
             ctx.warned = 1;
         }
     }
@@ -3463,7 +3463,7 @@ static int cancha_export_info_pdf(int exportar_todas, int cancha_id, int filtro_
 
     if (!cancha_export_preparar_stmt(&stmt, exportar_todas, cancha_id, filtro_estado))
     {
-        printf("Error al consultar canchas para exportar.\n");
+        ui_error("Error al consultar canchas para exportar.\n");
         return 0;
     }
 
@@ -3480,7 +3480,7 @@ static int cancha_export_info_pdf(int exportar_todas, int cancha_id, int filtro_
     if (!pdf)
     {
         db_stmt_release(stmt);
-        printf("Error al crear documento PDF.\n");
+        ui_error("Error al crear documento PDF.\n");
         return 0;
     }
 
@@ -3489,7 +3489,7 @@ static int cancha_export_info_pdf(int exportar_todas, int cancha_id, int filtro_
     {
         db_stmt_release(stmt);
         pdf_destroy(pdf);
-        printf("Error al crear pagina PDF.\n");
+        ui_error("Error al crear pagina PDF.\n");
         return 0;
     }
 
@@ -3541,7 +3541,7 @@ static int cancha_export_info_pdf(int exportar_todas, int cancha_id, int filtro_
     {
         int errval = 0;
         const char *err = pdf_get_err(pdf, &errval);
-        printf("Error al guardar PDF (%d): %s\n", errval, err ? err : "error desconocido");
+        ui_error("Error al guardar PDF (%d): %s\n", errval, err ? err : "error desconocido");
         pdf_destroy(pdf);
         return 0;
     }
@@ -3599,7 +3599,7 @@ static int cancha_export_solicitar_alcance(int *exportar_todas, int *cancha_id)
             return 1;
         }
 
-        printf("Opcion invalida.\n");
+        ui_error("Opcion invalida.\n");
     }
 }
 
@@ -3624,7 +3624,7 @@ static int cancha_export_solicitar_formato_especifico(void)
         {
             return 0;
         }
-        printf("Opcion invalida.\n");
+        ui_error("Opcion invalida.\n");
     }
 }
 
@@ -3730,7 +3730,7 @@ static void exportar_informacion_canchas(void)
 
     if (exitos == -1)
     {
-        printf("Opcion invalida.\n");
+        ui_error("Opcion invalida.\n");
         pause_console();
         return;
     }
@@ -3743,7 +3743,7 @@ static void exportar_informacion_canchas(void)
     }
     else
     {
-        printf("No se pudo completar la exportacion.\n");
+        ui_error("No se pudo completar la exportacion.\n");
         pause_console();
     }
 }

@@ -83,7 +83,7 @@ void export_all_formats(ExportDataFn data_fn, ExportConfig configs[], int num_fo
         errno_t err = fopen_s(&file, get_export_path(configs[i].filename), "w");
         if (err != 0 || file == NULL)
         {
-            printf("Error: No se pudo crear %s\n", configs[i].filename);
+            ui_error("Error: No se pudo crear %s\n", configs[i].filename);
             /* El pie de JSON es quien libera el root cJSON del contexto. Sin
              * archivo el pie no se ejecuta, asi que se libera aqui. */
             if (configs[i].write_footer == &export_write_json_footer)

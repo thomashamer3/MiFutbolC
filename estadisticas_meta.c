@@ -33,7 +33,7 @@ static void query(const char *titulo, const char *sql)
 
     if (!preparar_stmt_export(&stmt, sql))
     {
-        printf("Error al consultar la base de datos.\n");
+        ui_error("Error al consultar la base de datos.\n");
         return;
     }
 
@@ -117,7 +117,7 @@ static void mostrar_partidos_con_sql(const char *titulo, const char *descripcion
     sqlite3_stmt *stmt;
     if (!preparar_stmt_export(&stmt, sql))
     {
-        printf("Error al consultar la base de datos.\n");
+        ui_error("Error al consultar la base de datos.\n");
         pause_console();
         return;
     }
@@ -172,7 +172,7 @@ void mostrar_partidos_outliers(void)
 
     if (!preparar_stmt_export(&stmt, sql))
     {
-        printf("Error al consultar la base de datos.\n");
+        ui_error("Error al consultar la base de datos.\n");
         pause_console();
         return;
     }
@@ -780,7 +780,7 @@ void mostrar_rendimiento_por_clima_real(void)
     ClimaRealStats stats;
     if (!calcular_rendimiento_clima_real(&stats))
     {
-        printf("Error al consultar la base de datos.\n");
+        ui_error("Error al consultar la base de datos.\n");
         pause_console();
         return;
     }
@@ -851,7 +851,7 @@ void mostrar_tendencia_rendimiento_sparkline(void)
 
     if (!preparar_stmt_export(&stmt, sql))
     {
-        printf("Error al consultar la base de datos.\n");
+        ui_error("Error al consultar la base de datos.\n");
         pause_console();
         return;
     }

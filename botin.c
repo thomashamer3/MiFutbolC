@@ -39,7 +39,7 @@ static void listar_botines_simple(void)
     sqlite3_stmt *stmt;
     if (!preparar_stmt(&stmt, "SELECT id, nombre, IFNULL(activa, 1) FROM botin ORDER BY id"))
     {
-        printf("Error al consultar la base de datos.\n");
+        ui_error("Error al consultar la base de datos.\n");
         return;
     }
 
@@ -142,7 +142,7 @@ void crear_botin(void)
     sqlite3_stmt *stmt;
     if (!preparar_stmt(&stmt, "INSERT INTO botin(id, nombre) VALUES(?, ?)"))
     {
-        printf("Error al crear el botin.\n");
+        ui_error("Error al crear el botin.\n");
         pause_console();
         return;
     }
@@ -161,7 +161,7 @@ void crear_botin(void)
     }
     else
     {
-        printf("\nError al crear el botin en la base de datos.\n");
+        ui_error("\nError al crear el botin en la base de datos.\n");
         pause_console();
     }
 }
@@ -201,7 +201,7 @@ void editar_botin(void)
 
     if (!existe_id("botin", id))
     {
-        printf("ID inexistente\n");
+        ui_error("ID inexistente\n");
         pause_console();
         return;
     }
@@ -229,7 +229,7 @@ void editar_botin(void)
 
     if (!db_actualizar_texto_por_id("UPDATE botin SET nombre=? WHERE id=?", nombre, id))
     {
-        printf("Error al actualizar el botin.\n");
+        ui_error("Error al actualizar el botin.\n");
         pause_console();
         return;
     }
@@ -310,7 +310,7 @@ void eliminar_botin(void)
 
     if (!existe_id("botin", id))
     {
-        printf("ID inexistente\n");
+        ui_error("ID inexistente\n");
         pause_console();
         return;
     }
@@ -318,8 +318,8 @@ void eliminar_botin(void)
     int partidos_asociados = contar_partidos_por_botin(id);
     if (partidos_asociados < 0)
     {
-        printf("No se pudo verificar si el botin esta asociado a partidos: %s\n",
-               sqlite3_errmsg(db));
+        ui_error("No se pudo verificar si el botin esta asociado a partidos: %s\n",
+                 sqlite3_errmsg(db));
         pause_console();
         return;
     }
@@ -340,7 +340,7 @@ void eliminar_botin(void)
     char motivo[256];
     if (!eliminar_botin_en_transaccion(id, motivo, sizeof(motivo)))
     {
-        printf("Error al eliminar el botin: %s\n", motivo);
+        ui_error("Error al eliminar el botin: %s\n", motivo);
         pause_console();
         return;
     }
@@ -360,7 +360,7 @@ static int guardar_botin_predeterminado(int id)
                        "ON CONFLICT(id) DO UPDATE SET "
                        "botin_predeterminado = excluded.botin_predeterminado"))
     {
-        printf("Error al guardar la configuracion: %s\n", sqlite3_errmsg(db));
+        ui_error("Error al guardar la configuracion: %s\n", sqlite3_errmsg(db));
         pause_console();
         return 0;
     }
@@ -369,7 +369,7 @@ static int guardar_botin_predeterminado(int id)
     int ok = sqlite3_step(stmt) == SQLITE_DONE;
     if (!ok)
     {
-        printf("Error al guardar la configuracion: %s\n", sqlite3_errmsg(db));
+        ui_error("Error al guardar la configuracion: %s\n", sqlite3_errmsg(db));
         pause_console();
     }
     sqlite3_finalize(stmt);
@@ -404,7 +404,7 @@ void fijar_botin_predeterminado(void)
 
     if (!existe_id("botin", id))
     {
-        printf("ID inexistente\n");
+        ui_error("ID inexistente\n");
         pause_console();
         return;
     }
@@ -454,7 +454,7 @@ static int pedir_imagen_botin_y_resolver_ruta(char *ruta_absoluta, size_t size)
 
     if (!existe_id("botin", id))
     {
-        printf("ID inexistente.\n");
+        ui_error("ID inexistente.\n");
         return 0;
     }
 
@@ -526,7 +526,7 @@ static void realizar_sorteo_botin(void)
 
     if (id < 0)
     {
-        printf("Error al seleccionar botin aleatorio.\n");
+        ui_error("Error al seleccionar botin aleatorio.\n");
         pause_console();
         return;
     }
@@ -575,14 +575,14 @@ static void reiniciar_sorteo_botin(void)
 
     if (!confirmar("Desea reiniciar el sorteo? Todos los botines volveran a estar disponibles."))
     {
-        printf("Operacion cancelada. El sorteo continua como estaba.\n");
+        ui_aviso("Operacion cancelada. El sorteo continua como estaba.\n");
         pause_console();
         return;
     }
 
     if (sorteo_reiniciar("botin") < 0)
     {
-        printf("No se pudo reiniciar el sorteo: %s\n", sqlite3_errmsg(db));
+        ui_error("No se pudo reiniciar el sorteo: %s\n", sqlite3_errmsg(db));
         app_log_event("BOTIN", "Error al reiniciar el sorteo");
         pause_console();
         return;
@@ -626,14 +626,14 @@ void cargar_imagen_botin(void)
 
     if (!existe_id("botin", id))
     {
-        printf("ID inexistente.\n");
+        ui_error("ID inexistente.\n");
         pause_console();
         return;
     }
 
     if (!app_cargar_imagen_entidad(id, "botin", "mifutbol_imagen_sel.txt"))
     {
-        printf("No se pudo completar la carga de imagen.\n");
+        ui_error("No se pudo completar la carga de imagen.\n");
     }
 
     char log_msg[256];
@@ -656,14 +656,14 @@ void ver_imagen_botin(void)
 
     if (!app_validate_file_exists(ruta_absoluta))
     {
-        printf("Ruta de imagen invalida o no existe.\n");
+        ui_error("Ruta de imagen invalida o no existe.\n");
         pause_console();
         return;
     }
 
     if (!app_open_with_default_app(ruta_absoluta))
     {
-        printf("No se pudo abrir la imagen en el sistema.\n");
+        ui_error("No se pudo abrir la imagen en el sistema.\n");
         pause_console();
         return;
     }
@@ -695,14 +695,14 @@ static void ver_informacion_botin(void)
 
     if (!existe_id("botin", id))
     {
-        printf("ID inexistente.\n");
+        ui_error("ID inexistente.\n");
         pause_console();
         return;
     }
 
     if (!imprimir_ficha_botin(id, NULL, 0))
     {
-        printf("No se pudo recuperar la informacion del botin.\n");
+        ui_error("No se pudo recuperar la informacion del botin.\n");
     }
     pause_console();
 }
@@ -738,7 +738,7 @@ static void reactivar_botin(void)
 
     if (!existe_id("botin", id))
     {
-        printf("ID inexistente.\n");
+        ui_error("ID inexistente.\n");
         pause_console();
         return;
     }
@@ -753,7 +753,7 @@ static void reactivar_botin(void)
 
     if (!actualizar_estado_botin(id, nuevo_estado))
     {
-        printf("No se pudo actualizar el estado del botin.\n");
+        ui_error("No se pudo actualizar el estado del botin.\n");
         pause_console();
         return;
     }
@@ -826,11 +826,11 @@ static void probar_visor_imagen_actual(void)
 
     if (!app_open_with_default_app(ruta_absoluta))
     {
-        printf("No se pudo abrir la imagen con el visor actual.\n");
+        ui_error("No se pudo abrir la imagen con el visor actual.\n");
     }
     else
     {
-        printf("Visor ejecutado correctamente.\n");
+        ui_exito("Visor ejecutado correctamente.\n");
     }
     pause_console();
 }

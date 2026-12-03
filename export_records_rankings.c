@@ -199,7 +199,7 @@ static void exportar_combinacion_csv(const char *titulo, const char *sql, const 
 
     if (err != 0 || !file)
     {
-        printf("Error al crear el archivo\n");
+        ui_error("Error al crear el archivo\n");
         return;
     }
 
@@ -233,7 +233,7 @@ static void exportar_temporada_csv(const char *titulo, const char *sql, const ch
 
     if (err != 0 || !file)
     {
-        printf("Error al crear el archivo\n");
+        ui_error("Error al crear el archivo\n");
         return;
     }
 

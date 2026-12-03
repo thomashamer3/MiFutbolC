@@ -44,7 +44,7 @@ static sqlite3_stmt *obtener_datos_bienestar(int *count)
 
     if (sqlite3_prepare_v2(db, sql, -1, &stmt, NULL) != SQLITE_OK)
     {
-        printf("Error preparando consulta de bienestar.\n");
+        ui_error("Error preparando consulta de bienestar.\n");
         *count = 0;
         return NULL;
     }

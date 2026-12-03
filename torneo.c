@@ -48,7 +48,7 @@ static void actualizar_cantidad_equipos(int torneo_id)
         }
         else
         {
-            printf("Error al actualizar cantidad de equipos: %s\n", sqlite3_errmsg(db));
+            ui_error("Error al actualizar cantidad de equipos: %s\n", sqlite3_errmsg(db));
         }
         sqlite3_finalize(stmt);
     }
@@ -66,11 +66,11 @@ static void aplicar_actualizacion_formato(int torneo_id, int tipo, int formato)
         sqlite3_bind_int(stmt, 3, torneo_id);
         if (sqlite3_step(stmt) == SQLITE_DONE)
         {
-            printf("Tipo y formato de torneo actualizados exitosamente.\n");
+            ui_exito("Tipo y formato de torneo actualizados exitosamente.\n");
         }
         else
         {
-            printf("Error al actualizar formato: %s\n", sqlite3_errmsg(db));
+            ui_error("Error al actualizar formato: %s\n", sqlite3_errmsg(db));
         }
         sqlite3_finalize(stmt);
     }
@@ -127,7 +127,7 @@ static int listar_torneos_generico(const char *no_records_msg)
 
     if (!preparar_stmt(sql, &stmt))
     {
-        printf("Error al obtener la lista de torneos: %s\n", sqlite3_errmsg(db));
+        ui_error("Error al obtener la lista de torneos: %s\n", sqlite3_errmsg(db));
         return 0;
     }
 
@@ -304,7 +304,7 @@ static void agregar_equipo_nombre_torneo(int torneo_id)
         }
         else
         {
-            printf("Error al agregar equipo: %s\n", sqlite3_errmsg(db));
+            ui_error("Error al agregar equipo: %s\n", sqlite3_errmsg(db));
         }
         sqlite3_finalize(stmt);
     }
@@ -348,7 +348,7 @@ static void agregar_equipos_nombres_torneo(int torneo_id)
             }
             else
             {
-                printf("Error al agregar '%s': %s\n", nombre, sqlite3_errmsg(db));
+                ui_error("Error al agregar '%s': %s\n", nombre, sqlite3_errmsg(db));
             }
             sqlite3_finalize(stmt);
         }
@@ -404,7 +404,7 @@ void asociar_equipos_torneo(int torneo_id)
         }
         else
         {
-            printf("Error al asociar equipo al torneo: %s\n", sqlite3_errmsg(db));
+            ui_error("Error al asociar equipo al torneo: %s\n", sqlite3_errmsg(db));
             pause_console();
         }
         sqlite3_finalize(stmt);
@@ -434,7 +434,7 @@ void crear_equipo_fijo_torneo(int torneo_id)
 
     if (equipo_id == -1)
     {
-        printf("No se pudo obtener el ID del equipo creado.\n");
+        ui_error("No se pudo obtener el ID del equipo creado.\n");
         pause_console();
         return;
     }
@@ -449,18 +449,18 @@ void crear_equipo_fijo_torneo(int torneo_id)
 
             if (sqlite3_step(stmt) == SQLITE_DONE)
             {
-                printf("Equipo fijo creado y asociado al torneo exitosamente.\n");
+                ui_exito("Equipo fijo creado y asociado al torneo exitosamente.\n");
             }
             else
             {
-                printf("Error al asociar equipo al torneo: %s\n", sqlite3_errmsg(db));
+                ui_error("Error al asociar equipo al torneo: %s\n", sqlite3_errmsg(db));
             }
             sqlite3_finalize(stmt);
         }
     }
     else
     {
-        printf("Equipo fijo creado exitosamente. ID: %d\n", equipo_id);
+        ui_exito("Equipo fijo creado exitosamente. ID: %d\n", equipo_id);
     }
 
     pause_console();
@@ -493,7 +493,7 @@ static int input_torneo_data(Torneo *torneo)
         }
         else
         {
-            printf("ID de equipo invalido.\n");
+            ui_error("ID de equipo invalido.\n");
             pause_console();
             return 0;
         }
@@ -583,7 +583,7 @@ static int save_torneo_to_db(Torneo const *torneo)
 
     if (sqlite3_step(stmt) != SQLITE_DONE)
     {
-        printf("Error al guardar el torneo: %s\n", sqlite3_errmsg(db));
+        ui_error("Error al guardar el torneo: %s\n", sqlite3_errmsg(db));
         sqlite3_finalize(stmt);
         return -1;
     }
@@ -690,7 +690,7 @@ void listar_torneos(void)
     }
     else
     {
-        printf("Error al obtener la lista de torneos: %s\n", sqlite3_errmsg(db));
+        ui_error("Error al obtener la lista de torneos: %s\n", sqlite3_errmsg(db));
     }
 
     sqlite3_finalize(stmt);
@@ -717,7 +717,7 @@ void modificar_torneo(void)
 
     if (!existe_id("torneo", torneo_id))
     {
-        printf("ID de torneo invalido.\n");
+        ui_error("ID de torneo invalido.\n");
         pause_console();
         return;
     }
@@ -782,7 +782,7 @@ void modificar_torneo(void)
     case 8:
         break;
     default:
-        printf("Opcion invalida.\n");
+        ui_error("Opcion invalida.\n");
     }
 
     pause_console();
@@ -808,14 +808,14 @@ void eliminar_torneo(void)
 
     if (!existe_id("torneo", torneo_id))
     {
-        printf("ID de torneo invalido.\n");
+        ui_error("ID de torneo invalido.\n");
         pause_console();
         return;
     }
 
     if (!confirmar("Esta seguro de eliminar este torneo? Se eliminaran datos asociados."))
     {
-        printf("Eliminacion cancelada.\n");
+        ui_aviso("Eliminacion cancelada.\n");
         pause_console();
         return;
     }
@@ -865,7 +865,7 @@ static void actualizar_nombre_torneo(int torneo_id)
         }
         else
         {
-            printf("Error al actualizar el nombre: %s\n", sqlite3_errmsg(db));
+            ui_error("Error al actualizar el nombre: %s\n", sqlite3_errmsg(db));
             pause_console();
         }
         sqlite3_finalize(stmt);
@@ -893,11 +893,11 @@ static void actualizar_equipo_fijo(int torneo_id)
 
             if (sqlite3_step(stmt) == SQLITE_DONE)
             {
-                printf("Equipo fijo removido exitosamente.\n");
+                ui_exito("Equipo fijo removido exitosamente.\n");
             }
             else
             {
-                printf("Error al remover el equipo fijo: %s\n", sqlite3_errmsg(db));
+                ui_error("Error al remover el equipo fijo: %s\n", sqlite3_errmsg(db));
             }
             sqlite3_finalize(stmt);
         }
@@ -921,11 +921,11 @@ static void actualizar_equipo_fijo(int torneo_id)
 
         if (sqlite3_step(stmt) == SQLITE_DONE)
         {
-            printf("Equipo fijo actualizado exitosamente.\n");
+            ui_exito("Equipo fijo actualizado exitosamente.\n");
         }
         else
         {
-            printf("Error al actualizar el equipo fijo: %s\n", sqlite3_errmsg(db));
+            ui_error("Error al actualizar el equipo fijo: %s\n", sqlite3_errmsg(db));
         }
         sqlite3_finalize(stmt);
     }
@@ -1224,8 +1224,8 @@ void generar_fixture(int torneo_id)
     char *err_tx = NULL;
     if (sqlite3_exec(db, "BEGIN IMMEDIATE", NULL, NULL, &err_tx) != SQLITE_OK)
     {
-        printf("No se pudo iniciar la transaccion del fixture: %s\n",
-               err_tx ? err_tx : sqlite3_errmsg(db));
+        ui_error("No se pudo iniciar la transaccion del fixture: %s\n",
+                 err_tx ? err_tx : sqlite3_errmsg(db));
         sqlite3_free(err_tx);
         pause_console();
         return;
@@ -1246,22 +1246,22 @@ void generar_fixture(int torneo_id)
     if (num_matches <= 0)
     {
         sqlite3_exec(db, "ROLLBACK", NULL, NULL, NULL);
-        printf("No se pudo generar el fixture; el torneo quedo sin cambios.\n");
+        ui_error("No se pudo generar el fixture; el torneo quedo sin cambios.\n");
         pause_console();
         return;
     }
 
     if (sqlite3_exec(db, "COMMIT", NULL, NULL, &err_tx) != SQLITE_OK)
     {
-        printf("No se pudo confirmar el fixture: %s\n", err_tx ? err_tx : sqlite3_errmsg(db));
+        ui_error("No se pudo confirmar el fixture: %s\n", err_tx ? err_tx : sqlite3_errmsg(db));
         sqlite3_free(err_tx);
         sqlite3_exec(db, "ROLLBACK", NULL, NULL, NULL);
         pause_console();
         return;
     }
 
-    printf("Fixture generado exitosamente con %d partidos en %d jornadas.\n", num_matches,
-           max_jornadas);
+    ui_exito("Fixture generado exitosamente con %d partidos en %d jornadas.\n", num_matches,
+             max_jornadas);
     pause_console();
 }
 
@@ -1367,7 +1367,7 @@ void ingresar_resultado(int torneo_id)
     int equipo2_id = 0;
     if (!obtener_equipos_partido_db(partido_id, torneo_id, &equipo1_id, &equipo2_id))
     {
-        printf("Partido no encontrado.\n");
+        ui_error("Partido no encontrado.\n");
         pause_console();
         return;
     }
@@ -1382,7 +1382,7 @@ void ingresar_resultado(int torneo_id)
     char *err_tx = NULL;
     if (sqlite3_exec(db, "BEGIN IMMEDIATE", NULL, NULL, &err_tx) != SQLITE_OK)
     {
-        printf("No se pudo iniciar la transaccion: %s\n", err_tx ? err_tx : sqlite3_errmsg(db));
+        ui_error("No se pudo iniciar la transaccion: %s\n", err_tx ? err_tx : sqlite3_errmsg(db));
         sqlite3_free(err_tx);
         pause_console();
         return;
@@ -1398,7 +1398,7 @@ void ingresar_resultado(int torneo_id)
         registrado = (sqlite3_step(stmt) == SQLITE_DONE);
         if (!registrado)
         {
-            printf("Error al registrar resultado: %s\n", sqlite3_errmsg(db));
+            ui_error("Error al registrar resultado: %s\n", sqlite3_errmsg(db));
         }
         sqlite3_finalize(stmt);
     }
@@ -1416,7 +1416,7 @@ void ingresar_resultado(int torneo_id)
 
     if (sqlite3_exec(db, "COMMIT", NULL, NULL, &err_tx) != SQLITE_OK)
     {
-        printf("No se pudo confirmar el resultado: %s\n", err_tx ? err_tx : sqlite3_errmsg(db));
+        ui_error("No se pudo confirmar el resultado: %s\n", err_tx ? err_tx : sqlite3_errmsg(db));
         sqlite3_free(err_tx);
         sqlite3_exec(db, "ROLLBACK", NULL, NULL, NULL);
         pause_console();
@@ -2081,7 +2081,7 @@ void finalizar_torneo(int torneo_id)
 
     if (!confirmar("Esta seguro de finalizar este torneo?"))
     {
-        printf("Operacion cancelada.\n");
+        ui_aviso("Operacion cancelada.\n");
         pause_console();
         return;
     }
@@ -2165,7 +2165,7 @@ void exportar_tabla_posiciones(int torneo_id)
     FILE *f = NULL;
     if (fopen_s(&f, filename, "w") != 0)
     {
-        printf("Error al crear archivo de exportacion.\n");
+        ui_error("Error al crear archivo de exportacion.\n");
         pause_console();
         return;
     }
@@ -2250,7 +2250,7 @@ void exportar_estadisticas_jugadores(int torneo_id, int equipo_id)
     FILE *f = NULL;
     if (fopen_s(&f, filename, "w") != 0)
     {
-        printf("Error al crear archivo de exportacion.\n");
+        ui_error("Error al crear archivo de exportacion.\n");
         pause_console();
         return;
     }
@@ -2334,7 +2334,7 @@ void generar_reporte_torneo(int torneo_id)
     FILE *f = NULL;
     if (fopen_s(&f, filename, "w") != 0)
     {
-        printf("Error al crear archivo de reporte.\n");
+        ui_error("Error al crear archivo de reporte.\n");
         pause_console();
         return;
     }
@@ -2433,7 +2433,7 @@ static void ejecutar_opcion_torneo(int opcion, int torneo_id)
     case 0:
         break;
     default:
-        printf("Opcion invalida.\n");
+        ui_error("Opcion invalida.\n");
         pause_console();
         break;
     }
@@ -2458,7 +2458,7 @@ void administrar_torneo(void)
 
     if (!existe_id("torneo", torneo_id))
     {
-        printf("ID de torneo invalido.\n");
+        ui_error("ID de torneo invalido.\n");
         pause_console();
         return;
     }

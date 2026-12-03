@@ -476,7 +476,7 @@ void mostrar_historial_consejos(void)
 
     if (!preparar_stmt(&stmt, sql))
     {
-        printf("Error accediendo al historial.\n");
+        ui_error("Error accediendo al historial.\n");
         pause_console();
         return;
     }
@@ -831,7 +831,7 @@ void evaluar_decision_pasada(void)
 
     if (!preparar_stmt(&stmt, sql))
     {
-        printf("Error accediendo al historial.\n");
+        ui_error("Error accediendo al historial.\n");
         pause_console();
         return;
     }

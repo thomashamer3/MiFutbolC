@@ -182,7 +182,7 @@ static int descubrir_columnas_pragma(const char *tabla, char columnas[][128], in
     sqlite3_stmt *pragma_stmt = NULL;
     if (sqlite3_prepare_v2(db, pragma_sql, -1, &pragma_stmt, NULL) != SQLITE_OK)
     {
-        printf("Error: Tabla \"%s\" no encontrada.\n", tabla);
+        ui_error("Error: Tabla \"%s\" no encontrada.\n", tabla);
         return 0;
     }
 
@@ -201,7 +201,7 @@ static int descubrir_columnas_pragma(const char *tabla, char columnas[][128], in
     *num_cols = n;
     if (n == 0)
     {
-        printf("Error: No se encontraron columnas en la tabla \"%s\".\n", tabla);
+        ui_error("Error: No se encontraron columnas en la tabla \"%s\".\n", tabla);
         return 0;
     }
     return 1;
@@ -312,7 +312,7 @@ static int restaurar_handle_create(const char *tabla, int record_id)
 
     if (rc != SQLITE_DONE)
     {
-        printf("Error al deshacer creacion: %s\n", sqlite3_errmsg(db));
+        ui_error("Error al deshacer creacion: %s\n", sqlite3_errmsg(db));
         return 0;
     }
     return 1;
@@ -440,7 +440,7 @@ static int restaurar_desde_snapshot(const UndoEntry *entry)
     cJSON *json = cJSON_Parse(entry->snapshot_before);
     if (!json)
     {
-        printf("Error: No se pudo analizar el snapshot JSON.\n");
+        ui_error("Error: No se pudo analizar el snapshot JSON.\n");
         return 0;
     }
 
@@ -471,7 +471,7 @@ static int restaurar_desde_snapshot(const UndoEntry *entry)
     if (cols_con_datos == 0)
     {
         cJSON_Delete(json);
-        printf("Error: No hay datos en el snapshot para restaurar.\n");
+        ui_error("Error: No hay datos en el snapshot para restaurar.\n");
         return 0;
     }
 
@@ -492,7 +492,7 @@ static int restaurar_desde_snapshot(const UndoEntry *entry)
     sqlite3_stmt *stmt = NULL;
     if (sqlite3_prepare_v2(db, sql, -1, &stmt, NULL) != SQLITE_OK)
     {
-        printf("Error preparando SQL: %s\nSQL: %s\n", sqlite3_errmsg(db), sql);
+        ui_error("Error preparando SQL: %s\nSQL: %s\n", sqlite3_errmsg(db), sql);
         cJSON_Delete(json);
         return 0;
     }
@@ -506,7 +506,7 @@ static int restaurar_desde_snapshot(const UndoEntry *entry)
 
     if (rc != SQLITE_DONE)
     {
-        printf("Error al restaurar snapshot: %s\n", sqlite3_errmsg(db));
+        ui_error("Error al restaurar snapshot: %s\n", sqlite3_errmsg(db));
         printf("SQL: %s\n", sql);
         return 0;
     }
@@ -708,14 +708,14 @@ int undo_ejecutar(void)
 
     if (!confirmar("  Desea deshacer esta operacion"))
     {
-        printf("Operacion cancelada.\n");
+        ui_aviso("Operacion cancelada.\n");
         pause_console();
         return 0;
     }
 
     if (!restaurar_desde_snapshot(entry))
     {
-        printf("Error: No se pudo deshacer la operacion.\n");
+        ui_error("Error: No se pudo deshacer la operacion.\n");
 
         char log_msg[512];
         snprintf(log_msg, sizeof(log_msg), "Undo fallido para %s ID %d en tabla %s",
@@ -726,8 +726,8 @@ int undo_ejecutar(void)
         return 0;
     }
 
-    printf("Operacion deshecha exitosamente: %s de %s ID %d.\n",
-           undo_tipo_pasado_str(entry->tipo), entry->tabla, entry->registro_id);
+    ui_exito("Operacion deshecha exitosamente: %s de %s ID %d.\n",
+             undo_tipo_pasado_str(entry->tipo), entry->tabla, entry->registro_id);
 
     char log_msg[512];
     snprintf(log_msg, sizeof(log_msg), "Undo exitoso: %s de %s ID %d",
@@ -785,14 +785,14 @@ void undo_limpiar(void)
 
     if (!confirmar("  Limpiar todo el historial de undo"))
     {
-        printf("Operacion cancelada.\n");
+        ui_aviso("Operacion cancelada.\n");
         pause_console();
         return;
     }
 
     undo_count = 0;
     undo_guardar();
-    printf("Historial de undo limpiado exitosamente.\n");
+    ui_exito("Historial de undo limpiado exitosamente.\n");
     app_log_event("UNDO", "Historial de undo limpiado");
     pause_console();
 }

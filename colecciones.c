@@ -319,7 +319,7 @@ static void listar_camisetas_para_inventario(void)
                        "LEFT JOIN inventario_item i ON i.camiseta_id = c.id "
                        "ORDER BY c.id"))
     {
-        printf("Error al listar camisetas.\n");
+        ui_error("Error al listar camisetas.\n");
         return;
     }
 
@@ -349,7 +349,7 @@ static void listar_colecciones_simple(void)
                        "GROUP BY c.id, c.nombre "
                        "ORDER BY c.nombre"))
     {
-        printf("Error al listar colecciones.\n");
+        ui_error("Error al listar colecciones.\n");
         return;
     }
 
@@ -376,7 +376,7 @@ static void listar_inventario_simple(void)
                        "LEFT JOIN camiseta c ON c.id = i.camiseta_id "
                        "ORDER BY i.id"))
     {
-        printf("Error al listar inventario.\n");
+        ui_error("Error al listar inventario.\n");
         return;
     }
 
@@ -408,7 +408,7 @@ static int seleccionar_coleccion_valida(const char *prompt, int *coleccion_id,
 
     if (!existe_id("coleccion", id))
     {
-        printf("ID de coleccion inexistente.\n");
+        ui_error("ID de coleccion inexistente.\n");
         pause_console();
         return 0;
     }
@@ -447,7 +447,7 @@ static void crear_item_inventario(void)
                        "INSERT INTO inventario_item(tipo, nombre, estado, valor, fecha_compra, camiseta_id) "
                        "VALUES(?, ?, ?, ?, ?, ?)"))
     {
-        printf("No se pudo preparar el alta de inventario.\n");
+        ui_error("No se pudo preparar el alta de inventario.\n");
         pause_console();
         return;
     }
@@ -480,7 +480,7 @@ static void crear_item_inventario(void)
         if (!existe_id("camiseta", camiseta_id))
         {
             sqlite3_finalize(stmt);
-            printf("ID de camiseta inexistente.\n");
+            ui_error("ID de camiseta inexistente.\n");
             pause_console();
             return;
         }
@@ -505,7 +505,7 @@ static void crear_item_inventario(void)
 
     if (sqlite3_step(stmt) != SQLITE_DONE)
     {
-        printf("No se pudo crear el item de inventario: %s\n", sqlite3_errmsg(db));
+        ui_error("No se pudo crear el item de inventario: %s\n", sqlite3_errmsg(db));
         sqlite3_finalize(stmt);
         pause_console();
         return;
@@ -539,7 +539,7 @@ static void listar_inventario_completo(void)
                        "GROUP BY i.id, i.tipo, i.nombre, i.estado, i.valor, i.fecha_compra, c.nombre "
                        "ORDER BY i.id"))
     {
-        printf("Error al consultar inventario.\n");
+        ui_error("Error al consultar inventario.\n");
         pause_console();
         return;
     }
@@ -583,7 +583,7 @@ static void sincronizar_camisetas_a_inventario(void)
 
     if (sqlite3_exec(db, sql, NULL, NULL, NULL) != SQLITE_OK)
     {
-        printf("No se pudo sincronizar camisetas: %s\n", sqlite3_errmsg(db));
+        ui_error("No se pudo sincronizar camisetas: %s\n", sqlite3_errmsg(db));
         pause_console();
         return;
     }
@@ -607,7 +607,7 @@ static void crear_coleccion(void)
     sqlite3_stmt *stmt;
     if (!preparar_stmt(&stmt, "INSERT INTO coleccion(nombre, descripcion) VALUES(?, ?)"))
     {
-        printf("No se pudo preparar el alta de coleccion.\n");
+        ui_error("No se pudo preparar el alta de coleccion.\n");
         pause_console();
         return;
     }
@@ -617,7 +617,7 @@ static void crear_coleccion(void)
 
     if (sqlite3_step(stmt) != SQLITE_DONE)
     {
-        printf("No se pudo crear la coleccion: %s\n", sqlite3_errmsg(db));
+        ui_error("No se pudo crear la coleccion: %s\n", sqlite3_errmsg(db));
         sqlite3_finalize(stmt);
         pause_console();
         return;
@@ -647,7 +647,7 @@ static void listar_colecciones_completo(void)
                        "GROUP BY c.id, c.nombre, c.descripcion "
                        "ORDER BY c.nombre"))
     {
-        printf("Error al consultar colecciones.\n");
+        ui_error("Error al consultar colecciones.\n");
         pause_console();
         return;
     }
@@ -699,7 +699,7 @@ static void agregar_item_a_coleccion(void)
 
     if (!existe_id("coleccion", coleccion_id))
     {
-        printf("ID de coleccion inexistente.\n");
+        ui_error("ID de coleccion inexistente.\n");
         pause_console();
         return;
     }
@@ -714,7 +714,7 @@ static void agregar_item_a_coleccion(void)
 
     if (!existe_id("inventario_item", inventario_id))
     {
-        printf("ID de item inexistente.\n");
+        ui_error("ID de item inexistente.\n");
         pause_console();
         return;
     }
@@ -723,7 +723,7 @@ static void agregar_item_a_coleccion(void)
     if (!preparar_stmt(&stmt,
                        "INSERT OR IGNORE INTO coleccion_inventario(coleccion_id, inventario_id) VALUES(?, ?)"))
     {
-        printf("No se pudo preparar la vinculacion.\n");
+        ui_error("No se pudo preparar la vinculacion.\n");
         pause_console();
         return;
     }
@@ -733,7 +733,7 @@ static void agregar_item_a_coleccion(void)
 
     if (sqlite3_step(stmt) != SQLITE_DONE)
     {
-        printf("No se pudo agregar item a coleccion: %s\n", sqlite3_errmsg(db));
+        ui_error("No se pudo agregar item a coleccion: %s\n", sqlite3_errmsg(db));
         sqlite3_finalize(stmt);
         pause_console();
         return;
@@ -786,7 +786,7 @@ static void quitar_item_de_coleccion(void)
                        "WHERE ci.coleccion_id = ? "
                        "ORDER BY i.id"))
     {
-        printf("No se pudo listar items de la coleccion.\n");
+        ui_error("No se pudo listar items de la coleccion.\n");
         pause_console();
         return;
     }
@@ -820,7 +820,7 @@ static void quitar_item_de_coleccion(void)
     if (!preparar_stmt(&stmt_del,
                        "DELETE FROM coleccion_inventario WHERE coleccion_id = ? AND inventario_id = ?"))
     {
-        printf("No se pudo preparar la eliminacion.\n");
+        ui_error("No se pudo preparar la eliminacion.\n");
         pause_console();
         return;
     }
@@ -830,7 +830,7 @@ static void quitar_item_de_coleccion(void)
 
     if (sqlite3_step(stmt_del) != SQLITE_DONE)
     {
-        printf("No se pudo quitar el item: %s\n", sqlite3_errmsg(db));
+        ui_error("No se pudo quitar el item: %s\n", sqlite3_errmsg(db));
         sqlite3_finalize(stmt_del);
         pause_console();
         return;
@@ -885,7 +885,7 @@ static void ver_items_por_coleccion(void)
                        "WHERE ci.coleccion_id = ? "
                        "ORDER BY i.id"))
     {
-        printf("Error al consultar items de la coleccion.\n");
+        ui_error("Error al consultar items de la coleccion.\n");
         pause_console();
         return;
     }
@@ -942,7 +942,7 @@ static void filtrar_buscar_inventario(void)
         }
         if (coleccion_id > 0 && !existe_id("coleccion", coleccion_id))
         {
-            printf("ID de coleccion inexistente.\n");
+            ui_error("ID de coleccion inexistente.\n");
             pause_console();
             return;
         }
@@ -969,7 +969,7 @@ static void filtrar_buscar_inventario(void)
                        "GROUP BY i.id, i.tipo, i.nombre, i.estado, i.valor, i.fecha_compra, c.nombre "
                        "ORDER BY i.id"))
     {
-        printf("Error al preparar consulta de filtros.\n");
+        ui_error("Error al preparar consulta de filtros.\n");
         pause_console();
         return;
     }
@@ -1026,7 +1026,7 @@ static void exportar_backup_colecciones_json(void)
     FILE *file = abrir_archivo_escritura(path);
     if (!file)
     {
-        printf("No se pudo crear el archivo de backup.\n");
+        ui_error("No se pudo crear el archivo de backup.\n");
         pause_console();
         return;
     }
@@ -1099,7 +1099,7 @@ static void exportar_backup_colecciones_json(void)
     {
         cJSON_Delete(root);
         fclose(file);
-        printf("No se pudo serializar el backup JSON.\n");
+        ui_error("No se pudo serializar el backup JSON.\n");
         pause_console();
         return;
     }
@@ -1362,7 +1362,7 @@ static void importar_backup_colecciones_json(void)
     const char *import_dir = get_import_dir();
     if (!import_dir)
     {
-        printf("No se pudo resolver la carpeta de importaciones.\n");
+        ui_error("No se pudo resolver la carpeta de importaciones.\n");
         pause_console();
         return;
     }
@@ -1373,7 +1373,7 @@ static void importar_backup_colecciones_json(void)
     char *json_text = leer_archivo_completo(full_path);
     if (!json_text)
     {
-        printf("No se pudo leer el archivo: %s\n", full_path);
+        ui_error("No se pudo leer el archivo: %s\n", full_path);
         pause_console();
         return;
     }
@@ -1382,7 +1382,7 @@ static void importar_backup_colecciones_json(void)
     free(json_text);
     if (!root)
     {
-        printf("JSON invalido o corrupto.\n");
+        ui_error("JSON invalido o corrupto.\n");
         pause_console();
         return;
     }

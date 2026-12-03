@@ -34,7 +34,7 @@ void mostrar_estadisticas_por_anio(void)
                 "GROUP BY anio, c.id "
                 "ORDER BY anio DESC, total_goles DESC"))
     {
-        printf("Error al consultar la base de datos.\n");
+        ui_error("Error al consultar la base de datos.\n");
         pause_console();
         return;
     }

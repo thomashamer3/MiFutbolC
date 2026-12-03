@@ -37,7 +37,7 @@ static void asegurar_tabla_tienda(void)
 
     if (sqlite3_exec(db, sql, NULL, NULL, NULL) != SQLITE_OK)
     {
-        printf("Error al crear tabla tienda: %s\n", sqlite3_errmsg(db));
+        ui_error("Error al crear tabla tienda: %s\n", sqlite3_errmsg(db));
     }
 }
 
@@ -250,7 +250,7 @@ void crear_tienda(void)
         }
         else
         {
-            printf("Error al crear la tienda: %s\n", sqlite3_errmsg(db));
+            ui_error("Error al crear la tienda: %s\n", sqlite3_errmsg(db));
         }
 
         sqlite3_finalize(stmt);
@@ -387,7 +387,7 @@ void modificar_tienda(void)
 
     if (!existe_id("tienda", id))
     {
-        printf("ID invalido.\n");
+        ui_error("ID invalido.\n");
         pause_console();
         return;
     }
@@ -419,7 +419,7 @@ void modificar_tienda(void)
         }
         else
         {
-            printf("Error al modificar la tienda: %s\n", sqlite3_errmsg(db));
+            ui_error("Error al modificar la tienda: %s\n", sqlite3_errmsg(db));
         }
 
         sqlite3_finalize(stmt);
@@ -443,7 +443,7 @@ void eliminar_tienda(void)
 
     if (!existe_id("tienda", id))
     {
-        printf("ID invalido.\n");
+        ui_error("ID invalido.\n");
         pause_console();
         return;
     }
@@ -460,11 +460,11 @@ void eliminar_tienda(void)
 
         if (sqlite3_step(stmt) == SQLITE_DONE)
         {
-            printf("Tienda eliminada correctamente.\n");
+            ui_exito("Tienda eliminada correctamente.\n");
         }
         else
         {
-            printf("Error al eliminar la tienda: %s\n", sqlite3_errmsg(db));
+            ui_error("Error al eliminar la tienda: %s\n", sqlite3_errmsg(db));
         }
 
         sqlite3_finalize(stmt);

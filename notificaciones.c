@@ -109,7 +109,7 @@ static void marcar_leida(void)
     }
     else
     {
-        printf("Error: %s\n", sqlite3_errmsg(db));
+        ui_error("Error: %s\n", sqlite3_errmsg(db));
     }
     sqlite3_finalize(stmt);
 }

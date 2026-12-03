@@ -16,7 +16,7 @@ static int cancha_stats_abrir(sqlite3_stmt **stmt, const char *sql)
 {
     if (!db_prepare_stmt(stmt, sql))
     {
-        printf("Error al consultar la base de datos.\n");
+        ui_error("Error al consultar la base de datos.\n");
         return 0;
     }
     return 1;

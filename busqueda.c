@@ -97,7 +97,7 @@ typedef void (*imprimir_fila_fn)(sqlite3_stmt *stmt);
 
 static void busqueda_imprimir_titulo(const char *titulo_unicode, const char *titulo_ascii)
 {
-    printf("\n  %s\n", consola_soporta_unicode() ? titulo_unicode : titulo_ascii);
+    printf("\n  %s\n", consola_soporta_emoji() ? titulo_unicode : titulo_ascii);
     printf("  %s\n", linea_separadora_busqueda());
 }
 
@@ -282,7 +282,7 @@ static void imprimir_fila_partido(sqlite3_stmt *stmt)
     int asistencias = sqlite3_column_int(stmt, 5);
     const unsigned char *camiseta = sqlite3_column_text(stmt, 6);
 
-    if (consola_soporta_unicode())
+    if (consola_soporta_emoji())
     {
         printf("  ID %d: %s | %s %s | ⚽%d 🎯%d | 👕%s\n", id,
                texto_sqlite_o_default(cancha, "Sin cancha"),

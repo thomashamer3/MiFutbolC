@@ -106,7 +106,7 @@ static int menuimg_cargar_para_menu_key(const char *menu_key)
 
     if (!menuimg_guardar_ruta_menu(menu_key, ruta_relativa_db))
     {
-        printf("Error al guardar ruta de imagen en DB.\n");
+        ui_error("Error al guardar ruta de imagen en DB.\n");
         pause_console();
         return 0;
     }
@@ -122,7 +122,7 @@ static void menuimg_cargar_menu(const char *titulo, const char *menu_key)
 
     if (!menuimg_cargar_para_menu_key(menu_key))
     {
-        printf("No se pudo completar la carga de imagen.\n");
+        ui_error("No se pudo completar la carga de imagen.\n");
     }
 
     pause_console();
@@ -143,7 +143,7 @@ static void menuimg_ver_menu(const char *titulo, const char *menu_key)
 
     if (!menuimg_abrir_imagen_en_sistema(ruta_absoluta))
     {
-        printf("No se pudo abrir la imagen en el sistema.\n");
+        ui_error("No se pudo abrir la imagen en el sistema.\n");
         pause_console();
         return;
     }
@@ -498,7 +498,7 @@ static void pedir_fecha(const char *prompt, char *buffer, int size)
         {
             return;
         }
-        printf("Fecha invalida. Use formato DD/MM/AAAA o Enter para hoy.\n");
+        ui_error("Fecha invalida. Use formato DD/MM/AAAA o Enter para hoy.\n");
     }
 }
 
@@ -510,7 +510,7 @@ static int input_bool(const char *prompt)
         valor = input_int(prompt);
         if (valor != 0 && valor != 1)
         {
-            printf("Valor invalido. Use 1=Si, 0=No.\n");
+            ui_error("Valor invalido. Use 1=Si, 0=No.\n");
         }
     }
     return valor;
@@ -524,7 +524,7 @@ static int input_rango(const char *prompt, int min, int max)
         valor = input_int(prompt);
         if (valor < min || valor > max)
         {
-            printf("Valor invalido. Rango permitido: %d a %d.\n", min, max);
+            ui_error("Valor invalido. Rango permitido: %d a %d.\n", min, max);
         }
     }
     return valor;
@@ -1021,14 +1021,14 @@ static void modificar_habito(void)
 
     if (!existe_id("bienestar_habito", habito_id))
     {
-        printf("El registro no existe.\n");
+        ui_error("El registro no existe.\n");
         pause_console();
         return;
     }
 
     if (!confirmar("Confirmar modificacion del registro"))
     {
-        printf("Operacion cancelada.\n");
+        ui_aviso("Operacion cancelada.\n");
         pause_console();
         return;
     }
@@ -1062,14 +1062,14 @@ static void eliminar_habito(void)
 
     if (!existe_id("bienestar_habito", habito_id))
     {
-        printf("El registro no existe.\n");
+        ui_error("El registro no existe.\n");
         pause_console();
         return;
     }
 
     if (!confirmar("Confirmar eliminacion del registro"))
     {
-        printf("Operacion cancelada.\n");
+        ui_aviso("Operacion cancelada.\n");
         pause_console();
         return;
     }
@@ -1132,7 +1132,7 @@ static int pedir_partido_id_validado(const char *prompt)
     int partido_id = input_int(prompt);
     if (partido_id > 0 && !existe_id("partido", partido_id))
     {
-        printf("El partido no existe. Se guardara sin ID.\n");
+        ui_aviso("El partido no existe. Se guardara sin ID.\n");
         return 0;
     }
     return partido_id;
@@ -1407,7 +1407,7 @@ static void ver_detalle_sesion_mental(void)
     }
     else
     {
-        ui_printf_centered_line("Sesion no encontrada.");
+        ui_error("Sesion no encontrada.\n");
     }
 
     sqlite3_finalize(stmt);
@@ -1605,14 +1605,14 @@ static void modificar_sesion_mental(void)
 
     if (!existe_id("bienestar_sesion_mental", sesion_id))
     {
-        printf("La sesion no existe.\n");
+        ui_error("La sesion no existe.\n");
         pause_console();
         return;
     }
 
     if (!confirmar("Confirmar modificacion de la sesion"))
     {
-        printf("Operacion cancelada.\n");
+        ui_aviso("Operacion cancelada.\n");
         pause_console();
         return;
     }
@@ -1645,14 +1645,14 @@ static void eliminar_sesion_mental(void)
 
     if (!existe_id("bienestar_sesion_mental", sesion_id))
     {
-        printf("La sesion no existe.\n");
+        ui_error("La sesion no existe.\n");
         pause_console();
         return;
     }
 
     if (!confirmar("Confirmar eliminacion de la sesion"))
     {
-        printf("Operacion cancelada.\n");
+        ui_aviso("Operacion cancelada.\n");
         pause_console();
         return;
     }
@@ -1879,7 +1879,7 @@ static void pedir_mes_anio(char *salida, int size)
             return;
         }
 
-        printf("Mes invalido. Use formato MM/AAAA (ejemplo: 03/2026).\n");
+        ui_error("Mes invalido. Use formato MM/AAAA (ejemplo: 03/2026).\n");
     }
 }
 
@@ -1897,7 +1897,7 @@ static void informe_personal_mensual_pdf(void)
     }
     else
     {
-        printf("No se pudo generar el informe mensual.\n");
+        ui_error("No se pudo generar el informe mensual.\n");
         pause_console();
     }
 }
@@ -2832,7 +2832,7 @@ static void eliminar_control_medico(void)
 
     if (!confirmar("Confirmar eliminacion del control medico"))
     {
-        printf("Operacion cancelada.\n");
+        ui_aviso("Operacion cancelada.\n");
         pause_console();
         return;
     }
@@ -2933,7 +2933,7 @@ static void adjuntar_archivo_control(void)
     sqlite3_stmt *check;
     if (!preparar_stmt(&check, "SELECT id FROM bienestar_control_medico WHERE id = ?"))
     {
-        printf("Error verificando control.\n");
+        ui_error("Error verificando control.\n");
         pause_console();
         return;
     }
@@ -2970,7 +2970,7 @@ static void adjuntar_archivo_control(void)
     const char *images_dir = get_images_dir();
     if (!images_dir)
     {
-        printf("No se pudo preparar la carpeta Imagenes.\n");
+        ui_error("No se pudo preparar la carpeta Imagenes.\n");
         pause_console();
         return;
     }
@@ -3006,7 +3006,7 @@ static void adjuntar_archivo_control(void)
 
     if (!copiado && !app_copy_binary_file(ruta_origen, ruta_destino))
     {
-        printf("No se pudo copiar el archivo.\n");
+        ui_error("No se pudo copiar el archivo.\n");
         pause_console();
         return;
     }
@@ -3103,7 +3103,7 @@ static void ver_archivos_control(void)
     if (!preparar_stmt(&stmt2, "SELECT ruta_archivo FROM bienestar_estudio_archivo "
                        "WHERE id = ? AND control_id = ?"))
     {
-        printf("Error consultando archivo.\n");
+        ui_error("Error consultando archivo.\n");
         pause_console();
         return;
     }
@@ -3123,7 +3123,7 @@ static void ver_archivos_control(void)
 
     if (ruta_relativa[0] == '\0')
     {
-        printf("Archivo no encontrado.\n");
+        ui_error("Archivo no encontrado.\n");
         pause_console();
         return;
     }
@@ -3132,14 +3132,14 @@ static void ver_archivos_control(void)
     char ruta_absoluta[1200] = {0};
     if (!db_resolve_image_absolute_path(ruta_relativa, ruta_absoluta, sizeof(ruta_absoluta)))
     {
-        printf("Archivo no encontrado en la carpeta de imagenes.\n");
+        ui_error("Archivo no encontrado en la carpeta de imagenes.\n");
         pause_console();
         return;
     }
 
     if (!menuimg_abrir_imagen_en_sistema(ruta_absoluta))
     {
-        printf("No se pudo abrir el archivo en el sistema.\n");
+        ui_error("No se pudo abrir el archivo en el sistema.\n");
         pause_console();
         return;
     }
@@ -3203,7 +3203,7 @@ static void eliminar_archivo_control(void)
 
     if (!confirmar("Confirmar eliminacion del archivo"))
     {
-        printf("Operacion cancelada.\n");
+        ui_aviso("Operacion cancelada.\n");
         pause_console();
         return;
     }
@@ -3264,7 +3264,7 @@ static void guardar_recomendacion(const char *fecha, int score, int riesgo, cons
 
     if (sqlite3_step(stmt) != SQLITE_DONE)
     {
-        printf("Error guardando recomendacion.\n");
+        ui_error("Error guardando recomendacion.\n");
     }
     sqlite3_finalize(stmt);
 }
@@ -3348,7 +3348,7 @@ static void listar_recomendaciones_entrenamiento(void)
     }
     else
     {
-        printf("Recomendacion no encontrada.\n");
+        ui_error("Recomendacion no encontrada.\n");
     }
 
     sqlite3_finalize(stmt);

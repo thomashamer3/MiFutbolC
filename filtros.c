@@ -117,7 +117,7 @@ static int bind_y_ejecutar_filtros(FiltrosBusqueda const *filtro, const char *sq
     sqlite3_stmt *stmt;
     if (!preparar_stmt(sql, &stmt))
     {
-        printf("Error en consulta.\n");
+        ui_error("Error en consulta.\n");
         return 0;
     }
 
@@ -151,7 +151,7 @@ static int bind_y_ejecutar_filtros(FiltrosBusqueda const *filtro, const char *sq
         count++;
         printf("  %d. %s | G:%d A:%d | %s\n", sqlite3_column_int(stmt, 0),
                sqlite3_column_text(stmt, 1), sqlite3_column_int(stmt, 2),
-               sqlite3_column_int(stmt, 3), resultado_to_text(sqlite3_column_int(stmt, 4)));
+               sqlite3_column_int(stmt, 3), resultado_con_color(sqlite3_column_int(stmt, 4)));
     }
     sqlite3_finalize(stmt);
     return count;

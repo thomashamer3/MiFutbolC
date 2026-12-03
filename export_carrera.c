@@ -116,7 +116,7 @@ void exportar_carrera_csv(void)
     FILE *file = abrir_archivo_exportacion("carrera.csv", "Error al crear el archivo CSV");
     if (!file)
     {
-        printf("Error al abrir el archivo de exportación.\n");
+        ui_error("Error al abrir el archivo de exportación.\n");
         return;
     }
 
@@ -146,7 +146,7 @@ void exportar_carrera_txt(void)
     FILE *file = abrir_archivo_exportacion("carrera.txt", "Error al crear el archivo TXT");
     if (!file)
     {
-        printf("Error al abrir el archivo de exportación.\n");
+        ui_error("Error al abrir el archivo de exportación.\n");
         return;
     }
 
@@ -186,7 +186,7 @@ void exportar_carrera_json(void)
     errno_t err = fopen_s(&file, get_export_path("carrera.json"), "w");
     if (err != 0 || file == NULL)
     {
-        printf("Error al crear el archivo JSON.\n");
+        ui_error("Error al crear el archivo JSON.\n");
         cJSON_Delete(root);
         return;
     }
@@ -344,7 +344,7 @@ void exportar_carrera_pdf(void)
     struct pdf_doc *pdf = pdf_create(PDF_A4_WIDTH, PDF_A4_HEIGHT, &info);
     if (!pdf)
     {
-        printf("Error al crear el documento PDF.\n");
+        ui_error("Error al crear el documento PDF.\n");
         return;
     }
     pdf_set_font(pdf, "Helvetica");
@@ -376,7 +376,7 @@ void exportar_carrera_pdf(void)
 
     if (pdf_save(pdf, get_export_path("carrera.pdf")) < 0)
     {
-        printf("Error al guardar el PDF.\n");
+        ui_error("Error al guardar el PDF.\n");
     }
     else
     {

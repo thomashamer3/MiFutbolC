@@ -80,14 +80,14 @@ void cargar_imagen_equipo(void)
 
     if (!existe_id("equipo", id))
     {
-        printf("ID inexistente.\n");
+        ui_error("ID inexistente.\n");
         pause_console();
         return;
     }
 
     if (!cargar_imagen_para_equipo_id(id))
     {
-        printf("No se pudo completar la carga de imagen.\n");
+        ui_error("No se pudo completar la carga de imagen.\n");
     }
 
     pause_console();
@@ -114,7 +114,7 @@ void ver_imagen_equipo(void)
 
     if (!existe_id("equipo", id))
     {
-        printf("ID inexistente.\n");
+        ui_error("ID inexistente.\n");
         pause_console();
         return;
     }
@@ -129,7 +129,7 @@ void ver_imagen_equipo(void)
 
     if (!abrir_imagen_en_sistema(ruta_absoluta))
     {
-        printf("No se pudo abrir la imagen en el sistema.\n");
+        ui_error("No se pudo abrir la imagen en el sistema.\n");
         pause_console();
         return;
     }
@@ -348,7 +348,7 @@ static int procesar_opcion_gestion_equipo(Equipo *equipo, int opcion)
         return 1;
     default:
         app_log_event("EQUIPOS", "Gestion equipo momentaneo -> Opcion invalida");
-        printf("Opcion invalida.\n");
+        ui_error("Opcion invalida.\n");
         pause_console();
         return 0;
     }
@@ -474,7 +474,7 @@ static int seleccionar_posicion_con_check(hay_arquero_cb_t cb, void *ctx)
     case 4:
         return DELANTERO;
     default:
-        printf("Posicion invalida. Se asignara como Delantero.\n");
+        ui_error("Posicion invalida. Se asignara como Delantero.\n");
         return DELANTERO;
     }
 }
@@ -503,7 +503,7 @@ void cambiar_capitan_equipo(int equipo_id, EquipoPlayerInfo *info)
 
     if (nuevo_capitan_idx == -1)
     {
-        printf("Numero de jugador no encontrado.\n");
+        ui_error("Numero de jugador no encontrado.\n");
         pause_console();
         return;
     }
@@ -520,7 +520,7 @@ void cambiar_capitan_equipo(int equipo_id, EquipoPlayerInfo *info)
     }
     else
     {
-        printf("Error al cambiar el capitan: %s\n", sqlite3_errmsg(db));
+        ui_error("Error al cambiar el capitan: %s\n", sqlite3_errmsg(db));
         pause_console();
     }
 }
@@ -537,11 +537,11 @@ void assign_team_to_party(int equipo_id)
     const char *sql_update = "UPDATE equipo SET partido_id = ? WHERE id = ?;";
     if (ejecutar_update_int(sql_update, partido_id, equipo_id))
     {
-        printf("Equipo asignado al partido exitosamente.\n");
+        ui_exito("Equipo asignado al partido exitosamente.\n");
     }
     else
     {
-        printf("Error al asignar equipo a partido: %s\n", sqlite3_errmsg(db));
+        ui_error("Error al asignar equipo a partido: %s\n", sqlite3_errmsg(db));
     }
 }
 
@@ -550,11 +550,11 @@ void remove_team_from_party(int equipo_id)
     const char *sql_update = "UPDATE equipo SET partido_id = -1 WHERE id = ?;";
     if (ejecutar_update_id(sql_update, equipo_id))
     {
-        printf("Asignacion de partido removida exitosamente.\n");
+        ui_exito("Asignacion de partido removida exitosamente.\n");
     }
     else
     {
-        printf("Error al remover asignacion de partido: %s\n", sqlite3_errmsg(db));
+        ui_error("Error al remover asignacion de partido: %s\n", sqlite3_errmsg(db));
     }
 }
 
@@ -576,7 +576,7 @@ int get_equipo_id_to_modify(void)
 
     if (!existe_id("equipo", equipo_id))
     {
-        printf("ID de equipo invalido.\n");
+        ui_error("ID de equipo invalido.\n");
         pause_console();
         return 0;
     }
@@ -661,7 +661,7 @@ void handle_modify_team_name(int equipo_id)
     }
     else
     {
-        printf("Error al actualizar el nombre: %s\n", sqlite3_errmsg(db));
+        ui_error("Error al actualizar el nombre: %s\n", sqlite3_errmsg(db));
         pause_console();
     }
 }
@@ -691,7 +691,7 @@ void handle_modify_team_type(int equipo_id)
         tipo_futbol = FUTBOL_11;
         break;
     default:
-        printf("Opcion invalida.\n");
+        ui_error("Opcion invalida.\n");
         pause_console();
         return;
     }
@@ -703,7 +703,7 @@ void handle_modify_team_type(int equipo_id)
     }
     else
     {
-        printf("Error al actualizar el tipo de futbol: %s\n", sqlite3_errmsg(db));
+        ui_error("Error al actualizar el tipo de futbol: %s\n", sqlite3_errmsg(db));
         pause_console();
     }
 }
@@ -804,7 +804,7 @@ void handle_modify_players(int equipo_id)
         case 5:
             break;
         default:
-            printf("Opcion invalida.\n");
+            ui_error("Opcion invalida.\n");
             pause_console();
         }
     }
@@ -817,11 +817,11 @@ void handle_modify_player_name(int player_id)
 
     if (update_player_name(player_id, nuevo_nombre))
     {
-        printf("Nombre del jugador actualizado exitosamente.\n");
+        ui_exito("Nombre del jugador actualizado exitosamente.\n");
     }
     else
     {
-        printf("Error al actualizar el nombre: %s\n", sqlite3_errmsg(db));
+        ui_error("Error al actualizar el nombre: %s\n", sqlite3_errmsg(db));
     }
 }
 
@@ -838,11 +838,11 @@ void handle_modify_player_number(int player_id, const int *all_numbers, int coun
 
     if (update_player_number(player_id, nuevo_numero))
     {
-        printf("Numero del jugador actualizado exitosamente.\n");
+        ui_exito("Numero del jugador actualizado exitosamente.\n");
     }
     else
     {
-        printf("Error al actualizar el numero: %s\n", sqlite3_errmsg(db));
+        ui_error("Error al actualizar el numero: %s\n", sqlite3_errmsg(db));
     }
 }
 
@@ -872,7 +872,7 @@ void handle_modify_player_position(int player_id, const int *all_positions, int 
         posicion = DELANTERO;
         break;
     default:
-        printf("Posicion invalida.\n");
+        ui_error("Posicion invalida.\n");
         pause_console();
         return;
     }
@@ -886,11 +886,11 @@ void handle_modify_player_position(int player_id, const int *all_positions, int 
 
     if (update_player_position(player_id, posicion))
     {
-        printf("Posicion del jugador actualizada exitosamente.\n");
+        ui_exito("Posicion del jugador actualizada exitosamente.\n");
     }
     else
     {
-        printf("Error al actualizar la posicion: %s\n", sqlite3_errmsg(db));
+        ui_error("Error al actualizar la posicion: %s\n", sqlite3_errmsg(db));
     }
 }
 
@@ -921,7 +921,7 @@ void handle_toggle_player_captain(int player_id)
     int current_status = get_player_captain_status(player_id);
     if (current_status == -1)
     {
-        printf("Error al obtener el estado actual de capitan: %s\n", sqlite3_errmsg(db));
+        ui_error("Error al obtener el estado actual de capitan: %s\n", sqlite3_errmsg(db));
         return;
     }
 
@@ -929,11 +929,11 @@ void handle_toggle_player_captain(int player_id)
 
     if (update_player_captain_status(player_id, nuevo_capitan))
     {
-        printf("Estado de capitan actualizado exitosamente.\n");
+        ui_exito("Estado de capitan actualizado exitosamente.\n");
     }
     else
     {
-        printf("Error al actualizar el estado de capitan: %s\n", sqlite3_errmsg(db));
+        ui_error("Error al actualizar el estado de capitan: %s\n", sqlite3_errmsg(db));
     }
 }
 
@@ -954,7 +954,7 @@ int insert_equipo_record(const Equipo *equipo)
 
     if (sqlite3_prepare_v2(db, sql_next_id, -1, &stmt, 0) != SQLITE_OK)
     {
-        printf("Error al preparar consulta de ID para equipo: %s\n", sqlite3_errmsg(db));
+        ui_error("Error al preparar consulta de ID para equipo: %s\n", sqlite3_errmsg(db));
         return -1;
     }
 
@@ -966,7 +966,7 @@ int insert_equipo_record(const Equipo *equipo)
 
     if (next_id <= 0)
     {
-        printf("No se pudo determinar un ID valido para el equipo.\n");
+        ui_error("No se pudo determinar un ID valido para el equipo.\n");
         return -1;
     }
 
@@ -985,11 +985,11 @@ int insert_equipo_record(const Equipo *equipo)
             return next_id;
         }
 
-        printf("Error al guardar el equipo: %s\n", sqlite3_errmsg(db));
+        ui_error("Error al guardar el equipo: %s\n", sqlite3_errmsg(db));
         sqlite3_finalize(stmt);
         return -1;
     }
-    printf("Error al guardar el equipo: %s\n", sqlite3_errmsg(db));
+    ui_error("Error al guardar el equipo: %s\n", sqlite3_errmsg(db));
     return -1;
 }
 
@@ -1001,7 +1001,7 @@ int insert_jugadores_for_equipo(int equipo_id, const Equipo *equipo)
 
     if (sqlite3_prepare_v2(db, sql_jugador, -1, &stmt_jugador, 0) != SQLITE_OK)
     {
-        printf("Error al preparar insercion de jugadores: %s\n", sqlite3_errmsg(db));
+        ui_error("Error al preparar insercion de jugadores: %s\n", sqlite3_errmsg(db));
         return 0;
     }
 
@@ -1018,7 +1018,7 @@ int insert_jugadores_for_equipo(int equipo_id, const Equipo *equipo)
         if (sqlite3_step(stmt_jugador) != SQLITE_DONE)
         {
             sqlite3_finalize(stmt_jugador);
-            printf("Error al insertar jugador '%s': %s\n", jugador->nombre, sqlite3_errmsg(db));
+            ui_error("Error al insertar jugador '%s': %s\n", jugador->nombre, sqlite3_errmsg(db));
             return 0;
         }
 
@@ -1056,11 +1056,11 @@ void handle_party_assignment(int equipo_id)
 
     if (sqlite3_step(stmt) != SQLITE_DONE)
     {
-        printf("Error al asignar equipo a partido: %s\n", sqlite3_errmsg(db));
+        ui_error("Error al asignar equipo a partido: %s\n", sqlite3_errmsg(db));
     }
     else
     {
-        printf("Equipo asignado al partido %d exitosamente.\n", partido_id);
+        ui_exito("Equipo asignado al partido %d exitosamente.\n", partido_id);
     }
     sqlite3_finalize(stmt);
 }
@@ -1244,7 +1244,7 @@ Posicion select_posicion(void)
     case 4:
         return DELANTERO;
     default:
-        printf("Posicion invalida. Se asignara como Delantero.\n");
+        ui_error("Posicion invalida. Se asignara como Delantero.\n");
         return DELANTERO;
     }
 }
@@ -1272,7 +1272,7 @@ int select_capitan(Equipo *equipo)
 
     if (capitan_idx < 0 || capitan_idx >= equipo->num_jugadores)
     {
-        printf("Seleccion invalida. No se asignara capitan.\n");
+        ui_error("Seleccion invalida. No se asignara capitan.\n");
         return -1;
     }
 
@@ -1286,7 +1286,7 @@ void save_equipo_to_db(const Equipo *equipo)
     char *err = NULL;
     if (sqlite3_exec(db, "BEGIN IMMEDIATE", NULL, NULL, &err) != SQLITE_OK)
     {
-        printf("No se pudo iniciar transaccion de equipo: %s\n", err ? err : sqlite3_errmsg(db));
+        ui_error("No se pudo iniciar transaccion de equipo: %s\n", err ? err : sqlite3_errmsg(db));
         sqlite3_free(err);
         return;
     }
@@ -1307,7 +1307,7 @@ void save_equipo_to_db(const Equipo *equipo)
 
     if (sqlite3_exec(db, "COMMIT", NULL, NULL, &err) != SQLITE_OK)
     {
-        printf("No se pudo confirmar guardado de equipo: %s\n", err ? err : sqlite3_errmsg(db));
+        ui_error("No se pudo confirmar guardado de equipo: %s\n", err ? err : sqlite3_errmsg(db));
         sqlite3_free(err);
         sqlite3_exec(db, "ROLLBACK", NULL, NULL, NULL);
         return;
@@ -1319,7 +1319,7 @@ void save_equipo_to_db(const Equipo *equipo)
     if (confirmar("Desea cargar imagen para este equipo ahora?") &&
             !cargar_imagen_para_equipo_id(equipo_id))
     {
-        printf("No se pudo cargar la imagen en este momento.\n");
+        ui_error("No se pudo cargar la imagen en este momento.\n");
     }
     handle_party_assignment(equipo_id);
     mostrar_alerta_operacion("Equipo", "Guardado", info);
@@ -1396,7 +1396,7 @@ TipoFutbol seleccionar_tipo_futbol(void)
     case 5:
         return FUTBOL_INVALIDO;
     default:
-        printf("Opcion invalida. Volviendo al menu principal.\n");
+        ui_error("Opcion invalida. Volviendo al menu principal.\n");
         pause_console();
         return FUTBOL_INVALIDO;
     }
@@ -1438,7 +1438,7 @@ void modificar_jugador_existente(const int *jugadores_ids, char jugadores_nombre
 
     if (jugador_idx == -1)
     {
-        printf("Numero de jugador no encontrado.\n");
+        ui_error("Numero de jugador no encontrado.\n");
         pause_console();
         return;
     }
@@ -1471,7 +1471,7 @@ void modificar_jugador_existente(const int *jugadores_ids, char jugadores_nombre
     case 5:
         break;
     default:
-        printf("Opcion invalida.\n");
+        ui_error("Opcion invalida.\n");
     }
 
     pause_console();
@@ -1538,7 +1538,7 @@ void agregar_nuevo_jugador(int equipo_id, int jugador_count, const int *jugadore
         }
         else
         {
-            printf("Error al agregar el jugador: %s\n", sqlite3_errmsg(db));
+            ui_error("Error al agregar el jugador: %s\n", sqlite3_errmsg(db));
             pause_console();
         }
         sqlite3_finalize(stmt);
@@ -1638,7 +1638,7 @@ void eliminar_jugador_existente(const int *jugadores_ids, const int *jugadores_n
 
     if (jugador_idx == -1)
     {
-        printf("Numero de jugador no encontrado.\n");
+        ui_error("Numero de jugador no encontrado.\n");
         pause_console();
         return;
     }
@@ -1656,7 +1656,7 @@ void eliminar_jugador_existente(const int *jugadores_ids, const int *jugadores_n
         }
         else
         {
-            printf("Error al eliminar el jugador: %s\n", sqlite3_errmsg(db));
+            ui_error("Error al eliminar el jugador: %s\n", sqlite3_errmsg(db));
             pause_console();
         }
         sqlite3_finalize(stmt);
@@ -1698,7 +1698,7 @@ void mostrar_jugadores_equipo(int equipo_id)
     }
     else
     {
-        printf("Error al obtener jugadores: %s\n", sqlite3_errmsg(db));
+        ui_error("Error al obtener jugadores: %s\n", sqlite3_errmsg(db));
     }
 }
 
@@ -1834,7 +1834,7 @@ static int seleccionar_jugador_momentaneo_para_modificar(const Equipo *equipo)
     int jugador_idx = input_int(">") - 1;
     if (jugador_idx < 0 || jugador_idx >= equipo->num_jugadores)
     {
-        printf("Seleccion invalida.\n");
+        ui_error("Seleccion invalida.\n");
         pause_console();
         return -1;
     }
@@ -1874,7 +1874,7 @@ static int actualizar_posicion_jugador_momentaneo(Equipo *equipo, int jugador_id
         jugador->posicion = DELANTERO;
         break;
     default:
-        printf("Posicion invalida.\n");
+        ui_error("Posicion invalida.\n");
     }
 
     printf("Posicion actualizada.\n");
@@ -1914,7 +1914,7 @@ static int procesar_campo_jugador_momentaneo(Equipo *equipo, int jugador_idx, in
     case 4:
         return 0;
     default:
-        printf("Opcion invalida.\n");
+        ui_error("Opcion invalida.\n");
         return 1;
     }
 }
@@ -1959,7 +1959,7 @@ void eliminar_jugador_momentaneo(Equipo *equipo)
     int jugador_idx = input_int(">") - 1;
     if (jugador_idx < 0 || jugador_idx >= equipo->num_jugadores)
     {
-        printf("Seleccion invalida.\n");
+        ui_error("Seleccion invalida.\n");
         pause_console();
         return;
     }
@@ -1995,7 +1995,7 @@ void cambiar_capitan_momentaneo(Equipo *equipo)
     int capitan_idx = input_int(">") - 1;
     if (capitan_idx < 0 || capitan_idx >= equipo->num_jugadores)
     {
-        printf("Seleccion invalida.\n");
+        ui_error("Seleccion invalida.\n");
         pause_console();
         return;
     }
@@ -2008,7 +2008,7 @@ void cambiar_capitan_momentaneo(Equipo *equipo)
 
     // Asignar nuevo capitan
     equipo->jugadores[capitan_idx].es_capitan = 1;
-    printf("Capitan cambiado exitosamente.\n");
+    ui_exito("Capitan cambiado exitosamente.\n");
 
     pause_console();
 }
@@ -2063,7 +2063,7 @@ void crear_dos_equipos_momentaneos(void)
         return;
     default:
         app_log_event("EQUIPOS", "Crear dos equipos momentaneos -> Opcion invalida");
-        printf("Opcion invalida. Volviendo al menu principal.\n");
+        ui_error("Opcion invalida. Volviendo al menu principal.\n");
         pause_console();
         return;
     }
@@ -2094,7 +2094,7 @@ void crear_dos_equipos_momentaneos(void)
     }
     else
     {
-        printf("Seleccion invalida. No se asignara capitan.\n");
+        ui_error("Seleccion invalida. No se asignara capitan.\n");
     }
 
     // Solicitar nombre del equipo visitante
@@ -2118,7 +2118,7 @@ void crear_dos_equipos_momentaneos(void)
     }
     else
     {
-        printf("Seleccion invalida. No se asignara capitan.\n");
+        ui_error("Seleccion invalida. No se asignara capitan.\n");
     }
 
     // Gestionar ambos equipos
@@ -2165,7 +2165,7 @@ void gestionar_dos_equipos_momentaneos(Equipo *equipo_local, Equipo *equipo_visi
             break;
         default:
             app_log_event("EQUIPOS", "Gestion dos equipos -> Opcion invalida");
-            printf("Opcion invalida.\n");
+            ui_error("Opcion invalida.\n");
             pause_console();
         }
     }
@@ -2270,7 +2270,7 @@ void listar_equipos(void)
     }
     else
     {
-        printf("Error al obtener la lista de equipos: %s\n", sqlite3_errmsg(db));
+        ui_error("Error al obtener la lista de equipos: %s\n", sqlite3_errmsg(db));
     }
 
     sqlite3_finalize(stmt);
@@ -2320,7 +2320,7 @@ void modificar_equipo(void)
     case 5:
         return; // Usuario cancelo
     default:
-        printf("Opcion invalida.\n");
+        ui_error("Opcion invalida.\n");
     }
 
     pause_console();
@@ -2361,7 +2361,7 @@ void eliminar_equipo(void)
             }
             else
             {
-                printf("Error al eliminar el equipo: %s\n", sqlite3_errmsg(db));
+                ui_error("Error al eliminar el equipo: %s\n", sqlite3_errmsg(db));
                 pause_console();
             }
             sqlite3_finalize(stmt);
@@ -2369,7 +2369,7 @@ void eliminar_equipo(void)
     }
     else
     {
-        printf("Eliminacion cancelada.\n");
+        ui_aviso("Eliminacion cancelada.\n");
     }
 
     pause_console();
@@ -2396,7 +2396,7 @@ static void reactivar_equipo(void)
 
     if (!existe_id("equipo", equipo_id))
     {
-        printf("ID de equipo invalido.\n");
+        ui_error("ID de equipo invalido.\n");
         pause_console();
         return;
     }
@@ -2408,7 +2408,7 @@ static void reactivar_equipo(void)
     {
         if (!confirmar("El equipo esta activo. Desea desactivarlo?"))
         {
-            printf("Operacion cancelada.\n");
+            ui_aviso("Operacion cancelada.\n");
             pause_console();
             return;
         }
@@ -2417,7 +2417,7 @@ static void reactivar_equipo(void)
     {
         if (!confirmar("El equipo esta inactivo. Desea reactivarlo?"))
         {
-            printf("Operacion cancelada.\n");
+            ui_aviso("Operacion cancelada.\n");
             pause_console();
             return;
         }
@@ -2436,7 +2436,7 @@ static void reactivar_equipo(void)
     }
     else
     {
-        printf("Error al actualizar estado del equipo: %s\n", sqlite3_errmsg(db));
+        ui_error("Error al actualizar estado del equipo: %s\n", sqlite3_errmsg(db));
     }
 
     pause_console();
