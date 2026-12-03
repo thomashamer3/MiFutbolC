@@ -86,60 +86,6 @@ static void test_el_fin_vuelve_al_color_del_tema(void)
     TEST_ASSERT_EQUAL_STRING("", estilo(ESTILO_EXITO));
 }
 
-static void cargar_listados(void)
-{
-    exec_ok("INSERT INTO cancha(id, nombre) VALUES(1, 'Norte'), (2, 'Sur');");
-    exec_ok("INSERT INTO camiseta(id, nombre) VALUES(1, 'Titular'), (2, 'Suplente');");
-    exec_ok("INSERT INTO partido(id, cancha_id, fecha_hora, goles, asistencias, camiseta_id, "
-            "resultado) VALUES(1, 1, '2026-03-05 20:00', 2, 1, 1, 1);");
-    estilo_test_forzar(1, 0);
-}
-
-static void verificar_listado(void (*listar)(void), const char *victoria, const char *empate,
-                              const char *derrota)
-{
-    char *salida = correr_sin_cr(listar, "0\n");
-    TEST_ASSERT_NULL(strstr(salida, "\033[2m")); /* ninguna fila atenuada */
-    TEST_ASSERT_NOT_NULL(strstr(salida, victoria));
-    TEST_ASSERT_NOT_NULL(strstr(salida, empate));
-    TEST_ASSERT_NOT_NULL(strstr(salida, derrota));
-    free(salida);
-}
-
-static void test_listado_de_camisetas_con_colores(void)
-{
-    cargar_listados();
-    verificar_listado(listar_camisetas, "\033[32mVictoria:  1 (100.0%)\033[0m",
-                      "\033[33mEmpate:  0 (0.0%)\033[0m", "\033[1;31mDerrota:  0 (0.0%)\033[0m");
-    verificar_listado(listar_camisetas, "\033[32mV: 1 (100.0%)\033[0m",
-                      "\033[33mE: 0 (0.0%)\033[0m", "\033[1;31mD: 0 (0.0%)\033[0m");
-
-    char *salida = correr_sin_cr(listar_camisetas, "0\n");
-    TEST_ASSERT_NOT_NULL(strstr(salida, "\033[1;35m>>> MAS EFECTIVA"));
-    free(salida);
-}
-
-static void test_listado_de_canchas_con_colores(void)
-{
-    cargar_listados();
-    verificar_listado(listar_canchas, "\033[32mVictorias:  1 (100.0%)\033[0m",
-                      "\033[33mEmpates:  0 (0.0%)\033[0m", "\033[1;31mDerrotas:  0 (0.0%)\033[0m");
-    verificar_listado(listar_canchas, "\033[32mVictorias: 1 (100.0%)\033[0m",
-                      "\033[33mEmpates: 0 (0.0%)\033[0m", "\033[1;31mDerrotas: 0 (0.0%)\033[0m");
-}
-
-/* Sin colores el texto queda como siempre. */
-static void test_listado_sin_colores(void)
-{
-    cargar_listados();
-    estilo_test_forzar(0, 0);
-    char *salida = correr_sin_cr(listar_camisetas, "0\n");
-    TEST_ASSERT_NOT_NULL(strstr(salida, "Victoria:  1 (100.0%) | Empate:  0 (0.0%) | "
-                                "Derrota:  0 (0.0%) | Prom (Goles+Asist)/Partido: 3.00"));
-    TEST_ASSERT_NOT_NULL(strstr(salida, "     >>> MAS EFECTIVA (mayor goles+asistencias) <<<\n"));
-    free(salida);
-}
-
 static void test_barra_limites(void)
 {
     char barra[64];
@@ -258,6 +204,60 @@ static void test_guardar_ajustes_conserva_lo_demas(void)
     TEST_ASSERT_EQUAL_INT(1, consultar_int("SELECT colores FROM settings WHERE id = 1;"));
 }
 
+static void cargar_listados(void)
+{
+    exec_ok("INSERT INTO cancha(id, nombre) VALUES(1, 'Norte'), (2, 'Sur');");
+    exec_ok("INSERT INTO camiseta(id, nombre) VALUES(1, 'Titular'), (2, 'Suplente');");
+    exec_ok("INSERT INTO partido(id, cancha_id, fecha_hora, goles, asistencias, camiseta_id, "
+            "resultado) VALUES(1, 1, '2026-03-05 20:00', 2, 1, 1, 1);");
+    estilo_test_forzar(1, 0);
+}
+
+static void verificar_listado(void (*listar)(void), const char *victoria, const char *empate,
+                              const char *derrota)
+{
+    char *salida = correr_sin_cr(listar, "0\n");
+    TEST_ASSERT_NULL(strstr(salida, "\033[2m")); /* ninguna fila atenuada */
+    TEST_ASSERT_NOT_NULL(strstr(salida, victoria));
+    TEST_ASSERT_NOT_NULL(strstr(salida, empate));
+    TEST_ASSERT_NOT_NULL(strstr(salida, derrota));
+    free(salida);
+}
+
+static void test_listado_de_camisetas_con_colores(void)
+{
+    cargar_listados();
+    verificar_listado(listar_camisetas, "\033[32mVictoria:  1 (100.0%)\033[0m",
+                      "\033[33mEmpate:  0 (0.0%)\033[0m", "\033[1;31mDerrota:  0 (0.0%)\033[0m");
+    verificar_listado(listar_camisetas, "\033[32mV: 1 (100.0%)\033[0m",
+                      "\033[33mE: 0 (0.0%)\033[0m", "\033[1;31mD: 0 (0.0%)\033[0m");
+
+    char *salida = correr_sin_cr(listar_camisetas, "0\n");
+    TEST_ASSERT_NOT_NULL(strstr(salida, "\033[1;35m>>> MAS EFECTIVA"));
+    free(salida);
+}
+
+static void test_listado_de_canchas_con_colores(void)
+{
+    cargar_listados();
+    verificar_listado(listar_canchas, "\033[32mVictorias:  1 (100.0%)\033[0m",
+                      "\033[33mEmpates:  0 (0.0%)\033[0m", "\033[1;31mDerrotas:  0 (0.0%)\033[0m");
+    verificar_listado(listar_canchas, "\033[32mVictorias: 1 (100.0%)\033[0m",
+                      "\033[33mEmpates: 0 (0.0%)\033[0m", "\033[1;31mDerrotas: 0 (0.0%)\033[0m");
+}
+
+/* Sin colores el texto queda como siempre. */
+static void test_listado_sin_colores(void)
+{
+    cargar_listados();
+    estilo_test_forzar(0, 0);
+    char *salida = correr_sin_cr(listar_camisetas, "0\n");
+    TEST_ASSERT_NOT_NULL(strstr(salida, "Victoria:  1 (100.0%) | Empate:  0 (0.0%) | "
+                                "Derrota:  0 (0.0%) | Prom (Goles+Asist)/Partido: 3.00"));
+    TEST_ASSERT_NOT_NULL(strstr(salida, "     >>> MAS EFECTIVA (mayor goles+asistencias) <<<\n"));
+    free(salida);
+}
+
 int main(void)
 {
     if (!guion_iniciar(PERFIL_TEST))
@@ -270,15 +270,15 @@ int main(void)
     RUN_TEST(test_sin_consola_el_texto_queda_igual);
     RUN_TEST(test_con_color_el_codigo_rodea_solo_el_texto);
     RUN_TEST(test_el_fin_vuelve_al_color_del_tema);
-    RUN_TEST(test_listado_de_camisetas_con_colores);
-    RUN_TEST(test_listado_de_canchas_con_colores);
-    RUN_TEST(test_listado_sin_colores);
     RUN_TEST(test_barra_limites);
     RUN_TEST(test_progreso_no_escribe_sin_consola);
     RUN_TEST(test_racha_sin_entrenamientos_y_del_mas_reciente);
     RUN_TEST(test_calendario_marca_los_dias_con_partido);
     RUN_TEST(test_calendario_recuadro_parejo);
     RUN_TEST(test_guardar_ajustes_conserva_lo_demas);
+    RUN_TEST(test_listado_de_camisetas_con_colores);
+    RUN_TEST(test_listado_de_canchas_con_colores);
+    RUN_TEST(test_listado_sin_colores);
 
     return UNITY_END();
 }
