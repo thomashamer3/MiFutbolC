@@ -203,7 +203,7 @@ static void test_lesion_ficha_y_actual(void)
     assert_lesion_sin_cambios();
 }
 
-/* 0 cancela en cada pedido de Modificar Todo, incluida la camiseta. */
+/* 0 cancela en cada pedido de la modificacion completa, incluida la camiseta. */
 static void test_lesion_modificar_todo_cancela(void)
 {
     preparar_lesion();

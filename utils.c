@@ -4734,7 +4734,7 @@ static int app_captura_ejecutar(const char *const argv[], char *ruta,
         return 0;
     }
 
-    *estado = (int)_spawnvp(_P_WAIT, argv[0], (const char *const *)argv);
+    *estado = (int)_spawnvp(_P_WAIT, argv[0], argv);
     fflush(stdout);
     _dup2(guardado, _fileno(stdout));
     _close(guardado);

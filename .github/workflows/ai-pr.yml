@@ -6,7 +6,8 @@ on:
   pull_request:
     types: [opened, synchronize, ready_for_review]
     paths-ignore: ['**.md', 'video/**', 'videos/**', 'Imagenes/**', 'images/**', 'assets/**']
-  issue_comment:
+  # Solo lo usa claude-comando, que exige que el autor sea el dueno del repo.
+  issue_comment: # zizmor: ignore[dangerous-triggers]
     types: [created]
 
 concurrency:

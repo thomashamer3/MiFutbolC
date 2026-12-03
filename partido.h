@@ -123,7 +123,7 @@ int partido_eliminar_por_id(long long partido_id);
 
 /**
  * @brief Igual que partido_eliminar_por_id y, si @p borrar_gasto, tambien borra la
- *        transaccion de cancha del partido en financiamiento, todo en un SAVEPOINT.
+ *        transaccion de cancha del partido en financiamiento, en un mismo SAVEPOINT.
  * @return 1 si se borro el partido (y el gasto pedido); 0 si no, sin cambios.
  */
 int partido_eliminar_con_transaccion(long long partido_id, int borrar_gasto);
