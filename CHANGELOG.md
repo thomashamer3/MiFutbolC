@@ -7,7 +7,7 @@ La última versión publicada es la 4.6.0.
 ## [Sin publicar]
 
 ### Agregado
-- **Colores en toda la app.** El título va en un marco, los números de opción resaltados, los mensajes en verde (éxito), rojo (error) o amarillo (aviso) y con un símbolo. Los resultados de los partidos, los gráficos, las finanzas (ingresos y gastos), el estado de las lesiones y los tres primeros puestos de los rankings también llevan color. En los listados, una fila de cada dos va atenuada. El color nunca reemplaza al texto.
+- **Colores en toda la app.** El título va en un marco, los números de opción resaltados, los mensajes en verde (éxito), rojo (error) o amarillo (aviso) y con un símbolo. Los resultados de los partidos, los gráficos, las finanzas (ingresos y gastos), el estado de las lesiones y los tres primeros puestos de los rankings también llevan color. En los listados de Camisetas y Canchas, victorias, empates y derrotas van en verde, amarillo y rojo, y la camiseta más efectiva en magenta. El color nunca reemplaza al texto.
 - **Barras de avance** en Logros, presupuesto, progreso del jugador y ranking de camisetas, y barras de progreso al exportar todo, importar y sincronizar.
 - **Racha en el inicio:** los resultados de los últimos 5 partidos (por ejemplo `V V E D V`, el último a la derecha), sin contar entrenamientos.
 - **Ajustes > Accesibilidad > Colores** los apaga o enciende. También se apagan con la variable `NO_COLOR` o si la salida va a un archivo.
