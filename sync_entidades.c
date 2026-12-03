@@ -1519,8 +1519,10 @@ int sync_entidades_bajar(const char *base, const SyncConfig *cfg, SyncResultado 
     aplicando(1);
     for (int i = 0; rc > 0 && i < TOTAL_ENTIDADES; i++)
     {
+        progreso_actualizar(ENTIDADES[i].coleccion, i, TOTAL_ENTIDADES);
         rc = bajar_coleccion(base, cfg, &ENTIDADES[i], res);
     }
+    progreso_fin();
     resolver_relaciones();
     aplicando(0);
     return rc;
@@ -1743,8 +1745,10 @@ static int subir_coleccion(const char *base, const SyncConfig *cfg, const Entida
     sqlite3_finalize(stmt);
     for (size_t i = 0; rc > 0 && i < total; i++)
     {
+        progreso_actualizar(e->coleccion, (long)i, (long)total);
         rc = subir_uno(base, cfg, e, uuids[i], res, 0);
     }
+    progreso_fin();
     free(uuids);
     return rc;
 }

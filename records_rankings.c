@@ -14,7 +14,7 @@ static int preparar_stmt(const char *sql, sqlite3_stmt **stmt)
 {
     if (sqlite3_prepare_v2(db, sql, -1, stmt, NULL) != SQLITE_OK)
     {
-        printf("Error al preparar la consulta: %s\n", sqlite3_errmsg(db));
+        ui_error("Error al preparar la consulta: %s\n", sqlite3_errmsg(db));
         return 0;
     }
     return 1;
@@ -461,8 +461,9 @@ static void mostrar_top5_mejores_partidos(void)
         int asistencias = sqlite3_column_int(stmt, 2);
         int rendimiento = sqlite3_column_int(stmt, 3);
 
-        printf("%d. %s    %d goles - %d asistencias    rendimiento %d\n", pos,
-               fecha ? fecha : "N/A", goles, asistencias, rendimiento);
+        printf("%s%d. %s    %d goles - %d asistencias    rendimiento %d%s\n",
+               estilo(estilo_de_puesto(pos)), pos, fecha ? fecha : "N/A", goles, asistencias,
+               rendimiento, estilo_fin());
         pos++;
     }
 
@@ -516,10 +517,13 @@ static void mostrar_ranking_camisetas(void)
         int derrotas = sqlite3_column_int(stmt, 4);
         double winrate = sqlite3_column_double(stmt, 5);
 
-        printf("%d) %s\n", pos, nombre ? nombre : "Camiseta sin nombre");
+        printf("%s%d) %s%s\n", estilo(estilo_de_puesto(pos)), pos,
+               nombre ? nombre : "Camiseta sin nombre", estilo_fin());
         printf("   Partidos: %d  Victorias: %d  Empates: %d  Derrotas: %d\n", partidos, victorias,
                empates, derrotas);
-        printf("   Winrate: %.0f%%\n\n", winrate);
+        printf("   Winrate: %.0f%%\n", winrate);
+        barra_imprimir(winrate, 20, ESTILO_ACENTO);
+        printf("\n");
         pos++;
     }
 

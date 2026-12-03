@@ -61,12 +61,17 @@ void exportar_todo_mejorado(void)
     printf("Exportando todo con analisis avanzado...\n");
 
     // Exportar datos mejorados
+    progreso_paso("Camisetas con analisis", 1, 4);
     exportar_camisetas_mejoradas();
+    progreso_paso("Lesiones con analisis", 2, 4);
     exportar_lesiones_mejoradas();
 
     // Exportar datos originales para compatibilidad
+    progreso_paso("Camisetas", 3, 4);
     exportar_camisetas_basicas();
+    progreso_paso("Lesiones", 4, 4);
     exportar_lesiones_basicas();
+    barra_imprimir(100.0, 20, ESTILO_EXITO);
 
     printf("Exportacion de todo con analisis avanzado completada.\n");
     pause_console();

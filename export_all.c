@@ -64,10 +64,32 @@ static void exportar_records_rankings_all(void)
     exportar_records_rankings_html();
 }
 
+typedef struct
+{
+    const char *etiqueta;
+    void (*exportar)(void);
+} PasoExportacion;
+
+static void ejecutar_pasos(const PasoExportacion *pasos, int total)
+{
+    for (int i = 0; i < total; i++)
+    {
+        progreso_paso(pasos[i].etiqueta, i + 1, total);
+        pasos[i].exportar();
+    }
+    barra_imprimir(100.0, 20, ESTILO_EXITO);
+}
+
+#define EJECUTAR_PASOS(pasos) ejecutar_pasos(pasos, (int)(sizeof(pasos) / sizeof((pasos)[0])))
+
 /* equipos/temporadas/torneos/bienestar ahora usan batch en su modulo */
 /* carrera ahora usa batch en su modulo */
 /* colecciones ahora usa batch en su modulo */
 DEFINE_EXPORT_ALL_4(recordatorios)
+DEFINE_EXPORT_ALL_4(partido_mas_goles)
+DEFINE_EXPORT_ALL_4(partido_mas_asistencias)
+DEFINE_EXPORT_ALL_4(partido_menos_goles_reciente)
+DEFINE_EXPORT_ALL_4(partido_menos_asistencias_reciente)
 /* calendario define exportar_calendario_all() en su modulo: carga los eventos
  * una sola vez en lugar de reejecutar la lectura por cada formato. */
 
@@ -86,20 +108,23 @@ static void exportar_todo_json(void)
 
     sqlite3_exec(db, "BEGIN TRANSACTION;", NULL, NULL, NULL);
 
-    exportar_camisetas_json();
-    exportar_partidos_json();
-    exportar_lesiones_json();
-    exportar_estadisticas_json();
-    exportar_analisis_json();
-    exportar_estadisticas_generales_json();
-    exportar_estadisticas_por_mes_json();
-    exportar_estadisticas_por_anio_json();
-    exportar_records_rankings_json();
-
-    exportar_partido_mas_goles_json();
-    exportar_partido_mas_asistencias_json();
-    exportar_partido_menos_goles_reciente_json();
-    exportar_partido_menos_asistencias_reciente_json();
+    static const PasoExportacion pasos[] =
+    {
+        {"Camisetas", exportar_camisetas_json},
+        {"Partidos", exportar_partidos_json},
+        {"Lesiones", exportar_lesiones_json},
+        {"Estadisticas", exportar_estadisticas_json},
+        {"Analisis", exportar_analisis_json},
+        {"Estadisticas generales", exportar_estadisticas_generales_json},
+        {"Estadisticas por mes", exportar_estadisticas_por_mes_json},
+        {"Estadisticas por anio", exportar_estadisticas_por_anio_json},
+        {"Records y rankings", exportar_records_rankings_json},
+        {"Partido con mas goles", exportar_partido_mas_goles_json},
+        {"Partido con mas asistencias", exportar_partido_mas_asistencias_json},
+        {"Partido con menos goles reciente", exportar_partido_menos_goles_reciente_json},
+        {"Partido con menos asistencias reciente", exportar_partido_menos_asistencias_reciente_json}
+    };
+    EJECUTAR_PASOS(pasos);
 
     sqlite3_exec(db, "COMMIT;", NULL, NULL, NULL);
 
@@ -113,25 +138,28 @@ static void exportar_todo_csv(void)
 
     sqlite3_exec(db, "BEGIN TRANSACTION;", NULL, NULL, NULL);
 
-    exportar_camisetas_csv();
-    exportar_partidos_csv();
-    exportar_lesiones_csv();
-    exportar_estadisticas_csv();
-    exportar_analisis_csv();
-    exportar_estadisticas_generales_csv();
-    exportar_estadisticas_por_mes_csv();
-    exportar_estadisticas_por_anio_csv();
-    exportar_record_goles_partido_csv();
-    exportar_record_asistencias_partido_csv();
-    exportar_mejor_combinacion_cancha_camiseta_csv();
-    exportar_peor_combinacion_cancha_camiseta_csv();
-    exportar_mejor_temporada_csv();
-    exportar_peor_temporada_csv();
-
-    exportar_partido_mas_goles_csv();
-    exportar_partido_mas_asistencias_csv();
-    exportar_partido_menos_goles_reciente_csv();
-    exportar_partido_menos_asistencias_reciente_csv();
+    static const PasoExportacion pasos[] =
+    {
+        {"Camisetas", exportar_camisetas_csv},
+        {"Partidos", exportar_partidos_csv},
+        {"Lesiones", exportar_lesiones_csv},
+        {"Estadisticas", exportar_estadisticas_csv},
+        {"Analisis", exportar_analisis_csv},
+        {"Estadisticas generales", exportar_estadisticas_generales_csv},
+        {"Estadisticas por mes", exportar_estadisticas_por_mes_csv},
+        {"Estadisticas por anio", exportar_estadisticas_por_anio_csv},
+        {"Record de goles", exportar_record_goles_partido_csv},
+        {"Record de asistencias", exportar_record_asistencias_partido_csv},
+        {"Mejor combinacion de cancha y camiseta", exportar_mejor_combinacion_cancha_camiseta_csv},
+        {"Peor combinacion de cancha y camiseta", exportar_peor_combinacion_cancha_camiseta_csv},
+        {"Mejor temporada", exportar_mejor_temporada_csv},
+        {"Peor temporada", exportar_peor_temporada_csv},
+        {"Partido con mas goles", exportar_partido_mas_goles_csv},
+        {"Partido con mas asistencias", exportar_partido_mas_asistencias_csv},
+        {"Partido con menos goles reciente", exportar_partido_menos_goles_reciente_csv},
+        {"Partido con menos asistencias reciente", exportar_partido_menos_asistencias_reciente_csv}
+    };
+    EJECUTAR_PASOS(pasos);
 
     sqlite3_exec(db, "COMMIT;", NULL, NULL, NULL);
 
@@ -159,10 +187,7 @@ static void exportar_records_rankings_todo(void)
 static void exportar_partido_mas_goles_todo(void)
 {
     printf("Exportando partido con mas goles...\n");
-    exportar_partido_mas_goles_csv();
-    exportar_partido_mas_goles_txt();
-    exportar_partido_mas_goles_json();
-    exportar_partido_mas_goles_html();
+    exportar_partido_mas_goles_all();
     printf("Exportacion completada.\n");
     pause_console();
 }
@@ -170,10 +195,7 @@ static void exportar_partido_mas_goles_todo(void)
 static void exportar_partido_mas_asistencias_todo(void)
 {
     printf("Exportando partido con mas asistencias...\n");
-    exportar_partido_mas_asistencias_csv();
-    exportar_partido_mas_asistencias_txt();
-    exportar_partido_mas_asistencias_json();
-    exportar_partido_mas_asistencias_html();
+    exportar_partido_mas_asistencias_all();
     printf("Exportacion completada.\n");
     pause_console();
 }
@@ -181,10 +203,7 @@ static void exportar_partido_mas_asistencias_todo(void)
 static void exportar_partido_menos_goles_reciente_todo(void)
 {
     printf("Exportando partido menos goles reciente...\n");
-    exportar_partido_menos_goles_reciente_csv();
-    exportar_partido_menos_goles_reciente_txt();
-    exportar_partido_menos_goles_reciente_json();
-    exportar_partido_menos_goles_reciente_html();
+    exportar_partido_menos_goles_reciente_all();
     printf("Exportacion completada.\n");
     pause_console();
 }
@@ -192,10 +211,7 @@ static void exportar_partido_menos_goles_reciente_todo(void)
 static void exportar_partido_menos_asistencias_reciente_todo(void)
 {
     printf("Exportando partido menos asistencias reciente...\n");
-    exportar_partido_menos_asistencias_reciente_csv();
-    exportar_partido_menos_asistencias_reciente_txt();
-    exportar_partido_menos_asistencias_reciente_json();
-    exportar_partido_menos_asistencias_reciente_html();
+    exportar_partido_menos_asistencias_reciente_all();
     printf("Exportacion completada.\n");
     pause_console();
 }
@@ -204,63 +220,31 @@ static void exportar_todo(void)
 {
     printf("Exportando todo...\n");
 
-    // Exportar camisetas en todos los formatos
-    exportar_camisetas_all();
-
-    // Exportar partidos en todos los formatos
-    exportar_partidos_all();
-
-    // Exportar partidos especificos
-    exportar_partido_mas_goles_csv();
-    exportar_partido_mas_goles_txt();
-    exportar_partido_mas_goles_json();
-    exportar_partido_mas_goles_html();
-
-    exportar_partido_mas_asistencias_csv();
-    exportar_partido_mas_asistencias_txt();
-    exportar_partido_mas_asistencias_json();
-    exportar_partido_mas_asistencias_html();
-
-    exportar_partido_menos_goles_reciente_csv();
-    exportar_partido_menos_goles_reciente_txt();
-    exportar_partido_menos_goles_reciente_json();
-    exportar_partido_menos_goles_reciente_html();
-
-    exportar_partido_menos_asistencias_reciente_csv();
-    exportar_partido_menos_asistencias_reciente_txt();
-    exportar_partido_menos_asistencias_reciente_json();
-    exportar_partido_menos_asistencias_reciente_html();
-
-    // Exportar lesiones en todos los formatos
-    exportar_lesiones_all();
-
-    // Exportar estadisticas basicas
-    exportar_estadisticas_all();
-
-    // Exportar analisis
-    exportar_analisis_all();
-
-    // Exportar estadisticas generales
-    exportar_estadisticas_generales_all();
-
-    // Exportar estadisticas por mes
-    exportar_estadisticas_por_mes_all();
-
-    // Exportar estadisticas por ano
-    exportar_estadisticas_por_anio_all();
-
-    // Exportar records y rankings
-    exportar_records_rankings_all();
-
-    // Exportar nuevos modulos
-    exportar_equipos_all();
-    exportar_temporadas_all();
-    exportar_torneos_all();
-    exportar_bienestar_all();
-    exportar_carrera_all();
-    exportar_colecciones_all();
-    exportar_recordatorios_all();
-    exportar_calendario_all();
+    static const PasoExportacion pasos[] =
+    {
+        {"Camisetas", exportar_camisetas_all},
+        {"Partidos", exportar_partidos_all},
+        {"Partido con mas goles", exportar_partido_mas_goles_all},
+        {"Partido con mas asistencias", exportar_partido_mas_asistencias_all},
+        {"Partido con menos goles reciente", exportar_partido_menos_goles_reciente_all},
+        {"Partido con menos asistencias reciente", exportar_partido_menos_asistencias_reciente_all},
+        {"Lesiones", exportar_lesiones_all},
+        {"Estadisticas", exportar_estadisticas_all},
+        {"Analisis", exportar_analisis_all},
+        {"Estadisticas generales", exportar_estadisticas_generales_all},
+        {"Estadisticas por mes", exportar_estadisticas_por_mes_all},
+        {"Estadisticas por anio", exportar_estadisticas_por_anio_all},
+        {"Records y rankings", exportar_records_rankings_all},
+        {"Equipos", exportar_equipos_all},
+        {"Temporadas", exportar_temporadas_all},
+        {"Torneos", exportar_torneos_all},
+        {"Bienestar", exportar_bienestar_all},
+        {"Carrera", exportar_carrera_all},
+        {"Colecciones", exportar_colecciones_all},
+        {"Recordatorios", exportar_recordatorios_all},
+        {"Calendario", exportar_calendario_all}
+    };
+    EJECUTAR_PASOS(pasos);
 
     printf("Exportacion de todo completada.\n");
     pause_console();

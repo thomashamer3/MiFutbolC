@@ -154,12 +154,28 @@ void mostrar_monto(int monto)
     printf("%s\n", formato_monto(monto));
 }
 
+static void mostrar_monto_color(int monto, Estilo color)
+{
+    printf("%s%s%s\n", estilo(color), formato_monto(monto), estilo_fin());
+}
+
+static Estilo estilo_de_balance(int balance)
+{
+    return balance < 0 ? ESTILO_ERROR : ESTILO_EXITO;
+}
+
+static void mostrar_barra_gasto(double porcentaje)
+{
+    barra_imprimir(porcentaje, 30, porcentaje > 100.0 ? ESTILO_ERROR : porcentaje > 80.0 ? ESTILO_AVISO
+                   : ESTILO_EXITO);
+}
+
 void mostrar_transaccion(TransaccionFinanciera *transaccion)
 {
     // Verificar que el puntero no sea nulo
     if (transaccion == NULL)
     {
-        ui_printf_centered_line("Error: Puntero de transaccion nulo.");
+        ui_error("Error: Puntero de transaccion nulo.\n");
         return;
     }
 
@@ -172,7 +188,9 @@ void mostrar_transaccion(TransaccionFinanciera *transaccion)
     ui_printf_centered_line("Tipo: %s", get_nombre_tipo_transaccion(transaccion->tipo));
     ui_printf_centered_line("Categoria: %s", get_nombre_categoria(transaccion->categoria));
     ui_printf_centered_line("Descripcion: %s", transaccion->descripcion);
-    ui_printf_centered_line("Monto: $%s", formato_monto(transaccion->monto));
+    ui_printf_centered_line("Monto: %s$%s%s",
+                            estilo(transaccion->tipo == INGRESO ? ESTILO_EXITO : ESTILO_ERROR),
+                            formato_monto(transaccion->monto), estilo_fin());
     if (transaccion->item_especifico[0] != '\0')
     {
         ui_printf_centered_line("Item Especifico: %s", transaccion->item_especifico);
@@ -234,11 +252,11 @@ static int seleccionar_tipo_transaccion(TransaccionFinanciera *transaccion)
         transaccion->tipo = GASTO;
         return 1;
     case 0:
-        printf("Operacion cancelada.\n");
+        ui_aviso("Operacion cancelada.\n");
         pause_console();
         return 0;
     default:
-        printf("Opcion invalida. Cancelando.\n");
+        ui_error("Opcion invalida. Cancelando.\n");
         pause_console();
         return 0;
     }
@@ -284,7 +302,7 @@ static int seleccionar_categoria_transaccion(TransaccionFinanciera *transaccion)
         transaccion->categoria = OTROS;
         return 1;
     default:
-        printf("Opcion invalida. Cancelando.\n");
+        ui_error("Opcion invalida. Cancelando.\n");
         pause_console();
         return 0;
     }
@@ -389,7 +407,7 @@ static int completar_item_especifico(TransaccionFinanciera *transaccion)
             {
                 break;
             }
-            printf("ID de partido invalido. Intente nuevamente.\n");
+            ui_error("ID de partido invalido. Intente nuevamente.\n");
         }
 
         if (!verificar_partido_precio_asignado(id_partido))
@@ -436,14 +454,14 @@ static void guardar_transaccion_db(const TransaccionFinanciera *transaccion)
         }
         else
         {
-            printf("Error al guardar la transaccion: %s\n", sqlite3_errmsg(db));
+            ui_error("Error al guardar la transaccion: %s\n", sqlite3_errmsg(db));
             pause_console();
         }
         sqlite3_finalize(stmt);
     }
     else
     {
-        printf("Error al preparar la consulta: %s\n", sqlite3_errmsg(db));
+        ui_error("Error al preparar la consulta: %s\n", sqlite3_errmsg(db));
     }
 }
 
@@ -524,7 +542,7 @@ void agregar_transaccion(void)
     }
     else
     {
-        printf("Transaccion cancelada.\n");
+        ui_aviso("Transaccion cancelada.\n");
     }
 
     pause_console();
@@ -608,7 +626,7 @@ static void actualizar_presupuesto(const PresupuestoMensual *presupuesto)
         }
         else
         {
-            printf("Error al actualizar presupuesto: %s\n", sqlite3_errmsg(db));
+            ui_error("Error al actualizar presupuesto: %s\n", sqlite3_errmsg(db));
             pause_console();
         }
         sqlite3_finalize(stmt);
@@ -637,7 +655,7 @@ static void insertar_presupuesto(const PresupuestoMensual *presupuesto)
         }
         else
         {
-            printf("Error al guardar presupuesto: %s\n", sqlite3_errmsg(db));
+            ui_error("Error al guardar presupuesto: %s\n", sqlite3_errmsg(db));
             pause_console();
         }
         sqlite3_finalize(stmt);
@@ -748,7 +766,9 @@ void ver_estado_presupuesto(void)
 
     printf("\n=== INDICADORES ===\n");
     printf("Uso del limite de gasto: %.1f%%\n", porcentaje_gasto);
+    mostrar_barra_gasto(porcentaje_gasto);
     printf("Cumplimiento del presupuesto: %.1f%%\n", porcentaje_presupuesto);
+    barra_imprimir(porcentaje_presupuesto, 30, estilo_de_avance(porcentaje_presupuesto));
 
     // Alertas
     if (gastos_actuales > presupuesto.limite_gasto)
@@ -758,7 +778,7 @@ void ver_estado_presupuesto(void)
     }
     else if (porcentaje_gasto > 80.0)
     {
-        printf("\n¡ADVERTENCIA! Ha utilizado mas del 80%% del limite de gasto.\n");
+        ui_aviso("\n¡ADVERTENCIA! Ha utilizado mas del 80%% del limite de gasto.\n");
     }
 
     pause_console();
@@ -790,6 +810,10 @@ void verificar_alertas_presupuesto(void)
     mostrar_monto(presupuesto.limite_gasto);
     printf("Gastos actuales del mes: $");
     mostrar_monto(gastos_actuales);
+    if (presupuesto.limite_gasto > 0)
+    {
+        mostrar_barra_gasto(gastos_actuales * 100.0 / presupuesto.limite_gasto);
+    }
     printf("\n");
 
     if (gastos_actuales > presupuesto.limite_gasto)
@@ -798,19 +822,19 @@ void verificar_alertas_presupuesto(void)
     }
     else if (gastos_actuales > (presupuesto.limite_gasto * 0.9))
     {
-        printf("¡ADVERTENCIA! Esta cerca del limite de gasto.\n");
+        ui_aviso("¡ADVERTENCIA! Esta cerca del limite de gasto.\n");
         printf("Ha gastado el %.1f%% del limite permitido.\n",
                (gastos_actuales / (double)presupuesto.limite_gasto) * 100.0);
     }
     else if (gastos_actuales > (presupuesto.limite_gasto * 0.75))
     {
-        printf("¡AVISO! Ha utilizado mas del 75%% del limite de gasto.\n");
+        ui_aviso("¡AVISO! Ha utilizado mas del 75%% del limite de gasto.\n");
         printf("Gastos actuales: %.1f%% del limite.\n",
                (gastos_actuales / (double)presupuesto.limite_gasto) * 100.0);
     }
     else
     {
-        printf("✓ Los gastos actuales estan dentro de los limites permitidos.\n");
+        ui_exito("Los gastos actuales estan dentro de los limites permitidos.\n");
         printf("Ha utilizado el %.1f%% del limite de gasto.\n",
                (gastos_actuales / (double)presupuesto.limite_gasto) * 100.0);
     }
@@ -882,18 +906,12 @@ void mostrar_alerta_exceso_gasto(int gastos_actuales, int limite)
     double porcentaje_exceso = (exceso / (double)limite) * 100.0;
 
     printf("\n");
-    printf("╔══════════════════════════════════════════════════════════╗\n");
-    printf("║                    ¡ALERTA DE GASTO!                    ║\n");
-    printf("╠══════════════════════════════════════════════════════════╣\n");
-    printf("║ Limite de gasto excedido                               ║\n");
-    printf("║                                                        ║\n");
-    printf("║ Limite configurado: $%-10s                      ║\n", formato_monto(limite));
-    printf("║ Gastos actuales:    $%-10s                      ║\n", formato_monto(gastos_actuales));
-    printf("║ Exceso:             $%-10s                      ║\n", formato_monto(exceso));
-    printf("║ Porcentaje de exceso: %6.1f%%                            ║\n", porcentaje_exceso);
-    printf("║                                                        ║\n");
-    printf("║ ¡RECOMENDACION: Reduzca los gastos inmediatamente!     ║\n");
-    printf("╚══════════════════════════════════════════════════════════╝\n");
+    ui_error("¡ALERTA DE GASTO! Limite de gasto excedido\n");
+    printf("  Limite configurado  : $%s\n", formato_monto(limite));
+    printf("  Gastos actuales     : $%s\n", formato_monto(gastos_actuales));
+    printf("  Exceso              : $%s\n", formato_monto(exceso));
+    printf("  Porcentaje de exceso: %.1f%%\n", porcentaje_exceso);
+    ui_aviso("RECOMENDACION: Reduzca los gastos inmediatamente!\n");
     printf("\n");
 }
 
@@ -931,11 +949,12 @@ static void imprimir_resumen_general(int num_transacciones, int total_ingresos, 
     printf("\n=== RESUMEN GENERAL ===\n");
     printf("Total de transacciones: %d\n", num_transacciones);
     printf("Total Ingresos: $");
-    mostrar_monto(total_ingresos);
+    mostrar_monto_color(total_ingresos, ESTILO_EXITO);
     printf("Total Gastos: $");
-    mostrar_monto(total_gastos);
+    mostrar_monto_color(total_gastos, ESTILO_ERROR);
     printf("Balance Neto: $");
-    mostrar_monto(total_ingresos - total_gastos);
+    mostrar_monto_color(total_ingresos - total_gastos,
+                        estilo_de_balance(total_ingresos - total_gastos));
 }
 
 static void imprimir_ingresos_por_categoria(void)
@@ -1052,11 +1071,12 @@ static void imprimir_balance_mensual(void)
             int gastos_mes = sqlite3_column_int(stmt, 2);
 
             printf("%s: Ingresos $", mes);
-            mostrar_monto(ingresos_mes);
+            mostrar_monto_color(ingresos_mes, ESTILO_EXITO);
             printf(", Gastos $");
-            mostrar_monto(gastos_mes);
+            mostrar_monto_color(gastos_mes, ESTILO_ERROR);
             printf(", Balance $");
-            mostrar_monto(ingresos_mes - gastos_mes);
+            mostrar_monto_color(ingresos_mes - gastos_mes,
+                                estilo_de_balance(ingresos_mes - gastos_mes));
             printf("\n");
         }
         sqlite3_finalize(stmt);
@@ -1268,7 +1288,7 @@ static void abrir_archivo(FILE **file, const char *filename, const char *mode,
     errno_t err = fopen_s(file, filename, mode);
     if (err != 0)
     {
-        printf("Error opening %s file: %s\n", tipo_archivo, filename);
+        ui_error("Error opening %s file: %s\n", tipo_archivo, filename);
         return;
     }
 }
@@ -1559,7 +1579,7 @@ void exportar_financiamiento(void)
     const char *export_dir = get_export_dir();
     if (!export_dir)
     {
-        printf("Error: No se pudo obtener el directorio de exportacion.\n");
+        ui_error("Error: No se pudo obtener el directorio de exportacion.\n");
         pause_console();
         return;
     }
@@ -1700,7 +1720,7 @@ static void modificar_tipo_transaccion(int id_transaccion)
     int nuevo_tipo = input_int(">") - 1;
     if (nuevo_tipo < 0 || nuevo_tipo > 1)
     {
-        printf("Opcion invalida.\n");
+        ui_error("Opcion invalida.\n");
         return;
     }
     const char *sql = "UPDATE financiamiento SET tipo = ? WHERE id = ?;";
@@ -1717,7 +1737,7 @@ static void modificar_categoria_transaccion(int id_transaccion)
     int nueva_categoria = input_int(">") - 1;
     if (nueva_categoria < 0 || nueva_categoria > 7)
     {
-        printf("Opcion invalida.\n");
+        ui_error("Opcion invalida.\n");
         return;
     }
     const char *sql = "UPDATE financiamiento SET categoria = ? WHERE id = ?;";
@@ -1851,7 +1871,7 @@ void modificar_transaccion(void)
     // Verificar que existe
     if (!existe_id("financiamiento", id_transaccion))
     {
-        printf("ID de transaccion invalido.\n");
+        ui_error("ID de transaccion invalido.\n");
         pause_console();
         return;
     }
@@ -1859,7 +1879,7 @@ void modificar_transaccion(void)
     TransaccionFinanciera transaccion = {0};
     if (!obtener_transaccion_por_id(id_transaccion, &transaccion))
     {
-        printf("No se pudo obtener la transaccion.\n");
+        ui_error("No se pudo obtener la transaccion.\n");
         pause_console();
         return;
     }
@@ -1904,7 +1924,7 @@ void modificar_transaccion(void)
     case 7:
         return;
     default:
-        printf("Opcion invalida.\n");
+        ui_error("Opcion invalida.\n");
     }
 
     pause_console();
@@ -1963,7 +1983,7 @@ void eliminar_transaccion(void)
     // Verificar que existe
     if (!existe_id("financiamiento", id_transaccion))
     {
-        printf("ID de transaccion invalido.\n");
+        ui_error("ID de transaccion invalido.\n");
         pause_console();
         return;
     }
@@ -2019,7 +2039,7 @@ void eliminar_transaccion(void)
             }
             else
             {
-                printf("Error al eliminar la transaccion: %s\n", sqlite3_errmsg(db));
+                ui_error("Error al eliminar la transaccion: %s\n", sqlite3_errmsg(db));
                 pause_console();
             }
             sqlite3_finalize(stmt);
@@ -2027,7 +2047,7 @@ void eliminar_transaccion(void)
     }
     else
     {
-        printf("Eliminacion cancelada.\n");
+        ui_aviso("Eliminacion cancelada.\n");
     }
 
     pause_console();
@@ -2105,9 +2125,13 @@ void listar_transacciones(void)
     {
         ui_printf_centered_line("========================================");
         ui_printf_centered_line("RESUMEN GENERAL:");
-        ui_printf_centered_line("Total Ingresos: $%s", formato_monto(total_ingresos));
-        ui_printf_centered_line("Total Gastos: $%s", formato_monto(total_gastos));
-        ui_printf_centered_line("Balance: $%s", formato_monto(total_ingresos - total_gastos));
+        ui_printf_centered_line("Total Ingresos: %s$%s%s", estilo(ESTILO_EXITO),
+                                formato_monto(total_ingresos), estilo_fin());
+        ui_printf_centered_line("Total Gastos: %s$%s%s", estilo(ESTILO_ERROR),
+                                formato_monto(total_gastos), estilo_fin());
+        ui_printf_centered_line("Balance: %s$%s%s",
+                                estilo(estilo_de_balance(total_ingresos - total_gastos)),
+                                formato_monto(total_ingresos - total_gastos), estilo_fin());
         ui_printf_centered_line("Total de transacciones: %d", total_transacciones);
     }
 

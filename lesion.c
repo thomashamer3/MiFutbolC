@@ -168,7 +168,7 @@ static int preparar_o_informar(const char *sql, sqlite3_stmt **stmt)
     {
         return 1;
     }
-    printf("No se pudo guardar el cambio: %s\n", sqlite3_errmsg(db));
+    ui_error("No se pudo guardar el cambio: %s\n", sqlite3_errmsg(db));
     pause_console();
     return 0;
 }
@@ -180,8 +180,8 @@ static int ejecutar_y_finalizar(sqlite3_stmt *stmt)
     int ok = rc == SQLITE_DONE && sqlite3_changes(db) > 0;
     if (!ok)
     {
-        printf("No se pudo guardar el cambio: %s\n",
-               rc == SQLITE_DONE ? "la lesion no existe" : sqlite3_errmsg(db));
+        ui_error("No se pudo guardar el cambio: %s\n",
+                 rc == SQLITE_DONE ? "la lesion no existe" : sqlite3_errmsg(db));
         pause_console();
     }
     sqlite3_finalize(stmt);
@@ -249,7 +249,7 @@ static const char *solicitar_estado_lesion(const char *prompt, int cancelable)
         {
             return NULL;
         }
-        printf("Opcion invalida. Intente nuevamente.\n");
+        ui_error("Opcion invalida. Intente nuevamente.\n");
     }
 }
 
@@ -283,7 +283,7 @@ static int solicitar_partido_id(int permitir_omitir)
         }
         else
         {
-            printf("El partido no existe. Intente nuevamente.\n");
+            ui_error("El partido no existe. Intente nuevamente.\n");
         }
     }
 
@@ -314,7 +314,7 @@ void crear_lesion(void)
         {
             return;
         }
-        printf("La camiseta no existe. Intente nuevamente.\n");
+        ui_error("La camiseta no existe. Intente nuevamente.\n");
     }
 
     // Asociar a un partido (opcional)
@@ -384,11 +384,20 @@ void crear_lesion(void)
     mostrar_alerta_operacion("Lesión", "Creada", info);
 }
 
+static Estilo estilo_de_lesion(const char *guardado)
+{
+    if (!guardado || strcmp(guardado, "ACTIVA") == 0 || strcmp(guardado, "RECAIDA") == 0)
+    {
+        return ESTILO_ERROR;
+    }
+    return strcmp(guardado, "RECUPERADO") == 0 ? ESTILO_EXITO : ESTILO_AVISO;
+}
+
 static void render_lesion_fila(sqlite3_stmt *stmt, void *ctx)
 {
     (void)ctx;
 
-    const char *estado_display = texto_estado_lesion((const char *)sqlite3_column_text(stmt, 6));
+    const char *estado = (const char *)sqlite3_column_text(stmt, 6);
     const char *camiseta_nombre = (const char *)sqlite3_column_text(stmt, 8);
     const char *cancha_nombre = (const char *)sqlite3_column_text(stmt, 10);
     const char *camiseta_display = camiseta_nombre ? camiseta_nombre : "Sin camiseta";
@@ -403,7 +412,8 @@ static void render_lesion_fila(sqlite3_stmt *stmt, void *ctx)
     ui_printf_centered_line("Descripcion: %s", sqlite3_column_text(stmt, 3));
     ui_printf_centered_line("Fecha: %s", fecha_con_dia);
     ui_printf_centered_line("Camiseta: %s", camiseta_display);
-    ui_printf_centered_line("Estado: %s", estado_display);
+    ui_printf_centered_line("Estado: %s%s%s", estilo(estilo_de_lesion(estado)),
+                            texto_estado_lesion(estado), estilo_fin());
     ui_printf_centered_line("Cancha: %s", cancha_display);
     ui_printf_centered_line("----------------------------------------");
 }
@@ -456,7 +466,7 @@ static int solicitar_camiseta_lesion(void)
         {
             return camiseta_id;
         }
-        printf("La camiseta no existe. Intente nuevamente.\n");
+        ui_error("La camiseta no existe. Intente nuevamente.\n");
     }
 }
 
@@ -862,8 +872,8 @@ void actualizar_estados_lesiones(void)
         const char *fecha = (const char *)sqlite3_column_text(stmt, 3);
         const char *estado = (const char *)sqlite3_column_text(stmt, 4);
 
-        printf("ID: %d | Tipo: %s | Estado actual: %s | Fecha: %s\n", id, tipo,
-               texto_estado_lesion(estado), fecha);
+        printf("ID: %d | Tipo: %s | Estado actual: %s%s%s | Fecha: %s\n", id, tipo,
+               estilo(estilo_de_lesion(estado)), texto_estado_lesion(estado), estilo_fin(), fecha);
         printf("  Descripcion: %s\n\n", descripcion);
         lesiones_activas++;
     }

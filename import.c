@@ -161,7 +161,7 @@ static char *read_file_content(const char *filename)
     errno_t err = fopen_s(&file, filename, "r");
     if (err != 0 || !file)
     {
-        printf("Error: No se pudo abrir el archivo %s\n", filename);
+        ui_error("Error: No se pudo abrir el archivo %s\n", filename);
         return NULL;
     }
 
@@ -178,7 +178,7 @@ static char *read_file_content(const char *filename)
     char *content = (char *)malloc(length + 1);
     if (!content)
     {
-        printf("Error: No se pudo asignar memoria\n");
+        ui_error("Error: No se pudo asignar memoria\n");
         fclose(file);
         return NULL;
     }
@@ -214,13 +214,13 @@ static cJSON *cargar_json_array(const char *json_filename, const char *entity_na
 
     if (!json)
     {
-        printf("Error: JSON de %s invalido\n", entity_name);
+        ui_error("Error: JSON de %s invalido\n", entity_name);
         return NULL;
     }
 
     if (!cJSON_IsArray(json))
     {
-        printf("Error: El JSON de %s debe ser un array\n", entity_name);
+        ui_error("Error: El JSON de %s debe ser un array\n", entity_name);
         cJSON_Delete(json);
         return NULL;
     }
@@ -244,7 +244,7 @@ static FILE *abrir_ruta_texto_importacion(const char *filename, bool skip_header
     errno_t err = fopen_s(&file, filename, "r");
     if (err != 0 || !file)
     {
-        printf("Error: No se pudo abrir el archivo %s\n", filename);
+        ui_error("Error: No se pudo abrir el archivo %s\n", filename);
         return NULL;
     }
 
@@ -253,7 +253,7 @@ static FILE *abrir_ruta_texto_importacion(const char *filename, bool skip_header
         char line[1024];
         if (fgets(line, sizeof(line), file) == NULL)
         {
-            printf("Error: Archivo vacio o formato incorrecto\n");
+            ui_error("Error: Archivo vacio o formato incorrecto\n");
             fclose(file);
             return NULL;
         }
@@ -300,7 +300,7 @@ static int procesar_e_insertar_partido(const PartidoInput *input)
     sqlite3_int64 cancha_id = obtener_o_crear_cancha_id(input->cancha);
     if (cancha_id == -1)
     {
-        printf("Error al obtener ID de cancha para '%s', omitiendo partido...\n", input->cancha);
+        ui_error("Error al obtener ID de cancha para '%s', omitiendo partido...\n", input->cancha);
         return 0;
     }
 
@@ -309,14 +309,14 @@ static int procesar_e_insertar_partido(const PartidoInput *input)
 
     if (camiseta_id == -1)
     {
-        printf("Camiseta '%s' no encontrada, omitiendo partido...\n", input->camiseta);
+        ui_aviso("Camiseta '%s' no encontrada, omitiendo partido...\n", input->camiseta);
         return 0;
     }
 
     // Verificar si ya existe un partido con los mismos datos
     if (partido_existe(cancha_id, input->fecha, camiseta_id))
     {
-        printf("Partido ya existe, omitiendo...\n");
+        ui_aviso("Partido ya existe, omitiendo...\n");
         return 0;
     }
 
@@ -334,11 +334,11 @@ static int procesar_e_insertar_partido(const PartidoInput *input)
                                };
     if (!insertar_partido(partido_data))
     {
-        printf("No se pudo importar el partido en '%s'.\n", input->cancha);
+        ui_error("No se pudo importar el partido en '%s'.\n", input->cancha);
         return 0;
     }
 
-    printf("Partido en '%s' importado correctamente\n", input->cancha);
+    ui_exito("Partido en '%s' importado correctamente\n", input->cancha);
     return 1;
 }
 
@@ -406,6 +406,16 @@ static void importar_con_pausa_formato(const char *entidad, const char *formato,
         importar_con_pausa_formato(entidad, formato, func);                                        \
     }
 
+/* Cada item ya imprime su linea: la barra va al final, con los que entraron. */
+static void imprimir_barra_importados(int importados, int total)
+{
+    if (total > 0)
+    {
+        double porcentaje = importados * 100.0 / total;
+        barra_imprimir(porcentaje, 20, estilo_de_avance(porcentaje));
+    }
+}
+
 typedef struct
 {
     const char *inicio;
@@ -419,10 +429,15 @@ typedef struct
 static void importar_todo_con_config(const ImportTodoConfig *config)
 {
     printf("%s\n", config->inicio);
+    progreso_paso("Camisetas", 1, 4);
     config->importar_camisetas();
+    progreso_paso("Partidos", 2, 4);
     config->importar_partidos();
+    progreso_paso("Lesiones", 3, 4);
     config->importar_lesiones();
+    progreso_paso("Estadisticas", 4, 4);
     config->importar_estadisticas();
+    barra_imprimir(100.0, 20, ESTILO_EXITO);
     printf("%s\n", config->fin);
     pause_console();
 }
@@ -470,11 +485,11 @@ static int procesar_camiseta_importada(const CamisetaData *camiseta)
 {
     if (!insertar_camiseta(camiseta->id, camiseta->nombre))
     {
-        printf("Camiseta ID %d ya existe, omitiendo...\n", camiseta->id);
+        ui_aviso("Camiseta ID %d ya existe, omitiendo...\n", camiseta->id);
         return 0;
     }
 
-    printf("Camiseta '%s' importada correctamente\n", camiseta->nombre);
+    ui_exito("Camiseta '%s' importada correctamente\n", camiseta->nombre);
     return 1;
 }
 
@@ -559,11 +574,11 @@ static int procesar_lesion_importada(const LesionData *lesion)
     if (!insertar_lesion(lesion->id, lesion->jugador, lesion->tipo, lesion->descripcion,
                          lesion->fecha))
     {
-        printf("Lesion ID %d ya existe, omitiendo...\n", lesion->id);
+        ui_aviso("Lesion ID %d ya existe, omitiendo...\n", lesion->id);
         return 0;
     }
 
-    printf("Lesion de '%s' importada correctamente\n", lesion->jugador);
+    ui_exito("Lesion de '%s' importada correctamente\n", lesion->jugador);
     return 1;
 }
 
@@ -783,13 +798,13 @@ static int procesar_estadistica_importada(const EstadisticaData *estadistica)
 
     if (camiseta_id == -1)
     {
-        printf("Camiseta '%s' no encontrada, omitiendo estadistica...\n", estadistica->camiseta);
+        ui_aviso("Camiseta '%s' no encontrada, omitiendo estadistica...\n", estadistica->camiseta);
         return 0;
     }
 
     if (estadistica_existe(camiseta_id))
     {
-        printf("Estadistica para camiseta '%s' ya existe, omitiendo...\n", estadistica->camiseta);
+        ui_aviso("Estadistica para camiseta '%s' ya existe, omitiendo...\n", estadistica->camiseta);
         return 0;
     }
 
@@ -797,7 +812,7 @@ static int procesar_estadistica_importada(const EstadisticaData *estadistica)
                          estadistica->partidos, estadistica->victorias, estadistica->empates,
                          estadistica->derrotas);
 
-    printf("Estadistica de '%s' importada correctamente\n", estadistica->camiseta);
+    ui_exito("Estadistica de '%s' importada correctamente\n", estadistica->camiseta);
     return 1;
 }
 
@@ -879,7 +894,7 @@ static void importar_estadisticas_desde_archivo(const char *filename, const char
         }
         else if (log_parse_error)
         {
-            printf("Error parsing line: %s", line);
+            ui_error("Error parsing line: %s", line);
         }
     }
 
@@ -908,11 +923,11 @@ static int parse_camiseta_json(cJSON const *item)
 
     if (!insertar_camiseta(id, nombre))
     {
-        printf("Camiseta ID %d ya existe, omitiendo...\n", id);
+        ui_aviso("Camiseta ID %d ya existe, omitiendo...\n", id);
         return 0;
     }
 
-    printf("Camiseta '%s' importada correctamente\n", nombre);
+    ui_exito("Camiseta '%s' importada correctamente\n", nombre);
     return 1;
 }
 
@@ -934,13 +949,13 @@ static void import_json_generic(const char *extension, int (*parser)(cJSON const
 
     if (!json)
     {
-        printf("Error: JSON invalido\n");
+        ui_error("Error: JSON invalido\n");
         return;
     }
 
     if (!cJSON_IsArray(json))
     {
-        printf("Error: El JSON debe ser un array\n");
+        ui_error("Error: El JSON debe ser un array\n");
         cJSON_Delete(json);
         return;
     }
@@ -959,6 +974,7 @@ static void import_json_generic(const char *extension, int (*parser)(cJSON const
     }
 
     cJSON_Delete(json);
+    imprimir_barra_importados(imported, total);
     printf("Importacion completada. %d items importados\n", imported);
 }
 
@@ -985,7 +1001,7 @@ static sqlite3_int64 obtener_o_crear_cancha_id(const char *cancha_nombre)
 
     if (cancha_id == -1)
     {
-        printf("Cancha '%s' no encontrada, creando...\n", cancha_nombre);
+        ui_aviso("Cancha '%s' no encontrada, creando...\n", cancha_nombre);
         // Crear cancha si no existe
         sqlite3_stmt *insert_cancha;
         if (!preparar_stmt("INSERT INTO cancha(nombre) VALUES(?)", &insert_cancha))
@@ -1132,6 +1148,7 @@ void importar_partidos_json(void)
     int imported = importar_partidos_json_array(json);
 
     cJSON_Delete(json);
+    imprimir_barra_importados(imported, count);
     printf("Importacion de partidos completada. %d partidos importados\n", imported);
 }
 
@@ -1150,7 +1167,7 @@ int importar_partidos_desde_ruta(const char *ruta)
     free(content);
     if (!json || !cJSON_IsArray(json))
     {
-        printf("Error: el archivo no contiene un array JSON de partidos.\n");
+        ui_error("Error: el archivo no contiene un array JSON de partidos.\n");
         cJSON_Delete(json);
         return -1;
     }
@@ -1158,6 +1175,7 @@ int importar_partidos_desde_ruta(const char *ruta)
     int count = cJSON_GetArraySize(json);
     int imported = importar_partidos_json_array(json);
     cJSON_Delete(json);
+    imprimir_barra_importados(imported, count);
     printf("Sincronizacion completada: %d de %d partidos importados.\n", imported, count);
     return imported;
 }
@@ -1224,7 +1242,7 @@ void alternar_sincronizacion_automatica(void)
         }
         else
         {
-            printf("Error: no se pudo crear el marcador de auto-sync.\n");
+            ui_error("Error: no se pudo crear el marcador de auto-sync.\n");
         }
     }
     pause_console();
@@ -1316,11 +1334,11 @@ void importar_lesiones_json(void)
 
         if (!insertar_lesion(id, jugador, tipo, descripcion, fecha))
         {
-            printf("Lesion ID %d ya existe, omitiendo...\n", id);
+            ui_aviso("Lesion ID %d ya existe, omitiendo...\n", id);
             continue;
         }
 
-        printf("Lesion de '%s' importada correctamente\n", jugador);
+        ui_exito("Lesion de '%s' importada correctamente\n", jugador);
     }
 
     cJSON_Delete(json);
@@ -1376,14 +1394,14 @@ void importar_estadisticas_json(void)
 
         if (camiseta_id == -1)
         {
-            printf("Camiseta '%s' no encontrada, omitiendo estadistica...\n", camiseta);
+            ui_aviso("Camiseta '%s' no encontrada, omitiendo estadistica...\n", camiseta);
             continue;
         }
 
         // Verificar si ya existe estadistica para esta camiseta
         if (estadistica_existe(camiseta_id))
         {
-            printf("Estadistica para camiseta '%s' ya existe, omitiendo...\n", camiseta);
+            ui_aviso("Estadistica para camiseta '%s' ya existe, omitiendo...\n", camiseta);
             continue;
         }
 
@@ -1391,7 +1409,7 @@ void importar_estadisticas_json(void)
         insertar_estadistica(camiseta_id, goles, asistencias, partidos, victorias, empates,
                              derrotas);
 
-        printf("Estadistica de '%s' importada correctamente\n", camiseta);
+        ui_exito("Estadistica de '%s' importada correctamente\n", camiseta);
     }
 
     cJSON_Delete(json);
@@ -1817,12 +1835,12 @@ void importar_camisetas_html(void)
 
         if (!insertar_camiseta(id, nombre))
         {
-            printf("Camiseta ID %d ya existe, omitiendo...\n", id);
+            ui_aviso("Camiseta ID %d ya existe, omitiendo...\n", id);
             ptr = end + 5;
             continue;
         }
 
-        printf("Camiseta '%s' importada correctamente\n", nombre);
+        ui_exito("Camiseta '%s' importada correctamente\n", nombre);
         count++;
         ptr = end + 5;
     }
@@ -2083,11 +2101,11 @@ void importar_lesiones_html(void)
 
         if (!insertar_lesion(id, jugador, tipo, descripcion, fecha_str))
         {
-            printf("Lesion ID %d ya existe, omitiendo...\n", id);
+            ui_aviso("Lesion ID %d ya existe, omitiendo...\n", id);
             continue;
         }
 
-        printf("Lesion de '%s' importada correctamente\n", jugador);
+        ui_exito("Lesion de '%s' importada correctamente\n", jugador);
         count++;
     }
 
@@ -2110,7 +2128,7 @@ static bool crear_tabla_estadisticas(void)
     char *err_msg = NULL;
     if (sqlite3_exec(db, create_table_sql, NULL, NULL, &err_msg) != SQLITE_OK)
     {
-        printf("Error creando tabla estadistica: %s\n", err_msg);
+        ui_error("Error creando tabla estadistica: %s\n", err_msg);
         sqlite3_free(err_msg);
         return false;
     }
@@ -2268,19 +2286,19 @@ void importar_estadisticas_html(void)
         int camiseta_id = obtener_camiseta_id_estadistica(data.nombre_camiseta);
         if (camiseta_id == -1)
         {
-            printf("Camiseta '%s' no encontrada, omitiendo estadistica...\n", data.nombre_camiseta);
+            ui_aviso("Camiseta '%s' no encontrada, omitiendo estadistica...\n", data.nombre_camiseta);
             continue;
         }
 
         if (estadistica_existe(camiseta_id))
         {
-            printf("Estadistica para camiseta '%s' ya existe, omitiendo...\n", data.nombre_camiseta);
+            ui_aviso("Estadistica para camiseta '%s' ya existe, omitiendo...\n", data.nombre_camiseta);
             continue;
         }
 
         insertar_estadistica(camiseta_id, data.goles, data.asistencias, data.partidos,
                              data.victorias, data.empates, data.derrotas);
-        printf("Estadistica de '%s' importada correctamente\n", data.nombre_camiseta);
+        ui_exito("Estadistica de '%s' importada correctamente\n", data.nombre_camiseta);
         count++;
     }
 
@@ -2405,13 +2423,13 @@ static void importar_partidos_archivo_menu(void)
                  sizeof(ruta));
     if (ruta[0] == '\0')
     {
-        printf("Importacion cancelada.\n");
+        ui_aviso("Importacion cancelada.\n");
         pause_console();
         return;
     }
     if (!archivo_existe(ruta))
     {
-        printf("Error: el archivo no existe.\n");
+        ui_error("Error: el archivo no existe.\n");
         pause_console();
         return;
     }

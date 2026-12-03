@@ -461,31 +461,28 @@ static void obtener_nombre_camiseta(int camiseta_id, char *nombre)
 static void mostrar_logro_individual(const Logro *logro, int estado, int progreso)
 {
     const char *estado_texto;
-    const char *color;
+    double porcentaje = logro->objetivo > 0 ? progreso * 100.0 / logro->objetivo : 0.0;
+    Estilo color = estilo_de_avance(porcentaje);
 
     switch ((LogroEstado)estado)
     {
     case LOGRO_ESTADO_NO_INICIADO:
         estado_texto = get_text("logros_estado_no_iniciado");
-        color = "\x1b[31m"; // rojo
         break;
     case LOGRO_ESTADO_EN_PROGRESO:
         estado_texto = get_text("logros_estado_en_progreso");
-        color = "\x1b[33m"; // amarillo
         break;
     case LOGRO_ESTADO_COMPLETADO:
         estado_texto = get_text("logros_estado_completado");
-        color = "\x1b[32m"; // Verde
         break;
     default:
         estado_texto = get_text("logros_estado_desconocido");
-        color = "\x1b[37m"; // blanco
         break;
     }
-    // ARREGLAR COLOR CONSOLA
-    ui_printf_centered_line("%s%s %s\x1b[0m", color, logro->nombre, estado_texto);
+    ui_printf_centered_line("%s%s %s%s", estilo(color), logro->nombre, estado_texto, estilo_fin());
     ui_printf_centered_line("%s", logro->descripcion);
     ui_printf_centered_line(get_text("logros_progreso"), progreso, logro->objetivo);
+    barra_imprimir(porcentaje > 100.0 ? 100.0 : porcentaje, 30, color);
     ui_printf("\n");
 }
 
@@ -571,7 +568,7 @@ static int seleccionar_camiseta(void)
     int camiseta_id = input_int("ID de la camiseta,(0 para Cancelar): ");
     if (!existe_id("camiseta", camiseta_id))
     {
-        printf("La camiseta no existe.\n");
+        ui_error("La camiseta no existe.\n");
         return -1;
     }
     return camiseta_id;

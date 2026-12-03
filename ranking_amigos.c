@@ -90,7 +90,7 @@ static void listar_amigos_simple(void)
                          "SELECT id, nombre, IFNULL(posicion, '') "
                          "FROM amigo ORDER BY id"))
     {
-        printf("Error al consultar la base de datos.\n");
+        ui_error("Error al consultar la base de datos.\n");
         return;
     }
 
@@ -159,7 +159,7 @@ void agregar_amigo(void)
                          "mejor_rendimiento, notas) "
                          "VALUES(?, ?, ?, ?, ?, ?, ?, ?)"))
     {
-        printf("Error al crear el amigo.\n");
+        ui_error("Error al crear el amigo.\n");
         pause_console();
         return;
     }
@@ -190,7 +190,7 @@ void agregar_amigo(void)
         snprintf(log_msg, sizeof(log_msg), "Error al crear amigo nombre=%.180s",
                  nombre);
         app_log_event("RANKING_AMIGOS", log_msg);
-        printf("Error al agregar el amigo en la base de datos.\n");
+        ui_error("Error al agregar el amigo en la base de datos.\n");
         pause_console();
     }
 }
@@ -215,7 +215,7 @@ void listar_amigos(void)
                          "IFNULL(partidos_total, 0) "
                          "FROM amigo ORDER BY id"))
     {
-        printf("Error al consultar la base de datos.\n");
+        ui_error("Error al consultar la base de datos.\n");
         pause_console();
         return;
     }
@@ -288,7 +288,7 @@ static int modificar_amigo_string(int id, const char *nombre_actual, int campo)
 
     if (!db_prepare_stmt(&stmt, sql))
     {
-        printf("Error al actualizar el amigo.\n");
+        ui_error("Error al actualizar el amigo.\n");
         pause_console();
         return 0;
     }
@@ -308,7 +308,7 @@ static int modificar_amigo_string(int id, const char *nombre_actual, int campo)
     }
     else
     {
-        printf("Error al modificar el amigo.\n");
+        ui_error("Error al modificar el amigo.\n");
         pause_console();
         return 0;
     }
@@ -326,7 +326,7 @@ static void amigo_reportar_modificado(int id, const char *nombre_actual, const c
 
 static int amigo_error_modificacion(void)
 {
-    printf("Error al modificar el amigo.\n");
+    ui_error("Error al modificar el amigo.\n");
     pause_console();
     return 0;
 }
@@ -463,7 +463,7 @@ static int amigo_consultar(int id, const char *sql, sqlite3_stmt **stmt)
 {
     if (!db_prepare_stmt(stmt, sql))
     {
-        printf("Error al consultar el amigo.\n");
+        ui_error("Error al consultar el amigo.\n");
         pause_console();
         return 0;
     }
@@ -573,7 +573,7 @@ void eliminar_amigo(void)
     sqlite3_stmt *stmt;
     if (!db_prepare_stmt(&stmt, "DELETE FROM amigo WHERE id = ?"))
     {
-        printf("Error al eliminar el amigo.\n");
+        ui_error("Error al eliminar el amigo.\n");
         pause_console();
         return;
     }
@@ -591,7 +591,7 @@ void eliminar_amigo(void)
     }
     else
     {
-        printf("Error al eliminar el amigo.\n");
+        ui_error("Error al eliminar el amigo.\n");
         pause_console();
     }
 }
@@ -718,7 +718,7 @@ void mostrar_ranking(void)
     RankingEntry *entries = (RankingEntry *)calloc((size_t)total_entries, sizeof(RankingEntry));
     if (!entries)
     {
-        printf("Error de memoria.\n");
+        ui_error("Error de memoria.\n");
         pause_console();
         return;
     }
@@ -757,14 +757,16 @@ void mostrar_ranking(void)
     for (int i = 0; i < total_entries; i++)
     {
         const char *prefijo = entries[i].es_local ? "* " : "  ";
-        printf("%-2s%-2d %-20s %-7d %-7d %-7d %-10.1f\n",
+        printf("%s%-2s%-2d %-20s %-7d %-7d %-7d %-10.1f%s\n",
+               estilo(estilo_de_puesto(i + 1)),
                prefijo,
                i + 1,
                entries[i].nombre,
                entries[i].goles,
                entries[i].asistencias,
                entries[i].partidos,
-               entries[i].mejor_rendimiento);
+               entries[i].mejor_rendimiento,
+               estilo_fin());
     }
 
     printf("\n* Tu estadistica personal (usuario local)\n");

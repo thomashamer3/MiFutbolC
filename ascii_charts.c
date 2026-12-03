@@ -52,6 +52,15 @@ static int round_to_int(double value)
     return (int)(value + 0.5);
 }
 
+/* Un color por fila para distinguirlas; la etiqueta siempre esta escrita. */
+static Estilo estilo_de_serie(int indice)
+{
+    static const Estilo series[] = {ESTILO_ACENTO, ESTILO_EXITO, ESTILO_AVISO, ESTILO_ERROR,
+                                    ESTILO_PLATA
+                                   };
+    return series[indice % (int)(sizeof(series) / sizeof(series[0]))];
+}
+
 /**
  * @brief Imprime una línea horizontal de caracteres
  */
@@ -194,7 +203,7 @@ void dibujar_grafico_barras(const double *values, const char **labels,
     int usar_unicode = consola_soporta_unicode();
     const char *bar_char = usar_unicode ? "\xE2\x96\x88" : "#";
 
-    ui_printf("\n%s\n\n", title);
+    ui_printf("\n%s%s%s\n\n", estilo(ESTILO_TITULO), title, estilo_fin());
 
     double min_val = chart_min(values, count);
     double max_val = chart_max(values, count);
@@ -228,12 +237,13 @@ void dibujar_grafico_barras(const double *values, const char **labels,
 
         ui_printf(" %-*s | ", MAX_LABEL - 4, label_buf);
 
+        ui_printf("%s", estilo(estilo_de_serie(i)));
         for (int j = 0; j < bar_len; j++)
         {
             ui_printf("%s", bar_char);
         }
 
-        ui_printf(" %.2f\n", values[i]);
+        ui_printf("%s %.2f\n", estilo_fin(), values[i]);
     }
 
     ui_printf("\n");
@@ -345,12 +355,12 @@ static void imprimir_fila_grafico_lineas(int row, const LineChartRowConfig *cfg)
         ylabel = cfg->label_min;
     }
 
-    ui_printf(" %*s | ", cfg->label_w, ylabel);
+    ui_printf(" %*s | %s", cfg->label_w, ylabel, estilo(ESTILO_ACENTO));
     for (int col = 0; col < cfg->width; col++)
     {
         ui_putchar(line[col]);
     }
-    ui_printf("\n");
+    ui_printf("%s\n", estilo_fin());
 }
 
 /* ---------------------------------------------------------------
@@ -402,7 +412,7 @@ void dibujar_grafico_lineas(const double *values, int count, const char *title,
 
     calcular_rows_grafico_lineas(rows, values, count, width, height, max_val, range);
 
-    ui_printf("\n%s\n\n", title);
+    ui_printf("\n%s%s%s\n\n", estilo(ESTILO_TITULO), title, estilo_fin());
 
     /* Etiqueta del eje Y (máximo) */
     char label_max[16];
@@ -482,11 +492,12 @@ static void imprimir_fila_histograma(int index, const HistogramRowConfig *cfg)
     }
 
     ui_printf(" %-26s | %4d ", range_label, cfg->freq[index]);
+    ui_printf("%s", estilo(ESTILO_ACENTO));
     for (int j = 0; j < bar_len; j++)
     {
         ui_printf("%s", cfg->bar_char);
     }
-    ui_printf("\n");
+    ui_printf("%s\n", estilo_fin());
 }
 
 /* ---------------------------------------------------------------
@@ -572,7 +583,7 @@ void dibujar_histograma(const double *values, int count, int bins,
         bar_max = 60;
     }
 
-    ui_printf("\n%s\n\n", title);
+    ui_printf("\n%s%s%s\n\n", estilo(ESTILO_TITULO), title, estilo_fin());
     ui_printf(" Rango                      | Frecuencia\n");
     ui_printf("----------------------------+");
     print_line_char('-', bar_max + 10);
@@ -603,7 +614,7 @@ void dibujar_histograma(const double *values, int count, int bins,
 // NOLINTBEGIN(bugprone-easily-swappable-parameters)
 static void imprimir_fila_pastel(double valor, double total,
                                  const char *label, int bar_max,
-                                 const char *bar_char, const char *empty_char)
+                                 const char *bar_char, const char *empty_char, Estilo color)
 {
     double pct = (valor / total) * 100.0;
     int bar_len = round_to_int(valor / total * bar_max);
@@ -619,11 +630,12 @@ static void imprimir_fila_pastel(double valor, double total,
     char label_buf[MAX_LABEL];
     snprintf(label_buf, sizeof(label_buf), "%s", label ? label : "");
 
-    ui_printf(" %-*s |", MAX_LABEL - 4, label_buf);
+    ui_printf(" %-*s |%s", MAX_LABEL - 4, label_buf, estilo(color));
     for (int j = 0; j < bar_len; j++)
     {
         ui_printf("%s", bar_char);
     }
+    ui_printf("%s", estilo_fin());
     for (int j = bar_len; j < bar_max; j++)
     {
         ui_printf("%s", empty_char);
@@ -665,7 +677,7 @@ void dibujar_grafico_pastel(const double *values, const char **labels,
         bar_max = 40;
     }
 
-    ui_printf("\n%s\n\n", title);
+    ui_printf("\n%s%s%s\n\n", estilo(ESTILO_TITULO), title, estilo_fin());
 
     for (int i = 0; i < count; i++)
     {
@@ -674,7 +686,7 @@ void dibujar_grafico_pastel(const double *values, const char **labels,
             continue;
         }
         imprimir_fila_pastel(values[i], total, labels[i], bar_max,
-                             bar_char, empty_char);
+                             bar_char, empty_char, estilo_de_serie(i));
     }
 
     ui_printf(" %-*s +", MAX_LABEL - 4, "");
@@ -744,7 +756,7 @@ static void dibujar_sparkline_interpolar(const double *values, int count,
         }
         else
         {
-            static const char ascii_levels[] = "_.,-=+#";
+            static const char ascii_levels[] = "_.,-=+*#";
             ui_putchar(ascii_levels[lvl]);
         }
     }
@@ -763,16 +775,20 @@ void dibujar_minigrafico(const double *values, int count, int width)
         width = MAX_SPARKLINE;
     }
 
-    int usar_unicode = consola_soporta_unicode();
+    /* Consolas no tiene los bloques bajos (U+2581 a U+2587). */
+    int usar_unicode = consola_soporta_emoji();
 
     double min_val = chart_min(values, count);
     double max_val = chart_max(values, count);
 
+    ui_printf("%s", estilo(ESTILO_ACENTO));
     if (max_val - min_val == 0.0)
     {
         dibujar_sparkline_sin_variacion(width, usar_unicode);
-        return;
     }
-
-    dibujar_sparkline_interpolar(values, count, width, usar_unicode);
+    else
+    {
+        dibujar_sparkline_interpolar(values, count, width, usar_unicode);
+    }
+    ui_printf("%s", estilo_fin());
 }

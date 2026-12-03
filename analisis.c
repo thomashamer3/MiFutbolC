@@ -25,7 +25,7 @@ static int preparar_stmt_con_mensaje(sqlite3_stmt **stmt, const char *sql)
         return 1;
     }
 
-    printf("Error al consultar la base de datos.\n");
+    ui_error("Error al consultar la base de datos.\n");
     return 0;
 }
 
@@ -47,7 +47,7 @@ static int migrar_columna_duplicable(const char *sql_alter)
 
     if (estado != SQLITE_OK && (!err || strstr(err, "duplicate column name") == NULL))
     {
-        printf("Error al actualizar tabla de quimica: %s\n", err ? err : "desconocido");
+        ui_error("Error al actualizar tabla de quimica: %s\n", err ? err : "desconocido");
         sqlite3_free(err);
         return 0;
     }
@@ -141,7 +141,7 @@ static void mostrar_ultimos5_partidos(void)
         int resultado = sqlite3_column_int(stmt, 5);
 
         printf("%d | %s | G:%d A:%d | Rend:%d | %s\n", partido_id, fecha, goles, asistencias,
-               rendimiento, resultado_to_text(resultado));
+               rendimiento, resultado_con_color(resultado));
         count++;
     }
 
@@ -247,7 +247,7 @@ static int asegurar_tabla_quimica_jugador_estadistica(void)
 
     if (sqlite3_exec(db, sql, NULL, NULL, NULL) != SQLITE_OK)
     {
-        printf("Error al preparar tabla de quimica: %s\n", sqlite3_errmsg(db));
+        ui_error("Error al preparar tabla de quimica: %s\n", sqlite3_errmsg(db));
         return 0;
     }
 
@@ -282,7 +282,7 @@ static void listar_partidos_para_quimica(void)
 
     if (!preparar_stmt(&stmt, sql))
     {
-        printf("No se pudo listar partidos.\n");
+        ui_error("No se pudo listar partidos.\n");
         return;
     }
 
@@ -298,7 +298,7 @@ static void listar_partidos_para_quimica(void)
         int resultado = sqlite3_column_int(stmt, 4);
 
         printf("ID:%d | %s | G:%d A:%d | %s\n", partido_id, fecha ? fecha : "N/A", goles,
-               asistencias, resultado_to_text(resultado));
+               asistencias, resultado_con_color(resultado));
     }
 
     sqlite3_finalize(stmt);
@@ -320,7 +320,7 @@ static int seleccionar_partido_para_quimica(const char *prompt)
 
         if (partido_id < 0 || !existe_id("partido", partido_id))
         {
-            printf("ID de partido invalido.\n");
+            ui_error("ID de partido invalido.\n");
             partido_id = 0;
         }
     }
@@ -562,7 +562,7 @@ static void crear_estadistica_quimica_jugador(void)
         }
         else
         {
-            printf("\nNo se pudo guardar la quimica.\n");
+            ui_error("\nNo se pudo guardar la quimica.\n");
         }
 
         sqlite3_finalize(stmt);
@@ -651,7 +651,7 @@ static void editar_estadistica_quimica_jugador(void)
 
     if (!existe_id("quimica_jugador_estadistica", estadistica_id))
     {
-        printf("ID invalido.\n");
+        ui_error("ID invalido.\n");
         pause_console();
         return;
     }
@@ -684,11 +684,11 @@ static void editar_estadistica_quimica_jugador(void)
 
     if (sqlite3_step(stmt) == SQLITE_DONE)
     {
-        printf("Estadistica actualizada correctamente.\n");
+        ui_exito("Estadistica actualizada correctamente.\n");
     }
     else
     {
-        printf("No se pudo actualizar la estadistica.\n");
+        ui_error("No se pudo actualizar la estadistica.\n");
     }
 
     sqlite3_finalize(stmt);
@@ -715,7 +715,7 @@ static void eliminar_estadistica_quimica_jugador(void)
 
     if (!existe_id("quimica_jugador_estadistica", estadistica_id))
     {
-        printf("ID invalido.\n");
+        ui_error("ID invalido.\n");
         pause_console();
         return;
     }
@@ -738,11 +738,11 @@ static void eliminar_estadistica_quimica_jugador(void)
 
     if (sqlite3_step(stmt) == SQLITE_DONE)
     {
-        printf("Estadistica eliminada correctamente.\n");
+        ui_exito("Estadistica eliminada correctamente.\n");
     }
     else
     {
-        printf("No se pudo eliminar la estadistica.\n");
+        ui_error("No se pudo eliminar la estadistica.\n");
     }
 
     sqlite3_finalize(stmt);
@@ -1033,7 +1033,7 @@ static int listar_y_seleccionar_dos_entidades(const char *tabla, const char *tit
         }
         if (!existe_id_entidad(tabla, *id1))
         {
-            printf("ID invalido.\n");
+            ui_error("ID invalido.\n");
             continue;
         }
 
@@ -1044,7 +1044,7 @@ static int listar_y_seleccionar_dos_entidades(const char *tabla, const char *tit
         }
         if (!existe_id_entidad(tabla, *id2))
         {
-            printf("ID invalido.\n");
+            ui_error("ID invalido.\n");
             continue;
         }
         if (*id1 == *id2)
@@ -1147,7 +1147,7 @@ static void comparar_condiciones(void)
         tipo_condicion = input_int("\nSeleccione tipo de condicion (1-2): ");
         if (tipo_condicion < 1 || tipo_condicion > 2)
         {
-            printf("Opcion invalida.\n");
+            ui_error("Opcion invalida.\n");
         }
     }
 
@@ -1165,7 +1165,7 @@ static void comparar_condiciones(void)
 
         if (valor1 < min_val || valor1 > max_val || valor2 < min_val || valor2 > max_val)
         {
-            printf("Valores invalidos. Rango permitido: %d a %d.\n", min_val, max_val);
+            ui_error("Valores invalidos. Rango permitido: %d a %d.\n", min_val, max_val);
             continue;
         }
         if (valor1 == valor2)
@@ -1553,6 +1553,7 @@ static void calcular_progreso_total(void)
     printf("Promedio de goles: %.2f\n", avg_goles);
     printf("Promedio de asistencias: %.2f\n", avg_asistencias);
     printf("Promedio de rendimiento: %.2f\n", avg_rendimiento);
+    barra_imprimir(avg_rendimiento * 10.0, 30, ESTILO_ACENTO); // El rendimiento va de 0 a 10.
 
     // Calcular tendencia (comparar primeros vs ultimos partidos)
     if (total_partidos < 10)
