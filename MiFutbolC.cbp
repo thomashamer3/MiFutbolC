@@ -207,6 +207,10 @@
 			<Option compilerVar="CC" />
 		</Unit>
 		<Unit filename="estadisticas_meta.h" />
+		<Unit filename="estilo.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="estilo.h" />
 		<Unit filename="export.c">
 			<Option compilerVar="CC" />
 		</Unit>

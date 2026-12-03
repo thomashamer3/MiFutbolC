@@ -2,6 +2,7 @@
   "language": "es",
   "name": "Español",
   "strings": {
+    "menu_racha": "Racha (V/E/D)",
     "menu_title": "MI FUTBOL C",
     "menu_calendario": "Calendario",
     "menu_camisetas": "Camisetas",
@@ -707,6 +708,9 @@
     "settings_accessibility": "Accesibilidad",
     "settings_visual_mode": "Modo Visual",
     "settings_text_size": "Tamanio de texto",
+    "settings_colors": "Colores: activar o desactivar",
+    "settings_colors_off": "Colores: desactivados",
+    "settings_colors_on": "Colores: activados",
     "settings_high_contrast": "Alto Contraste",
     "settings_accessibility_normal": "Configuracion normal",
 

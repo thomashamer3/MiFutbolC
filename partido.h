@@ -209,4 +209,11 @@ int partido_test_pedir_entero_minimo(int minimo);
  */
 void menu_ultimo(void);
 
+/**
+ * @brief Resultados de los ultimos partidos, del mas reciente al mas viejo
+ *
+ * No cuenta los entrenamientos. Devuelve cuantos guardo en @p resultados.
+ */
+int partido_racha_reciente(int *resultados, int maximo);
+
 #endif

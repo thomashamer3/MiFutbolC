@@ -12,6 +12,7 @@
 #include <stddef.h>
 #include <stdio.h>
 #include <stdarg.h>
+#include "estilo.h"
 
 #ifdef _WIN32
 /* Provide CRT/Process declarations for MinGW/MSVC builds that rely on them */
@@ -325,14 +326,6 @@ void clear_screen(void);
 void print_header(const char *titulo);
 
 /**
- * @brief Indica si la consola actual debe usar salida Unicode.
- *
- * En Windows se devuelve 0 para evitar mojibake en terminales sin UTF-8.
- * En otros sistemas se devuelve 1.
- */
-int consola_soporta_unicode(void);
-
-/**
  * @brief Pausa la ejecución del programa hasta que el usuario presione una tecla.
  */
 void pause_console(void);
@@ -483,6 +476,13 @@ size_t safe_strnlen(const char *s, size_t maxlen);
  * @return La representación textual del resultado
  */
 const char *resultado_to_text(int resultado);
+
+/**
+ * @brief resultado_to_text con su color, para mostrar en pantalla
+ *
+ * No usar en textos que se guardan o exportan. Hasta 4 llamadas por printf.
+ */
+const char *resultado_con_color(int resultado);
 
 /**
  * @brief Convierte un valor de clima a texto

@@ -41,6 +41,7 @@ typedef struct
     LanguageType language;
     ModeType mode;
     TextSizeType text_size;
+    int colores; /**< 1 con colores ANSI, 0 sin colores. */
 } AppSettings;
 
 /**
@@ -74,6 +75,11 @@ void settings_set_language(LanguageType language);
  * @brief Establece el tamaño de texto de la aplicación
  */
 void settings_set_text_size(TextSizeType text_size);
+
+/**
+ * @brief Activa (1) o apaga (0) los colores ANSI y lo guarda
+ */
+void settings_set_colores(int activos);
 
 /**
  * @brief Aplica el tema actual a la consola

@@ -7,6 +7,10 @@ La última versión publicada es la 4.6.0.
 ## [Sin publicar]
 
 ### Agregado
+- **Colores en toda la app.** El título va en un marco, los números de opción resaltados, los mensajes en verde (éxito), rojo (error) o amarillo (aviso) y con un símbolo. Los resultados de los partidos, los gráficos, las finanzas (ingresos y gastos), el estado de las lesiones y los tres primeros puestos de los rankings también llevan color. En los listados, una fila de cada dos va atenuada. El color nunca reemplaza al texto.
+- **Barras de avance** en Logros, presupuesto, progreso del jugador y ranking de camisetas, y barras de progreso al exportar todo, importar y sincronizar.
+- **Racha en el inicio:** los resultados de los últimos 5 partidos (por ejemplo `V V E D V`, el último a la derecha), sin contar entrenamientos.
+- **Ajustes > Accesibilidad > Colores** los apaga o enciende. También se apagan con la variable `NO_COLOR` o si la salida va a un archivo.
 - **Modificar Partido muestra los datos actuales.** Al elegir el partido aparece una ficha con cancha, fecha, goles, asistencias, resultado, diferencia de gol, camiseta, clima, franja, precio y comentario. Cada campo muestra su valor actual ("Actual: X") antes de pedir el nuevo.
 - **Eliminar Partido ofrece borrar el gasto asociado.** Si el partido tiene un gasto de cancha en Finanzas, se pregunta si también se borra (por defecto se conserva). Las dos cosas se borran juntas o no se borra ninguna.
 - **Tests de Modificar Partido** (`tests/test_partido_modificar.c`, 14 casos). Cubren la diferencia de gol, el guardado con chequeo, la sincronización con Finanzas, el reencolado del clima y la eliminación con gasto. También recorren el menú de Modificar Partido de punta a punta, con entradas simuladas.
@@ -15,6 +19,8 @@ La última versión publicada es la 4.6.0.
 - **Botín en Modificar Partido.** Nueva opción "16) Botin" para cambiar el botín del partido (muestra el actual; 0 cancela). La ficha del partido muestra el botín, y "Modificar Todo" también lo pide (0 deja el partido sin botín).
 
 ### Cambiado
+- **Marcos y símbolos según la consola (Windows):** se usan caracteres Unicode solo si la consola está en UTF-8 y su fuente los tiene; los emojis, solo en Windows Terminal y VS Code. Si no, se usa texto simple. Al salir, la consola queda como estaba.
+- **Calendario:** el día de hoy y los días con partido o finanzas van con color, y los partidos se marcan con una `P`.
 - **Fecha y hora al modificar:** se valida el formato (`dd/mm/aaaa hh:mm`), Enter usa la fecha y hora actual, y la franja horaria se recalcula sola.
 - **"Modificar Todo" pasa a llamarse "Modificar Todo (datos principales)".** Ahora pide la diferencia de gol, valida los rangos y calcula la franja desde la hora en vez de preguntarla.
 - **Cambiar el resultado** ajusta el signo de la diferencia de gol: positiva en una victoria, negativa en una derrota y 0 en un empate.
@@ -41,6 +47,11 @@ La última versión publicada es la 4.6.0.
 - Revisión de PRs: un comentario nuevo en el PR ya no cancela a mitad de camino el trabajo pedido con `@claude`.
 
 ### Corregido
+- El calendario nunca marcaba los días con partido ni los mostraba al ver un día, y el recuadro salía desparejo.
+- Cambiar el tema, el idioma o cualquier otro ajuste borraba el botín predeterminado y el visor de imágenes elegido.
+- Los temas Oscuro y Alto Contraste se veían casi ilegibles (gris sobre gris y amarillo sobre gris).
+- En Windows, los caracteres especiales (marcos, acentos) podían verse como símbolos raros.
+- Los minigráficos cortaban la línea en el valor más alto, y Logros mostraba códigos de color en consolas sin colores.
 - Con la sesión de sincronización vencida, la sincronización terminaba sin bajar nada y sin avisar. Ahora se detiene antes de tocar nada y pide volver a iniciar sesión.
 - Sincronización: "Iniciar sesión" rechazaba cualquier correo (no aceptaba la `@`) y "Configurar servidor" no dejaba escribir una URL (no aceptaba `:` ni `/`). Ahora se aceptan, y la contraseña se escribe oculta (con `*`) y admite símbolos.
 - En Windows, algunos pedidos al servidor de sincronización fallaban por cómo se pasaban los encabezados a `curl`.

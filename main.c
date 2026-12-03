@@ -131,6 +131,9 @@ int main(void)
     }
 #endif
 
+    /* Antes del inicio de sesion, que ya escribe en pantalla. */
+    estilo_iniciar();
+
     if (!iniciar_sesion_multiusuario_local())
     {
         return 0;

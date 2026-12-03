@@ -2,9 +2,9 @@
 #include "clima_diferido.h"
 #include "settings.h"
 #include "utils.h"
-#include <locale.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <time.h>
 #ifdef _WIN32
 #include <windows.h>
@@ -291,27 +291,22 @@ static void ofrecer_restaurar_backup_inicio(void)
     DbRestaurarResultado res = db_restaurar_desde_archivo(ruta, detalle, sizeof(detalle));
     if (res == DB_RESTAURAR_OK)
     {
-        printf("Copia restaurada correctamente.\n");
+        ui_exito("Copia restaurada correctamente.\n");
     }
     else
     {
-        printf("No se pudo restaurar la copia (codigo %d): %s\n", (int)res, detalle);
+        ui_error("No se pudo restaurar la copia (codigo %d): %s\n", (int)res, detalle);
     }
 #endif
 }
 
 void initialize_application(void)
 {
-#ifdef _WIN32
-    SetConsoleOutputCP(65001);
-    SetConsoleCP(65001);
-#endif
-    setlocale(LC_ALL, "");
-    setlocale(LC_NUMERIC, "C");
+    estilo_iniciar();
 
     if (!db_init())
     {
-        printf("Error inicializando base de datos\n");
+        ui_error("Error inicializando base de datos\n");
         exit(1);
     }
 
@@ -361,7 +356,7 @@ MenuItem *create_filtered_menu(int *count)
     MenuItem *filtered_items = (MenuItem *)malloc((size_t)(*count) * sizeof(MenuItem));
     if (!filtered_items)
     {
-        printf("Error de memoria\n");
+        ui_error("Error de memoria\n");
         db_close();
         exit(1);
     }
@@ -381,7 +376,7 @@ MenuItem *create_filtered_menu(int *count)
     MenuItem *filtered_items = (MenuItem *)malloc((size_t)max * sizeof(MenuItem));
     if (!filtered_items)
     {
-        printf("Error de memoria\n");
+        ui_error("Error de memoria\n");
         db_close();
         exit(1);
     }
@@ -492,6 +487,25 @@ static int ejecutar_accion_menu(const char *titulo, const MenuItem *selected, ch
     return 1;
 }
 
+/* Ultimos resultados, del mas viejo al mas reciente. Sin partidos no imprime nada. */
+static void imprimir_racha(void)
+{
+    int racha[5];
+    int total = partido_racha_reciente(racha, 5);
+    if (total == 0)
+    {
+        return;
+    }
+
+    printf(" %s: ", get_text("menu_racha"));
+    for (int i = total - 1; i >= 0; i--)
+    {
+        printf("%s%c%s ", estilo(estilo_de_resultado(racha[i])), resultado_to_text(racha[i])[0],
+               estilo_fin());
+    }
+    printf("\n\n");
+}
+
 void ejecutar_menu(const char *titulo, const MenuItem *items, int cantidad)
 {
 #ifdef UNIT_TEST
@@ -510,9 +524,15 @@ void ejecutar_menu(const char *titulo, const MenuItem *items, int cantidad)
         clear_screen();
         print_header(titulo);
 
+        if (titulo && strcmp(titulo, get_text("menu_title")) == 0)
+        {
+            imprimir_racha();
+        }
+
         for (int i = 0; i < cantidad; i++)
         {
-            printf("%d.%s\n", items[i].opcion, items[i].texto);
+            printf("%s%d.%s%s\n", estilo(ESTILO_ACENTO), items[i].opcion, estilo_fin(),
+                   items[i].texto);
         }
 
         opcion = input_int(">");

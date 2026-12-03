@@ -211,8 +211,8 @@ int db_actualizar_texto_por_id(const char *sql, const char *texto, int id)
     int ok = rc == SQLITE_DONE && sqlite3_changes(db) > 0;
     if (!ok)
     {
-        printf("No se pudo guardar: %s\n",
-               rc == SQLITE_DONE ? "el registro no existe" : sqlite3_errmsg(db));
+        ui_error("No se pudo guardar: %s\n",
+                 rc == SQLITE_DONE ? "el registro no existe" : sqlite3_errmsg(db));
     }
     sqlite3_finalize(stmt);
     return ok;
@@ -914,7 +914,9 @@ static int listado_render_pagina(const char *sql_pagina, ListadoFilaFn render_fi
         {
             ids_pagina[filas_pagina] = sqlite3_column_int(stmt, 0);
         }
+        fputs(filas_pagina % 2 ? estilo(ESTILO_TENUE) : "", stdout);
         render_fila(stmt, ctx);
+        fputs(filas_pagina % 2 ? estilo_fin() : "", stdout);
         filas_pagina++;
     }
 
@@ -975,13 +977,13 @@ static int listado_procesar_opcion(int opcion, int total_paginas, int *pagina_ac
         }
         else
         {
-            ui_printf_centered_line("Pagina invalida.");
+            ui_error("Pagina invalida.\n");
             pause_console();
         }
         return 1;
     }
 
-    ui_printf_centered_line("Opcion invalida.");
+    ui_error("Opcion invalida.\n");
     pause_console();
     return 1;
 }
@@ -1049,7 +1051,7 @@ static int listado_ejecutar_detalle(const ListadoConfig *cfg, const int *ids, in
 
     if (fila < 1 || fila > filas)
     {
-        ui_printf_centered_line("Fila invalida.");
+        ui_error("Fila invalida.\n");
         pause_console();
         return 1;
     }
@@ -1214,7 +1216,7 @@ int input_int(const char *msg)
         }
 #endif
 
-        ui_printf("Entrada invalida. Intente nuevamente.\n");
+        ui_error("Entrada invalida. Intente nuevamente.\n");
         attempts++;
     }
 
@@ -1382,8 +1384,8 @@ double input_double(const char *msg)
 #endif
             return v;
         }
-        ui_printf("Entrada invalida. Ingrese un numero valido (ej: 250, 1.500, "
-                  "12.500, 250.000): ");
+        ui_error("Entrada invalida. Ingrese un numero valido (ej: 250, 1.500, "
+                 "12.500, 250.000): ");
     }
 }
 
@@ -1421,8 +1423,8 @@ void input_string(const char *msg, char *buffer, int size)
         {
             return;
         }
-        ui_printf("Entrada invalida. Solo se permiten letras, espacios, numeros, "
-                  "guiones, puntos y parentesis.\n");
+        ui_error("Entrada invalida. Solo se permiten letras, espacios, numeros, "
+                 "guiones, puntos y parentesis.\n");
     }
 }
 
@@ -1455,7 +1457,7 @@ void input_string_extended(const char *msg, char *buffer, int size)
         {
             return;
         }
-        ui_printf("Entrada invalida. Caracteres no permitidos.\n");
+        ui_error("Entrada invalida. Caracteres no permitidos.\n");
     }
 }
 
@@ -1574,8 +1576,8 @@ static int procesar_input_date(const char *msg, char *buffer, int size)
 
     if (!validar_fecha_chars(buffer))
     {
-        ui_printf("Entrada invalida. Solo se permiten digitos, barras diagonales (/), "
-                  "guiones (-) y dos puntos (:).\n");
+        ui_error("Entrada invalida. Solo se permiten digitos, barras diagonales (/), "
+                 "guiones (-) y dos puntos (:).\n");
         return 0;
     }
 
@@ -1674,15 +1676,7 @@ int existe_id(const char *tabla, int id)
  */
 static void clear_screen_with_ansi(void)
 {
-#ifdef _WIN32
-    HANDLE h_out = GetStdHandle(STD_OUTPUT_HANDLE);
-    DWORD mode = 0;
-    if (h_out != INVALID_HANDLE_VALUE && GetConsoleMode(h_out, &mode))
-    {
-        SetConsoleMode(h_out, mode | ENABLE_VIRTUAL_TERMINAL_PROCESSING);
-    }
-#endif
-
+    estilo_habilitar_ansi();
     printf("\033[2J\033[3J\033[H");
     fflush(stdout);
 }
@@ -1827,21 +1821,54 @@ static void free_nombre_usuario_if_needed(char *nombre_usuario)
     }
 }
 
+#define CABECERA_ANCHO 40
+
+static void imprimir_repetido(const char *texto, int veces)
+{
+    for (int i = 0; i < veces; i++)
+    {
+        fputs(texto, stdout);
+    }
+}
+
+static void imprimir_titulo_enmarcado(const char *titulo)
+{
+    int columnas = texto_columnas(titulo);
+    int interior = columnas + 2 > CABECERA_ANCHO - 2 ? columnas + 2 : CABECERA_ANCHO - 2;
+
+    printf("%s\xE2\x95\x94", estilo(ESTILO_TITULO));
+    imprimir_repetido("\xE2\x95\x90", interior);
+    printf("\xE2\x95\x97\n\xE2\x95\x91 %s%*s\xE2\x95\x91\n\xE2\x95\x9A", titulo,
+           interior - columnas - 1, "");
+    imprimir_repetido("\xE2\x95\x90", interior);
+    printf("\xE2\x95\x9D%s\n", estilo_fin());
+}
+
 static void print_header_stdout(const char *ascii, const char *titulo_display,
                                 const char *nombre_usuario, const char *fecha, int mostrar_datos)
 {
     if (ascii)
     {
-        printf("%s\n", ascii);
+        printf("%s%s%s\n", estilo(ESTILO_ACENTO), ascii, estilo_fin());
     }
 
-    printf("%s\n", titulo_display);
+    int unicode = consola_soporta_unicode();
+    if (unicode)
+    {
+        imprimir_titulo_enmarcado(titulo_display);
+    }
+    else
+    {
+        printf("%s%s%s\n", estilo(ESTILO_TITULO), titulo_display, estilo_fin());
+    }
     if (mostrar_datos)
     {
         printf(" Usuario: %s\n", nombre_usuario);
         printf(" Fecha  : %s\n", fecha);
     }
-    printf("========================================\n\n");
+    fputs(estilo(ESTILO_ACENTO), stdout);
+    imprimir_repetido(unicode ? "\xE2\x94\x80" : "=", CABECERA_ANCHO);
+    printf("%s\n\n", estilo_fin());
 }
 
 void print_header(const char *titulo)
@@ -1868,15 +1895,6 @@ void print_header(const char *titulo)
 
     print_header_stdout(ascii, titulo_display, nombre_usuario, fecha, mostrar_datos);
     free_nombre_usuario_if_needed(nombre_usuario);
-}
-
-int consola_soporta_unicode(void)
-{
-#ifdef _WIN32
-    return 0;
-#else
-    return 1;
-#endif
 }
 
 /**
@@ -2135,11 +2153,11 @@ static int flujo_configurar_password(int requiere_actual)
 
     if (!set_user_password(nueva))
     {
-        ui_printf("No se pudo guardar la contrasena.\n");
+        ui_error("No se pudo guardar la contrasena.\n");
         return 0;
     }
 
-    ui_printf("Contrasena guardada correctamente.\n");
+    ui_exito("Contrasena guardada correctamente.\n");
     return 1;
 }
 
@@ -2297,7 +2315,7 @@ static int auth_open_for_active_user(sqlite3 **auth_db, const char **username_ou
 
     if (!auth_open(auth_db))
     {
-        ui_printf("No se pudo abrir el registro de usuarios.\n");
+        ui_error("No se pudo abrir el registro de usuarios.\n");
         pause_console();
         return 0;
     }
@@ -2340,7 +2358,7 @@ static int auth_registrar_usuario_interactivo(sqlite3 *auth_db)
 
     if (!auth_username_valido(username))
     {
-        ui_printf("Usuario invalido. Usa 3-32 caracteres: letras, numeros, '_' o '-'.\n");
+        ui_error("Usuario invalido. Usa 3-32 caracteres: letras, numeros, '_' o '-'.\n");
         return 0;
     }
 
@@ -2382,11 +2400,11 @@ static int auth_registrar_usuario_interactivo(sqlite3 *auth_db)
 
     if (!auth_upsert_user(auth_db, username, nueva))
     {
-        ui_printf("No se pudo crear el usuario.\n");
+        ui_error("No se pudo crear el usuario.\n");
         return 0;
     }
 
-    ui_printf("Usuario '%s' creado correctamente.\n", username);
+    ui_exito("Usuario '%s' creado correctamente.\n", username);
     return 1;
 }
 
@@ -2498,7 +2516,7 @@ static int auth_flujo_un_usuario(sqlite3 *auth_db, char *selected_user, size_t s
 {
     if (!auth_get_single_username(auth_db, selected_user, selected_user_size))
     {
-        ui_printf("No se pudo cargar el usuario local.\n");
+        ui_error("No se pudo cargar el usuario local.\n");
         return 0;
     }
 
@@ -2532,7 +2550,7 @@ static int auth_menu_multiusuario(sqlite3 *auth_db, char *selected_user, size_t 
 
     if (op != 1)
     {
-        ui_printf("Opcion invalida.\n");
+        ui_error("Opcion invalida.\n");
         return -1;
     }
 
@@ -2557,7 +2575,7 @@ int iniciar_sesion_multiusuario_local(void)
 
     if (!auth_open(&auth_db))
     {
-        ui_printf("No se pudo abrir el registro local de usuarios.\n");
+        ui_error("No se pudo abrir el registro local de usuarios.\n");
         return 0;
     }
 
@@ -2705,11 +2723,11 @@ static void configurar_o_cambiar_password_usuario(void)
         sqlite3_bind_text(stmt, 3, username, -1, SQLITE_STATIC);
         if (sqlite3_step(stmt) == SQLITE_DONE)
         {
-            ui_printf("Contrasena actualizada correctamente.\n");
+            ui_exito("Contrasena actualizada correctamente.\n");
         }
         else
         {
-            ui_printf("No se pudo actualizar la contrasena.\n");
+            ui_error("No se pudo actualizar la contrasena.\n");
         }
         db_stmt_release(stmt);
     }
@@ -2740,11 +2758,11 @@ static void quitar_password_usuario(void)
         sqlite3_bind_text(stmt, 1, username, -1, SQLITE_STATIC);
         if (sqlite3_step(stmt) == SQLITE_DONE)
         {
-            ui_printf("Contrasena eliminada correctamente.\n");
+            ui_exito("Contrasena eliminada correctamente.\n");
         }
         else
         {
-            ui_printf("No se pudo eliminar la contrasena.\n");
+            ui_error("No se pudo eliminar la contrasena.\n");
         }
         db_stmt_release(stmt);
     }
@@ -2772,7 +2790,7 @@ void pedir_nombre_usuario(void)
     }
     else
     {
-        ui_printf("Error al guardar el nombre. Intenta nuevamente.\n");
+        ui_error("Error al guardar el nombre. Intenta nuevamente.\n");
     }
     pause_console();
 }
@@ -2791,7 +2809,7 @@ void mostrar_nombre_usuario(void)
     }
     else
     {
-        ui_printf("No se pudo obtener el nombre del usuario.\n");
+        ui_error("No se pudo obtener el nombre del usuario.\n");
     }
     pause_console();
 }
@@ -2809,11 +2827,11 @@ void editar_nombre_usuario(void)
 
     if (set_user_name(nombre))
     {
-        ui_printf("Nombre actualizado exitosamente a: %s\n", nombre);
+        ui_exito("Nombre actualizado exitosamente a: %s\n", nombre);
     }
     else
     {
-        ui_printf("Error al actualizar el nombre.\n");
+        ui_error("Error al actualizar el nombre.\n");
     }
     pause_console();
 }
@@ -2823,7 +2841,7 @@ static void agregar_usuario_local(void)
     sqlite3 *auth_db = NULL;
     if (!auth_open(&auth_db))
     {
-        ui_printf("No se pudo abrir el registro de usuarios.\n");
+        ui_error("No se pudo abrir el registro de usuarios.\n");
         pause_console();
         return;
     }
@@ -2848,10 +2866,10 @@ static void eliminar_mi_cuenta_local(void)
         return;
     }
 
-    ui_printf("ATENCION: Esta accion es IRREVERSIBLE y eliminara tu cuenta local.\n");
+    ui_aviso("ATENCION: Esta accion es IRREVERSIBLE y eliminara tu cuenta local.\n");
     if (!confirmar("Estas seguro de continuar"))
     {
-        ui_printf("Operacion cancelada.\n");
+        ui_aviso("Operacion cancelada.\n");
         pause_console();
         return;
     }
@@ -2873,7 +2891,7 @@ static void eliminar_mi_cuenta_local(void)
         }
         else
         {
-            ui_printf("No se pudo eliminar la cuenta.\n");
+            ui_error("No se pudo eliminar la cuenta.\n");
             db_stmt_release(stmt);
             sqlite3_close(auth_db);
             pause_console();
@@ -3204,6 +3222,17 @@ const char *resultado_to_text(int resultado)
         return lookup[resultado];
     }
     return "DESCONOCIDO";
+}
+
+const char *resultado_con_color(int resultado)
+{
+    static char textos[4][64];
+    static int turno = 0;
+    char *texto = textos[turno++ % 4];
+
+    snprintf(texto, sizeof(textos[0]), "%s%s%s", estilo(estilo_de_resultado(resultado)),
+             resultado_to_text(resultado), estilo_fin());
+    return texto;
 }
 
 /**
@@ -3677,7 +3706,7 @@ void mostrar_no_existe(const char *entidad)
     {
         return;
     }
-    printf("El %s no existe.\n", entidad);
+    ui_error("El %s no existe.\n", entidad);
 }
 
 void mostrar_error_operacion(const char *entidad, const char *operacion)
@@ -3686,7 +3715,7 @@ void mostrar_error_operacion(const char *entidad, const char *operacion)
     {
         return;
     }
-    printf("Error al %s el %s.\n", operacion, entidad);
+    ui_error("Error al %s el %s.\n", operacion, entidad);
 }
 
 void mostrar_pantalla(const char *titulo)
@@ -3774,7 +3803,7 @@ int select_team_id(const char *prompt, const char *no_records_msg, int pause_on_
     }
     if (!existe_id("equipo", equipo_id))
     {
-        printf("ID de equipo invalido.\n");
+        ui_error("ID de equipo invalido.\n");
         if (pause_on_error)
         {
             pause_console();
@@ -4014,7 +4043,7 @@ void exportar_record_simple_csv(const char *titulo, const char *sql, const char 
     errno_t err = fopen_s(&file, get_export_path(filename), "w");
     if (err != 0 || !file)
     {
-        printf("Error al crear el archivo\n");
+        ui_error("Error al crear el archivo\n");
         return;
     }
 
@@ -5266,7 +5295,7 @@ void mostrar_alerta_operacion(const char *entidad, const char *operacion, const 
 
     printf("\n");
     printf("========================================\n");
-    printf("   OPERACION EXITOSA\n");
+    ui_exito("   OPERACION EXITOSA\n");
     printf("========================================\n\n");
 
     printf("  Entidad  : %s\n", entidad_safe);

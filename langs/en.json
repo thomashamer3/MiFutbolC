@@ -2,6 +2,7 @@
   "language": "en",
   "name": "English",
   "strings": {
+    "menu_racha": "Form (V=win E=draw D=loss)",
     "menu_title": "MI FUTBOL C",
     "menu_calendario": "Calendar",
     "menu_camisetas": "Shirts",
@@ -706,6 +707,9 @@
     "settings_accessibility": "Accessibility",
     "settings_visual_mode": "Visual Mode",
     "settings_text_size": "Text size",
+    "settings_colors": "Colors: turn on or off",
+    "settings_colors_off": "Colors: off",
+    "settings_colors_on": "Colors: on",
     "settings_high_contrast": "High Contrast",
     "settings_accessibility_normal": "Normal settings",
 

@@ -268,7 +268,7 @@ static int solicitar_fecha_hora_partido(char *fecha, size_t fecha_size)
             return 1;
         }
 
-        printf("Formato invalido. Debe incluir hora (ejemplo: 25/05/2026 22:20).\n");
+        ui_error("Formato invalido. Debe incluir hora (ejemplo: 25/05/2026 22:20).\n");
     }
 }
 
@@ -432,7 +432,7 @@ static void imprimir_bloque_base_partido(sqlite3_stmt *stmt, const char *fecha_c
     }
     else
     {
-        ui_printf_centered_line("Resultado: %s", resultado_to_text(sqlite3_column_int(stmt, 6)));
+        ui_printf_centered_line("Resultado: %s", resultado_con_color(sqlite3_column_int(stmt, 6)));
     }
     imprimir_diferencia_gol(stmt);
 
@@ -1203,7 +1203,7 @@ static int partido_listado_menu_paginacion(int valor_actual)
             return 0;
         }
 
-        ui_printf_centered_line("Opcion invalida.");
+        ui_error("Opcion invalida.\n");
         pause_console();
     }
 }
@@ -1238,7 +1238,7 @@ static int partido_listado_menu_orden(int orden_actual_desc)
             return 0;
         }
 
-        ui_printf_centered_line("Opcion invalida.");
+        ui_error("Opcion invalida.\n");
         pause_console();
     }
 }
@@ -1671,7 +1671,7 @@ static void partido_listado_menu_filtros(PartidoListadoFiltros *filtros)
 
         if (!partido_listado_aplicar_opcion_filtro(filtros, opcion))
         {
-            ui_printf_centered_line("Opcion invalida.");
+            ui_error("Opcion invalida.\n");
             pause_console();
         }
     }
@@ -1733,7 +1733,7 @@ static void partido_listado_ir_a_pagina(int total_partidos, int total_paginas, i
         return;
     }
 
-    ui_printf_centered_line("Pagina invalida (1 a %d).", total_paginas);
+    ui_error("Pagina invalida (1 a %d).\n", total_paginas);
     pause_console();
 }
 
@@ -1850,7 +1850,7 @@ static int partido_listado_manejar_opcion(int opcion, int total_partidos, int to
         partido_listado_buscar_por_id();
         return 1;
     default:
-        ui_printf_centered_line("Opcion invalida.");
+        ui_error("Opcion invalida.\n");
         pause_console();
         return 1;
     }
@@ -2170,7 +2170,7 @@ static int pedir_cancha_o_nueva(int permite_cancelar)
                    "nueva.\n");
             continue;
         }
-        printf("La cancha no existe. Intente nuevamente.\n");
+        ui_error("La cancha no existe. Intente nuevamente.\n");
     }
 }
 
@@ -2201,7 +2201,7 @@ static int pedir_camiseta_o_nueva(void)
                    "una nueva.\n");
             continue;
         }
-        printf("La camiseta no existe. Intente nuevamente.\n");
+        ui_error("La camiseta no existe. Intente nuevamente.\n");
     }
 }
 
@@ -2274,7 +2274,7 @@ static int pedir_botin_o_nueva(void)
             printf("El botin esta inactivo. Seleccione un botin activo o cree uno nuevo.\n");
             continue;
         }
-        printf("El botin no existe. Intente nuevamente.\n");
+        ui_error("El botin no existe. Intente nuevamente.\n");
     }
 }
 
@@ -2471,9 +2471,9 @@ static void pedir_detalle_evento(int cantidad_objetivo, int es_asistencia, char 
 
         if (opcion < 1 || opcion > cantidad_tipos)
         {
-            printf("Opcion invalida. Ingrese un numero entre 1 y %d, o 0 para "
-                   "finalizar.\n",
-                   cantidad_tipos);
+            ui_error("Opcion invalida. Ingrese un numero entre 1 y %d, o 0 para "
+                     "finalizar.\n",
+                     cantidad_tipos);
             pause_console();
             continue;
         }
@@ -2641,7 +2641,7 @@ static int seleccionar_modalidad_partido(void)
         {
             return opcion;
         }
-        printf("Opcion invalida.\n");
+        ui_error("Opcion invalida.\n");
     }
 }
 
@@ -2678,10 +2678,10 @@ static int solicitar_futbol_partido(char *buffer, int size, int permitir_cancela
             {
                 return 0;
             }
-            printf("Opcion invalida.\n");
+            ui_error("Opcion invalida.\n");
             break;
         default:
-            printf("Opcion invalida.\n");
+            ui_error("Opcion invalida.\n");
             break;
         }
     }
@@ -2713,7 +2713,7 @@ static void solicitar_tipo_rival(char *buffer, int size)
             solicitar_texto_no_vacio("Tipo de rival (texto): ", buffer, size);
             return;
         default:
-            printf("Opcion invalida.\n");
+            ui_error("Opcion invalida.\n");
             break;
         }
     }
@@ -3007,7 +3007,7 @@ static void insertar_partido(long long id, DatosPartido const *datos, char const
                        ",?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                        &stmt))
     {
-        printf("Error al preparar insercion de partido: %s\n", sqlite3_errmsg(db));
+        ui_error("Error al preparar insercion de partido: %s\n", sqlite3_errmsg(db));
         pause_console();
         return;
     }
@@ -3087,7 +3087,7 @@ static void insertar_partido(long long id, DatosPartido const *datos, char const
     }
     else
     {
-        printf("Error al crear el partido: %s\n", sqlite3_errmsg(db));
+        ui_error("Error al crear el partido: %s\n", sqlite3_errmsg(db));
         pause_console();
     }
     sqlite3_finalize(stmt);
@@ -3115,7 +3115,7 @@ long long partido_buscar_transaccion(long long partido_id)
                        "OR item_especifico LIKE ?3) ORDER BY id LIMIT 1",
                        &stmt))
     {
-        printf("No se pudo buscar la transaccion del partido: %s\n", sqlite3_errmsg(db));
+        ui_error("No se pudo buscar la transaccion del partido: %s\n", sqlite3_errmsg(db));
         return -1;
     }
     sqlite3_bind_text(stmt, 1, normal, -1, DB_TRANSIENT);
@@ -3127,7 +3127,7 @@ long long partido_buscar_transaccion(long long partido_id)
     long long id = rc == SQLITE_ROW ? sqlite3_column_int64(stmt, 0) : 0;
     if (rc != SQLITE_ROW && rc != SQLITE_DONE)
     {
-        printf("No se pudo buscar la transaccion del partido: %s\n", sqlite3_errmsg(db));
+        ui_error("No se pudo buscar la transaccion del partido: %s\n", sqlite3_errmsg(db));
         id = -1;
     }
     sqlite3_finalize(stmt);
@@ -3219,13 +3219,13 @@ static int crear_transaccion_partido(long long partido_id, int precio)
         }
         else
         {
-            printf("Error al crear la transaccion financiera: %s\n", sqlite3_errmsg(db));
+            ui_error("Error al crear la transaccion financiera: %s\n", sqlite3_errmsg(db));
         }
         sqlite3_finalize(stmt);
     }
     else
     {
-        printf("Error al preparar la consulta de transaccion: %s\n", sqlite3_errmsg(db));
+        ui_error("Error al preparar la consulta de transaccion: %s\n", sqlite3_errmsg(db));
     }
     return creada;
 }
@@ -3247,7 +3247,7 @@ int partido_sincronizar_transaccion(long long partido_id, int precio)
                        : "DELETE FROM financiamiento WHERE id=?2",
                        &stmt))
     {
-        printf("No se pudo actualizar la transaccion del partido: %s\n", sqlite3_errmsg(db));
+        ui_error("No se pudo actualizar la transaccion del partido: %s\n", sqlite3_errmsg(db));
         return 0;
     }
     if (precio > 0)
@@ -3258,7 +3258,7 @@ int partido_sincronizar_transaccion(long long partido_id, int precio)
     int ok = sqlite3_step(stmt) == SQLITE_DONE;
     if (!ok)
     {
-        printf("No se pudo actualizar la transaccion del partido: %s\n", sqlite3_errmsg(db));
+        ui_error("No se pudo actualizar la transaccion del partido: %s\n", sqlite3_errmsg(db));
     }
     sqlite3_finalize(stmt);
     return ok;
@@ -3383,9 +3383,9 @@ void crear_partido(void)
         {
             datos.dia = 6;
         }
-        printf("No se pudo interpretar la hora ingresada. Se uso fecha/hora "
-               "actual: %s\n",
-               fecha);
+        ui_error("No se pudo interpretar la hora ingresada. Se uso fecha/hora "
+                 "actual: %s\n",
+                 fecha);
     }
 
     printf("Franja horaria calculada automaticamente: %s\n", dia_to_text(datos.dia));
@@ -3646,8 +3646,8 @@ void eliminar_partido(void)
      * Los IDs de los demas partidos no cambian. */
     if (!partido_eliminar_con_transaccion(id, borrar_gasto))
     {
-        printf("No se pudo eliminar el partido: %s\n",
-               g_error_eliminar[0] ? g_error_eliminar : "error desconocido");
+        ui_error("No se pudo eliminar el partido: %s\n",
+                 g_error_eliminar[0] ? g_error_eliminar : "error desconocido");
         pause_console();
         return;
     }
@@ -3680,12 +3680,12 @@ static int ejecutar_update_partido(sqlite3_stmt *stmt)
     int ok = sqlite3_step(stmt) == SQLITE_DONE;
     if (!ok)
     {
-        printf("No se pudo guardar el cambio: %s\n", sqlite3_errmsg(db));
+        ui_error("No se pudo guardar el cambio: %s\n", sqlite3_errmsg(db));
     }
     else if (sqlite3_changes(db) == 0)
     {
         ok = 0;
-        printf("No se pudo guardar el cambio: el partido ya no existe.\n");
+        ui_error("No se pudo guardar el cambio: el partido ya no existe.\n");
     }
     sqlite3_finalize(stmt);
     return ok;
@@ -3697,7 +3697,7 @@ static int preparar_update_partido(const char *sql, sqlite3_stmt **stmt)
     {
         return 1;
     }
-    printf("No se pudo guardar el cambio: %s\n", sqlite3_errmsg(db));
+    ui_error("No se pudo guardar el cambio: %s\n", sqlite3_errmsg(db));
     return 0;
 }
 
@@ -3724,7 +3724,7 @@ static int leer_int_partido(long long partido_id, const char *campo, int *valor)
     sqlite3_stmt *stmt;
     if (!preparar_stmt(sql, &stmt))
     {
-        printf("No se pudo leer el partido: %s\n", sqlite3_errmsg(db));
+        ui_error("No se pudo leer el partido: %s\n", sqlite3_errmsg(db));
         return 0;
     }
     sqlite3_bind_int64(stmt, 1, partido_id);
@@ -3735,8 +3735,8 @@ static int leer_int_partido(long long partido_id, const char *campo, int *valor)
     }
     else
     {
-        printf("No se pudo leer el partido: %s\n",
-               rc == SQLITE_DONE ? "el partido ya no existe" : sqlite3_errmsg(db));
+        ui_error("No se pudo leer el partido: %s\n",
+                 rc == SQLITE_DONE ? "el partido ya no existe" : sqlite3_errmsg(db));
     }
     sqlite3_finalize(stmt);
     return rc == SQLITE_ROW;
@@ -3787,7 +3787,7 @@ static int pedir_entero_cancelable(const char *prompt, int min_val, int max_val,
     }
     if (v == -1)
     {
-        printf("Operacion cancelada\n");
+        ui_aviso("Operacion cancelada\n");
         return 0;
     }
     *valor = v;
@@ -3844,14 +3844,14 @@ static void modificar_campo_texto_partido(const char *campo, const char *prompt,
 {
     if (buffer_size <= 0)
     {
-        printf("Tamaño de buffer invalido\n");
+        ui_error("Tamaño de buffer invalido\n");
         return;
     }
 
     char *valor = (char *)malloc((size_t)buffer_size);
     if (!valor)
     {
-        printf("Error de memoria\n");
+        ui_error("Error de memoria\n");
         return;
     }
 
@@ -3867,7 +3867,7 @@ static void modificar_campo_texto_partido(const char *campo, const char *prompt,
     /* En EOF se cancela: guardar "" borraria el texto actual. */
     if (fgets(valor, (int)valor_size, stdin) == NULL)
     {
-        printf("Operacion cancelada\n");
+        ui_aviso("Operacion cancelada\n");
         free(valor);
         pause_console();
         return;
@@ -3908,7 +3908,7 @@ static void buscar_partidos_generico(const char *header, const char *campo, cons
 
     if (validar_id && !existe_id(campo, valor))
     {
-        printf("El %s no existe.\n", campo);
+        ui_error("El %s no existe.\n", campo);
         pause_console();
         return;
     }
@@ -3951,7 +3951,7 @@ static void modificar_cancha_partido(void)
         {
             break;
         }
-        printf("La cancha no existe o esta inactiva. Intente nuevamente.\n");
+        ui_error("La cancha no existe o esta inactiva. Intente nuevamente.\n");
     }
 
     if (!actualizar_int_partido(current_partido_id, "cancha_id", cancha))
@@ -3983,7 +3983,7 @@ static int pedir_fecha_hora_y_dia(char *fecha, size_t fecha_size, int *dia)
 {
     if (!solicitar_fecha_hora_partido(fecha, fecha_size) || !calcular_dia_desde_fecha_hora(fecha, dia))
     {
-        printf("Operacion cancelada\n");
+        ui_aviso("Operacion cancelada\n");
         return 0;
     }
     printf("Franja horaria calculada automaticamente: %s\n", dia_to_text(*dia));
@@ -4095,7 +4095,7 @@ static void modificar_resultado_partido(void)
                                 &resultado) &&
             guardar_resultado_partido(current_partido_id, resultado))
     {
-        printf("Resultado modificado correctamente\n");
+        ui_exito("Resultado modificado correctamente\n");
     }
     pause_console();
 }
@@ -4134,7 +4134,7 @@ static void modificar_camiseta_partido(void)
         {
             break;
         }
-        printf("La camiseta no existe o esta inactiva. Intente nuevamente.\n");
+        ui_error("La camiseta no existe o esta inactiva. Intente nuevamente.\n");
     }
 
     if (!actualizar_int_partido(current_partido_id, "camiseta_id", camiseta))
@@ -4163,7 +4163,7 @@ static void modificar_botin_partido(void)
         {
             break;
         }
-        printf("El botin no existe o esta inactivo. Intente nuevamente.\n");
+        ui_error("El botin no existe o esta inactivo. Intente nuevamente.\n");
     }
 
     if (!actualizar_int_partido(current_partido_id, "botin_id", botin))
@@ -4200,7 +4200,7 @@ static void modificar_precio_partido(void)
     {
         if (partido_sincronizar_transaccion(current_partido_id, precio))
         {
-            printf("Precio modificado correctamente\n");
+            ui_exito("Precio modificado correctamente\n");
         }
         else
         {
@@ -4442,8 +4442,8 @@ static void modificar_temperatura_partido(void)
 
     if (!endptr || *endptr != '\0' || temperatura < -30.0 || temperatura > 60.0)
     {
-        printf("Temperatura invalida. Ingrese un valor numerico entre -30 y 60, o "
-               "Enter para vaciar.\n");
+        ui_error("Temperatura invalida. Ingrese un valor numerico entre -30 y 60, o "
+                 "Enter para vaciar.\n");
         pause_console();
         return;
     }
@@ -4694,7 +4694,7 @@ static int recopilar_datos_completos_partido(DatosPartido *datos, char *fecha, s
     datos->cancha_id = input_int("Nuevo ID Cancha: ");
     if (!existe_id("cancha", datos->cancha_id) || !entidad_esta_activa("cancha", datos->cancha_id))
     {
-        printf("La cancha no existe o esta inactiva\n");
+        ui_error("La cancha no existe o esta inactiva\n");
         return 0;
     }
     if (!pedir_fecha_hora_y_dia(fecha, fecha_size, &datos->dia) ||
@@ -4758,7 +4758,7 @@ static int recopilar_datos_completos_partido(DatosPartido *datos, char *fecha, s
     if (!existe_id("camiseta", datos->camiseta) ||
             !entidad_esta_activa("camiseta", datos->camiseta))
     {
-        printf("La camiseta no existe o esta inactiva\n");
+        ui_error("La camiseta no existe o esta inactiva\n");
         return 0;
     }
     /* El botin es opcional en el partido (al crearlo, 0 se guarda como NULL). */
@@ -4767,7 +4767,7 @@ static int recopilar_datos_completos_partido(DatosPartido *datos, char *fecha, s
     if (datos->botin != 0 &&
             (!existe_id("botin", datos->botin) || !entidad_esta_activa("botin", datos->botin)))
     {
-        printf("El botin no existe o esta inactivo\n");
+        ui_error("El botin no existe o esta inactivo\n");
         return 0;
     }
     mostrar_opciones_clima_partido();
@@ -4903,7 +4903,7 @@ static void mostrar_ficha_partido(int id)
         printf("Goles: %d | Asistencias: %d\n", sqlite3_column_int(stmt, 2),
                sqlite3_column_int(stmt, 3));
         printf("Resultado: %s | Diferencia de gol: %+d\n",
-               resultado_to_text(sqlite3_column_int(stmt, 4)), sqlite3_column_int(stmt, 5));
+               resultado_con_color(sqlite3_column_int(stmt, 4)), sqlite3_column_int(stmt, 5));
         printf("Camiseta: %s\n", (const char *)sqlite3_column_text(stmt, 6));
         printf("Botin: %s\n", (const char *)sqlite3_column_text(stmt, 13));
         printf("Clima percibido: %s\n", clima_to_text(sqlite3_column_int(stmt, 7)));
@@ -5139,7 +5139,7 @@ static void seleccionar_equipos(int *equipo_local_id, int *equipo_visitante_id)
         *equipo_local_id = input_int("\nSeleccione el equipo LOCAL (ID): ");
         if (!existe_id("equipo", *equipo_local_id))
         {
-            printf("Equipo no encontrado. Intente nuevamente.\n");
+            ui_error("Equipo no encontrado. Intente nuevamente.\n");
         }
     }
     while (!existe_id("equipo", *equipo_local_id));
@@ -5154,7 +5154,7 @@ static void seleccionar_equipos(int *equipo_local_id, int *equipo_visitante_id)
         }
         else if (!existe_id("equipo", *equipo_visitante_id))
         {
-            printf("Equipo no encontrado. Intente nuevamente.\n");
+            ui_error("Equipo no encontrado. Intente nuevamente.\n");
         }
     }
     while (*equipo_visitante_id == *equipo_local_id ||
@@ -5169,14 +5169,14 @@ static int cargar_equipos(int equipo_local_id, int equipo_visitante_id, Equipo *
 
     if (!cargar_equipo_desde_bd(equipo_local_id, equipo_local))
     {
-        printf("Error al cargar el equipo local.\n");
+        ui_error("Error al cargar el equipo local.\n");
         pause_console();
         return 0;
     }
 
     if (!cargar_equipo_desde_bd(equipo_visitante_id, equipo_visitante))
     {
-        printf("Error al cargar el equipo visitante.\n");
+        ui_error("Error al cargar el equipo visitante.\n");
         pause_console();
         return 0;
     }
@@ -5723,7 +5723,7 @@ static int partido_listar_tags_print(int partido_id)
     const char *sql = "SELECT tag FROM partido_tag WHERE partido_id = ? ORDER BY tag ASC";
     if (!preparar_stmt(sql, &stmt))
     {
-        printf("Error consultando etiquetas.\n");
+        ui_error("Error consultando etiquetas.\n");
         return 0;
     }
 
@@ -5778,7 +5778,7 @@ static void partido_ui_agregar_tag(int partido_id)
     }
     else
     {
-        ui_printf("No se pudo agregar etiqueta o ya existe.\n");
+        ui_error("No se pudo agregar etiqueta o ya existe.\n");
     }
     pause_console();
 }
@@ -5798,7 +5798,7 @@ static void partido_ui_quitar_tag(int partido_id)
     }
     else
     {
-        ui_printf("Etiqueta no encontrada.\n");
+        ui_error("Etiqueta no encontrada.\n");
     }
     pause_console();
 }
@@ -5832,7 +5832,7 @@ static void partido_manage_tags_for_id(int id)
             partido_ui_quitar_tag(id);
             break;
         default:
-            ui_printf("Opcion invalida.\n");
+            ui_error("Opcion invalida.\n");
             pause_console();
             break;
         }
@@ -5878,7 +5878,7 @@ static int partido_mostrar_favoritos(void)
     sqlite3_stmt *stmt;
     if (!preparar_stmt(sql, &stmt))
     {
-        printf("Error consultando partidos favoritos.\n");
+        ui_error("Error consultando partidos favoritos.\n");
         return 0;
     }
 
@@ -5910,7 +5910,7 @@ static int partido_pedir_id_listado(void)
     }
     if (!existe_id("partido", id))
     {
-        printf("Partido no encontrado.\n");
+        ui_error("Partido no encontrado.\n");
         pause_console();
         return 0;
     }
@@ -5973,7 +5973,7 @@ static int partido_mostrar_partidos_con_tag(const char *tag)
               "WHERE pt.tag = ? ORDER BY p.fecha_hora ASC";
         if (!preparar_stmt(sql, &stmt))
         {
-            printf("Error consultando partidos con etiquetas.\n");
+            ui_error("Error consultando partidos con etiquetas.\n");
             return 0;
         }
         sqlite3_bind_text(stmt, 1, tag, -1, DB_TRANSIENT);
@@ -5987,7 +5987,7 @@ static int partido_mostrar_partidos_con_tag(const char *tag)
               "GROUP BY p.id ORDER BY p.fecha_hora ASC";
         if (!preparar_stmt(sql, &stmt))
         {
-            printf("Error consultando partidos con etiquetas.\n");
+            ui_error("Error consultando partidos con etiquetas.\n");
             return 0;
         }
     }
@@ -6055,7 +6055,7 @@ static void menu_gestion_tags_partido(void)
             partido_list_tags_ui();
             break;
         default:
-            ui_printf("Opcion invalida.\n");
+            ui_error("Opcion invalida.\n");
             pause_console();
             break;
         }
@@ -6131,7 +6131,7 @@ static int procesar_clima_partido_historico(long long partido_id, int cancha_id,
     memset(&res, 0, sizeof(res));
     if (!openmeteo_fetch(&omp, &res))
     {
-        printf("ERROR (sin conexion?)\n");
+        ui_error("ERROR (sin conexion?)\n");
         return 0;
     }
 
@@ -6171,7 +6171,7 @@ void obtener_clima_partidos_historicos(void)
     if (!db_prepare_stmt(&stmt, "SELECT p.id, p.cancha_id, p.fecha_hora "
                          "FROM partido p WHERE p.temperatura_c IS NULL"))
     {
-        printf("Error al buscar partidos sin clima: %s\n", sqlite3_errmsg(db));
+        ui_error("Error al buscar partidos sin clima: %s\n", sqlite3_errmsg(db));
         pause_console();
         return;
     }
@@ -6198,8 +6198,8 @@ void obtener_clima_partidos_historicos(void)
         printf("\nProceso completado: %d/%d partidos actualizados con clima.\n", exitoso, total);
         if (exitoso == 0)
         {
-            printf("\nATENCION: No se pudo obtener datos climaticos. Sin conexion a Internet"
-                   " o el servicio Open-Meteo no esta disponible.\n");
+            ui_aviso("\nATENCION: No se pudo obtener datos climaticos. Sin conexion a Internet"
+                     " o el servicio Open-Meteo no esta disponible.\n");
         }
     }
     pause_console();
@@ -6664,7 +6664,7 @@ static void mostrar_tiempo_desde_partido(int anio, int mes, int dia, int hora, i
 
     if (t_partido == (time_t)-1)
     {
-        printf("\nError procesando la fecha del partido.\n");
+        ui_error("\nError procesando la fecha del partido.\n");
         pause_console();
         return;
     }
@@ -6708,7 +6708,7 @@ static void mostrar_detalle_partido_reciente(const char *titulo, const char *whe
 
     if (!preparar_stmt(sql, &stmt))
     {
-        printf("Error consultando partidos.\n");
+        ui_error("Error consultando partidos.\n");
         pause_console();
         return;
     }
@@ -6740,7 +6740,7 @@ static void mostrar_detalle_partido_reciente(const char *titulo, const char *whe
         ui_printf_centered_line("Camiseta: %s", camiseta);
         ui_printf_centered_line("Goles: %d", goles);
         ui_printf_centered_line("Asistencias: %d", asistencias);
-        ui_printf_centered_line("Resultado: %s", resultado_to_text(resultado));
+        ui_printf_centered_line("Resultado: %s", resultado_con_color(resultado));
 
         int anio_partido = 0;
         int mes_partido = 0;
@@ -6819,7 +6819,7 @@ void mostrar_ultimo_partido(void)
     if (!preparar_stmt("SELECT fecha_hora FROM partido ORDER BY fecha_hora DESC, id DESC LIMIT 1",
                        &stmt))
     {
-        printf("Error consultando partidos.\n");
+        ui_error("Error consultando partidos.\n");
         pause_console();
         return;
     }
@@ -6835,7 +6835,7 @@ void mostrar_ultimo_partido(void)
     const char *fecha = (const char *)sqlite3_column_text(stmt, 0);
     if (!fecha || strlen(fecha) < 16)
     {
-        printf("\nFecha del ultimo partido invalida.\n");
+        ui_error("\nFecha del ultimo partido invalida.\n");
         sqlite3_finalize(stmt);
         pause_console();
         return;
@@ -6852,7 +6852,7 @@ void mostrar_ultimo_partido(void)
     if (sscanf(fecha, "%d-%d-%d %d:%d", &anio, &mes, &dia, &hora, &minuto) != 5)
 #endif
     {
-        printf("\nError parseando fecha: %s\n", fecha);
+        ui_error("\nError parseando fecha: %s\n", fecha);
         sqlite3_finalize(stmt);
         pause_console();
         return;
@@ -6877,6 +6877,28 @@ void menu_partidos(void)
     };
 
     ejecutar_menu("PARTIDOS", items, 10);
+}
+
+int partido_racha_reciente(int *resultados, int maximo)
+{
+    sqlite3_stmt *stmt;
+    int total = 0;
+
+    if (!resultados || maximo <= 0 ||
+            !preparar_stmt("SELECT resultado FROM partido WHERE IFNULL(tipo_partido, 0) <> 3 "
+                           "AND resultado BETWEEN 1 AND 3 "
+                           "ORDER BY fecha_hora DESC, id DESC LIMIT ?",
+                           &stmt))
+    {
+        return 0;
+    }
+    sqlite3_bind_int(stmt, 1, maximo);
+    while (total < maximo && sqlite3_step(stmt) == SQLITE_ROW)
+    {
+        resultados[total++] = sqlite3_column_int(stmt, 0);
+    }
+    sqlite3_finalize(stmt);
+    return total;
 }
 
 #ifdef UNIT_TEST

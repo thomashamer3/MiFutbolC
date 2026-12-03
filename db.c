@@ -258,12 +258,12 @@ static int asegurar_directorio(const char *path, const char *nombre)
     {
 #ifdef _WIN32
         strerror_s(error_buf, sizeof(error_buf), errno);
-        printf("Error creando directorio %s: %s\n", nombre, error_buf);
+        ui_error("Error creando directorio %s: %s\n", nombre, error_buf);
         snprintf(log_buf_, sizeof(log_buf_), "No se pudo crear directorio %.120s (%.420s): %.420s",
                  nombre, path, error_buf);
         app_log_write("ERROR", "FS", log_buf_);
 #else
-        printf("Error creando directorio %s: %s\n", nombre, strerror(errno));
+        ui_error("Error creando directorio %s: %s\n", nombre, strerror(errno));
         snprintf(log_buf_, sizeof(log_buf_), "No se pudo crear directorio %.120s (%.420s): %.420s",
                  nombre, path, strerror(errno));
         app_log_write("ERROR", "FS", log_buf_);
@@ -330,7 +330,7 @@ static int configurar_directorio_documentos(const char *subdir, char *out_dir, s
      */
     if (SHGetFolderPathA(NULL, CSIDL_PERSONAL, NULL, 0, documents_path) != S_OK)
     {
-        printf("Error obteniendo Documents path\n");
+        ui_error("Error obteniendo Documents path\n");
         app_log_write("ERROR", "PATHS", "No se pudo resolver Documents path");
         return 0;
     }
@@ -575,7 +575,7 @@ static int setup_database_paths(void)
      */
     if (SHGetFolderPathA(NULL, CSIDL_LOCAL_APPDATA, NULL, 0, appdata_path) != S_OK)
     {
-        printf("Error obteniendo AppData path\n");
+        ui_error("Error obteniendo AppData path\n");
         return 0;
     }
     snprintf(DB_DIR, sizeof(DB_DIR), "%s\\MiFutbolC\\data", appdata_path);
@@ -620,7 +620,7 @@ static int create_database_connection(void)
 {
     if (sqlite3_open(DB_PATH, &db) != SQLITE_OK)
     {
-        printf("Error abriendo DB: %s\n", sqlite3_errmsg(db));
+        ui_error("Error abriendo DB: %s\n", sqlite3_errmsg(db));
         snprintf(log_buf_, sizeof(log_buf_), "Error abriendo DB %.700s: %.280s", DB_PATH,
                  sqlite3_errmsg(db));
         app_log_write("ERROR", "DB", log_buf_);
@@ -1207,7 +1207,8 @@ static int create_database_schema(void)
         " mode INTEGER DEFAULT 0,"
         " text_size INTEGER DEFAULT 1,"
         " image_viewer TEXT DEFAULT '',"
-        " botin_predeterminado INTEGER DEFAULT 0);",
+        " botin_predeterminado INTEGER DEFAULT 0,"
+        " colores INTEGER DEFAULT 1);",
 
         "CREATE TABLE IF NOT EXISTS custom_menus ("
         " menu_name TEXT PRIMARY KEY,"
@@ -1595,7 +1596,7 @@ static int create_database_schema(void)
     int failed_index = -1;
     if (!execute_sql_statements(schema_statements, &failed_index))
     {
-        printf("Error creando tablas\n");
+        ui_error("Error creando tablas\n");
         snprintf(log_buf_, sizeof(log_buf_), "Error creando esquema (stmt %d): %s", failed_index,
                  sqlite3_errmsg(db));
         app_log_write("ERROR", "DB", log_buf_);
@@ -2136,7 +2137,7 @@ int db_init(void)
 {
     if (!setup_database_paths())
     {
-        printf("Error configurando rutas de base de datos\n");
+        ui_error("Error configurando rutas de base de datos\n");
         return 0;
     }
 
@@ -2873,7 +2874,7 @@ void exportar_base_datos(void)
     sqlite3 *dest_db = NULL;
     if (sqlite3_open(dest_path, &dest_db) != SQLITE_OK)
     {
-        printf("Error abriendo base de datos destino:\n%s\n", dest_path);
+        ui_error("Error abriendo base de datos destino:\n%s\n", dest_path);
         snprintf(log_buf_, sizeof(log_buf_), "Error abriendo DB destino (%.700s): %.260s",
                  dest_path, sqlite3_errmsg(dest_db));
         app_log_write("ERROR", "EXPORT", log_buf_);
@@ -2891,7 +2892,7 @@ void exportar_base_datos(void)
 
     if (final_rc != SQLITE_OK)
     {
-        printf("Error exportando base de datos (SQLite backup): %s\n", sqlite3_errstr(final_rc));
+        ui_error("Error exportando base de datos (SQLite backup): %s\n", sqlite3_errstr(final_rc));
         snprintf(log_buf_, sizeof(log_buf_), "Error SQLite backup final_rc=%d (%s)", final_rc,
                  sqlite3_errstr(final_rc));
         app_log_write("ERROR", "EXPORT", log_buf_);
@@ -3065,7 +3066,7 @@ void importar_base_datos(void)
             db_restaurar_desde_archivo(source_path, detalle, sizeof(detalle));
         if (res != DB_RESTAURAR_OK && res != DB_RESTAURAR_FALLO_MIGRACION)
         {
-            printf("Error: No se pudo importar la base de datos (%s).\n", detalle);
+            ui_error("Error: No se pudo importar la base de datos (%s).\n", detalle);
             printf("La base de datos actual no fue modificada.\n");
             snprintf(log_buf_, sizeof(log_buf_), "Importacion rechazada (%d): %.900s", (int)res,
                      detalle);
@@ -3101,7 +3102,7 @@ void importar_base_datos(void)
         }
     }
 
-    printf("Base de datos importada correctamente.\n");
+    ui_exito("Base de datos importada correctamente.\n");
     printf("Origen: %s\n", source_path);
     printf("Destino: %s\n", dest_path);
     printf("Reinicia la aplicacion para usar la nueva base.\n");

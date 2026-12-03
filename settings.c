@@ -40,7 +40,7 @@ void menu_update(void);
 
 // Configuracion global
 static AppSettings current_settings = {THEME_LIGHT, LANGUAGE_SPANISH, MODE_SIMPLE,
-                                       TEXT_SIZE_MEDIUM
+                                       TEXT_SIZE_MEDIUM, 1
                                       };
 
 static void settings_apply_text_size(void);
@@ -204,7 +204,8 @@ static void ensure_settings_schema(void)
 #define ALTER_SETTINGS_COLUMN(column_def) "ALTER TABLE settings ADD COLUMN " column_def ";"
     const char *alter_statements[] = {ALTER_SETTINGS_COLUMN("mode INTEGER DEFAULT 0"),
                                       ALTER_SETTINGS_COLUMN("text_size INTEGER DEFAULT 1"),
-                                      ALTER_SETTINGS_COLUMN("image_viewer TEXT DEFAULT ''"), NULL
+                                      ALTER_SETTINGS_COLUMN("image_viewer TEXT DEFAULT ''"),
+                                      ALTER_SETTINGS_COLUMN("colores INTEGER DEFAULT 1"), NULL
                                      };
 
 #undef ALTER_SETTINGS_COLUMN
@@ -253,7 +254,7 @@ static void settings_prompt_mode_selection(void)
 void settings_init(void)
 {
     sqlite3_stmt *stmt;
-    const char *sql = "SELECT theme, language, mode, text_size "
+    const char *sql = "SELECT theme, language, mode, text_size, IFNULL(colores, 1) "
                       "FROM settings WHERE id = 1;";
     int has_settings = 0;
 
@@ -268,6 +269,7 @@ void settings_init(void)
             lang_set(current_settings.language == LANGUAGE_SPANISH ? "es" : "en");
             current_settings.mode = sqlite3_column_int(stmt, 2);
             current_settings.text_size = sqlite3_column_int(stmt, 3);
+            current_settings.colores = sqlite3_column_int(stmt, 4);
             has_settings = 1;
         }
         db_stmt_release(stmt);
@@ -278,6 +280,7 @@ void settings_init(void)
         settings_prompt_mode_selection();
     }
 
+    estilo_fijar_colores(current_settings.colores);
     settings_apply_theme();
     settings_apply_text_size();
 }
@@ -285,9 +288,12 @@ void settings_init(void)
 void settings_save(void)
 {
     sqlite3_stmt *stmt;
-    const char *sql = "INSERT OR REPLACE INTO settings ("
-                      "id, theme, language, mode, text_size"
-                      ") VALUES (1, ?, ?, ?, ?);";
+    /* Un REPLACE borraria las columnas que no estan aca (botin y visor). */
+    const char *sql = "INSERT INTO settings (id, theme, language, mode, text_size, colores) "
+                      "VALUES (1, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET "
+                      "theme = excluded.theme, language = excluded.language, "
+                      "mode = excluded.mode, text_size = excluded.text_size, "
+                      "colores = excluded.colores;";
 
     if (db_prepare_stmt_with_error(&stmt, sql, "Error al preparar la consulta"))
     {
@@ -295,10 +301,11 @@ void settings_save(void)
         sqlite3_bind_int(stmt, 2, current_settings.language);
         sqlite3_bind_int(stmt, 3, current_settings.mode);
         sqlite3_bind_int(stmt, 4, current_settings.text_size);
+        sqlite3_bind_int(stmt, 5, current_settings.colores);
         int result = sqlite3_step(stmt);
         if (result != SQLITE_DONE)
         {
-            printf("Error guardando configuracion: %s\n", sqlite3_errmsg(db));
+            ui_error("Error guardando configuracion: %s\n", sqlite3_errmsg(db));
         }
         db_stmt_release(stmt);
     }
@@ -330,6 +337,14 @@ void settings_set_text_size(TextSizeType text_size)
     settings_save();
 }
 
+void settings_set_colores(int activos)
+{
+    current_settings.colores = activos != 0;
+    estilo_fijar_colores(current_settings.colores);
+    settings_apply_theme();
+    settings_save();
+}
+
 void settings_set_mode(ModeType mode)
 {
     current_settings.mode = mode;
@@ -356,8 +371,7 @@ static WORD get_theme_color(ThemeType theme)
     case THEME_LIGHT:
         return FOREGROUND_RED | FOREGROUND_GREEN | FOREGROUND_BLUE;
     case THEME_DARK:
-        return BACKGROUND_RED | BACKGROUND_GREEN | BACKGROUND_BLUE | FOREGROUND_RED |
-               FOREGROUND_GREEN | FOREGROUND_BLUE;
+        return FOREGROUND_RED | FOREGROUND_GREEN | FOREGROUND_BLUE | FOREGROUND_INTENSITY;
     case THEME_BLUE:
         return BACKGROUND_BLUE | FOREGROUND_RED | FOREGROUND_GREEN | FOREGROUND_BLUE;
     case THEME_GREEN:
@@ -370,10 +384,38 @@ static WORD get_theme_color(ThemeType theme)
     case THEME_CLASSIC:
         return FOREGROUND_RED | FOREGROUND_GREEN | FOREGROUND_BLUE;
     case THEME_HIGH_CONTRAST:
-        return BACKGROUND_RED | BACKGROUND_GREEN | BACKGROUND_BLUE | FOREGROUND_RED |
-               FOREGROUND_GREEN | FOREGROUND_INTENSITY;
+        return FOREGROUND_RED | FOREGROUND_GREEN | FOREGROUND_INTENSITY;
     default:
         return FOREGROUND_RED | FOREGROUND_GREEN | FOREGROUND_BLUE;
+    }
+}
+
+/* El mismo tema en ANSI, para que los colores vuelvan a el. */
+static void fijar_base_del_tema(ThemeType theme)
+{
+    switch (theme)
+    {
+    case THEME_DARK:
+        estilo_fijar_base("0;97;40", 1);
+        break;
+    case THEME_BLUE:
+        estilo_fijar_base("0;37;44", 1);
+        break;
+    case THEME_GREEN:
+        estilo_fijar_base("0;37;42", 1);
+        break;
+    case THEME_RED:
+        estilo_fijar_base("0;37;41", 1);
+        break;
+    case THEME_PURPLE:
+        estilo_fijar_base("0;37;45", 1);
+        break;
+    case THEME_HIGH_CONTRAST:
+        estilo_fijar_base("0;93;40", 1);
+        break;
+    default:
+        estilo_fijar_base("0", 0);
+        break;
     }
 }
 
@@ -388,6 +430,8 @@ void settings_apply_theme(void)
 
     SetConsoleTextAttribute(hConsole, color);
 #endif
+    fijar_base_del_tema(current_settings.theme);
+    fputs(estilo_fin(), stdout);
 }
 
 static void settings_apply_text_size(void)
@@ -603,8 +647,8 @@ static int ejecutar_instalador(const char *dest)
 
         // Si falla, es probable que el ejecutable este bloqueado (porque MiFutbolC
         // esta en ejecucion).
-        printf("Error al ejecutar el instalador. Asegurate de cerrar MiFutbolC y "
-               "vuelve a intentarlo.\n");
+        ui_error("Error al ejecutar el instalador. Asegurate de cerrar MiFutbolC y "
+                 "vuelve a intentarlo.\n");
         return 0;
     }
     return 1;
@@ -910,7 +954,7 @@ static int descargar_y_ejecutar_latest(const char *owner_repo, const char *repo_
 
     if (!cargar_descargador(&downloader, &module))
     {
-        printf("Error cargando modulo de descarga (urlmon.dll).\n");
+        ui_error("Error cargando modulo de descarga (urlmon.dll).\n");
         return 0;
     }
 
@@ -922,7 +966,7 @@ static int descargar_y_ejecutar_latest(const char *owner_repo, const char *repo_
     root = descargar_y_parsear_release_json(downloader, api_url, json_path);
     if (!root)
     {
-        printf("Error obteniendo informacion de la release.\n");
+        ui_error("Error obteniendo informacion de la release.\n");
         goto cleanup;
     }
 
@@ -947,7 +991,7 @@ static int descargar_y_ejecutar_latest(const char *owner_repo, const char *repo_
     printf("Descargando %s -> %s\n", asset_url, dest);
     if (!descargar_archivo(downloader, asset_url, dest))
     {
-        printf("Error descargando la release.\n");
+        ui_error("Error descargando la release.\n");
         goto cleanup;
     }
 
@@ -971,7 +1015,7 @@ static int descargar_y_ejecutar_release_seleccionada(const char *owner_repo, con
     HMODULE module;
     if (!cargar_descargador(&downloader, &module))
     {
-        printf("Error cargando modulo de descarga (urlmon.dll).\n");
+        ui_error("Error cargando modulo de descarga (urlmon.dll).\n");
         return 0;
     }
 
@@ -983,7 +1027,7 @@ static int descargar_y_ejecutar_release_seleccionada(const char *owner_repo, con
     printf("Obteniendo lista de releases...\n");
     if (!descargar_archivo(downloader, api_url, json_path))
     {
-        printf("Error descargando lista de releases.\n");
+        ui_error("Error descargando lista de releases.\n");
         liberar_descargador(module);
         return 0;
     }
@@ -991,7 +1035,7 @@ static int descargar_y_ejecutar_release_seleccionada(const char *owner_repo, con
     char *json_data = NULL;
     if (!leer_archivo_completo(json_path, &json_data))
     {
-        printf("Error abriendo o leyendo archivo de releases descargado.\n");
+        ui_error("Error abriendo o leyendo archivo de releases descargado.\n");
         liberar_descargador(module);
         return 0;
     }
@@ -1000,7 +1044,7 @@ static int descargar_y_ejecutar_release_seleccionada(const char *owner_repo, con
     free(json_data);
     if (!root || !cJSON_IsArray(root))
     {
-        printf("Respuesta invalida de GitHub API.\n");
+        ui_error("Respuesta invalida de GitHub API.\n");
         if (root)
         {
             cJSON_Delete(root);
@@ -1053,7 +1097,7 @@ static int descargar_y_ejecutar_release_seleccionada(const char *owner_repo, con
 
     if (!ok)
     {
-        printf("Error descargando el asset.\n");
+        ui_error("Error descargando el asset.\n");
         return 0;
     }
 
@@ -1138,6 +1182,8 @@ static void show_current_settings(void)
            current_settings.language == LANGUAGE_SPANISH ? get_text("lang_spanish")
            : get_text("lang_english"));
     printf("%s: %s\n", get_text("settings_text_size"), get_current_text_size_name());
+    printf("%s\n", get_text(current_settings.colores ? "settings_colors_on"
+                            : "settings_colors_off"));
 
     char *usuario = get_user_name();
     if (usuario)
@@ -1165,6 +1211,14 @@ static void menu_text_size_settings(void)
     ejecutar_menu(get_text("settings_text_size"), items, (int)(sizeof(items) / sizeof(items[0])));
 }
 
+static void alternar_colores(void)
+{
+    settings_set_colores(!current_settings.colores);
+    printf("%s\n", get_text(current_settings.colores ? "settings_colors_on"
+                            : "settings_colors_off"));
+    pause_console();
+}
+
 static void menu_accessibility_settings(void)
 {
     MenuItem items[] =
@@ -1172,6 +1226,7 @@ static void menu_accessibility_settings(void)
         {1, get_text("settings_text_size"), &menu_text_size_settings},
         {2, get_text("settings_high_contrast"), &accessibility_high_contrast},
         {3, get_text("settings_accessibility_normal"), &accessibility_normal_theme_text},
+        {4, get_text("settings_colors"), &alternar_colores},
         {0, get_text("menu_back"), NULL}
     };
 
@@ -1200,6 +1255,8 @@ static void reset_settings_to_defaults(void)
         current_settings.language = LANGUAGE_SPANISH;
         current_settings.mode = MODE_SIMPLE;
         current_settings.text_size = TEXT_SIZE_MEDIUM;
+        current_settings.colores = 1;
+        estilo_fijar_colores(1);
         settings_apply_theme();
         settings_apply_text_size();
         settings_save();
@@ -1355,7 +1412,7 @@ void menu_update(void)
     char temp_path[MAX_PATH];
     if (GetTempPathA(MAX_PATH, temp_path) == 0)
     {
-        printf("Error obteniendo carpeta temporal.\n");
+        ui_error("Error obteniendo carpeta temporal.\n");
         pause_console();
         return;
     }
@@ -1452,7 +1509,7 @@ void verificar_actualizacion_disponible(int mostrar_mensaje)
     {
         if (mostrar_mensaje)
         {
-            printf("No se pudo verificar actualizaciones.\n");
+            ui_error("No se pudo verificar actualizaciones.\n");
         }
         return;
     }

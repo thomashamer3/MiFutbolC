@@ -29,15 +29,6 @@ static const char *linea_division_eventos(void)
     return "--------------------------------------------------------";
 }
 
-static const char *simbolo_partido_calendario(void)
-{
-    if (consola_soporta_unicode())
-    {
-        return "⚽";
-    }
-    return "P";
-}
-
 static int dias_en_mes(int mes, int anio)
 {
     int dias[] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
@@ -65,8 +56,8 @@ static int primer_dia_semana(int mes, int anio) // NOLINT(bugprone-easily-swappa
 
 typedef struct
 {
-    int dias_partido;
-    int dias_finanza;
+    unsigned dias_partido;
+    unsigned dias_finanza;
 } EventosMes;
 
 static EventosMes cargar_eventos_mes(int mes, int anio)
@@ -77,8 +68,8 @@ static EventosMes cargar_eventos_mes(int mes, int anio)
 
     sqlite3_stmt *stmt;
 
-    const char *sql_partidos = "SELECT CAST(substr(fecha, 9, 2) AS INTEGER) FROM partido "
-                               "WHERE substr(fecha, 1, 7) = ?;";
+    const char *sql_partidos = "SELECT CAST(substr(fecha_hora, 9, 2) AS INTEGER) FROM partido "
+                               "WHERE substr(fecha_hora, 1, 7) = ?;";
     if (preparar_stmt(sql_partidos, &stmt))
     {
         sqlite3_bind_text(stmt, 1, mes_str, -1, SQLITE_STATIC);
@@ -87,7 +78,7 @@ static EventosMes cargar_eventos_mes(int mes, int anio)
             int dia = sqlite3_column_int(stmt, 0);
             if (dia >= 1 && dia <= 31)
             {
-                eventos.dias_partido |= (1 << (dia - 1));
+                eventos.dias_partido |= (1U << (dia - 1));
             }
         }
         sqlite3_finalize(stmt);
@@ -103,7 +94,7 @@ static EventosMes cargar_eventos_mes(int mes, int anio)
             int dia = sqlite3_column_int(stmt, 0);
             if (dia >= 1 && dia <= 31)
             {
-                eventos.dias_finanza |= (1 << (dia - 1));
+                eventos.dias_finanza |= (1U << (dia - 1));
             }
         }
         sqlite3_finalize(stmt);
@@ -112,29 +103,24 @@ static EventosMes cargar_eventos_mes(int mes, int anio)
     return eventos;
 }
 
-static void obtener_icono_dia(int dia, const EventosMes *eventos, char *icono, size_t tam)
+/* Una letra y no un emoji: los emojis ocupan dos columnas y corren la grilla. */
+static char obtener_icono_dia(int dia, const EventosMes *eventos)
 {
-    int mask = 1 << (dia - 1);
+    unsigned mask = 1U << (dia - 1);
     if (eventos->dias_partido & mask)
     {
-        snprintf(icono, tam, "%s", simbolo_partido_calendario());
+        return 'P';
     }
-
-    else if (eventos->dias_finanza & mask)
-    {
-        snprintf(icono, tam, "$");
-    }
-    else
-    {
-        snprintf(icono, tam, " ");
-    }
+    return eventos->dias_finanza & mask ? '$' : ' ';
 }
 
 static int mostrar_eventos_partidos(const char *fecha)
 {
     sqlite3_stmt *stmt = NULL;
     const char *sql_partidos =
-        "SELECT cancha, hora, goles, asistencias FROM partido WHERE fecha = ?;";
+        "SELECT IFNULL(c.nombre, 'N/A'), substr(p.fecha_hora, 12, 5), p.goles, p.asistencias "
+        "FROM partido p LEFT JOIN cancha c ON c.id = p.cancha_id "
+        "WHERE substr(p.fecha_hora, 1, 10) = ? ORDER BY p.fecha_hora;";
     int eventos = 0;
 
     if (!preparar_stmt(sql_partidos, &stmt))
@@ -149,7 +135,7 @@ static int mostrar_eventos_partidos(const char *fecha)
     {
         if (!tiene_partidos)
         {
-            printf("%s %s:\n", consola_soporta_unicode() ? "⚽" : "P", get_text("entity_partidos"));
+            printf("%s %s:\n", consola_soporta_emoji() ? "⚽" : "P", get_text("entity_partidos"));
             printf("%s\n", linea_division_eventos());
             tiene_partidos = 1;
         }
@@ -191,7 +177,7 @@ static int mostrar_eventos_finanzas(const char *fecha)
     {
         if (!tiene_finanzas)
         {
-            printf("%s %s:\n", consola_soporta_unicode() ? "💰" : "$",
+            printf("%s %s:\n", consola_soporta_emoji() ? "💰" : "$",
                    get_text("calendario_finanzas"));
             printf("%s\n", linea_division_eventos());
             tiene_finanzas = 1;
@@ -201,9 +187,9 @@ static int mostrar_eventos_finanzas(const char *fecha)
         int monto = sqlite3_column_int(stmt, 1);
         const unsigned char *desc = sqlite3_column_text(stmt, 2);
 
-        printf("  %s $%d - %s\n",
+        printf("  %s%s $%d%s - %s\n", estilo(tipo == 0 ? ESTILO_EXITO : ESTILO_ERROR),
                tipo == 0 ? get_text("calendario_ingreso") : get_text("calendario_gasto"), monto,
-               desc);
+               estilo_fin(), desc);
         eventos++;
     }
 
@@ -216,23 +202,43 @@ static int mostrar_eventos_finanzas(const char *fecha)
     return eventos;
 }
 
+#define CALENDARIO_ANCHO 62
+
+static void imprimir_linea_recuadro(const char *izquierda, const char *linea, const char *derecha)
+{
+    fputs(izquierda, stdout);
+    for (int i = 0; i < CALENDARIO_ANCHO; i++)
+    {
+        fputs(linea, stdout);
+    }
+    printf("%s\n", derecha);
+}
+
+static void imprimir_titulo_recuadro(const char *titulo)
+{
+    int usar_unicode = consola_soporta_unicode();
+    const char *borde = usar_unicode ? "║" : "|";
+    int relleno = CALENDARIO_ANCHO - 14 - texto_columnas(titulo);
+
+    imprimir_linea_recuadro(usar_unicode ? "╔" : "+", usar_unicode ? "═" : "-",
+                            usar_unicode ? "╗" : "+");
+    printf("%s%14s%s%s%s%*s%s\n", borde, "", estilo(ESTILO_TITULO), titulo, estilo_fin(),
+           relleno > 0 ? relleno : 0, "", borde);
+}
+
 static void imprimir_encabezado_calendario_mes(int usar_unicode, const char *nombre_mes, int anio)
 {
-    if (usar_unicode)
-    {
-        printf("╔══════════════════════════════════════════════════════════════╗\n");
-        printf("║              %s %d%-35s║\n", nombre_mes, anio, "");
-        printf("╠══════════════════════════════════════════════════════════════╣\n");
-        printf("║%s║\n", get_text("calendario_dias_semana"));
-        printf("╟──────────────────────────────────────────────────────────────╢\n");
-        return;
-    }
+    const char *borde = usar_unicode ? "║" : "|";
+    char titulo[64];
 
-    printf("+--------------------------------------------------------------+\n");
-    printf("|              %s %d%-35s|\n", nombre_mes, anio, "");
-    printf("+--------------------------------------------------------------+\n");
-    printf("|%s|\n", get_text("calendario_dias_semana"));
-    printf("|--------------------------------------------------------------|\n");
+    snprintf(titulo, sizeof(titulo), "%s %d", nombre_mes, anio);
+    imprimir_titulo_recuadro(titulo);
+    imprimir_linea_recuadro(usar_unicode ? "╠" : "+", usar_unicode ? "═" : "-",
+                            usar_unicode ? "╣" : "+");
+    printf("%s%-*.*s%s\n", borde, CALENDARIO_ANCHO, CALENDARIO_ANCHO,
+           get_text("calendario_dias_semana"), borde);
+    imprimir_linea_recuadro(usar_unicode ? "╟" : "|", usar_unicode ? "─" : "-",
+                            usar_unicode ? "╢" : "|");
 }
 
 static int es_dia_hoy(int dia, int mes, int anio, int hay_hoy, const struct tm *tm_hoy)
@@ -241,16 +247,23 @@ static int es_dia_hoy(int dia, int mes, int anio, int hay_hoy, const struct tm *
             anio == tm_hoy->tm_year + 1900);
 }
 
-static void imprimir_celda_dia(int dia, const char *icono, int es_hoy)
+static void imprimir_celda_dia(int dia, char icono, int es_hoy)
 {
+    Estilo color = icono == 'P' ? ESTILO_EXITO : icono == '$' ? ESTILO_AVISO : ESTILO_NORMAL;
+
     if (es_hoy)
     {
-        printf("[%2d%s]", dia, icono);
+        printf("%s[%2d%c]%s", estilo(ESTILO_TITULO), dia, icono, estilo_fin());
     }
     else
     {
-        printf(" %2d%s ", dia, icono);
+        printf("%s %2d%c %s", estilo(color), dia, icono, estilo_fin());
     }
+}
+
+static void imprimir_fin_de_semana(int usar_unicode)
+{
+    printf("%*s%s\n", CALENDARIO_ANCHO - 35, "", usar_unicode ? "║" : "|");
 }
 
 static void
@@ -260,7 +273,8 @@ imprimir_salto_semana_si_corresponde(int pos, int dia_actual,
 {
     if (pos % 7 == 0 && dia_actual <= dias)
     {
-        printf(" %s\n%s", usar_unicode ? "║" : "|", usar_unicode ? "║" : "|");
+        imprimir_fin_de_semana(usar_unicode);
+        printf("%s", usar_unicode ? "║" : "|");
     }
 }
 
@@ -275,14 +289,8 @@ static void completar_ultima_semana(int *pos)
 
 static void imprimir_pie_calendario_mes(int usar_unicode)
 {
-    if (usar_unicode)
-    {
-        printf("╚══════════════════════════════════════════════════════════════╝\n");
-    }
-    else
-    {
-        printf("+--------------------------------------------------------------+\n");
-    }
+    imprimir_linea_recuadro(usar_unicode ? "╚" : "+", usar_unicode ? "═" : "-",
+                            usar_unicode ? "╝" : "+");
 }
 
 void mostrar_calendario_mes(int mes, int anio)
@@ -328,8 +336,7 @@ void mostrar_calendario_mes(int mes, int anio)
     // Días del mes
     while (dia_actual <= dias)
     {
-        char icono[4] = " ";
-        obtener_icono_dia(dia_actual, &eventos, icono, sizeof(icono));
+        char icono = obtener_icono_dia(dia_actual, &eventos);
 
         int hoy = es_dia_hoy(dia_actual, mes, anio, hay_hoy, &tm_hoy);
         imprimir_celda_dia(dia_actual, icono, hoy);
@@ -344,12 +351,12 @@ void mostrar_calendario_mes(int mes, int anio)
     // Completar ultima linea
     completar_ultima_semana(&pos);
 
-    printf(" %s\n", usar_unicode ? "║" : "|");
+    imprimir_fin_de_semana(usar_unicode);
     imprimir_pie_calendario_mes(usar_unicode);
     {
         const char *cfmt = get_text("calendario_leyenda");
         char cbuf[384];
-        snprintf(cbuf, sizeof(cbuf), cfmt, simbolo_partido_calendario());
+        snprintf(cbuf, sizeof(cbuf), cfmt, "P");
         printf("%s", cbuf);
     }
     printf("\n");
@@ -363,21 +370,14 @@ void mostrar_eventos_dia(int dia, int mes, int anio)
     char fecha[11];
     snprintf(fecha, sizeof(fecha), "%04d-%02d-%02d", anio, mes, dia);
 
+    char titulo[64];
+    snprintf(titulo, sizeof(titulo), "%s %02d/%02d/%04d", get_text("calendario_eventos_dia"), dia,
+             mes, anio);
+
     printf("\n");
-    if (usar_unicode)
-    {
-        printf("╔══════════════════════════════════════════════════════════════╗\n");
-        printf("║              %s %02d/%02d/%04d%-19s║\n", get_text("calendario_eventos_dia"), dia,
-               mes, anio, "");
-        printf("╚══════════════════════════════════════════════════════════════╝\n\n");
-    }
-    else
-    {
-        printf("+--------------------------------------------------------------+\n");
-        printf("|              %s %02d/%02d/%04d%-19s|\n", get_text("calendario_eventos_dia"), dia,
-               mes, anio, "");
-        printf("+--------------------------------------------------------------+\n\n");
-    }
+    imprimir_titulo_recuadro(titulo);
+    imprimir_pie_calendario_mes(usar_unicode);
+    printf("\n");
 
     int eventos_totales = 0;
     eventos_totales += mostrar_eventos_partidos(fecha);
