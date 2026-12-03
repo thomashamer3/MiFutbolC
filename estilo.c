@@ -156,7 +156,7 @@ int estilo_colores_activos(void)
         return g_forzar_colores;
     }
 #endif
-    const char *no_color = getenv("NO_COLOR");
+    const char *no_color = getenv("NO_COLOR"); // NOSONAR: solo lectura
     if (!g_colores || (no_color && no_color[0] != '\0'))
     {
         return 0;
@@ -206,8 +206,8 @@ int texto_columnas(const char *texto)
 
 static int terminal_moderna(void)
 {
-    const char *programa = getenv("TERM_PROGRAM");
-    return getenv("WT_SESSION") != NULL || (programa && strcmp(programa, "vscode") == 0);
+    const char *programa = getenv("TERM_PROGRAM"); // NOSONAR
+    return getenv("WT_SESSION") != NULL || (programa && strcmp(programa, "vscode") == 0); // NOSONAR
 }
 
 int consola_soporta_unicode(void)
@@ -288,13 +288,13 @@ static void imprimir_mensaje(Estilo e, const char *simbolo, const char *simbolo_
     va_list copia;
 
     va_copy(copia, args);
-    int largo = vsnprintf(fijo, sizeof(fijo), fmt, args);
+    int largo = vsnprintf(fijo, sizeof(fijo), fmt, args); // NOSONAR: el atributo format revisa cada llamada
     if (largo >= (int)sizeof(fijo))
     {
         char *grande = malloc((size_t)largo + 1);
         if (grande)
         {
-            vsnprintf(grande, (size_t)largo + 1, fmt, copia);
+            vsnprintf(grande, (size_t)largo + 1, fmt, copia); // NOSONAR
             texto = grande;
         }
     }

@@ -549,7 +549,7 @@
     "calendario_gasto": "GASTO",
     "calendario_ingreso": "INGRESO",
     "calendario_ingrese_dia": "\nIngrese dia (1-%d): ",
-    "calendario_leyenda": "\nLeyenda: [Hoy]  %s=Partido  $=Finanza\n",
+    "calendario_leyenda": "\nLeyenda: [Hoy]  P=Partido  $=Finanza\n",
     "calendario_mes_anterior": "Mes anterior",
     "calendario_mes_siguiente": "Mes siguiente",
     "calendario_opciones": "Opciones:",

@@ -548,7 +548,7 @@
     "calendario_gasto": "EXPENSE",
     "calendario_ingreso": "INCOME",
     "calendario_ingrese_dia": "\nEnter day (1-%d): ",
-    "calendario_leyenda": "\nLegend: [Today]  %s=Match  $=Finance\n",
+    "calendario_leyenda": "\nLegend: [Today]  P=Match  $=Finance\n",
     "calendario_mes_anterior": "Previous month",
     "calendario_mes_siguiente": "Next month",
     "calendario_opciones": "Options:",

@@ -361,13 +361,7 @@ void mostrar_calendario_mes(int mes, int anio)
 
     imprimir_fin_de_semana(usar_unicode);
     imprimir_pie_calendario_mes(usar_unicode);
-    {
-        const char *cfmt = get_text("calendario_leyenda");
-        char cbuf[384];
-        snprintf(cbuf, sizeof(cbuf), cfmt, "P");
-        printf("%s", cbuf);
-    }
-    printf("\n");
+    printf("%s\n", get_text("calendario_leyenda"));
 }
 
 void mostrar_eventos_dia(int dia, int mes, int anio)

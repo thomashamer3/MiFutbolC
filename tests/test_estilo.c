@@ -172,15 +172,18 @@ static void test_calendario_marca_los_dias_con_partido(void)
 /* Todas las filas del recuadro miden lo mismo. */
 static void test_calendario_recuadro_parejo(void)
 {
-    char *salida = correr_con_guion(ver_marzo, "");
+    char *salida = correr_sin_cr(ver_marzo, "");
     int filas = 0;
-    for (char *linea = strtok(salida, "\r\n"); linea; linea = strtok(NULL, "\r\n"))
+    const char *linea = salida;
+    while (*linea != '\0')
     {
+        size_t largo = strcspn(linea, "\n");
         if (linea[0] == '|' || linea[0] == '+')
         {
-            TEST_ASSERT_EQUAL_INT_MESSAGE(64, (int)strlen(linea), linea);
+            TEST_ASSERT_EQUAL_INT_MESSAGE(64, (int)largo, linea);
             filas++;
         }
+        linea += largo + (linea[largo] == '\n');
     }
     TEST_ASSERT_TRUE(filas > 8);
     free(salida);
