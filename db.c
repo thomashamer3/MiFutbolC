@@ -2719,6 +2719,14 @@ static void borrar_con_sufijo(sqlite3_vfs *vfs, const char *path, const char *su
     }
 }
 
+/* Un journal o WAL viejo se aplicaria sobre la base nueva del mismo nombre. */
+static void borrar_auxiliares(sqlite3_vfs *vfs, const char *path)
+{
+    borrar_con_sufijo(vfs, path, "-journal");
+    borrar_con_sufijo(vfs, path, "-wal");
+    borrar_con_sufijo(vfs, path, "-shm");
+}
+
 /* Escribe un temporal y lo renombra: es mas rapido que pisar la copia anterior
  * y, si se corta a mitad de camino, esa copia queda intacta. */
 int db_backup_a_archivo(const char *dest_path)
@@ -2736,23 +2744,22 @@ int db_backup_a_archivo(const char *dest_path)
     }
 
     borrar_con_sufijo(vfs, tmp, "");
-    borrar_con_sufijo(vfs, tmp, "-journal");
+    borrar_auxiliares(vfs, tmp);
     int rc = copiar_a_ruta(tmp);
     if (rc == SQLITE_OK)
     {
-        /* Un journal o WAL de la copia anterior se aplicaria sobre la nueva. */
-        borrar_con_sufijo(vfs, dest_path, "-journal");
-        borrar_con_sufijo(vfs, dest_path, "-wal");
-        borrar_con_sufijo(vfs, dest_path, "-shm");
+        borrar_auxiliares(vfs, dest_path);
         if (renombrar_reemplazando(tmp, dest_path))
         {
             return SQLITE_OK;
         }
-        /* Otro programa (OneDrive, antivirus) tiene abierta la copia anterior. */
+        /* Otro programa (OneDrive, antivirus) tiene abierta la copia anterior.
+         * shortcut: este camino pisa la copia anterior; reintentar el renombrado
+         * si aparece seguido en la practica. */
         rc = copiar_a_ruta(dest_path);
     }
     borrar_con_sufijo(vfs, tmp, "");
-    borrar_con_sufijo(vfs, tmp, "-journal");
+    borrar_auxiliares(vfs, tmp);
     return rc;
 }
 
