@@ -2178,7 +2178,6 @@ void db_close(void)
     if (db)
     {
         app_log_write("INFO", "DB", "Cerrando conexion SQLite");
-        db_clear_stmt_cache();
         sqlite3_close(db);
         db = NULL;
         app_log_write("INFO", "DB", "Conexion SQLite cerrada");
@@ -2681,20 +2680,78 @@ static int copiar_bd_con_backup_api(sqlite3 *destino, sqlite3 *origen)
     return (step_rc == SQLITE_DONE) ? finish_rc : step_rc;
 }
 
-int db_backup_a_archivo(const char *dest_path)
+static int copiar_a_ruta(const char *path)
 {
-    if (!db || !dest_path || dest_path[0] == '\0')
-    {
-        return SQLITE_MISUSE;
-    }
-
     sqlite3 *dest_db = NULL;
-    int rc = sqlite3_open(dest_path, &dest_db);
+    int rc = sqlite3_open(path, &dest_db);
     if (rc == SQLITE_OK)
     {
         rc = copiar_bd_con_backup_api(dest_db, db);
     }
     sqlite3_close(dest_db);
+    return rc;
+}
+
+/* Rutas en UTF-8, igual que las interpreta sqlite3_open. */
+static int renombrar_reemplazando(const char *origen, const char *destino)
+{
+#ifdef _WIN32
+    wchar_t origen_w[1200];
+    wchar_t destino_w[1200];
+    if (!MultiByteToWideChar(CP_UTF8, 0, origen, -1, origen_w, 1200) ||
+            !MultiByteToWideChar(CP_UTF8, 0, destino, -1, destino_w, 1200))
+    {
+        return 0;
+    }
+    return MoveFileExW(origen_w, destino_w, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != 0;
+#else
+    return rename(origen, destino) == 0;
+#endif
+}
+
+static void borrar_con_sufijo(sqlite3_vfs *vfs, const char *path, const char *sufijo)
+{
+    char aux[1200];
+    int n = snprintf(aux, sizeof(aux), "%s%s", path, sufijo);
+    if (n > 0 && (size_t)n < sizeof(aux))
+    {
+        vfs->xDelete(vfs, aux, 0);
+    }
+}
+
+/* Escribe un temporal y lo renombra: es mas rapido que pisar la copia anterior
+ * y, si se corta a mitad de camino, esa copia queda intacta. */
+int db_backup_a_archivo(const char *dest_path)
+{
+    char tmp[1100];
+    sqlite3_vfs *vfs = sqlite3_vfs_find(NULL);
+    if (!db || !vfs || !dest_path || dest_path[0] == '\0')
+    {
+        return SQLITE_MISUSE;
+    }
+    int n = snprintf(tmp, sizeof(tmp), "%s.tmp", dest_path);
+    if (n < 0 || (size_t)n >= sizeof(tmp))
+    {
+        return SQLITE_CANTOPEN;
+    }
+
+    borrar_con_sufijo(vfs, tmp, "");
+    borrar_con_sufijo(vfs, tmp, "-journal");
+    int rc = copiar_a_ruta(tmp);
+    if (rc == SQLITE_OK)
+    {
+        /* Un journal o WAL de la copia anterior se aplicaria sobre la nueva. */
+        borrar_con_sufijo(vfs, dest_path, "-journal");
+        borrar_con_sufijo(vfs, dest_path, "-wal");
+        borrar_con_sufijo(vfs, dest_path, "-shm");
+        if (renombrar_reemplazando(tmp, dest_path))
+        {
+            return SQLITE_OK;
+        }
+        /* Otro programa (OneDrive, antivirus) tiene abierta la copia anterior. */
+        rc = copiar_a_ruta(dest_path);
+    }
+    borrar_con_sufijo(vfs, tmp, "");
     return rc;
 }
 
@@ -2786,9 +2843,6 @@ DbRestaurarResultado db_restaurar_desde_archivo(const char *source_path, char *d
         sqlite3_close(origen);
         return DB_RESTAURAR_ORIGEN_INVALIDO;
     }
-
-    /* Las sentencias cacheadas apuntan al esquema anterior. */
-    db_clear_stmt_cache();
 
     int rc = copiar_bd_con_backup_api(db, origen);
     if (rc == SQLITE_READONLY)

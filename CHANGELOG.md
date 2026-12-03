@@ -19,6 +19,7 @@ La última versión publicada es la 4.6.0.
 - **Botín en Modificar Partido.** Nueva opción "16) Botin" para cambiar el botín del partido (muestra el actual; 0 cancela). La ficha del partido muestra el botín, y "Modificar Todo" también lo pide (0 deja el partido sin botín).
 
 ### Cambiado
+- **Arranque más rápido:** la copia de seguridad del inicio tarda cerca de la mitad, y la búsqueda de actualizaciones ya no hace esperar (el aviso sale en el menú principal).
 - **Marcos y símbolos según la consola (Windows):** se usan caracteres Unicode solo si la consola está en UTF-8 y su fuente los tiene; los emojis, solo en Windows Terminal y VS Code. Si no, se usa texto simple. Al salir, la consola queda como estaba.
 - **Calendario:** el día de hoy y los días con partido o finanzas van con color, y los partidos se marcan con una `P`.
 - **Fecha y hora al modificar:** se valida el formato (`dd/mm/aaaa hh:mm`), Enter usa la fecha y hora actual, y la franja horaria se recalcula sola.
@@ -38,6 +39,7 @@ La última versión publicada es la 4.6.0.
 - **Lesiones:** los estados se muestran siempre con el mismo texto ("En tratamiento", "Recaída"…), y Modificar y Eliminar ya no piden un Enter de más después del listado.
 
 ### Desarrollo
+- Se quitó la caché de consultas que nadie usaba (`db_prepare_cached`).
 - Se resolvieron los avisos de SonarCloud y CodeFactor: funciones de la sincronización y de partidos divididas en partes más chicas, una sola lectura de fechas de partido, copias de texto con límite y acciones de GitHub con versión fija.
 - **CI en GitHub Actions** (`.github/workflows/ci.yml`): compila y corre los tests en Windows (MinGW UCRT, como en desarrollo) en cada PR y en cada push a `master`, y avisa si un PR cambia código sin tocar este CHANGELOG.
 - **Revisión de PRs con IA** (`.github/workflows/ai-pr.yml`): DeepSeek (OpenCode, agente `reviewer`) comenta cada PR. Claude Code revisa además los PRs de riesgo (más de 400 líneas o archivos que tocan datos del usuario) y responde a `@claude` cuando lo escribe el dueño del repo. La revisión de DeepSeek incluye también los issues de SonarCloud y CodeFactor del PR, cada uno marcado como real o falso positivo y con su solución. Si DeepSeek no puede revisar (por ejemplo, por falta de saldo) o está apagado (variable del repo `DEEPSEEK_ACTIVO` distinta de `true`), Claude hace la revisión completa y el PR no queda en rojo. Los agentes nunca hacen merge ni tocan `master`.
@@ -48,6 +50,8 @@ La última versión publicada es la 4.6.0.
 - Revisión de PRs: un comentario nuevo en el PR ya no cancela a mitad de camino el trabajo pedido con `@claude`.
 
 ### Corregido
+- El aviso de versión nueva nunca aparecía, y Ajustes > Actualizar decía que ya estaba la última: no se entendían las etiquetas como `Version-4.6`.
+- Si la copia de seguridad se cortaba a la mitad, se perdía la copia anterior. Ahora la anterior se reemplaza solo cuando la nueva está completa.
 - Los montos negativos con grupos completos de tres cifras se veían mal: `-500` salía como `-.500`.
 - El calendario nunca marcaba los días con partido ni los mostraba al ver un día, y el recuadro salía desparejo.
 - Cambiar el tema, el idioma o cualquier otro ajuste borraba el botín predeterminado y el visor de imágenes elegido.

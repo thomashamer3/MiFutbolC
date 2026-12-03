@@ -1397,7 +1397,7 @@ El proyecto incluye un módulo de utilidades (`utils.c / utils.h`) que proporcio
 - **Consultas genéricas por tabla**: `hay_registros()`, `contar_registros_activos()`, `existe_id()`, `obtener_siguiente_id()`, `obtener_id_por_nombre()`, `obtener_nombre_entidad()` y `listado_paginado()` (listados paginados con un render por fila), reutilizadas por todos los módulos.
 - **Sorteos**: `sorteo_contar()`, `sorteo_reiniciar()` y `sorteo_tomar_pendiente()` implementan el ciclo completo (pendientes, reinicio y elección aleatoria con marcado) para cualquier tabla con las columnas `nombre`, `sorteada` y `activa`; los usan Camisetas y Botines.
 - **Texto seguro para HTML**: `html_escape_a()` y `html_texto()` convierten `&`, `<`, `>`, `"` y `'` en entidades; `html_texto()` usa un anillo de 16 buffers para poder escapar varias celdas dentro de la misma llamada a `fprintf`.
-- **Sentencias preparadas**: `db_prepare_stmt()`, `db_prepare_stmt_with_error()`, `db_prepare_cached()` y `db_stmt_release()` centralizan la preparación y liberación de consultas.
+- **Sentencias preparadas**: `db_prepare_stmt()`, `db_prepare_stmt_with_error()` y `db_stmt_release()` centralizan la preparación y liberación de consultas.
 
 Estas utilidades promueven la reutilización de código y mantienen una interfaz consistente en todo el programa.
 

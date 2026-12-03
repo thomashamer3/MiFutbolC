@@ -13,6 +13,7 @@
 #include "estilo.h"
 #include "partido.h"
 #include "settings.h"
+#include "utils.h"
 #include <math.h>
 #include <string.h>
 
@@ -82,6 +83,40 @@ static void test_el_fin_vuelve_al_color_del_tema(void)
     estilo_test_forzar(0, 0);
     TEST_ASSERT_EQUAL_STRING("", estilo_fin());
     TEST_ASSERT_EQUAL_STRING("", estilo(ESTILO_EXITO));
+}
+
+static const char *g_release_json;
+
+static void avisar_release(void)
+{
+    char ruta[1024];
+    FILE *f = NULL;
+    TEST_ASSERT_TRUE(app_ruta_temporal(ruta, sizeof(ruta)));
+    TEST_ASSERT_EQUAL_INT(0, fopen_s(&f, ruta, "wb"));
+    fputs(g_release_json, f);
+    fclose(f);
+    actualizacion_test_avisar(ruta);
+    remove(ruta);
+}
+
+static int avisa_version_nueva(const char *json)
+{
+    g_release_json = json;
+    char *salida = correr_sin_cr(avisar_release, "\n");
+    int avisa = strstr(salida, "NUEVA VERSION") != NULL;
+    free(salida);
+    return avisa;
+}
+
+static void test_aviso_de_actualizacion(void)
+{
+    TEST_ASSERT_TRUE(avisa_version_nueva("{\"tag_name\":\"Version-99.0\"}"));
+    TEST_ASSERT_TRUE(avisa_version_nueva("{\"tag_name\":\"v99.1.2\"}"));
+    TEST_ASSERT_TRUE(avisa_version_nueva("{\"tag_name\":\"99.1\"}"));
+    TEST_ASSERT_FALSE(avisa_version_nueva("{\"tag_name\":\"Version-1.0.5\"}"));
+    TEST_ASSERT_FALSE(avisa_version_nueva("{\"message\":\"rate limit\"}"));
+    TEST_ASSERT_FALSE(avisa_version_nueva("no es json"));
+    TEST_ASSERT_FALSE(avisa_version_nueva(""));
 }
 
 static void test_barra_limites(void)
@@ -215,6 +250,7 @@ int main(void)
     RUN_TEST(test_con_color_el_codigo_rodea_solo_el_texto);
     RUN_TEST(test_el_fin_vuelve_al_color_del_tema);
     RUN_TEST(test_barra_limites);
+    RUN_TEST(test_aviso_de_actualizacion);
     RUN_TEST(test_progreso_no_escribe_sin_consola);
     RUN_TEST(test_racha_sin_entrenamientos_y_del_mas_reciente);
     RUN_TEST(test_calendario_marca_los_dias_con_partido);

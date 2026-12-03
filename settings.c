@@ -22,6 +22,7 @@
 #endif
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 #ifdef _WIN32
 typedef HRESULT(WINAPI *URLDownloadToFileAFunc)(LPUNKNOWN, LPCSTR, LPCSTR, DWORD, LPVOID);
@@ -709,6 +710,12 @@ static void parsear_version_tripleta(const char *version, int *major, int *minor
     *patch = (int)value;
 }
 
+// Las etiquetas del repo son "Version-4.6"; tambien se acepta "v4.6" y "4.6".
+static const char *saltar_prefijo_version(const char *version)
+{
+    return version ? version + strcspn(version, "0123456789") : "";
+}
+
 static int comparar_versiones(const char *a, const char *b)
 {
     int am = 0;
@@ -718,18 +725,8 @@ static int comparar_versiones(const char *a, const char *b)
     int bn = 0;
     int bp = 0;
 
-    // Permitir cadenas que comiencen con "v" o "V".
-    if (a && (*a == 'v' || *a == 'V'))
-    {
-        a++;
-    }
-    if (b && (*b == 'v' || *b == 'V'))
-    {
-        b++;
-    }
-
-    parsear_version_tripleta(a, &am, &an, &ap);
-    parsear_version_tripleta(b, &bm, &bn, &bp);
+    parsear_version_tripleta(saltar_prefijo_version(a), &am, &an, &ap);
+    parsear_version_tripleta(saltar_prefijo_version(b), &bm, &bn, &bp);
 
     if (am != bm)
     {
@@ -744,6 +741,28 @@ static int comparar_versiones(const char *a, const char *b)
         return ap < bp ? -1 : 1;
     }
     return 0;
+}
+
+// Tag (tag_name o name) de una respuesta de GitHub guardada en archivo, o NULL.
+// El valor devuelto debe liberarse con free() por el llamador.
+static char *leer_tag_de_json(const char *json_path)
+{
+    char *json_data = NULL;
+    if (!leer_archivo_completo(json_path, &json_data))
+    {
+        return NULL;
+    }
+
+    cJSON *root = cJSON_Parse(json_data);
+    free(json_data);
+    char *result = NULL;
+    if (cJSON_IsObject(root))
+    {
+        result = _strdup(obtener_release_label(cJSON_GetObjectItem(root, "tag_name"),
+                                               cJSON_GetObjectItem(root, "name")));
+    }
+    cJSON_Delete(root);
+    return result;
 }
 
 // Descarga la informacion de la ultima release desde GitHub y devuelve su tag
@@ -771,31 +790,7 @@ static char *obtener_latest_release_tag(const char *owner_repo, const char *repo
         return NULL;
     }
 
-    char *json_data = NULL;
-    if (!leer_archivo_completo(json_path, &json_data))
-    {
-        liberar_descargador(module);
-        return NULL;
-    }
-
-    cJSON *root = cJSON_Parse(json_data);
-    free(json_data);
-    if (!root || !cJSON_IsObject(root))
-    {
-        if (root)
-        {
-            cJSON_Delete(root);
-        }
-        liberar_descargador(module);
-        return NULL;
-    }
-
-    const cJSON *tag = cJSON_GetObjectItem(root, "tag_name");
-    const cJSON *name = cJSON_GetObjectItem(root, "name");
-    const char *label = obtener_release_label(tag, name);
-
-    char *result = _strdup(label);
-    cJSON_Delete(root);
+    char *result = leer_tag_de_json(json_path);
     liberar_descargador(module);
     return result;
 }
@@ -1498,45 +1493,70 @@ void menu_settings(void)
     ejecutar_menu(get_text("menu_settings"), items, item_count);
 }
 
-void verificar_actualizacion_disponible(int mostrar_mensaje)
-{
-    if (en_pruebas())
-    {
-        return;
-    }
 #ifdef _WIN32
-    const char *owner_repo = UPDATE_REPO;
-    char repo_name[128] = {0};
-    obtener_nombre_repo(owner_repo, repo_name, sizeof(repo_name));
+#define UPDATE_CHECK_INTERVALO_SEG (24LL * 60LL * 60LL)
+#define UPDATE_CHECK_ARCHIVO "update_check.stamp"
 
-    char temp_path[MAX_PATH];
-    if (GetTempPathA(MAX_PATH, temp_path) == 0)
-    {
-        return;
-    }
+/* Consulta en curso: curl escribe la respuesta en "ruta". */
+static AppProceso g_consulta_proceso;
+static char g_consulta_ruta[1024];
+static int g_consulta_activa = 0;
 
-    char *latest_tag = obtener_latest_release_tag(owner_repo, repo_name, temp_path);
-    if (!latest_tag)
+static void ruta_marca_actualizacion(char *ruta, size_t tam)
+{
+    app_build_path(ruta, tam, get_data_dir(), UPDATE_CHECK_ARCHIVO);
+}
+
+/* Se consulta como mucho una vez por dia. */
+static int actualizacion_corresponde_verificar(void)
+{
+    char ruta[1200];
+    char linea[32] = {0};
+    FILE *f = NULL;
+    long long ahora = (long long)time(NULL);
+    long long ultimo = 0;
+
+    ruta_marca_actualizacion(ruta, sizeof(ruta));
+    if (fopen_s(&f, ruta, "r") == 0 && f)
     {
-        if (mostrar_mensaje)
+        if (fgets(linea, sizeof(linea), f))
         {
-            ui_error("No se pudo verificar actualizaciones.\n");
+            ultimo = strtoll(linea, NULL, 10);
         }
-        return;
+        fclose(f);
     }
+    return !(ultimo > 0 && ahora >= ultimo && ahora - ultimo < UPDATE_CHECK_INTERVALO_SEG);
+}
 
-    int cmp = comparar_versiones(APP_VERSION, latest_tag);
+/* Al terminar la consulta y no al lanzarla: si se sale antes, se repite la
+ * proxima vez. */
+static void actualizacion_marcar_verificada(void)
+{
+    char ruta[1200];
+    FILE *f = NULL;
 
-    if (cmp < 0)
+    ruta_marca_actualizacion(ruta, sizeof(ruta));
+    if (fopen_s(&f, ruta, "w") == 0 && f)
     {
-        // Hay una nueva versión disponible
+        fprintf(f, "%lld\n", (long long)time(NULL));
+        fclose(f);
+    }
+}
+
+static void avisar_si_hay_version_nueva(const char *json_path)
+{
+    char *latest_tag = leer_tag_de_json(json_path);
+    if (latest_tag && comparar_versiones(APP_VERSION, latest_tag) < 0)
+    {
+        clear_screen();
         printf("\n");
         printf("╔══════════════════════════════════════════════════════════════╗\n");
         printf("║                                                              ║\n");
         printf("║           ¡NUEVA VERSION DISPONIBLE!                        ║\n");
         printf("║                                                              ║\n");
         printf("║  Version actual:  %-10s                             ║\n", APP_VERSION);
-        printf("║  Nueva version:   %-10s                             ║\n", latest_tag);
+        printf("║  Nueva version:   %-10s                             ║\n",
+               saltar_prefijo_version(latest_tag));
         printf("║                                                              ║\n");
         printf("║  Para actualizar, ve a Ajustes > Actualizar                 ║\n");
         printf("║                                                              ║\n");
@@ -1544,25 +1564,68 @@ void verificar_actualizacion_disponible(int mostrar_mensaje)
         printf("\n");
         pause_console();
     }
-    else if (mostrar_mensaje)
-    {
-        if (cmp > 0)
-        {
-            printf("Estas usando una version de desarrollo (%s).\n", APP_VERSION);
-        }
-        else
-        {
-            printf("✓ Estas usando la ultima version (%s).\n", APP_VERSION);
-        }
-        pause_console();
-    }
-
     free(latest_tag);
-#else
-    if (mostrar_mensaje)
+}
+
+static void actualizacion_finalizar(void)
+{
+    if (g_consulta_activa)
     {
-        printf("La verificación automatica solo esta disponible en Windows.\n");
-        pause_console();
+        app_proceso_terminar(&g_consulta_proceso);
+        remove(g_consulta_ruta);
+        g_consulta_activa = 0;
     }
+}
+#endif
+
+void actualizacion_iniciar(void)
+{
+#ifdef _WIN32
+    if (g_consulta_activa || !actualizacion_corresponde_verificar() ||
+            !app_ruta_temporal(g_consulta_ruta, sizeof(g_consulta_ruta)))
+    {
+        return;
+    }
+    const char *argv[] = {"curl.exe", "-s", "-f", "-L", "--connect-timeout", "5", "--max-time", "15",
+                          "-o", g_consulta_ruta,
+                          "https://api.github.com/repos/" UPDATE_REPO "/releases/latest", NULL
+                         };
+    if (!app_proceso_iniciar(argv, &g_consulta_proceso))
+    {
+        remove(g_consulta_ruta);
+        return;
+    }
+    g_consulta_activa = 1;
+    atexit(actualizacion_finalizar);
 #endif
 }
+
+void actualizacion_procesar(void)
+{
+#ifdef _WIN32
+    int codigo = -1;
+    if (!g_consulta_activa)
+    {
+        return;
+    }
+    int estado = app_proceso_estado(&g_consulta_proceso, &codigo);
+    if (estado == 0)
+    {
+        return;
+    }
+    g_consulta_activa = 0;
+    actualizacion_marcar_verificada();
+    if (estado == 1 && codigo == 0)
+    {
+        avisar_si_hay_version_nueva(g_consulta_ruta);
+    }
+    remove(g_consulta_ruta);
+#endif
+}
+
+#if defined(UNIT_TEST) && defined(_WIN32)
+void actualizacion_test_avisar(const char *json_path)
+{
+    avisar_si_hay_version_nueva(json_path);
+}
+#endif

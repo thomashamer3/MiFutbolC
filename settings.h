@@ -159,14 +159,22 @@ void set_custom_menu_enabled(const char *menu_name, int enabled);
 void menu_settings(void);
 
 /**
- * @brief Verifica si hay actualizaciones disponibles de forma silenciosa
+ * @brief Consulta en segundo plano si hay una version nueva en GitHub
  *
- * Esta función verifica si hay una nueva versión disponible en GitHub
- * y muestra una notificación discreta si es así.
- *
- * @param mostrar_mensaje Si es 0, solo verifica sin mostrar nada si está
- * actualizado Si es 1, muestra mensaje tanto si hay actualización como si no
+ * Como mucho una vez por dia y sin esperar la respuesta (solo Windows).
  */
-void verificar_actualizacion_disponible(int mostrar_mensaje);
+void actualizacion_iniciar(void);
+
+/**
+ * @brief Si la consulta ya termino y hay una version nueva, muestra el aviso
+ *
+ * No bloquea: se llama cada vez que se dibuja el menu principal.
+ */
+void actualizacion_procesar(void);
+
+#ifdef UNIT_TEST
+/* Muestra el aviso segun una respuesta de GitHub guardada en archivo. */
+void actualizacion_test_avisar(const char *json_path);
+#endif
 
 #endif /* SETTINGS_H */

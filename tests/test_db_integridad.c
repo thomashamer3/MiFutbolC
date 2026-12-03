@@ -42,6 +42,17 @@
 #define FILAS_EXTRA 25
 
 static char g_db_path[1024];
+#ifdef _WIN32
+#include <windows.h>
+#define MKDIR_TEST(p) (CreateDirectoryA((p), NULL) ? 0 : -1)
+#define RMDIR_TEST(p) RemoveDirectoryA(p)
+#else
+#include <sys/stat.h>
+#include <unistd.h>
+#define MKDIR_TEST(p) mkdir((p), 0755)
+#define RMDIR_TEST(p) rmdir(p)
+#endif
+
 static char g_backup_path[1024];
 static char g_inicio_path[1100]; /* backup de inicio de db_init en Backups */
 static char g_historial_base[1100]; /* Backups/Historial/mifutbol_<perfil> */
@@ -185,6 +196,87 @@ static void test_backup_incluye_filas_del_wal(void)
     TEST_ASSERT_EQUAL_INT(FILAS_BACKUP, consultar_int(copia, "SELECT COUNT(*) FROM integ_t;"));
     TEST_ASSERT_TRUE(integridad_ok(copia));
     sqlite3_close(copia);
+}
+
+static int camisetas_en(const char *path)
+{
+    sqlite3 *copia = NULL;
+    TEST_ASSERT_EQUAL_INT(SQLITE_OK, sqlite3_open_v2(path, &copia, SQLITE_OPEN_READONLY, NULL));
+    TEST_ASSERT_TRUE(integridad_ok(copia));
+    int total = consultar_int(copia, "SELECT COUNT(*) FROM camiseta;");
+    sqlite3_close(copia);
+    return total;
+}
+
+/* (a1) Reemplaza la copia anterior y no deja el temporal. */
+static void test_backup_reemplaza_el_anterior(void)
+{
+    char tmp[1100];
+    snprintf(tmp, sizeof(tmp), "%s.tmp", g_backup_path);
+
+    TEST_ASSERT_EQUAL_INT(SQLITE_OK, db_backup_a_archivo(g_backup_path));
+    TEST_ASSERT_EQUAL_INT(0, camisetas_en(g_backup_path));
+    TEST_ASSERT_EQUAL_INT(SQLITE_OK, sqlite3_exec(db, "INSERT INTO camiseta(nombre) VALUES('X');",
+                          NULL, NULL, NULL));
+    TEST_ASSERT_EQUAL_INT(SQLITE_OK, db_backup_a_archivo(g_backup_path));
+    TEST_ASSERT_EQUAL_INT(1, camisetas_en(g_backup_path));
+    TEST_ASSERT_EQUAL_INT(-1, tamano_archivo(tmp));
+}
+
+/* Si la copia nueva no se puede escribir, la anterior queda intacta. */
+static void test_backup_fallido_conserva_el_anterior(void)
+{
+    char tmp[1100];
+    snprintf(tmp, sizeof(tmp), "%s.tmp", g_backup_path);
+
+    TEST_ASSERT_EQUAL_INT(SQLITE_OK, db_backup_a_archivo(g_backup_path));
+    TEST_ASSERT_EQUAL_INT(SQLITE_OK, sqlite3_exec(db, "INSERT INTO camiseta(nombre) VALUES('X');",
+                          NULL, NULL, NULL));
+    TEST_ASSERT_EQUAL_INT(0, MKDIR_TEST(tmp)); /* ocupa el lugar del temporal */
+    int rc = db_backup_a_archivo(g_backup_path);
+    RMDIR_TEST(tmp);
+    TEST_ASSERT_NOT_EQUAL(SQLITE_OK, rc);
+    TEST_ASSERT_EQUAL_INT(0, camisetas_en(g_backup_path));
+}
+
+/* Con la copia anterior abierta por otro programa, Windows no deja renombrar. */
+static void test_backup_con_el_anterior_abierto(void)
+{
+    char tmp[1100];
+    snprintf(tmp, sizeof(tmp), "%s.tmp", g_backup_path);
+
+    TEST_ASSERT_EQUAL_INT(SQLITE_OK, db_backup_a_archivo(g_backup_path));
+    TEST_ASSERT_EQUAL_INT(SQLITE_OK, sqlite3_exec(db, "INSERT INTO camiseta(nombre) VALUES('X');",
+                          NULL, NULL, NULL));
+    FILE *f = fopen(g_backup_path, "rb"); // NOSONAR: fopen_s abre sin compartir
+    TEST_ASSERT_NOT_NULL(f);
+    int rc = db_backup_a_archivo(g_backup_path);
+    fclose(f);
+    TEST_ASSERT_EQUAL_INT(SQLITE_OK, rc);
+    TEST_ASSERT_EQUAL_INT(1, camisetas_en(g_backup_path));
+    TEST_ASSERT_EQUAL_INT(-1, tamano_archivo(tmp));
+}
+
+/* Un journal viejo no debe aplicarse sobre la copia nueva. */
+static void test_backup_borra_los_auxiliares_viejos(void)
+{
+    const char *sufijos[] = {"-journal", "-wal"};
+    for (int i = 0; i < 2; i++)
+    {
+        char aux[1100];
+        FILE *f = NULL;
+        snprintf(aux, sizeof(aux), "%s%s", g_backup_path, sufijos[i]);
+        TEST_ASSERT_EQUAL_INT(0, fopen_s(&f, aux, "wb"));
+        fputs("viejo", f);
+        fclose(f);
+    }
+    TEST_ASSERT_EQUAL_INT(SQLITE_OK, db_backup_a_archivo(g_backup_path));
+    for (int i = 0; i < 2; i++)
+    {
+        char aux[1100];
+        snprintf(aux, sizeof(aux), "%s%s", g_backup_path, sufijos[i]);
+        TEST_ASSERT_EQUAL_INT(-1, tamano_archivo(aux));
+    }
 }
 
 /* (a2) db_init copia la base a Backups al arrancar, pero solo si tiene datos:
@@ -406,6 +498,10 @@ int main(void)
     UNITY_BEGIN();
 
     RUN_TEST(test_backup_incluye_filas_del_wal);
+    RUN_TEST(test_backup_reemplaza_el_anterior);
+    RUN_TEST(test_backup_fallido_conserva_el_anterior);
+    RUN_TEST(test_backup_con_el_anterior_abierto);
+    RUN_TEST(test_backup_borra_los_auxiliares_viejos);
     RUN_TEST(test_backup_de_inicio_solo_con_datos);
     RUN_TEST(test_ofrece_restaurar_backup_de_inicio);
     RUN_TEST(test_historial_rota_una_vez_por_dia);

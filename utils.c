@@ -56,33 +56,6 @@ void ensure_console_maximized_windows(void)
 }
 #endif
 
-#define STMT_CACHE_SIZE 128
-
-typedef struct stmt_cache_entry
-{
-    char *sql;
-    sqlite3_stmt *stmt;
-    int in_use;
-} stmt_cache_entry;
-
-static stmt_cache_entry g_stmt_cache[STMT_CACHE_SIZE];
-static int g_stmt_cache_initialized = 0;
-
-static uint64_t cache_hash_sql(const char *sql)
-{
-    uint64_t h = 14695981039346656037ULL;
-    if (!sql)
-    {
-        return h;
-    }
-    while (*sql)
-    {
-        h ^= (unsigned char)*sql++;
-        h *= 1099511628211ULL;
-    }
-    return h;
-}
-
 int db_prepare_stmt(sqlite3_stmt **stmt, const char *sql)
 {
     if (!stmt || !sql)
@@ -96,90 +69,9 @@ int db_prepare_stmt(sqlite3_stmt **stmt, const char *sql)
     return 1;
 }
 
-sqlite3_stmt *db_prepare_cached(const char *sql)
-{
-    if (!sql)
-    {
-        return NULL;
-    }
-
-    if (!g_stmt_cache_initialized)
-    {
-        for (int i = 0; i < STMT_CACHE_SIZE; i++)
-        {
-            g_stmt_cache[i].sql = NULL;
-            g_stmt_cache[i].stmt = NULL;
-            g_stmt_cache[i].in_use = 0;
-        }
-        g_stmt_cache_initialized = 1;
-    }
-
-    uint64_t h = cache_hash_sql(sql);
-    int slot = (int)(h % (uint64_t)STMT_CACHE_SIZE);
-    int start = slot;
-
-    do
-    {
-        if (g_stmt_cache[slot].sql == NULL)
-        {
-            sqlite3_stmt *stmt = NULL;
-            if (sqlite3_prepare_v2(db, sql, -1, &stmt, NULL) != SQLITE_OK)
-            {
-                return NULL;
-            }
-            g_stmt_cache[slot].sql = sqlite3_mprintf("%s", sql);
-            g_stmt_cache[slot].stmt = stmt;
-            g_stmt_cache[slot].in_use = 1;
-            return stmt;
-        }
-        if (strcmp(g_stmt_cache[slot].sql, sql) == 0)
-        {
-            sqlite3_reset(g_stmt_cache[slot].stmt);
-            sqlite3_clear_bindings(g_stmt_cache[slot].stmt);
-            g_stmt_cache[slot].in_use = 1;
-            return g_stmt_cache[slot].stmt;
-        }
-        slot = (slot + 1) % STMT_CACHE_SIZE;
-    }
-    while (slot != start);
-
-    return NULL;
-}
-
 void db_stmt_release(sqlite3_stmt *stmt)
 {
-    if (!stmt)
-    {
-        return;
-    }
-    for (int i = 0; i < STMT_CACHE_SIZE; i++)
-    {
-        if (g_stmt_cache[i].stmt == stmt && g_stmt_cache[i].sql != NULL)
-        {
-            g_stmt_cache[i].in_use = 0;
-            return;
-        }
-    }
     sqlite3_finalize(stmt);
-}
-
-void db_clear_stmt_cache(void)
-{
-    for (int i = 0; i < STMT_CACHE_SIZE; i++)
-    {
-        if (g_stmt_cache[i].stmt)
-        {
-            sqlite3_finalize(g_stmt_cache[i].stmt);
-            g_stmt_cache[i].stmt = NULL;
-        }
-        if (g_stmt_cache[i].sql)
-        {
-            sqlite3_free(g_stmt_cache[i].sql);
-            g_stmt_cache[i].sql = NULL;
-        }
-        g_stmt_cache[i].in_use = 0;
-    }
-    g_stmt_cache_initialized = 0;
 }
 
 int db_prepare_stmt_with_error(sqlite3_stmt **stmt, const char *sql, const char *error_message)
