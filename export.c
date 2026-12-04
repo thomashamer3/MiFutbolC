@@ -1345,6 +1345,32 @@ static void mm_exportar_financiamiento(cJSON *root)
     mm_exportar_filas(root, "financiamiento", sql, mm_item_financiamiento);
 }
 
+static cJSON *mm_item_recordatorio(const cJSON *origen)
+{
+    const cJSON *fecha = cJSON_GetObjectItemCaseSensitive(origen, "fecha");
+    const cJSON *tematica = cJSON_GetObjectItemCaseSensitive(origen, "tematica");
+    const cJSON *nota = cJSON_GetObjectItemCaseSensitive(origen, "nota");
+    char fecha_iso[64];
+
+    cJSON *item = cJSON_CreateObject();
+    const char *titulo = (tematica && cJSON_IsString(tematica) &&
+                          tematica->valuestring[0] != '\0')
+                         ? tematica->valuestring
+                         : "Recordatorio";
+    cJSON_AddStringToObject(item, "titulo", titulo);
+    cJSON_AddStringToObject(item, "descripcion",
+                            (nota && cJSON_IsString(nota)) ? nota->valuestring : "");
+    mm_fecha_hora_iso((fecha && cJSON_IsString(fecha)) ? fecha->valuestring : "",
+                      fecha_iso, sizeof(fecha_iso));
+    cJSON_AddStringToObject(item, "fechaHora", fecha_iso);
+    cJSON_AddStringToObject(item, "tematica",
+                            (tematica && cJSON_IsString(tematica))
+                            ? tematica->valuestring
+                            : "");
+    cJSON_AddBoolToObject(item, "completado", false);
+    return item;
+}
+
 static void mm_exportar_recordatorios(cJSON *root)
 {
     cJSON *arr = cJSON_AddArrayToObject(root, "recordatorios");
@@ -1383,28 +1409,7 @@ static void mm_exportar_recordatorios(cJSON *root)
             continue;
         }
 
-        const cJSON *fecha = cJSON_GetObjectItemCaseSensitive(origen, "fecha");
-        const cJSON *tematica = cJSON_GetObjectItemCaseSensitive(origen, "tematica");
-        const cJSON *nota = cJSON_GetObjectItemCaseSensitive(origen, "nota");
-        char fecha_iso[64];
-
-        cJSON *item = cJSON_CreateObject();
-        const char *titulo = (tematica && cJSON_IsString(tematica) &&
-                              tematica->valuestring[0] != '\0')
-                             ? tematica->valuestring
-                             : "Recordatorio";
-        cJSON_AddStringToObject(item, "titulo", titulo);
-        cJSON_AddStringToObject(item, "descripcion",
-                                (nota && cJSON_IsString(nota)) ? nota->valuestring : "");
-        mm_fecha_hora_iso((fecha && cJSON_IsString(fecha)) ? fecha->valuestring : "",
-                          fecha_iso, sizeof(fecha_iso));
-        cJSON_AddStringToObject(item, "fechaHora", fecha_iso);
-        cJSON_AddStringToObject(item, "tematica",
-                                (tematica && cJSON_IsString(tematica))
-                                ? tematica->valuestring
-                                : "");
-        cJSON_AddBoolToObject(item, "completado", false);
-        cJSON_AddItemToArray(arr, item);
+        cJSON_AddItemToArray(arr, mm_item_recordatorio(origen));
     }
 
     cJSON_Delete(json);

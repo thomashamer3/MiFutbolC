@@ -1,5 +1,5 @@
 # depslib dependency file v1.0
-1796319725 source:d:\anime\libros\lenguaje c\proyectos\mifutbolc\main.c
+1796322354 source:d:\anime\libros\lenguaje c\proyectos\mifutbolc\main.c
 	"db.h"
 	"clima_diferido.h"
 	"menu.h"
@@ -86,7 +86,7 @@
 	<sys/uio.h>
 	<math.h>
 
-1796320496 source:d:\anime\libros\lenguaje c\proyectos\mifutbolc\db.c
+1796322354 source:d:\anime\libros\lenguaje c\proyectos\mifutbolc\db.c
 	"db.h"
 	"export.h"
 	"settings.h"
@@ -112,7 +112,7 @@
 1780610096 d:\anime\libros\lenguaje c\proyectos\mifutbolc\sqlite3.h
 	<stdarg.h>
 
-1796319725 source:d:\anime\libros\lenguaje c\proyectos\mifutbolc\utils.c
+1796322354 source:d:\anime\libros\lenguaje c\proyectos\mifutbolc\utils.c
 	"utils.h"
 	"ascii_art.h"
 	"cJSON.h"
@@ -146,7 +146,7 @@
 	<unistd.h>
 	"random_utils.h"
 
-1796319725 d:\anime\libros\lenguaje c\proyectos\mifutbolc\utils.h
+1796322354 d:\anime\libros\lenguaje c\proyectos\mifutbolc\utils.h
 	<stddef.h>
 	<stdio.h>
 	<stdarg.h>
@@ -154,11 +154,12 @@
 	<io.h>
 	<process.h>
 
-1796312027 source:d:\anime\libros\lenguaje c\proyectos\mifutbolc\camiseta.c
+1796322354 source:d:\anime\libros\lenguaje c\proyectos\mifutbolc\camiseta.c
 	"camiseta.h"
 	"ascii_charts.h"
 	"db.h"
 	"export_camisetas.h"
+	"estilo.h"
 	"menu.h"
 	"partido.h"
 	"settings.h"
@@ -173,7 +174,7 @@
 
 1790719046 d:\anime\libros\lenguaje c\proyectos\mifutbolc\camiseta.h
 
-1796318590 source:d:\anime\libros\lenguaje c\proyectos\mifutbolc\partido.c
+1796407649 source:d:\anime\libros\lenguaje c\proyectos\mifutbolc\partido.c
 	"partido.h"
 	"ascii_art.h"
 	"botin.h"
@@ -216,7 +217,7 @@
 
 1781840356 d:\anime\libros\lenguaje c\proyectos\mifutbolc\estadisticas.h
 
-1796312027 source:d:\anime\libros\lenguaje c\proyectos\mifutbolc\export.c
+1796407673 source:d:\anime\libros\lenguaje c\proyectos\mifutbolc\export.c
 	"export.h"
 	"cancha.h"
 	"cJSON.h"
@@ -239,7 +240,7 @@
 
 1766433484 d:\anime\libros\lenguaje c\proyectos\mifutbolc\logger.h
 
-1796319725 source:d:\anime\libros\lenguaje c\proyectos\mifutbolc\menu.c
+1796322354 source:d:\anime\libros\lenguaje c\proyectos\mifutbolc\menu.c
 	"menu.h"
 	"clima_diferido.h"
 	"settings.h"
@@ -364,11 +365,12 @@
 	<stdio.h>
 	<string.h>
 
-1796312027 source:d:\anime\libros\lenguaje c\proyectos\mifutbolc\cancha.c
+1796322354 source:d:\anime\libros\lenguaje c\proyectos\mifutbolc\cancha.c
 	"cancha.h"
 	"cJSON.h"
 	"db.h"
 	"export.h"
+	"estilo.h"
 	"menu.h"
 	"partido.h"
 	"pdfgen.h"
@@ -412,9 +414,9 @@
 1767412039 d:\anime\libros\lenguaje c\proyectos\mifutbolc\cjson_utils.h
 	"cJSON.h"
 
-1794853506 d:\anime\libros\lenguaje c\proyectos\mifutbolc\import.h
+1796407593 d:\anime\libros\lenguaje c\proyectos\mifutbolc\import.h
 
-1796312274 source:d:\anime\libros\lenguaje c\proyectos\mifutbolc\import.c
+1796407631 source:d:\anime\libros\lenguaje c\proyectos\mifutbolc\import.c
 	"import.h"
 	"cJSON.h"
 	"db.h"
@@ -2077,7 +2079,7 @@
 
 1762402188 c:\msys64\mingw64\include\curl\typecheck-gcc.h
 
-1796320174 d:\anime\libros\lenguaje c\proyectos\mifutbolc\settings.h
+1796322354 d:\anime\libros\lenguaje c\proyectos\mifutbolc\settings.h
 	<stdio.h>
 
 1796313579 d:\anime\libros\lenguaje c\proyectos\mifutbolc\financiamiento.h
@@ -2098,7 +2100,7 @@
 	<time.h>
 	"export.h"
 
-1796320174 source:d:\anime\libros\lenguaje c\proyectos\mifutbolc\settings.c
+1796322354 source:d:\anime\libros\lenguaje c\proyectos\mifutbolc\settings.c
 	"settings.h"
 	"backup.h"
 	"busqueda.h"
@@ -2428,7 +2430,7 @@
 	<unistd.h>
 	<wchar.h>
 
-1796312097 source:d:\anime\libros\lenguaje c\proyectos\mifutbolc\carrera.c
+1796407660 source:d:\anime\libros\lenguaje c\proyectos\mifutbolc\carrera.c
 	"carrera.h"
 	"db.h"
 	"menu.h"
@@ -2974,7 +2976,7 @@
 1796311549 d:\anime\libros\lenguaje c\proyectos\mifutbolc\sync_entidades.h
 	"sync.h"
 
-1796320869 source:d:\anime\libros\lenguaje c\proyectos\mifutbolc\sync_entidades.c
+1796407687 source:d:\anime\libros\lenguaje c\proyectos\mifutbolc\sync_entidades.c
 	"sync_entidades.h"
 	"sync_internal.h"
 	"cJSON.h"
@@ -3001,10 +3003,10 @@
 
 1794853384 d:\anime\libros\lenguaje c\proyectos\mifutbolc\clima_diferido.h
 
-1796312097 d:\anime\libros\lenguaje c\proyectos\mifutbolc\estilo.h
+1796322354 d:\anime\libros\lenguaje c\proyectos\mifutbolc\estilo.h
 	<stddef.h>
 
-1796318590 source:d:\anime\libros\lenguaje c\proyectos\mifutbolc\estilo.c
+1796322354 source:d:\anime\libros\lenguaje c\proyectos\mifutbolc\estilo.c
 	"estilo.h"
 	<locale.h>
 	<stdarg.h>

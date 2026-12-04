@@ -76,3 +76,4 @@ PROPUESTAS_RENDIMIENTO.md
 bench/
 odd/tasks/
 .claude/
+.playwright-mcp/

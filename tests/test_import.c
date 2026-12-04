@@ -205,6 +205,32 @@ static void test_json_entradas_malformadas(void)
     TEST_ASSERT_TRUE(sqlite3_get_autocommit(db));
 }
 
+/* Fija el parseo de camisetas: el nombre es la primera palabra, como con %s. */
+static void test_parse_camiseta_txt_y_csv(void)
+{
+    int id = 0;
+    char nombre[256];
+
+    TEST_ASSERT_EQUAL_INT(1, import_test_parse_camiseta("7 - Boca\n", 0, &id, nombre, (int)sizeof(nombre)));
+    TEST_ASSERT_EQUAL_INT(7, id);
+    TEST_ASSERT_EQUAL_STRING("Boca", nombre);
+
+    TEST_ASSERT_EQUAL_INT(1, import_test_parse_camiseta("3 - Azul Titular", 0, &id, nombre, (int)sizeof(nombre)));
+    TEST_ASSERT_EQUAL_INT(3, id);
+    TEST_ASSERT_EQUAL_STRING("Azul", nombre);
+
+    TEST_ASSERT_EQUAL_INT(1, import_test_parse_camiseta("12,River\r\n", 1, &id, nombre, (int)sizeof(nombre)));
+    TEST_ASSERT_EQUAL_INT(12, id);
+    TEST_ASSERT_EQUAL_STRING("River", nombre);
+
+    TEST_ASSERT_EQUAL_INT(1, import_test_parse_camiseta("5,  Roja", 1, &id, nombre, (int)sizeof(nombre)));
+    TEST_ASSERT_EQUAL_STRING("Roja", nombre);
+
+    TEST_ASSERT_EQUAL_INT(0, import_test_parse_camiseta("x - Boca", 0, &id, nombre, (int)sizeof(nombre)));
+    TEST_ASSERT_EQUAL_INT(0, import_test_parse_camiseta("9,", 1, &id, nombre, (int)sizeof(nombre)));
+    TEST_ASSERT_EQUAL_INT(0, import_test_parse_camiseta("9 - ", 0, &id, nombre, (int)sizeof(nombre)));
+}
+
 int main(void)
 {
     if (!fixture_iniciar(PERFIL_TEST, g_archivo_path, sizeof(g_archivo_path), "_entrada.txt"))
@@ -222,6 +248,7 @@ int main(void)
     RUN_TEST(test_txt_importa_y_omite_lineas_invalidas);
     RUN_TEST(test_json_importa_items_validos);
     RUN_TEST(test_json_entradas_malformadas);
+    RUN_TEST(test_parse_camiseta_txt_y_csv);
 
     return fixture_terminar();
 }

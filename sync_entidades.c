@@ -1768,6 +1768,21 @@ static int resultado_rechazo(const char *uuid, const Respuesta *r, SyncResultado
     return 1;
 }
 
+/* Aplica la respuesta de una subida. Si se va a repetir como PATCH, el
+ * rechazo todavia no cuenta. */
+static int procesar_respuesta_subida(const Entidad *e, const Local *l, const char *uuid,
+                                     const cJSON *payload, const Respuesta *r,
+                                     SyncResultado *res, int repetir)
+{
+    if (r->status >= 200 && r->status < 300)
+    {
+        confirmar_subida(e, l, uuid, l->actualizado, payload, sync_json_texto(r->json, "id"));
+        res->enviados++;
+        return 1;
+    }
+    return repetir ? 1 : resultado_rechazo(uuid, r, res);
+}
+
 /* Sube un pendiente (seccion 5, subir). Devuelve 1 para seguir, -1 si hay
  * que cortar (red o servidor) y -2 si la sesion vencio. */
 static int subir_uno(const char *base, const SyncConfig *cfg, const Entidad *e,
@@ -1810,16 +1825,7 @@ static int subir_uno(const char *base, const SyncConfig *cfg, const Entidad *e,
     cJSON_Delete(rem);
     /* Ya existe con ese uuid: se repite una vez como PATCH. */
     int repetir = post && r.status == 400 && r.no_unico && !reintento;
-    rc = 1;
-    if (r.status >= 200 && r.status < 300)
-    {
-        confirmar_subida(e, &l, uuid, l.actualizado, payload, sync_json_texto(r.json, "id"));
-        res->enviados++;
-    }
-    else if (!repetir)
-    {
-        rc = resultado_rechazo(uuid, &r, res);
-    }
+    rc = procesar_respuesta_subida(e, &l, uuid, payload, &r, res, repetir);
     cJSON_Delete(r.json);
     cJSON_Delete(cuerpo);
     return repetir ? subir_uno(base, cfg, e, uuid, res, 1) : rc;

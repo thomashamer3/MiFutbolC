@@ -2024,6 +2024,25 @@ static int retro_append_hito(RetroRecuerdo *recuerdos, int *count, int max_count
     return 1;
 }
 
+/* Goles negativos significan "sin marcador" (IFNULL(..., -1) en la consulta). */
+static void retro_linea_resultado(RetroRecuerdo *retro, int goles_equipo, int goles_rival,
+                                  const char *rival)
+{
+    if (!rival || rival[0] == '\0')
+    {
+        snprintf(retro->linea1, sizeof(retro->linea1), "Partido registrado en tu historial");
+    }
+    else if (goles_equipo >= 0 && goles_rival >= 0)
+    {
+        snprintf(retro->linea1, sizeof(retro->linea1), "Tu equipo %d - %d %s", goles_equipo,
+                 goles_rival, rival);
+    }
+    else
+    {
+        snprintf(retro->linea1, sizeof(retro->linea1), "Vs %s", rival);
+    }
+}
+
 static int retro_cargar_partidos_hoy(RetroRecuerdo *recuerdos, int *count, int max_count,
                                      int dia_actual, int mes_actual, int anio_actual)
 {
@@ -2075,20 +2094,8 @@ static int retro_cargar_partidos_hoy(RetroRecuerdo *recuerdos, int *count, int m
         snprintf(retro->titulo, sizeof(retro->titulo), "HACE %d ANIOS - %s", retro->anios_atras,
                  retro->fecha_mostrar);
 
-        if (sqlite3_column_int(stmt, 2) >= 0 && sqlite3_column_int(stmt, 3) >= 0 && rival &&
-                rival[0] != '\0')
-        {
-            snprintf(retro->linea1, sizeof(retro->linea1), "Tu equipo %d - %d %s",
-                     sqlite3_column_int(stmt, 2), sqlite3_column_int(stmt, 3), rival);
-        }
-        else if (rival && rival[0] != '\0')
-        {
-            snprintf(retro->linea1, sizeof(retro->linea1), "Vs %s", rival);
-        }
-        else
-        {
-            snprintf(retro->linea1, sizeof(retro->linea1), "Partido registrado en tu historial");
-        }
+        retro_linea_resultado(retro, sqlite3_column_int(stmt, 2), sqlite3_column_int(stmt, 3),
+                              rival);
 
         snprintf(retro->linea2, sizeof(retro->linea2), "%s | Cancha: %s",
                  resultado_to_text(sqlite3_column_int(stmt, 8)),

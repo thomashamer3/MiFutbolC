@@ -506,38 +506,42 @@ static int parse_camiseta_data(int id, char *nombre, CamisetaData *out)
     return 1;
 }
 
-/* TXT y CSV solo difieren en el formato; fmt siempre es un literal de este archivo. */
-static int parse_camiseta_line_fmt(const char *line, const char *fmt, CamisetaData *out)
+/* Formatos literales para que el ancho de cada lectura se pueda verificar.
+ * %255[^ \t\n\v\f\r] equivale a %255s: el espacio previo salta los blancos. */
+static int parse_camiseta_line(const char *line, int es_csv, CamisetaData *out)
 {
     int id = 0;
     char nombre[256] = {0};
+    int leidos;
 
     if (!line)
     {
         return 0;
     }
 #if defined(_WIN32) && defined(_MSC_VER)
-    if (sscanf_s(line, fmt, &id, nombre, (unsigned)_countof(nombre)) != 2)
-    {
-        return 0;
-    }
+    leidos = es_csv ? sscanf_s(line, "%d, %255[^ \t\n\v\f\r]", &id, nombre,
+                               (unsigned)_countof(nombre))
+             : sscanf_s(line, "%d - %255[^ \t\n\v\f\r]", &id, nombre,
+                        (unsigned)_countof(nombre));
 #else
-    if (sscanf(line, fmt, &id, nombre) != 2)
+    leidos = es_csv ? sscanf(line, "%d, %255[^ \t\n\v\f\r]", &id, nombre)
+             : sscanf(line, "%d - %255[^ \t\n\v\f\r]", &id, nombre);
+#endif
+    if (leidos != 2)
     {
         return 0;
     }
-#endif
     return parse_camiseta_data(id, nombre, out);
 }
 
 static int parse_camiseta_txt_line(const char *line, CamisetaData *out)
 {
-    return parse_camiseta_line_fmt(line, "%d - %255s", out);
+    return parse_camiseta_line(line, 0, out);
 }
 
 static int parse_camiseta_csv_line(const char *line, CamisetaData *out)
 {
-    return parse_camiseta_line_fmt(line, "%d,%255s", out);
+    return parse_camiseta_line(line, 1, out);
 }
 
 static void importar_camisetas_desde_archivo(const char *filename, const char *formato,
@@ -833,38 +837,47 @@ static int parse_estadistica_data(const EstadisticaData *parsed, EstadisticaData
     return 1;
 }
 
-/* TXT y CSV solo difieren en el formato; fmt siempre es un literal de este archivo. */
-static int parse_estadistica_line_fmt(const char *line, const char *fmt, EstadisticaData *out)
+/* Formatos literales para que el ancho de cada lectura se pueda verificar. */
+static int parse_estadistica_line(const char *line, int es_csv, EstadisticaData *out)
 {
-    EstadisticaData parsed;
+    EstadisticaData p;
+    int leidos;
 
     if (!line)
     {
         return 0;
     }
 #if defined(_WIN32) && defined(_MSC_VER)
-    if (sscanf_s(line, fmt, parsed.camiseta, (unsigned)_countof(parsed.camiseta), &parsed.goles,
-                 &parsed.asistencias, &parsed.partidos, &parsed.victorias, &parsed.empates,
-                 &parsed.derrotas) != 7)
+    leidos = es_csv
+             ? sscanf_s(line, "%255[^,],%d,%d,%d,%d,%d,%d", p.camiseta,
+                        (unsigned)_countof(p.camiseta), &p.goles, &p.asistencias, &p.partidos,
+                        &p.victorias, &p.empates, &p.derrotas)
+             : sscanf_s(line, "%255[^|] | G:%d A:%d P:%d V:%d E:%d D:%d", p.camiseta,
+                        (unsigned)_countof(p.camiseta), &p.goles, &p.asistencias, &p.partidos,
+                        &p.victorias, &p.empates, &p.derrotas);
 #else
-    if (sscanf(line, fmt, parsed.camiseta, &parsed.goles, &parsed.asistencias, &parsed.partidos,
-               &parsed.victorias, &parsed.empates, &parsed.derrotas) != 7)
+    leidos = es_csv
+             ? sscanf(line, "%255[^,],%d,%d,%d,%d,%d,%d", p.camiseta, &p.goles, &p.asistencias,
+                      &p.partidos, &p.victorias, &p.empates, &p.derrotas)
+             : sscanf(line, "%255[^|] | G:%d A:%d P:%d V:%d E:%d D:%d", p.camiseta, &p.goles,
+                      &p.asistencias, &p.partidos, &p.victorias, &p.empates, &p.derrotas);
 #endif
+    if (leidos != 7)
     {
         return 0;
     }
 
-    return parse_estadistica_data(&parsed, out);
+    return parse_estadistica_data(&p, out);
 }
 
 static int parse_estadistica_txt_line(const char *line, EstadisticaData *out)
 {
-    return parse_estadistica_line_fmt(line, "%255[^|] | G:%d A:%d P:%d V:%d E:%d D:%d", out);
+    return parse_estadistica_line(line, 0, out);
 }
 
 static int parse_estadistica_csv_line(const char *line, EstadisticaData *out)
 {
-    return parse_estadistica_line_fmt(line, "%255[^,],%d,%d,%d,%d,%d,%d", out);
+    return parse_estadistica_line(line, 1, out);
 }
 
 static void importar_estadisticas_desde_archivo(const char *filename, const char *formato,
@@ -2477,5 +2490,18 @@ int import_test_partidos_csv_desde_ruta(const char *ruta)
 int import_test_partidos_txt_desde_ruta(const char *ruta)
 {
     return importar_partidos_desde_ruta_texto(ruta, "TXT", procesar_partido_txt_line);
+}
+
+int import_test_parse_camiseta(const char *line, int es_csv, int *id, char *nombre,
+                               int nombre_size)
+{
+    CamisetaData data;
+    int ok = es_csv ? parse_camiseta_csv_line(line, &data) : parse_camiseta_txt_line(line, &data);
+    if (ok)
+    {
+        *id = data.id;
+        snprintf(nombre, (size_t)nombre_size, "%s", data.nombre);
+    }
+    return ok;
 }
 #endif

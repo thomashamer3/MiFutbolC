@@ -4005,6 +4005,22 @@ static void modificar_fecha_hora_partido(void)
 static void modificar_detalle_evento_partido(const char *campo, const char *etiqueta,
         int es_asistencia, const char *mensaje_exito);
 
+static void limpiar_detalle_evento_partido(const char *campo, const char *campo_detalle)
+{
+    char sql[96];
+    snprintf(sql, sizeof(sql), "UPDATE partido SET %s='' WHERE id=?", campo_detalle);
+    sqlite3_stmt *stmt;
+    if (!preparar_update_partido(sql, &stmt))
+    {
+        return;
+    }
+    sqlite3_bind_int(stmt, 1, current_partido_id);
+    if (ejecutar_update_partido(stmt))
+    {
+        printf("Se limpio el detalle de %s.\n", campo);
+    }
+}
+
 /* Cambia goles o asistencias y mantiene el detalle acorde a la nueva cantidad. */
 static void modificar_cantidad_evento_partido(int es_asistencia)
 {
@@ -4031,19 +4047,9 @@ static void modificar_cantidad_evento_partido(int es_asistencia)
 
     if (valor == 0 && tenia_detalle)
     {
-        char sql[96];
-        snprintf(sql, sizeof(sql), "UPDATE partido SET %s='' WHERE id=?", campo_detalle);
-        sqlite3_stmt *stmt;
-        if (preparar_update_partido(sql, &stmt))
-        {
-            sqlite3_bind_int(stmt, 1, current_partido_id);
-            if (ejecutar_update_partido(stmt))
-            {
-                printf("Se limpio el detalle de %s.\n", campo);
-            }
-        }
+        limpiar_detalle_evento_partido(campo, campo_detalle);
     }
-    else if (valor > 0 && valor != anterior && tenia_detalle &&
+    else if (valor != anterior && tenia_detalle &&
              confirmar("Desea actualizar el detalle para la nueva cantidad?"))
     {
         /* modificar_detalle_evento_partido ya pausa al terminar. */

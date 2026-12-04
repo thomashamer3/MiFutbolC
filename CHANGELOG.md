@@ -39,6 +39,7 @@ La última versión publicada es la 4.6.0.
 - **Lesiones:** los estados se muestran siempre con el mismo texto ("En tratamiento", "Recaída"…), y Modificar y Eliminar ya no piden un Enter de más después del listado.
 
 ### Desarrollo
+- Se resolvieron 6 avisos de CodeFactor: cuatro funciones demasiado complejas (partidos, carrera, exportación y sincronización) divididas en partes, y la importación de camisetas y estadísticas lee con formatos fijos, así se puede comprobar que no desborda. Nuevo test del parseo de camisetas.
 - Se quitó la caché de consultas que nadie usaba (`db_prepare_cached`).
 - Se resolvieron los avisos de SonarCloud y CodeFactor: funciones de la sincronización y de partidos divididas en partes más chicas, una sola lectura de fechas de partido, copias de texto con límite y acciones de GitHub con versión fija.
 - **CI en GitHub Actions** (`.github/workflows/ci.yml`): compila y corre los tests en Windows (MinGW UCRT, como en desarrollo) en cada PR y en cada push a `master`, y avisa si un PR cambia código sin tocar este CHANGELOG.

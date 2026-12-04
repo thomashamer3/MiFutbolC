@@ -180,6 +180,9 @@ void menu_importar(void);
  * Devuelven la cantidad importada o -1 si no se pudo abrir el archivo. */
 int import_test_partidos_csv_desde_ruta(const char *ruta);
 int import_test_partidos_txt_desde_ruta(const char *ruta);
+/* Parsea una linea de camisetas (TXT o CSV). Devuelve 1 si es valida. */
+int import_test_parse_camiseta(const char *line, int es_csv, int *id, char *nombre,
+                               int nombre_size);
 #endif
 
 #endif
