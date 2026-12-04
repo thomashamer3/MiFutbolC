@@ -39,6 +39,7 @@ La última versión publicada es la 4.6.0.
 - **Lesiones:** los estados se muestran siempre con el mismo texto ("En tratamiento", "Recaída"…), y Modificar y Eliminar ya no piden un Enter de más después del listado.
 
 ### Desarrollo
+- El workflow de Claude ya no responde a comentarios generales de issues y PRs (`issue_comment`, trigger inseguro según CodeFactor). En un PR se lo llama desde una revisión o un comentario sobre el código, y en un issue desde el título o la descripción.
 - Se resolvieron 6 avisos de CodeFactor: cuatro funciones demasiado complejas (partidos, carrera, exportación y sincronización) divididas en partes, y la importación de camisetas y estadísticas lee con formatos fijos, así se puede comprobar que no desborda. Nuevo test del parseo de camisetas.
 - Se quitó la caché de consultas que nadie usaba (`db_prepare_cached`).
 - Se resolvieron los avisos de SonarCloud y CodeFactor: funciones de la sincronización y de partidos divididas en partes más chicas, una sola lectura de fechas de partido, copias de texto con límite y acciones de GitHub con versión fija.
