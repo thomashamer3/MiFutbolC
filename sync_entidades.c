@@ -774,7 +774,10 @@ static long long rel_sin_id(const Campo *c, int crear)
     if (id == 0 && crear)
     {
         snprintf(sql, sizeof(sql), "INSERT INTO %s (nombre) VALUES (?1);", c->rel_tabla);
-        if (sql_param(sql, 1, (const char *[]){c->rel_sin}, 0))
+        if (sql_param(sql, 1, (const char *[])
+    {
+        c->rel_sin
+    }, 0))
         {
             id = sqlite3_last_insert_rowid(db);
         }
@@ -1181,7 +1184,10 @@ static int buscar_local(const Entidad *e, const char *uuid, Local *l)
 static int hay_pendiente(const Entidad *e, const char *uuid)
 {
     return sql_param("SELECT 1 FROM sync_dirty WHERE entidad = ?1 AND uuid = ?2 LIMIT 1;", 2,
-                     (const char *[]){e->tabla, uuid}, 1);
+                     (const char *[])
+    {
+        e->tabla, uuid
+    }, 1);
 }
 
 static void registrar_conflicto(const Entidad *e, const char *uuid, const Local *l,
@@ -1201,7 +1207,10 @@ static void registrar_conflicto(const Entidad *e, const char *uuid, const Local 
               SQL_AHORA ") ON CONFLICT(uuid) DO UPDATE SET entidad = excluded.entidad,"
               " local_json = excluded.local_json, remoto_json = excluded.remoto_json,"
               " creado_en = excluded.creado_en;",
-              4, (const char *[]){e->tabla, uuid, local_json, remoto_json}, 0);
+              4, (const char *[])
+    {
+        e->tabla, uuid, local_json, remoto_json
+    }, 0);
     free(local_json);
     free(remoto_json);
     cJSON_Delete(local);
@@ -1213,7 +1222,10 @@ static void ejecutar_post(const Entidad *e, const char *uuid)
 {
     for (const char *const *sql = e->sql_post; sql && *sql; sql++)
     {
-        sql_param(*sql, 1, (const char *[]){uuid}, 0);
+        sql_param(*sql, 1, (const char *[])
+        {
+            uuid
+        }, 0);
     }
 }
 
@@ -1300,10 +1312,16 @@ static int borrar_o_desactivar(const Entidad *e, const Local *l, const char *mar
         return partido_eliminar_por_id(l->id);
     }
     snprintf(id, sizeof(id), "%lld", l->id);
-    if (!sql_param(e->sql_referencias, 1, (const char *[]){id}, 1))
+    if (!sql_param(e->sql_referencias, 1, (const char *[])
+{
+    id
+}, 1))
     {
         snprintf(sql, sizeof(sql), "DELETE FROM %s WHERE id = ?1;", e->tabla);
-        if (sql_param(sql, 1, (const char *[]){id}, 0))
+        if (sql_param(sql, 1, (const char *[])
+    {
+        id
+    }, 0))
         {
             return 1;
         }
@@ -1312,7 +1330,10 @@ static int borrar_o_desactivar(const Entidad *e, const Local *l, const char *mar
              "UPDATE %s SET activa = 0, actualizado_en = ?1, sync_base = ?1,"
              " sync_payload = '{}', remoto_id = COALESCE(?2, remoto_id) WHERE id = ?3;",
              e->tabla);
-    return sql_param(sql, 3, (const char *[]){marca, remoto_id, id}, 0);
+    return sql_param(sql, 3, (const char *[])
+    {
+        marca, remoto_id, id
+    }, 0);
 }
 
 /* Eco de lo que ya hay: solo se acuerda la base. */
@@ -1324,7 +1345,10 @@ static void acordar_eco(const Entidad *e, const char *uuid, const char *marca,
              "UPDATE %s SET sync_base = ?1, remoto_id = COALESCE(?2, remoto_id)"
              " WHERE uuid = ?3;",
              e->tabla);
-    sql_param(sql, 3, (const char *[]){marca, remoto_id, uuid}, 0);
+    sql_param(sql, 3, (const char *[])
+    {
+        marca, remoto_id, uuid
+    }, 0);
 }
 
 /* Con un cambio local pendiente: 0 se ignora el remoto, 2 conflicto y 1 se sigue. */
@@ -1445,7 +1469,10 @@ static void resolver_relaciones(void)
                          c->columna);
                 snprintf(nuevo, sizeof(nuevo), "%lld", v.i);
                 snprintf(id, sizeof(id), "%lld", sqlite3_column_int64(stmt, 0));
-                sql_param(sql, 2, (const char *[]){nuevo, id}, 0);
+                sql_param(sql, 2, (const char *[])
+                {
+                    nuevo, id
+                }, 0);
             }
         }
         cJSON_Delete(payload);
@@ -1597,7 +1624,10 @@ static int es_fila_sin(const Entidad *e, const char *uuid)
         return 0;
     }
     snprintf(sql, sizeof(sql), "SELECT 1 FROM %s WHERE uuid = ?1 AND nombre = ?2;", e->tabla);
-    return sql_param(sql, 2, (const char *[]){uuid, e->sin_nombre}, 1);
+    return sql_param(sql, 2, (const char *[])
+    {
+        uuid, e->sin_nombre
+    }, 1);
 }
 
 /* Registro remoto por remoto_id (404: se olvida) o por uuid. Devuelve 1 (con
@@ -1648,12 +1678,15 @@ static int obtener_remoto(const char *base, const SyncConfig *cfg, const Entidad
 
 /* La version local quedo acordada con el servidor. */
 static void confirmar_subida(const Entidad *e, const Local *l, const char *uuid, const char *marca,
-                      const cJSON *payload, const char *remoto_id)
+                             const cJSON *payload, const char *remoto_id)
 {
     if (l->existe == 2)
     {
         sql_param("DELETE FROM sync_tombstones WHERE entidad = ?1 AND uuid = ?2;", 2,
-                  (const char *[]){e->tabla, uuid}, 0);
+                  (const char *[])
+        {
+            e->tabla, uuid
+        }, 0);
     }
     else
     {
@@ -1663,7 +1696,10 @@ static void confirmar_subida(const Entidad *e, const Local *l, const char *uuid,
                  "UPDATE %s SET sync_base = ?1, sync_payload = ?2,"
                  " remoto_id = COALESCE(?3, remoto_id) WHERE uuid = ?4;",
                  e->tabla);
-        sql_param(sql, 4, (const char *[]){marca, json ? json : "{}", remoto_id, uuid}, 0);
+        sql_param(sql, 4, (const char *[])
+        {
+            marca, json ? json : "{}", remoto_id, uuid
+        }, 0);
         free(json);
     }
     sync_queue_mark_done(uuid);
@@ -1875,19 +1911,31 @@ int sync_entidades_resolver(const char *entidad, const char *uuid, const char *r
             snprintf(sql, sizeof(sql),
                      "UPDATE %s SET sync_base = ?1, actualizado_en = %s WHERE uuid = ?2;",
                      e->tabla, SQL_AHORA);
-            ok = sql_param(sql, 2, (const char *[]){marca, uuid}, 0) &&
-                 sql_param("UPDATE sync_tombstones SET sync_base = ?1, creado_en = " SQL_AHORA
-                           " WHERE uuid = ?2;",
-                           2, (const char *[]){marca, uuid}, 0) &&
-                 sql_param("UPDATE sync_dirty SET estado = 'pendiente' WHERE uuid = ?1;", 1,
-                           (const char *[]){uuid}, 0);
+            ok = sql_param(sql, 2, (const char *[])
+            {
+                marca, uuid
+            }, 0) &&
+            sql_param("UPDATE sync_tombstones SET sync_base = ?1, creado_en = " SQL_AHORA
+                      " WHERE uuid = ?2;",
+                      2, (const char *[])
+            {
+                marca, uuid
+            }, 0) &&
+            sql_param("UPDATE sync_dirty SET estado = 'pendiente' WHERE uuid = ?1;", 1,
+                      (const char *[])
+            {
+                uuid
+            }, 0);
         }
         else
         {
             SyncResultado res = {0};
             sync_queue_mark_done(uuid);
-            sql_param("DELETE FROM sync_tombstones WHERE uuid = ?1;", 1, (const char *[]){uuid},
-                      0);
+            sql_param("DELETE FROM sync_tombstones WHERE uuid = ?1;", 1, (const char *[])
+            {
+                uuid
+            },
+            0);
             ok = aplicar_remoto(e, remoto, 1, &res) >= 0;
         }
         aplicando(0);
