@@ -130,6 +130,8 @@ static int try_load(const char *code)
     }
 #else
     char self[4096] = {0};
+    /* /proc/self/exe lo provee el kernel: no hay enlace que un tercero pueda cambiar. */
+    /* Flawfinder: ignore */
     ssize_t r = readlink("/proc/self/exe", self, sizeof(self) - 1);
     if (r > 0)
     {
