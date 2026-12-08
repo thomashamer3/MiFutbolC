@@ -346,6 +346,10 @@
 			<Option compilerVar="CC" />
 		</Unit>
 		<Unit filename="partido.h" />
+		<Unit filename="partido_internal.h" />
+		<Unit filename="partido_ultimo.c">
+			<Option compilerVar="CC" />
+		</Unit>
 		<Unit filename="pdfgen.c">
 			<Option compilerVar="CC" />
 		</Unit>
