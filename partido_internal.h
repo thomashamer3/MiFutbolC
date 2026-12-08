@@ -43,6 +43,77 @@ static inline const char *stmt_text_or_default(sqlite3_stmt *stmt, int columna,
     return valor ? (const char *)valor : fallback;
 }
 
+typedef struct
+{
+    int goles_equipo;
+    int goles_rival;
+    int tarjeta;
+    int goles_en_contra;
+    int diferencia_gol;
+} DatosPartidoFormalMarcador;
+
+typedef struct
+{
+    int dolor_fisico;
+    int arbitraje_score;
+    int estado_cancha;
+    int temperatura_registrada;
+    double temperatura_c;
+    char condicion_cancha[60];
+    char arbitraje[60];
+} DatosPartidoFormalContexto;
+
+typedef struct
+{
+    char lo_mejor[300];
+    char que_mejorar[300];
+    char tags[300];
+    char eventos_clave[300];
+} DatosPartidoFormalNotas;
+
+typedef struct
+{
+    int tecnico;
+    int fisico;
+    int mental;
+} DatosPartidoFormalRating;
+
+typedef struct
+{
+    char rival_nombre[100];
+    char tipo_rival[40];
+    char formato_partido[24];
+    char posicion_jugada[40];
+    int minutos_jugados;
+    int intensidad;
+    DatosPartidoFormalMarcador marcador;
+    DatosPartidoFormalContexto contexto;
+    DatosPartidoFormalNotas notas;
+    DatosPartidoFormalRating rating;
+} DatosPartidoFormal;
+
+typedef struct
+{
+    int cancha_id;
+    int goles;
+    int asistencias;
+    int camiseta;
+    int botin;
+    int resultado;
+    int rendimiento_general;
+    int cansancio;
+    int estado_animo;
+    char comentario_personal[256];
+    int clima;
+    int dia;
+    int precio;
+    int tipo_partido;
+    char goles_detalle[512];
+    char asistencias_detalle[512];
+    int atajaste_todo_el_partido;
+    DatosPartidoFormal formal;
+} DatosPartido;
+
 /* partido.c */
 int mostrar_partidos_desde_stmt(sqlite3_stmt *stmt);
 
@@ -52,5 +123,25 @@ void simular_partido_guardados(void);
 /* partido_tags.c */
 void menu_marcar_favorito_partido(void);
 void menu_gestion_tags_partido(void);
+
+/* partido.c: pedidos y textos que comparte Modificar Partido */
+void listar_canchas_disponibles(void);
+void listar_camisetas_disponibles(void);
+void listar_entidades_disponibles(const char *tabla, const char *titulo);
+int entidad_esta_activa(const char *tabla, int id);
+int solicitar_fecha_hora_partido(char *fecha, size_t fecha_size);
+int calcular_dia_desde_fecha_hora(const char *fecha_hora, int *dia_out);
+void mostrar_opciones_clima_partido(void);
+void mostrar_opciones_dia_partido(void);
+void mostrar_opciones_dolor_fisico_partido(void);
+void mostrar_opciones_estado_cancha_partido(void);
+void mostrar_opciones_tarjeta_partido(void);
+void mostrar_opciones_arbitraje_partido(void);
+const char *estado_cancha_to_text(int estado_cancha);
+const char *arbitraje_score_to_text(int arbitraje_score);
+int solicitar_futbol_partido(char *buffer, int size, int permitir_cancelar);
+void pedir_detalle_evento(int cantidad_objetivo, int es_asistencia, char *buffer,
+                                 size_t buffer_size);
+const char *wmo_code_to_text(int code);
 
 #endif /* PARTIDO_INTERNAL_H */

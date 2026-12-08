@@ -350,6 +350,9 @@
 		<Unit filename="partido_listado.c">
 			<Option compilerVar="CC" />
 		</Unit>
+		<Unit filename="partido_modificar.c">
+			<Option compilerVar="CC" />
+		</Unit>
 		<Unit filename="partido_simulador.c">
 			<Option compilerVar="CC" />
 		</Unit>
