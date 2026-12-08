@@ -1,4 +1,4 @@
-/* Modificar Partido: ficha, cambio de cada campo y "Modificar Todo". */
+/* Modificar Partido: ficha, cambio de cada campo y cambio de los datos principales juntos. */
 
 #include "partido.h"
 #include "partido_internal.h"
