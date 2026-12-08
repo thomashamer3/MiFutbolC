@@ -350,6 +350,9 @@
 		<Unit filename="partido_simulador.c">
 			<Option compilerVar="CC" />
 		</Unit>
+		<Unit filename="partido_tags.c">
+			<Option compilerVar="CC" />
+		</Unit>
 		<Unit filename="partido_ultimo.c">
 			<Option compilerVar="CC" />
 		</Unit>

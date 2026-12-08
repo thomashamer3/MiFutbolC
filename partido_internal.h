@@ -21,4 +21,8 @@ static inline const char *stmt_text_or_default(sqlite3_stmt *stmt, int columna,
 /* partido_simulador.c */
 void simular_partido_guardados(void);
 
+/* partido_tags.c */
+void menu_marcar_favorito_partido(void);
+void menu_gestion_tags_partido(void);
+
 #endif /* PARTIDO_INTERNAL_H */
