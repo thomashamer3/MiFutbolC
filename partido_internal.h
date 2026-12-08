@@ -18,4 +18,7 @@ static inline const char *stmt_text_or_default(sqlite3_stmt *stmt, int columna,
     return valor ? (const char *)valor : fallback;
 }
 
+/* partido_simulador.c */
+void simular_partido_guardados(void);
+
 #endif /* PARTIDO_INTERNAL_H */
