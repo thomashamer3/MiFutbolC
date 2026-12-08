@@ -7,6 +7,7 @@
  */
 
 #include "ascii_charts.h"
+#include "compat_port.h"
 #include "utils.h"
 #include <stddef.h>
 #include <stdio.h>

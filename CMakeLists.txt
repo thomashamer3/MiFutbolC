@@ -6,6 +6,12 @@ set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 set(CMAKE_C_EXTENSIONS OFF)
 
+# Con -std=c11 la libc oculta POSIX (strnlen, mkstemp, kill, readlink...).
+# Se define para todo el proyecto porque debe llegar antes del primer #include.
+if(NOT WIN32)
+    add_compile_definitions(_GNU_SOURCE)
+endif()
+
 option(MIFUTBOLC_BUILD_TESTS "Build tests" OFF)
 option(MIFUTBOLC_BUILD_BENCH "Build performance benchmark (bench/)" OFF)
 
@@ -86,6 +92,11 @@ target_compile_definitions(mifutbolc_vendor PUBLIC
     SQLITE_OMIT_DEPRECATED
     SQLITE_DEFAULT_MEMSTATUS=0
 )
+
+# En glibc las funciones de <math.h> (fabs, round, sqrt) estan en libm.
+if(NOT WIN32)
+    target_link_libraries(mifutbolc_vendor PUBLIC m)
+endif()
 
 if(MSVC)
     target_compile_options(mifutbolc_vendor PRIVATE /W0 /O2)
@@ -200,8 +211,10 @@ if(MIFUTBOLC_BUILD_TESTS AND TEST_SOURCES)
         target_compile_definitions(${_test_name} PRIVATE UNIT_TEST)
         target_link_libraries(${_test_name} PRIVATE
             mifutbolc_core
-            bcrypt
         )
+        if(WIN32)
+            target_link_libraries(${_test_name} PRIVATE bcrypt)
+        endif()
         add_test(NAME ${_test_name}
             COMMAND ${_test_name}
             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}

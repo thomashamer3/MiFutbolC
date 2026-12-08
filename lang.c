@@ -1,5 +1,6 @@
 #include "lang.h"
 #include "cJSON.h"
+#include "compat_port.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
