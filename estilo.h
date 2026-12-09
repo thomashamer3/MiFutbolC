@@ -28,7 +28,11 @@ typedef enum
     ESTILO_TOTAL
 } Estilo;
 
-/** Color de titulos, marcos, numeros de opcion y barras (Ajustes > Accesibilidad). */
+/**
+ * Color de titulos, marcos, numeros de opcion y barras (Ajustes > Accesibilidad).
+ * El valor se guarda como numero en settings.acento: los colores nuevos van al
+ * final, antes de ACENTO_TOTAL. Reordenar cambia el color ya guardado.
+ */
 typedef enum
 {
     ACENTO_CELESTE,
