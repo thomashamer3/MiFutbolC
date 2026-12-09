@@ -39,7 +39,7 @@ La última versión publicada es la 4.6.0.
 - **Lesiones:** los estados se muestran siempre con el mismo texto ("En tratamiento", "Recaída"…), y Modificar y Eliminar ya no piden un Enter de más después del listado.
 
 ### Desarrollo
-- **El proyecto vuelve a compilar en Linux.** Las funciones POSIX (`strnlen`, `mkstemp`, `kill`…) quedan visibles con `-std=c11`, se enlaza `libm`, los tests ya no piden `bcrypt` fuera de Windows y se quitaron dos declaraciones que chocaban con la libc. El CI suma un job en Ubuntu que compila y corre los tests.
+- **`partido.c` dividido en partes** (de 6.916 a 2.600 líneas): el listado con filtros, Modificar Partido, el simulador, favoritos y etiquetas, y el menú "Último" pasan a sus propios archivos (`partido_listado.c`, `partido_modificar.c`, `partido_simulador.c`, `partido_tags.c`, `partido_ultimo.c`). Las ayudas compartidas van en `partido_internal.h`. No cambia el comportamiento; se quitó el guardado de simulaciones, que era código que nadie llamaba.
 - El workflow de Claude ya no responde a comentarios generales de issues y PRs (`issue_comment`, trigger inseguro según CodeFactor). En un PR se lo llama desde una revisión o un comentario sobre el código, y en un issue desde el título o la descripción.
 - Se resolvieron 6 avisos de CodeFactor: cuatro funciones demasiado complejas (partidos, carrera, exportación y sincronización) divididas en partes, y la importación de camisetas y estadísticas lee con formatos fijos, así se puede comprobar que no desborda. Nuevo test del parseo de camisetas.
 - Se quitó la caché de consultas que nadie usaba (`db_prepare_cached`).
