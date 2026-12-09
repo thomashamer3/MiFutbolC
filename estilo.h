@@ -28,6 +28,25 @@ typedef enum
     ESTILO_TOTAL
 } Estilo;
 
+/**
+ * Color de titulos, marcos, numeros de opcion y barras (Ajustes > Accesibilidad).
+ * El valor se guarda como numero en settings.acento: los colores nuevos van al
+ * final, antes de ACENTO_TOTAL. Reordenar cambia el color ya guardado.
+ */
+typedef enum
+{
+    ACENTO_CELESTE,
+    ACENTO_AZUL,
+    ACENTO_VIOLETA,
+    ACENTO_VERDE,
+    ACENTO_AMARILLO,
+    ACENTO_BLANCO,
+    ACENTO_TOTAL
+} Acento;
+
+/** Fija el color de ESTILO_TITULO y ESTILO_ACENTO. Fuera de rango vuelve a celeste. */
+void estilo_fijar_acento(int acento);
+
 /** Deja la consola en UTF-8 con ANSI habilitado y la restaura al salir. */
 void estilo_iniciar(void);
 

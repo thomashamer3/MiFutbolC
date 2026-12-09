@@ -25,10 +25,9 @@ typedef struct
     const char *sobre_negro; /* Para temas con fondo: verde sobre verde no se lee. */
 } EstiloCodigos;
 
+/* Titulo y acento salen del color elegido en Ajustes (ver estilo_fijar_acento). */
 static const EstiloCodigos CODIGOS[ESTILO_TOTAL] =
 {
-    [ESTILO_TITULO] = {"\033[1;36m", "\033[0;40;1;96m"},
-    [ESTILO_ACENTO] = {"\033[36m", "\033[0;40;96m"},
     [ESTILO_EXITO] = {"\033[32m", "\033[0;40;92m"},
     [ESTILO_ERROR] = {"\033[1;31m", "\033[0;40;91m"},
     [ESTILO_AVISO] = {"\033[33m", "\033[0;40;93m"},
@@ -43,6 +42,9 @@ static const EstiloCodigos CODIGOS[ESTILO_TOTAL] =
 static int g_colores = 1;
 static int g_con_fondo = 0;
 static char g_base[32] = "\033[0m";
+/* [0] normal, [1] sobre negro. Arranca en celeste. */
+static char g_titulo[2][16] = {"\033[1;36m", "\033[0;40;1;96m"};
+static char g_acento[2][16] = {"\033[36m", "\033[0;40;96m"};
 static int g_progreso_visible = 0;
 
 #ifdef UNIT_TEST
@@ -175,7 +177,26 @@ int estilo_colores_activos(void)
 void estilo_fijar_base(const char *sgr, int con_fondo)
 {
     snprintf(g_base, sizeof(g_base), "\033[%sm", sgr ? sgr : "0");
-    g_con_fondo = con_fondo;
+    g_con_fondo = con_fondo != 0;
+}
+
+void estilo_fijar_acento(int acento)
+{
+    /* Codigo SGR normal y brillante: el azul oscuro casi no se lee sobre negro. */
+    static const int SGR[ACENTO_TOTAL][2] =
+    {
+        [ACENTO_CELESTE] = {36, 96},
+        [ACENTO_AZUL] = {94, 94},
+        [ACENTO_VIOLETA] = {35, 95},
+        [ACENTO_VERDE] = {32, 92},
+        [ACENTO_AMARILLO] = {33, 93},
+        [ACENTO_BLANCO] = {37, 97}
+    };
+    const int *sgr = SGR[acento >= 0 && acento < ACENTO_TOTAL ? acento : ACENTO_CELESTE];
+    snprintf(g_titulo[0], sizeof(g_titulo[0]), "\033[1;%dm", sgr[0]);
+    snprintf(g_titulo[1], sizeof(g_titulo[1]), "\033[0;40;1;%dm", sgr[1]);
+    snprintf(g_acento[0], sizeof(g_acento[0]), "\033[%dm", sgr[0]);
+    snprintf(g_acento[1], sizeof(g_acento[1]), "\033[0;40;%dm", sgr[1]);
 }
 
 const char *estilo(Estilo e)
@@ -183,6 +204,14 @@ const char *estilo(Estilo e)
     if ((int)e < 0 || e >= ESTILO_TOTAL || !estilo_colores_activos())
     {
         return "";
+    }
+    if (e == ESTILO_TITULO)
+    {
+        return g_titulo[g_con_fondo];
+    }
+    if (e == ESTILO_ACENTO)
+    {
+        return g_acento[g_con_fondo];
     }
     return g_con_fondo ? CODIGOS[e].sobre_negro : CODIGOS[e].normal;
 }

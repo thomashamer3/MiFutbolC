@@ -41,7 +41,7 @@ void menu_update(void);
 
 // Configuracion global
 static AppSettings current_settings = {THEME_LIGHT, LANGUAGE_SPANISH, MODE_SIMPLE,
-                                       TEXT_SIZE_MEDIUM, 1
+                                       TEXT_SIZE_MEDIUM, 1, ACENTO_CELESTE
                                       };
 
 static void settings_apply_text_size(void);
@@ -216,7 +216,8 @@ static void ensure_settings_schema(void)
     const char *alter_statements[] = {ALTER_SETTINGS_COLUMN("mode INTEGER DEFAULT 0"),
                                       ALTER_SETTINGS_COLUMN("text_size INTEGER DEFAULT 1"),
                                       ALTER_SETTINGS_COLUMN("image_viewer TEXT DEFAULT ''"),
-                                      ALTER_SETTINGS_COLUMN("colores INTEGER DEFAULT 1"), NULL
+                                      ALTER_SETTINGS_COLUMN("colores INTEGER DEFAULT 1"),
+                                      ALTER_SETTINGS_COLUMN("acento INTEGER DEFAULT 0"), NULL
                                      };
 
 #undef ALTER_SETTINGS_COLUMN
@@ -265,7 +266,8 @@ static void settings_prompt_mode_selection(void)
 void settings_init(void)
 {
     sqlite3_stmt *stmt;
-    const char *sql = "SELECT theme, language, mode, text_size, IFNULL(colores, 1) "
+    const char *sql = "SELECT theme, language, mode, text_size, IFNULL(colores, 1), "
+                      "IFNULL(acento, 0) "
                       "FROM settings WHERE id = 1;";
     int has_settings = 0;
 
@@ -281,6 +283,7 @@ void settings_init(void)
             current_settings.mode = sqlite3_column_int(stmt, 2);
             current_settings.text_size = sqlite3_column_int(stmt, 3);
             current_settings.colores = sqlite3_column_int(stmt, 4);
+            current_settings.acento = sqlite3_column_int(stmt, 5);
             has_settings = 1;
         }
         db_stmt_release(stmt);
@@ -292,6 +295,7 @@ void settings_init(void)
     }
 
     estilo_fijar_colores(current_settings.colores);
+    estilo_fijar_acento(current_settings.acento);
     settings_apply_theme();
     settings_apply_text_size();
 }
@@ -300,11 +304,11 @@ void settings_save(void)
 {
     sqlite3_stmt *stmt;
     /* Un REPLACE borraria las columnas que no estan aca (botin y visor). */
-    const char *sql = "INSERT INTO settings (id, theme, language, mode, text_size, colores) "
-                      "VALUES (1, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET "
+    const char *sql = "INSERT INTO settings (id, theme, language, mode, text_size, colores, acento) "
+                      "VALUES (1, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET "
                       "theme = excluded.theme, language = excluded.language, "
                       "mode = excluded.mode, text_size = excluded.text_size, "
-                      "colores = excluded.colores;";
+                      "colores = excluded.colores, acento = excluded.acento;";
 
     if (db_prepare_stmt_with_error(&stmt, sql, "Error al preparar la consulta"))
     {
@@ -313,6 +317,7 @@ void settings_save(void)
         sqlite3_bind_int(stmt, 3, current_settings.mode);
         sqlite3_bind_int(stmt, 4, current_settings.text_size);
         sqlite3_bind_int(stmt, 5, current_settings.colores);
+        sqlite3_bind_int(stmt, 6, current_settings.acento);
         int result = sqlite3_step(stmt);
         if (result != SQLITE_DONE)
         {
@@ -353,6 +358,13 @@ void settings_set_colores(int activos)
     current_settings.colores = activos != 0;
     estilo_fijar_colores(current_settings.colores);
     settings_apply_theme();
+    settings_save();
+}
+
+void settings_set_acento(int acento)
+{
+    current_settings.acento = acento >= 0 && acento < ACENTO_TOTAL ? acento : ACENTO_CELESTE;
+    estilo_fijar_acento(current_settings.acento);
     settings_save();
 }
 
@@ -1177,6 +1189,21 @@ static const char *get_current_text_size_name(void)
     }
 }
 
+static const char *const ACENTO_CLAVES[ACENTO_TOTAL] =
+{
+    [ACENTO_CELESTE] = "accent_cyan",
+    [ACENTO_AZUL] = "accent_blue",
+    [ACENTO_VIOLETA] = "accent_violet",
+    [ACENTO_VERDE] = "accent_green",
+    [ACENTO_AMARILLO] = "accent_yellow",
+    [ACENTO_BLANCO] = "accent_white"
+};
+
+static const char *nombre_acento(int acento)
+{
+    return get_text(ACENTO_CLAVES[acento >= 0 && acento < ACENTO_TOTAL ? acento : ACENTO_CELESTE]);
+}
+
 static void show_current_settings(void)
 {
     clear_screen();
@@ -1189,6 +1216,7 @@ static void show_current_settings(void)
     printf("%s: %s\n", get_text("settings_text_size"), get_current_text_size_name());
     printf("%s\n", get_text(current_settings.colores ? "settings_colors_on"
                             : "settings_colors_off"));
+    printf("%s: %s\n", get_text("settings_accent_current"), nombre_acento(current_settings.acento));
 
     char *usuario = get_user_name();
     if (usuario)
@@ -1216,6 +1244,34 @@ static void menu_text_size_settings(void)
     ejecutar_menu(get_text("settings_text_size"), items, (int)(sizeof(items) / sizeof(items[0])));
 }
 
+/* Cada opcion se muestra en su propio color; despues se restaura el elegido. */
+void menu_color_acento(void)
+{
+    clear_screen();
+    print_header(get_text("settings_accent"));
+    printf("%s: %s\n\n", get_text("settings_accent_current"), nombre_acento(current_settings.acento));
+    for (int i = 0; i < ACENTO_TOTAL; i++)
+    {
+        estilo_fijar_acento(i);
+        printf("%d) %s%s%s\n", i + 1, estilo(ESTILO_TITULO), nombre_acento(i), estilo_fin());
+    }
+    estilo_fijar_acento(current_settings.acento);
+    printf("0) %s\n", get_text("menu_back"));
+
+    int opcion = input_int("> ");
+    if (opcion >= 1 && opcion <= ACENTO_TOTAL)
+    {
+        settings_set_acento(opcion - 1);
+        ui_exito("%s: %s\n", get_text("settings_accent_current"), nombre_acento(current_settings.acento));
+        pause_console();
+    }
+    else if (opcion != 0 && !feof(stdin))
+    {
+        ui_error("%s\n", get_text("invalid_option"));
+        pause_console();
+    }
+}
+
 static void alternar_colores(void)
 {
     settings_set_colores(!current_settings.colores);
@@ -1232,6 +1288,7 @@ static void menu_accessibility_settings(void)
         {2, get_text("settings_high_contrast"), &accessibility_high_contrast},
         {3, get_text("settings_accessibility_normal"), &accessibility_normal_theme_text},
         {4, get_text("settings_colors"), &alternar_colores},
+        {5, get_text("settings_accent"), &menu_color_acento},
         {0, get_text("menu_back"), NULL}
     };
 
@@ -1261,7 +1318,9 @@ static void reset_settings_to_defaults(void)
         current_settings.mode = MODE_SIMPLE;
         current_settings.text_size = TEXT_SIZE_MEDIUM;
         current_settings.colores = 1;
+        current_settings.acento = ACENTO_CELESTE;
         estilo_fijar_colores(1);
+        estilo_fijar_acento(ACENTO_CELESTE);
         settings_apply_theme();
         settings_apply_text_size();
         settings_save();

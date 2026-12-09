@@ -42,6 +42,7 @@ typedef struct
     ModeType mode;
     TextSizeType text_size;
     int colores; /**< 1 con colores ANSI, 0 sin colores. */
+    int acento;  /**< Color de titulos y opciones (Acento de estilo.h). */
 } AppSettings;
 
 /**
@@ -80,6 +81,16 @@ void settings_set_text_size(TextSizeType text_size);
  * @brief Activa (1) o apaga (0) los colores ANSI y lo guarda
  */
 void settings_set_colores(int activos);
+
+/**
+ * @brief Cambia el color de acento (Acento de estilo.h) y lo guarda
+ */
+void settings_set_acento(int acento);
+
+/**
+ * @brief Menu para elegir el color de acento, con cada color de muestra
+ */
+void menu_color_acento(void);
 
 /**
  * @brief Aplica el tema actual a la consola
