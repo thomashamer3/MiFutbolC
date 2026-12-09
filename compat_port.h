@@ -24,16 +24,8 @@
 #include <string.h>
 #include <time.h>
 
-/* Provide a portable strnlen if the platform header doesn't declare one.
- * On glibc (_GNU_SOURCE), string.h already exposes strnlen as extern;
- * defining a static version after that causes a linkage conflict. */
-#if !defined(__GLIBC__) && !defined(HAVE_STRNLEN)
-static inline size_t strnlen(const char *s, size_t maxlen)
-{
-    const char *end = memchr(s, '\0', maxlen);
-    return end ? (size_t)(end - s) : maxlen;
-}
-#endif
+/* strnlen es POSIX 2008: glibc, musl, newlib y macOS lo declaran con _GNU_SOURCE
+ * (CMake lo define en todos los objetivos fuera de Windows). */
 
 typedef int errno_t;
 typedef size_t rsize_t;
@@ -205,28 +197,8 @@ static inline int strerror_s(char *buffer, size_t numberOfElements, int errnum)
         return EINVAL;
     }
 
-    /* Use the most portable strerror_r handling possible:
-     * - glibc with _GNU_SOURCE: strerror_r returns char * (GNU variant)
-     * - POSIX: strerror_r returns int
-     * - fallback: use strerror() (not thread-safe) if strerror_r is unavailable
-     */
-#if defined(__GLIBC__) && defined(_GNU_SOURCE)
-    char *msg = strerror_r(errnum, buffer, numberOfElements);
-    if (msg != buffer && msg != NULL)
-    {
-        size_t len = strnlen(msg, numberOfElements - 1);
-        memcpy(buffer, msg, len);
-        buffer[len] = '\0';
-    }
-    return 0;
-#elif defined(_POSIX_C_SOURCE) || defined(_XOPEN_SOURCE)
-    int rc = strerror_r(errnum, buffer, numberOfElements);
-    if (rc != 0)
-    {
-        buffer[0] = '\0';
-    }
-    return rc;
-#else
+    /* strerror y no strerror_r: la variante de strerror_r (GNU devuelve char *,
+     * XSI devuelve int) depende de la libc, y la app es de un solo hilo. */
     const char *msg = strerror(errnum);
     if (!msg)
     {
@@ -237,7 +209,6 @@ static inline int strerror_s(char *buffer, size_t numberOfElements, int errnum)
     memcpy(buffer, msg, len);
     buffer[len] = '\0';
     return 0;
-#endif
 }
 
 static inline int localtime_s(struct tm *tm_out, const time_t *time_in)

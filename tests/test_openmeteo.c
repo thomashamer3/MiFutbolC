@@ -3,6 +3,7 @@
 #endif
 
 #include "unity/unity.h"
+#include "compat_port.h"
 #include "openmeteo_client.h"
 #include "utils.h"
 #include <stdio.h>

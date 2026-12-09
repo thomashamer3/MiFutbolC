@@ -14,6 +14,8 @@
 
 #ifdef _WIN32
 #include <process.h>
+#else
+#include <unistd.h>
 #endif
 
 static void sync_copiar(char *destino, size_t tam, const char *origen)
