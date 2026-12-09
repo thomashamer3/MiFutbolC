@@ -627,7 +627,7 @@
 	<stdio.h>
 	<string.h>
 
-1795112990 d:\anime\libros\lenguaje c\proyectos\mifutbolc\ascii_art.h
+1796822225 d:\anime\libros\lenguaje c\proyectos\mifutbolc\ascii_art.h
 
 1767851601 d:\anime\libros\lenguaje c\proyectos\mifutbolc\futbol_mundial.h
 
@@ -2101,7 +2101,7 @@
 	<time.h>
 	"export.h"
 
-1796779887 source:d:\anime\libros\lenguaje c\proyectos\mifutbolc\settings.c
+1796822225 source:d:\anime\libros\lenguaje c\proyectos\mifutbolc\settings.c
 	"settings.h"
 	"backup.h"
 	"busqueda.h"
