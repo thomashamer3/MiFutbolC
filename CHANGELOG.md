@@ -2,9 +2,11 @@
 
 Todos los cambios importantes de MiFutbolC se anotan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
-La última versión publicada es la 4.6.0.
+La última versión publicada es la 4.7.0.
 
 ## [Sin publicar]
+
+## [4.7.0] - 2026-12-09
 
 ### Agregado
 - **Colores en toda la app.** El título va en un marco, los números de opción resaltados, los mensajes en verde (éxito), rojo (error) o amarillo (aviso) y con un símbolo. Los resultados de los partidos, los gráficos, las finanzas (ingresos y gastos), el estado de las lesiones y los tres primeros puestos de los rankings también llevan color. En los listados de Camisetas y Canchas, victorias, empates y derrotas van en verde, amarillo y rojo, y la camiseta más efectiva en magenta. El color nunca reemplaza al texto.
@@ -18,6 +20,7 @@ La última versión publicada es la 4.6.0.
 - **Sincronización de canchas, camisetas y botines.** Además de los partidos, ahora se sincronizan con PocketBase las canchas, las camisetas y los botines, y se comparten con MiFutbolC#, MiFutbolMobile y MiFutbolR. El partido apunta a su cancha, camiseta y botín por un identificador estable: si alguno todavía no llegó, queda pendiente y se asigna solo en una sincronización posterior.
 - **Los borrados también se sincronizan.** Borrar una cancha, camiseta, botín o partido lo borra en los demás dispositivos. Si el registro todavía está en uso (por ejemplo, una cancha con partidos), se desactiva en lugar de borrarse.
 - **Botín en Modificar Partido.** Nueva opción "16) Botin" para cambiar el botín del partido (muestra el actual; 0 cancela). La ficha del partido muestra el botín, y "Modificar Todo" también lo pide (0 deja el partido sin botín).
+- **El instalador incluye todos los PDF de la documentación:** además del Manual de Usuario y el README, ahora instala `VIDEOS.pdf` y `CHANGELOG.pdf` en la carpeta del programa.
 
 ### Cambiado
 - **Arranque más rápido:** la copia de seguridad del inicio tarda cerca de la mitad, y la búsqueda de actualizaciones ya no hace esperar (el aviso sale en el menú principal).

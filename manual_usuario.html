@@ -20,8 +20,8 @@
                     <h1>Manual de Usuario - MiFutbolC</h1>
                     <p class="subtitle">Sistema Integral de Gestión de Fútbol</p>
                     <div class="meta">
-                        <span>Versión 4.6</span>
-                        <span>Última actualización: 13/10/2026</span>
+                        <span>Versión 4.7</span>
+                        <span>Última actualización: 09/12/2026</span>
                         <span>Desarrollado por: Thomas Hamer</span>
                         <span>Licencia: Open Source</span>
                     </div>
@@ -37,7 +37,7 @@
                         <div class="card-label">Formatos Exportación</div>
                     </div>
                     <div class="card card-warning">
-                        <div class="card-value">v4.6</div>
+                        <div class="card-value">v4.7</div>
                         <div class="card-label">Versión</div>
                     </div>
                     <div class="card card-success">
@@ -133,8 +133,23 @@
                         <strong>Mejor feedback en herramientas opcionales</strong>: mensajes de éxito/advertencia más
                         claros al configurar utilidades de imagen.
                     </p>
+                    <h3 id="novedades-recientes-v4.7">
+                        Novedades recientes (v4.7) <span class="badge badge-info">Nuevo en v4.7</span>
+                    </h3>
+                    <ul>
+                        <li><strong>Colores en toda la app</strong>: el título va en un marco, los números de opción resaltados y los mensajes en verde (éxito), rojo (error) o amarillo (aviso), con un símbolo. Los resultados de los partidos, los gráficos, las finanzas, el estado de las lesiones y los tres primeros puestos de los rankings también llevan color. El color nunca reemplaza al texto; puedes apagarlo en <strong>Ajustes → Accesibilidad → Colores</strong>.</li>
+                        <li><strong>Color de acento</strong>: en <strong>Ajustes → Accesibilidad → Color de acento</strong> cambias el celeste de títulos, marcos y barras por azul, violeta, verde, amarillo o blanco.</li>
+                        <li><strong>Racha en el inicio</strong>: el menú principal muestra los resultados de tus últimos 5 partidos (por ejemplo <code>V V E D V</code>, el último a la derecha), sin contar entrenamientos.</li>
+                        <li><strong>Barras de avance</strong> en Logros, presupuesto, progreso del jugador y ranking de camisetas, y al exportar todo, importar y sincronizar.</li>
+                        <li><strong>Modificar Partido muestra los datos actuales</strong>: al elegir el partido ves su ficha y cada campo muestra su valor actual ("Actual: X") antes de pedir el nuevo. Nueva opción <strong>16) Botin</strong> para cambiar el botín del partido.</li>
+                        <li><strong>Eliminar Partido</strong> pregunta si también se borra el gasto de cancha asociado en Finanzas (por defecto se conserva).</li>
+                        <li><strong>Modificar en Camisetas, Botines y Lesiones</strong> muestra la ficha del registro y el valor actual de cada campo; <strong>0 cancela</strong> sin guardar.</li>
+                        <li><strong>Sincronización ampliada</strong>: además de los partidos, ahora se sincronizan las canchas, las camisetas y los botines, y también los borrados. Hace falta el servidor MiFutbolServidor actualizado.</li>
+                        <li><strong>Arranque más rápido</strong>: la copia de seguridad del inicio tarda cerca de la mitad y la búsqueda de actualizaciones ya no hace esperar.</li>
+                        <li><strong>Correcciones</strong>: vuelve a aparecer el aviso de versión nueva, el calendario marca los días con partido, los montos negativos se ven bien, los temas Oscuro y Alto Contraste se leen mejor y cambiar un ajuste ya no borra el botín predeterminado.</li>
+                    </ul>
                     <h3 id="novedades-recientes-v4.6">
-                        Novedades recientes (v4.6) <span class="badge badge-info">Nuevo en v4.6</span>
+                        Novedades recientes (v4.6)
                     </h3>
                     <ul>
                         <li>
@@ -1121,14 +1136,37 @@
                             <li>Selecciona "6" en el menú principal</li>
                             <li>Elige "3" para modificar un partido</li>
                             <li>Ingresa el ID del partido a modificar (el que aparece en el listado)</li>
-                            <li>Actualiza los datos según sea necesario</li>
+                            <li>
+                                Verás la ficha del partido: cancha, fecha, goles, asistencias, resultado, diferencia de
+                                gol, camiseta, botín, clima, franja, precio y comentario
+                            </li>
+                            <li>
+                                Elige el campo a cambiar; cada pedido muestra el valor actual ("Actual: X") y
+                                <strong>0</strong> cancela sin guardar
+                            </li>
+                            <li>
+                                Reglas al modificar:
+                                <ul>
+                                    <li><strong>Fecha y hora</strong>: formato <code>dd/mm/aaaa hh:mm</code> (Enter usa la fecha y hora actual); la franja horaria se recalcula sola</li>
+                                    <li><strong>Goles y asistencias</strong>: de 0 a 99; si pasan a 0, el detalle se limpia y, si cambian, se ofrece volver a cargarlo</li>
+                                    <li><strong>Resultado</strong>: ajusta el signo de la diferencia de gol (positiva en victoria, negativa en derrota, 0 en empate)</li>
+                                    <li><strong>Precio</strong>: de 0 a 1.000.000; actualiza el gasto del partido en Finanzas (lo crea, lo cambia o lo borra)</li>
+                                    <li><strong>Fecha o cancha</strong>: si la cancha tiene coordenadas y el modo no es Simple, se vuelve a pedir el clima real a Open-Meteo</li>
+                                    <li><strong>16) Botin</strong>: cambia el botín del partido (0 cancela)</li>
+                                    <li><strong>Modificar Todo (datos principales)</strong>: pide los datos principales de una vez, incluida la diferencia de gol y el botín (0 deja el partido sin botín)</li>
+                                </ul>
+                            </li>
                         </ol>
                         <h3 id="eliminar-un-partido">Eliminar un Partido</h3>
                         <ol type="1">
                             <li>Selecciona "6" en el menú principal</li>
                             <li>Elige "4" para eliminar un partido</li>
                             <li>Ingresa el ID del partido a eliminar (el que aparece en el listado)</li>
-                            <li>Confirma la eliminación</li>
+                            <li>Confirma la eliminación (0 cancela)</li>
+                            <li>
+                                Si el partido tiene un gasto de cancha en Finanzas, se pregunta si también se borra (por
+                                defecto se conserva); las dos cosas se borran juntas o no se borra ninguna
+                            </li>
                             <li>
                                 Se borran también los datos propios del partido (metadatos como el favorito, tags, hitos
                                 de carrera y estadísticas de química) y sus lesiones, referencias multimedia, sesiones
@@ -2524,7 +2562,16 @@
                         <ol type="1">
                             <li>Selecciona "24" en el menú principal</li>
                             <li>Elige "3" para abrir accesibilidad</li>
-                            <li>Ajusta el tamaño del texto o activa alto contraste</li>
+                            <li>
+                                Opciones:
+                                <ul>
+                                    <li><strong>1. Tamaño del texto</strong></li>
+                                    <li><strong>2. Alto contraste</strong></li>
+                                    <li><strong>3. Configuración normal</strong></li>
+                                    <li><strong>4. Colores: activar o desactivar</strong>: enciende o apaga los colores de la app. También se apagan con la variable de entorno <code>NO_COLOR</code> o cuando la salida va a un archivo</li>
+                                    <li><strong>5. Color de acento</strong>: elige el color de títulos, marcos, números de opción y barras (celeste, azul, violeta, verde, amarillo o blanco). Cada color se ve de muestra en el menú y queda guardado; <strong>Restablecer</strong> (opción 6 de Ajustes) vuelve al celeste, y <strong>Ver configuración actual</strong> muestra el elegido</li>
+                                </ul>
+                            </li>
                         </ol>
                         <h3 id="gestión-de-usuario-y-seguridad">Gestión de Usuario y Seguridad</h3>
                         <ol type="1">
@@ -2854,8 +2901,8 @@
                     <hr />
                     <p>
                         <strong>Desarrollado por</strong>: Thomas Hamer<br />
-                        <strong>Versión</strong>: 4.6<br />
-                        <strong>Última actualización</strong>: 13/10/2026<br />
+                        <strong>Versión</strong>: 4.7<br />
+                        <strong>Última actualización</strong>: 09/12/2026<br />
                         <strong>Licencia</strong>: Open Source
                     </p>
                     <p><em>Manual generado para MiFutbolC - Sistema Integral de Gestión de Fútbol</em></p>
@@ -2863,8 +2910,8 @@
 
                 <footer>
                     <p>
-                        <strong>Desarrollado por</strong>: Thomas Hamer &nbsp;|&nbsp; <strong>Versión</strong>: 4.6
-                        &nbsp;|&nbsp; <strong>Última actualización</strong>: 13/10/2026 &nbsp;|&nbsp;
+                        <strong>Desarrollado por</strong>: Thomas Hamer &nbsp;|&nbsp; <strong>Versión</strong>: 4.7
+                        &nbsp;|&nbsp; <strong>Última actualización</strong>: 09/12/2026 &nbsp;|&nbsp;
                         <strong>Licencia</strong>: Open Source
                     </p>
                     <p><em>Manual generado para MiFutbolC - Sistema Integral de Gestión de Fútbol</em></p>

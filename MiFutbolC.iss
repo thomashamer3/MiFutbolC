@@ -4,7 +4,7 @@
 ; ================================
 
 #define MyAppName "MiFutbolC"
-#define MyAppVersion "4.6.1"
+#define MyAppVersion "4.7.0"
 #define MyAppPublisher "Thomas Hamer"
 #define MyAppURL "https://github.com/thomashamer3/MiFutbolC"
 #define MyAppExeName "MiFutbolC.exe"
@@ -60,6 +60,8 @@ Source: "MiFutbolC.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "MiFutbolC.ico"; DestDir: "{app}"; Flags: ignoreversion
 Source: "Manual_Usuario_MiFutbolC.pdf"; DestDir: "{app}"; Flags: ignoreversion
 Source: "README.pdf"; DestDir: "{app}"; Flags: ignoreversion
+Source: "VIDEOS.pdf"; DestDir: "{app}"; Flags: ignoreversion
+Source: "CHANGELOG.pdf"; DestDir: "{app}"; Flags: ignoreversion
 Source: "LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 Source: "langs\*"; DestDir: "{app}\langs"; Flags: ignoreversion recursesubdirs createallsubdirs skipifsourcedoesntexist
 
