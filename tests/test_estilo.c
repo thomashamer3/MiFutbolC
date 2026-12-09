@@ -27,6 +27,7 @@ void setUp(void)
     estilo_test_forzar(-1, 0);
     estilo_fijar_colores(1);
     estilo_fijar_base("0", 0);
+    estilo_fijar_acento(ACENTO_CELESTE);
 }
 
 void tearDown(void)
@@ -241,6 +242,59 @@ static void test_guardar_ajustes_conserva_lo_demas(void)
     TEST_ASSERT_EQUAL_INT(1, consultar_int("SELECT colores FROM settings WHERE id = 1;"));
 }
 
+static void test_acento_cambia_titulo_y_acento(void)
+{
+    estilo_test_forzar(1, 0);
+    TEST_ASSERT_EQUAL_STRING("\033[36m", estilo(ESTILO_ACENTO));
+    TEST_ASSERT_EQUAL_STRING("\033[1;36m", estilo(ESTILO_TITULO));
+
+    estilo_fijar_acento(ACENTO_VIOLETA);
+    TEST_ASSERT_EQUAL_STRING("\033[35m", estilo(ESTILO_ACENTO));
+    TEST_ASSERT_EQUAL_STRING("\033[1;35m", estilo(ESTILO_TITULO));
+    TEST_ASSERT_EQUAL_STRING("\033[32m", estilo(ESTILO_EXITO));
+
+    estilo_fijar_base("0;37;44", 1);
+    TEST_ASSERT_EQUAL_STRING("\033[0;40;95m", estilo(ESTILO_ACENTO));
+    TEST_ASSERT_EQUAL_STRING("\033[0;40;1;95m", estilo(ESTILO_TITULO));
+
+    estilo_fijar_acento(ACENTO_TOTAL);
+    TEST_ASSERT_EQUAL_STRING("\033[0;40;96m", estilo(ESTILO_ACENTO));
+}
+
+static void test_guardar_acento(void)
+{
+    exec_ok("INSERT OR REPLACE INTO settings(id, botin_predeterminado) VALUES(1, 9);");
+    settings_init();
+    TEST_ASSERT_EQUAL_INT(ACENTO_CELESTE, settings_get()->acento);
+    settings_set_acento(ACENTO_AZUL);
+    TEST_ASSERT_EQUAL_INT(ACENTO_AZUL, consultar_int("SELECT acento FROM settings WHERE id = 1;"));
+    TEST_ASSERT_EQUAL_INT(9, consultar_int("SELECT botin_predeterminado FROM settings;"));
+
+    estilo_fijar_acento(ACENTO_CELESTE);
+    settings_init();
+    estilo_test_forzar(1, 0);
+    TEST_ASSERT_EQUAL_INT(ACENTO_AZUL, settings_get()->acento);
+    TEST_ASSERT_EQUAL_STRING("\033[94m", estilo(ESTILO_ACENTO));
+}
+
+static void test_menu_color_de_acento(void)
+{
+    exec_ok("INSERT OR REPLACE INTO settings(id) VALUES(1);");
+    settings_init();
+    char *salida = correr_sin_cr(menu_color_acento, "3\n");
+    TEST_ASSERT_NOT_NULL(strstr(salida, "Violeta"));
+    TEST_ASSERT_EQUAL_INT(ACENTO_VIOLETA, consultar_int("SELECT acento FROM settings WHERE id = 1;"));
+    free(salida);
+
+    salida = correr_sin_cr(menu_color_acento, "0\n");
+    TEST_ASSERT_EQUAL_INT(ACENTO_VIOLETA, consultar_int("SELECT acento FROM settings WHERE id = 1;"));
+    free(salida);
+
+    salida = correr_sin_cr(menu_color_acento, "");
+    TEST_ASSERT_EQUAL_INT(ACENTO_VIOLETA, settings_get()->acento);
+    free(salida);
+}
+
 static void cargar_listados(void)
 {
     exec_ok("INSERT INTO cancha(id, nombre) VALUES(1, 'Norte'), (2, 'Sur');");
@@ -316,6 +370,9 @@ int main(void)
     RUN_TEST(test_calendario_marca_los_dias_con_partido);
     RUN_TEST(test_calendario_recuadro_parejo);
     RUN_TEST(test_guardar_ajustes_conserva_lo_demas);
+    RUN_TEST(test_acento_cambia_titulo_y_acento);
+    RUN_TEST(test_guardar_acento);
+    RUN_TEST(test_menu_color_de_acento);
     RUN_TEST(test_listado_de_camisetas_con_colores);
     RUN_TEST(test_listado_de_canchas_con_colores);
     RUN_TEST(test_listado_sin_colores);
