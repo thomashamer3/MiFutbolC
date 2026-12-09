@@ -19,11 +19,6 @@
 #include <unistd.h>
 #include <wchar.h>
 
-#ifndef __USECONDS_T_DEFINED
-typedef unsigned int useconds_t;
-#define __USECONDS_T_DEFINED
-#endif
-
 typedef unsigned long DWORD;
 typedef unsigned short WORD;
 typedef int BOOL;

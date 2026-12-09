@@ -13,7 +13,7 @@ cmake --build --preset build-release
 ctest --test-dir build/release --output-on-failure
 ```
 
-Linux (hoy no compila: `compat_port.h` no declara `strnlen`/`strerror_r` con `-std=c11` y `ascii_charts.c` usa `strnlen_s` sin incluirlo; el CI corre en Windows):
+Linux (el CI lo compila y prueba en Ubuntu; si un `.c` usa funciones `_s`, debe incluir `compat_port.h`):
 
 ```bash
 cmake --preset linux-release -DMIFUTBOLC_BUILD_TESTS=ON

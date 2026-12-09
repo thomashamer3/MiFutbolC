@@ -13,8 +13,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # Windows con MinGW UCRT, igual que el entorno de desarrollo. En Linux el
-  # proyecto todavia no compila (compat_port.h con -std=c11).
+  # Windows con MinGW UCRT, igual que el entorno de desarrollo.
   build-test:
     runs-on: windows-latest
     timeout-minutes: 25
@@ -53,3 +52,22 @@ jobs:
           if echo "$cambios" | grep -qE '\.(c|h)$' && ! echo "$cambios" | grep -qx 'CHANGELOG.md'; then
             echo "::warning::El PR cambia codigo y no toca CHANGELOG.md"
           fi
+
+  # Linux con gcc y glibc: evita que vuelva a romperse la portabilidad.
+  build-test-linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Instalar Ninja
+        run: sudo apt-get update && sudo apt-get install -y ninja-build
+
+      - name: Configurar
+        run: cmake --preset linux-release -DMIFUTBOLC_BUILD_TESTS=ON
+
+      - name: Compilar
+        run: cmake --build --preset build-linux-release
+
+      - name: Tests
+        run: ctest --test-dir build/linux-release --output-on-failure
