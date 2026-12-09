@@ -174,7 +174,7 @@
 
 1790719046 d:\anime\libros\lenguaje c\proyectos\mifutbolc\camiseta.h
 
-1796778002 source:d:\anime\libros\lenguaje c\proyectos\mifutbolc\partido.c
+1796779887 source:d:\anime\libros\lenguaje c\proyectos\mifutbolc\partido.c
 	"partido.h"
 	"partido_internal.h"
 	"ascii_art.h"
@@ -2080,7 +2080,7 @@
 
 1762402188 c:\msys64\mingw64\include\curl\typecheck-gcc.h
 
-1796322354 d:\anime\libros\lenguaje c\proyectos\mifutbolc\settings.h
+1796779887 d:\anime\libros\lenguaje c\proyectos\mifutbolc\settings.h
 	<stdio.h>
 
 1796313579 d:\anime\libros\lenguaje c\proyectos\mifutbolc\financiamiento.h
@@ -2101,7 +2101,7 @@
 	<time.h>
 	"export.h"
 
-1796322354 source:d:\anime\libros\lenguaje c\proyectos\mifutbolc\settings.c
+1796779887 source:d:\anime\libros\lenguaje c\proyectos\mifutbolc\settings.c
 	"settings.h"
 	"backup.h"
 	"busqueda.h"
@@ -3007,10 +3007,10 @@
 
 1794853384 d:\anime\libros\lenguaje c\proyectos\mifutbolc\clima_diferido.h
 
-1796322354 d:\anime\libros\lenguaje c\proyectos\mifutbolc\estilo.h
+1796779887 d:\anime\libros\lenguaje c\proyectos\mifutbolc\estilo.h
 	<stddef.h>
 
-1796322354 source:d:\anime\libros\lenguaje c\proyectos\mifutbolc\estilo.c
+1796779887 source:d:\anime\libros\lenguaje c\proyectos\mifutbolc\estilo.c
 	"estilo.h"
 	<locale.h>
 	<stdarg.h>
@@ -3021,7 +3021,7 @@
 	<windows.h>
 	<unistd.h>
 
-1796778002 d:\anime\libros\lenguaje c\proyectos\mifutbolc\partido_internal.h
+1796779887 d:\anime\libros\lenguaje c\proyectos\mifutbolc\partido_internal.h
 	"db.h"
 	"utils.h"
 
@@ -3050,7 +3050,7 @@
 	<ctype.h>
 	<limits.h>
 
-1796778186 source:d:\anime\libros\lenguaje c\proyectos\mifutbolc\partido_simulador.c
+1796779887 source:d:\anime\libros\lenguaje c\proyectos\mifutbolc\partido_simulador.c
 	"partido.h"
 	"partido_internal.h"
 	"ascii_art.h"
