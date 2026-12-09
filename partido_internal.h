@@ -141,7 +141,7 @@ const char *estado_cancha_to_text(int estado_cancha);
 const char *arbitraje_score_to_text(int arbitraje_score);
 int solicitar_futbol_partido(char *buffer, int size, int permitir_cancelar);
 void pedir_detalle_evento(int cantidad_objetivo, int es_asistencia, char *buffer,
-                                 size_t buffer_size);
+                          size_t buffer_size);
 const char *wmo_code_to_text(int code);
 
 #endif /* PARTIDO_INTERNAL_H */

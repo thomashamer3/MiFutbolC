@@ -941,7 +941,7 @@ static void detalle_tipo_mostrar_cargados(const char *etiqueta_tipo, const char 
  * @param buffer_size Tamano del buffer
  */
 void pedir_detalle_evento(int cantidad_objetivo, int es_asistencia, char *buffer,
-                                 size_t buffer_size)
+                          size_t buffer_size)
 {
     if (!buffer || buffer_size == 0 || cantidad_objetivo <= 0)
     {

@@ -174,8 +174,9 @@
 
 1790719046 d:\anime\libros\lenguaje c\proyectos\mifutbolc\camiseta.h
 
-1796407649 source:d:\anime\libros\lenguaje c\proyectos\mifutbolc\partido.c
+1796778002 source:d:\anime\libros\lenguaje c\proyectos\mifutbolc\partido.c
 	"partido.h"
+	"partido_internal.h"
 	"ascii_art.h"
 	"botin.h"
 	"camiseta.h"
@@ -217,7 +218,7 @@
 
 1781840356 d:\anime\libros\lenguaje c\proyectos\mifutbolc\estadisticas.h
 
-1796407673 source:d:\anime\libros\lenguaje c\proyectos\mifutbolc\export.c
+1796408846 source:d:\anime\libros\lenguaje c\proyectos\mifutbolc\export.c
 	"export.h"
 	"cancha.h"
 	"cJSON.h"
@@ -414,9 +415,9 @@
 1767412039 d:\anime\libros\lenguaje c\proyectos\mifutbolc\cjson_utils.h
 	"cJSON.h"
 
-1796407593 d:\anime\libros\lenguaje c\proyectos\mifutbolc\import.h
+1796408846 d:\anime\libros\lenguaje c\proyectos\mifutbolc\import.h
 
-1796407631 source:d:\anime\libros\lenguaje c\proyectos\mifutbolc\import.c
+1796408846 source:d:\anime\libros\lenguaje c\proyectos\mifutbolc\import.c
 	"import.h"
 	"cJSON.h"
 	"db.h"
@@ -2393,7 +2394,7 @@
 1781511285 c:\msys64\mingw64\include\strings.h
 	<string.h>
 
-1782332418 d:\anime\libros\lenguaje c\proyectos\mifutbolc\compat_port.h
+1796778162 d:\anime\libros\lenguaje c\proyectos\mifutbolc\compat_port.h
 	<errno.h>
 	<stdarg.h>
 	<stddef.h>
@@ -2421,7 +2422,7 @@
 
 1777503346 d:\anime\libros\lenguaje c\proyectos\mifutbolc\shlobj.h
 
-1781648348 d:\anime\libros\lenguaje c\proyectos\mifutbolc\compat_windows.h
+1796778162 d:\anime\libros\lenguaje c\proyectos\mifutbolc\compat_windows.h
 	<string.h>
 	<windows.h>
 	<stdint.h>
@@ -2430,7 +2431,7 @@
 	<unistd.h>
 	<wchar.h>
 
-1796407660 source:d:\anime\libros\lenguaje c\proyectos\mifutbolc\carrera.c
+1796408846 source:d:\anime\libros\lenguaje c\proyectos\mifutbolc\carrera.c
 	"carrera.h"
 	"db.h"
 	"menu.h"
@@ -2575,8 +2576,9 @@
 	<windows.h>
 	<bcrypt.h>
 
-1796312188 source:d:\anime\libros\lenguaje c\proyectos\mifutbolc\ascii_charts.c
+1796778162 source:d:\anime\libros\lenguaje c\proyectos\mifutbolc\ascii_charts.c
 	"ascii_charts.h"
+	"compat_port.h"
 	"utils.h"
 	<stddef.h>
 	<stdio.h>
@@ -2783,9 +2785,10 @@
 	"utils.h"
 	<stdio.h>
 
-1794861544 source:d:\anime\libros\lenguaje c\proyectos\mifutbolc\lang.c
+1796778162 source:d:\anime\libros\lenguaje c\proyectos\mifutbolc\lang.c
 	"lang.h"
 	"cJSON.h"
+	"compat_port.h"
 	<stdio.h>
 	<stdlib.h>
 	<string.h>
@@ -2930,7 +2933,7 @@
 1796311549 d:\anime\libros\lenguaje c\proyectos\mifutbolc\sync.h
 	<stddef.h>
 
-1796318590 source:d:\anime\libros\lenguaje c\proyectos\mifutbolc\sync.c
+1796778162 source:d:\anime\libros\lenguaje c\proyectos\mifutbolc\sync.c
 	"sync.h"
 	"sync_internal.h"
 	"sync_entidades.h"
@@ -2943,6 +2946,7 @@
 	<string.h>
 	<time.h>
 	<process.h>
+	<unistd.h>
 
 1796311549 d:\anime\libros\lenguaje c\proyectos\mifutbolc\sync_internal.h
 	"cJSON.h"
@@ -2976,7 +2980,7 @@
 1796311549 d:\anime\libros\lenguaje c\proyectos\mifutbolc\sync_entidades.h
 	"sync.h"
 
-1796407687 source:d:\anime\libros\lenguaje c\proyectos\mifutbolc\sync_entidades.c
+1796408846 source:d:\anime\libros\lenguaje c\proyectos\mifutbolc\sync_entidades.c
 	"sync_entidades.h"
 	"sync_internal.h"
 	"cJSON.h"
@@ -3016,4 +3020,66 @@
 	<io.h>
 	<windows.h>
 	<unistd.h>
+
+1796778002 d:\anime\libros\lenguaje c\proyectos\mifutbolc\partido_internal.h
+	"db.h"
+	"utils.h"
+
+1796757698 source:d:\anime\libros\lenguaje c\proyectos\mifutbolc\partido_listado.c
+	"partido.h"
+	"partido_internal.h"
+	"db.h"
+	"menu.h"
+	"utils.h"
+	<stdio.h>
+	<stdlib.h>
+	<string.h>
+
+1796757706 source:d:\anime\libros\lenguaje c\proyectos\mifutbolc\partido_modificar.c
+	"partido.h"
+	"partido_internal.h"
+	"clima_diferido.h"
+	"db.h"
+	"financiamiento.h"
+	"menu.h"
+	"settings.h"
+	"utils.h"
+	<stdio.h>
+	<stdlib.h>
+	<string.h>
+	<ctype.h>
+	<limits.h>
+
+1796778186 source:d:\anime\libros\lenguaje c\proyectos\mifutbolc\partido_simulador.c
+	"partido.h"
+	"partido_internal.h"
+	"ascii_art.h"
+	"equipo.h"
+	"menu.h"
+	"random_utils.h"
+	"utils.h"
+	<stdio.h>
+	<string.h>
+	<time.h>
+	<Windows.h>
+	"compat_windows.h"
+
+1796757698 source:d:\anime\libros\lenguaje c\proyectos\mifutbolc\partido_tags.c
+	"partido.h"
+	"partido_internal.h"
+	"db.h"
+	"menu.h"
+	"utils.h"
+	<stdio.h>
+	<string.h>
+
+1796757698 source:d:\anime\libros\lenguaje c\proyectos\mifutbolc\partido_ultimo.c
+	"partido.h"
+	"partido_internal.h"
+	"db.h"
+	"menu.h"
+	"utils.h"
+	<stdio.h>
+	<string.h>
+	<time.h>
 
