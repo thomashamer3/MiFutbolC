@@ -10,7 +10,7 @@
 
 <div align="center">
 
-![Version](https://img.shields.io/badge/version-4.6-blue.svg)
+![Version](https://img.shields.io/badge/version-4.7-blue.svg)
 ![Language](https://img.shields.io/badge/language-C-orange.svg)
 ![Database](https://img.shields.io/badge/database-SQLite3-green.svg)
 ![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS-lightgrey.svg)
@@ -54,10 +54,18 @@
 
 El sistema utiliza **SQLite3** como base de datos para almacenamiento persistente y eficiente, **cJSON** para manejo de datos JSON, y ofrece una interfaz de consola intuitiva con menús jerárquicos y arte ASCII.
 
-## 🆕 Cambios sin publicar
+## 🆕 Últimos Cambios (v4.7)
 
-- **Sincronización v2 (PocketBase)**: Sincronización → **3** ahora sincroniza **canchas, camisetas, botines y partidos** según el contrato `MiFutbolServidor/CONTRATO_SYNC.md` (colecciones `canchas_sync`, `camisetas_sync`, `botines_sync` y `partidos_sync`, `schema_version` 2). Primero baja todo y después sube, en ese orden de entidades. La bajada usa un cursor por colección (`updated` + `id` del servidor) que se guarda después de cada página, así una corrida cortada no pierde ni repite registros. Cada fila recuerda la versión que acordó con el servidor (`sync_base`): un cambio remoto sin cambio local se aplica (gana el más nuevo y el eco propio se ignora), y si los dos lados cambiaron queda un conflicto que se resuelve en **Resolver conflictos** para cualquiera de las cuatro entidades. Aplicar un cambio remoto nunca vuelve a encolar nada. Un borrado remoto de una cancha, camiseta o botín que todavía usa algún partido la desactiva en lugar de borrarla. Los partidos referencian su cancha, camiseta y botín por uuid; si llegan antes que la entidad, quedan en "Sin cancha"/"Sin camiseta" y se enlazan cuando baja. Las claves que esta versión no conoce se conservan al volver a subir. Al primer arranque, la base se migra sola (uuid único en las cuatro tablas, `actualizado_en` en UTC, favorito del partido) y todo queda pendiente de subir una vez. **Subir todo** (opción 4) reencola las cuatro entidades.
-- **Corrección**: las llamadas a `curl` de la sincronización mandaban los encabezados HTTP partidos en Windows (`_spawnvp` no entrecomilla argumentos con espacios), por lo que el inicio de sesión y la subida fallaban; ahora van sin espacios (`Accept:application/json`).
+- **Colores en toda la app**: título en un marco, números de opción resaltados y mensajes en verde (éxito), rojo (error) o amarillo (aviso) con su símbolo. También llevan color los resultados de los partidos, los gráficos, las finanzas, el estado de las lesiones, el podio de los rankings y las victorias/empates/derrotas de Camisetas y Canchas. El color nunca reemplaza al texto, y se apaga desde **Ajustes → Accesibilidad → Colores**, con la variable `NO_COLOR` o cuando la salida va a un archivo.
+- **Color de acento** (**Ajustes → Accesibilidad → Color de acento**): el celeste de títulos, marcos, números de opción y barras se puede cambiar por azul, violeta, verde, amarillo o blanco; queda guardado y "Restablecer" vuelve al celeste.
+- **Barras de avance y racha en el inicio**: barras en Logros, presupuesto, progreso del jugador, ranking de camisetas y al exportar, importar y sincronizar; el inicio muestra los resultados de los últimos 5 partidos (por ejemplo `V V E D V`).
+- **Modificar Partido renovado**: muestra la ficha del partido y el valor actual de cada campo, valida fecha (`dd/mm/aaaa hh:mm`) y rangos (goles y asistencias 0–99, precio 0–1.000.000), recalcula la franja horaria, ajusta el signo de la diferencia de gol al resultado, sincroniza el gasto de cancha en Finanzas, vuelve a pedir el clima a Open-Meteo al cambiar fecha o cancha y suma la opción **16) Botin**.
+- **Eliminar Partido** ofrece borrar también el gasto de cancha asociado (por defecto se conserva); las dos cosas se borran juntas o ninguna.
+- **Modificar en Camisetas, Botines y Lesiones** muestra la ficha y el valor actual de cada campo; **0 cancela** sin guardar en todos los pedidos.
+- **Sincronización v2 (PocketBase)**: Sincronización → **3** ahora sincroniza **canchas, camisetas, botines y partidos** según el contrato `MiFutbolServidor/CONTRATO_SYNC.md` (colecciones `canchas_sync`, `camisetas_sync`, `botines_sync` y `partidos_sync`, `schema_version` 2). Primero baja todo y después sube, en ese orden de entidades. La bajada usa un cursor por colección (`updated` + `id` del servidor) que se guarda después de cada página, así una corrida cortada no pierde ni repite registros. Cada fila recuerda la versión que acordó con el servidor (`sync_base`): un cambio remoto sin cambio local se aplica (gana el más nuevo y el eco propio se ignora), y si los dos lados cambiaron queda un conflicto que se resuelve en **Resolver conflictos** para cualquiera de las cuatro entidades. Aplicar un cambio remoto nunca vuelve a encolar nada. Los borrados también se sincronizan: un borrado remoto de una cancha, camiseta o botín que todavía usa algún partido la desactiva en lugar de borrarla. Los partidos referencian su cancha, camiseta y botín por uuid; si llegan antes que la entidad, quedan en "Sin cancha"/"Sin camiseta" y se enlazan cuando baja. Las claves que esta versión no conoce se conservan al volver a subir. Al primer arranque, la base se migra sola (uuid único en las cuatro tablas, `actualizado_en` en UTC, favorito del partido) y todo queda pendiente de subir una vez. **Subir todo** (opción 4, ahora "Subir todo (canchas, camisetas, botines y partidos)") reencola las cuatro entidades. Requiere el servidor MiFutbolServidor actualizado (formato v2, no compatible con el anterior).
+- **Arranque más rápido**: la copia de seguridad del inicio tarda cerca de la mitad y la búsqueda de actualizaciones ya no hace esperar (el aviso sale en el menú principal).
+- **Correcciones destacadas**: el aviso de versión nueva no aparecía (no se entendían las etiquetas `Version-4.6`); una copia de seguridad cortada ya no pierde la anterior; los montos negativos se ven bien (`-500`); el calendario vuelve a marcar los días con partido; cambiar un ajuste ya no borra el botín predeterminado ni el visor de imágenes; los temas Oscuro y Alto Contraste vuelven a ser legibles; varios menús ya no quedan en un bucle infinito si se cierra la entrada; y Modificar/Eliminar informan el error real en lugar de decir "modificado" o "eliminado". En Windows, las llamadas a `curl` de la sincronización mandaban los encabezados HTTP partidos (`_spawnvp` no entrecomilla argumentos con espacios); ahora van sin espacios (`Accept:application/json`).
+- **Desarrollo**: el proyecto vuelve a compilar en Linux y el CI (GitHub Actions) compila y corre los tests en Windows y Ubuntu; `partido.c` se dividió en partes (`partido_listado.c`, `partido_modificar.c`, `partido_simulador.c`, `partido_tags.c`, `partido_ultimo.c`); y la suite de `ctest` pasa de 19 a **25** pruebas.
 
 ## 🆕 Últimos Cambios (v4.6)
 
@@ -315,6 +323,7 @@ El sistema utiliza **SQLite3** como base de datos para almacenamiento persistent
 - **Multiusuario Local**: Inicio de sesión por perfil local con datos separados por usuario
 - **Seguridad por Usuario**: Contraseña opcional por perfil, con gestión desde Ajustes -> Usuario
 - **Nombres de Usuario**: Personalización del nombre visible por perfil
+- **Accesibilidad**: colores activables (también con `NO_COLOR`) y color de acento a elección (celeste, azul, violeta, verde, amarillo o blanco)
 - **Configuración Persistente**: Preferencias guardadas en base de datos
 
 ### 🎨 Interfaz y Experiencia de Usuario
@@ -322,6 +331,7 @@ El sistema utiliza **SQLite3** como base de datos para almacenamiento persistent
 - **Menús Jerárquicos**: Navegación intuitiva con estructura organizada
 - **Arte ASCII**: Pantallas de bienvenida, simulaciones animadas, decoraciones
 - **Interfaz Textual**: No requiere GUI, compatible con cualquier terminal
+- **Color y símbolos según la consola**: mensajes con color y símbolo, barras de avance y racha de los últimos 5 partidos en el inicio; en Windows se usan marcos Unicode y emojis solo si la consola los soporta
 
 ## 🛠️ Tecnologías Utilizadas
 
@@ -1521,7 +1531,7 @@ void eliminar_elemento(int id);
 
 #### Pruebas Automatizadas
 
-La carpeta `tests/` tiene **19** pruebas unitarias (Unity) que `ctest` registra solas: pruebas de humo por módulo y pruebas sobre una base SQLite real (`db_integridad`, `clima_diferido`, `import`, `sync`, `estadisticas_clima`, `resumen_general` y `resumen_anio`). Detalle en [tests/README.md](tests/README.md).
+La carpeta `tests/` tiene **25** pruebas unitarias (Unity) que `ctest` registra solas: pruebas de humo por módulo y pruebas sobre una base SQLite real (`db_integridad`, `clima_diferido`, `import`, `sync`, `borrados`, `estadisticas_clima`, `resumen_general`, `resumen_anio`, `partido_modificar` y los de Modificar/Eliminar). Detalle en [tests/README.md](tests/README.md).
 
 ```bash
 cmake --preset mingw-debug -DMIFUTBOLC_BUILD_TESTS=ON

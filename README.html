@@ -27,8 +27,8 @@
                         >
                     </p>
                     <div class="meta">
-                        <span>Versión: 4.6</span>
-                        <span>Noviembre 2026</span>
+                        <span>Versión: 4.7</span>
+                        <span>Diciembre 2026</span>
                         <span>Autor: Thomas Hamer</span>
                         <span
                             ><a href="https://github.com/thomashamer3/MiFutbolC"
@@ -37,7 +37,7 @@
                         >
                     </div>
                     <p>
-                        <img src="https://img.shields.io/badge/version-4.6-blue.svg" alt="Version" />
+                        <img src="https://img.shields.io/badge/version-4.7-blue.svg" alt="Version" />
                         <img src="https://img.shields.io/badge/language-C-orange.svg" alt="Language" />
                         <img src="https://img.shields.io/badge/database-SQLite3-green.svg" alt="Database" />
                         <img
@@ -81,7 +81,7 @@
                         <div class="card-label">Formatos Exportación</div>
                     </div>
                     <div class="card card-warning">
-                        <div class="card-value">v4.6</div>
+                        <div class="card-value">v4.7</div>
                         <div class="card-label">Versión</div>
                     </div>
                 </div>
@@ -90,6 +90,7 @@
                     <h2>Tabla de Contenidos</h2>
                     <ul>
                         <li><a href="#descripción">📋 Descripción</a></li>
+                        <li><a href="#últimos-cambios-v4.7">🆕 Últimos Cambios (v4.7)</a></li>
                         <li><a href="#últimos-cambios-v4.6">🆕 Últimos Cambios (v4.6)</a></li>
                         <li><a href="#últimos-cambios-v4.5">🆕 Últimos Cambios (v4.5)</a></li>
                         <li><a href="#características-principales">✨ Características Principales</a></li>
@@ -175,6 +176,22 @@
                             persistente y eficiente, <strong>cJSON</strong> para manejo de datos JSON, y ofrece una
                             interfaz de consola intuitiva con menús jerárquicos y arte ASCII.
                         </p>
+                    </section>
+
+                    <section id="últimos-cambios-v4.7">
+                        <h2>🆕 Últimos Cambios (v4.7) <span class="badge badge-info">v4.7</span></h2>
+                        <ul>
+                            <li><strong>Colores en toda la app</strong>: título en un marco, números de opción resaltados y mensajes en verde (éxito), rojo (error) o amarillo (aviso) con su símbolo. También llevan color los resultados de los partidos, los gráficos, las finanzas, el estado de las lesiones, el podio de los rankings y las victorias/empates/derrotas de Camisetas y Canchas. El color nunca reemplaza al texto, y se apaga desde <strong>Ajustes → Accesibilidad → Colores</strong>, con la variable <code>NO_COLOR</code> o cuando la salida va a un archivo.</li>
+                            <li><strong>Color de acento</strong> (<strong>Ajustes → Accesibilidad → Color de acento</strong>): el celeste de títulos, marcos, números de opción y barras se puede cambiar por azul, violeta, verde, amarillo o blanco; queda guardado y "Restablecer" vuelve al celeste.</li>
+                            <li><strong>Barras de avance y racha en el inicio</strong>: barras en Logros, presupuesto, progreso del jugador, ranking de camisetas y al exportar, importar y sincronizar; el inicio muestra los resultados de los últimos 5 partidos (por ejemplo <code>V V E D V</code>).</li>
+                            <li><strong>Modificar Partido renovado</strong>: muestra la ficha del partido y el valor actual de cada campo, valida fecha (<code>dd/mm/aaaa hh:mm</code>) y rangos (goles y asistencias 0–99, precio 0–1.000.000), recalcula la franja horaria, ajusta el signo de la diferencia de gol al resultado, sincroniza el gasto de cancha en Finanzas, vuelve a pedir el clima a Open-Meteo al cambiar fecha o cancha y suma la opción <strong>16) Botin</strong>.</li>
+                            <li><strong>Eliminar Partido</strong> ofrece borrar también el gasto de cancha asociado (por defecto se conserva); las dos cosas se borran juntas o ninguna.</li>
+                            <li><strong>Modificar en Camisetas, Botines y Lesiones</strong> muestra la ficha y el valor actual de cada campo; <strong>0 cancela</strong> sin guardar en todos los pedidos.</li>
+                            <li><strong>Sincronización v2 (PocketBase)</strong>: Sincronización → <strong>3</strong> ahora sincroniza <strong>canchas, camisetas, botines y partidos</strong> según el contrato <code>MiFutbolServidor/CONTRATO_SYNC.md</code> (colecciones <code>canchas_sync</code>, <code>camisetas_sync</code>, <code>botines_sync</code> y <code>partidos_sync</code>, <code>schema_version</code> 2). Primero baja todo y después sube, en ese orden de entidades. La bajada usa un cursor por colección (<code>updated</code> + <code>id</code> del servidor) que se guarda después de cada página, así una corrida cortada no pierde ni repite registros. Cada fila recuerda la versión que acordó con el servidor (<code>sync_base</code>): un cambio remoto sin cambio local se aplica (gana el más nuevo y el eco propio se ignora), y si los dos lados cambiaron queda un conflicto que se resuelve en <strong>Resolver conflictos</strong> para cualquiera de las cuatro entidades. Aplicar un cambio remoto nunca vuelve a encolar nada. Los borrados también se sincronizan: un borrado remoto de una cancha, camiseta o botín que todavía usa algún partido la desactiva en lugar de borrarla. Los partidos referencian su cancha, camiseta y botín por uuid; si llegan antes que la entidad, quedan en "Sin cancha"/"Sin camiseta" y se enlazan cuando baja. Las claves que esta versión no conoce se conservan al volver a subir. Al primer arranque, la base se migra sola (uuid único en las cuatro tablas, <code>actualizado_en</code> en UTC, favorito del partido) y todo queda pendiente de subir una vez. <strong>Subir todo</strong> (opción 4, ahora "Subir todo (canchas, camisetas, botines y partidos)") reencola las cuatro entidades. Requiere el servidor MiFutbolServidor actualizado (formato v2, no compatible con el anterior).</li>
+                            <li><strong>Arranque más rápido</strong>: la copia de seguridad del inicio tarda cerca de la mitad y la búsqueda de actualizaciones ya no hace esperar (el aviso sale en el menú principal).</li>
+                            <li><strong>Correcciones destacadas</strong>: el aviso de versión nueva no aparecía (no se entendían las etiquetas <code>Version-4.6</code>); una copia de seguridad cortada ya no pierde la anterior; los montos negativos se ven bien (<code>-500</code>); el calendario vuelve a marcar los días con partido; cambiar un ajuste ya no borra el botín predeterminado ni el visor de imágenes; los temas Oscuro y Alto Contraste vuelven a ser legibles; varios menús ya no quedan en un bucle infinito si se cierra la entrada; y Modificar/Eliminar informan el error real en lugar de decir "modificado" o "eliminado". En Windows, las llamadas a <code>curl</code> de la sincronización mandaban los encabezados HTTP partidos (<code>_spawnvp</code> no entrecomilla argumentos con espacios); ahora van sin espacios (<code>Accept:application/json</code>).</li>
+                            <li><strong>Desarrollo</strong>: el proyecto vuelve a compilar en Linux y el CI (GitHub Actions) compila y corre los tests en Windows y Ubuntu; <code>partido.c</code> se dividió en partes (<code>partido_listado.c</code>, <code>partido_modificar.c</code>, <code>partido_simulador.c</code>, <code>partido_tags.c</code>, <code>partido_ultimo.c</code>); y la suite de <code>ctest</code> pasa de 19 a <strong>25</strong> pruebas.</li>
+                        </ul>
                     </section>
 
                     <section id="últimos-cambios-v4.6">
@@ -903,6 +920,7 @@
                                 desde Ajustes -&gt; Usuario
                             </li>
                             <li><strong>Nombres de Usuario</strong>: Personalización del nombre visible por perfil</li>
+                            <li><strong>Accesibilidad</strong>: colores activables (también con <code>NO_COLOR</code>) y color de acento a elección (celeste, azul, violeta, verde, amarillo o blanco)</li>
                             <li><strong>Configuración Persistente</strong>: Preferencias guardadas en base de datos</li>
                         </ul>
                         <h3 id="interfaz-y-experiencia-de-usuario">🎨 Interfaz y Experiencia de Usuario</h3>
@@ -914,6 +932,9 @@
                             </li>
                             <li>
                                 <strong>Interfaz Textual</strong>: No requiere GUI, compatible con cualquier terminal
+                            </li>
+                            <li>
+                                <strong>Color y símbolos según la consola</strong>: mensajes con color y símbolo, barras de avance y racha de los últimos 5 partidos en el inicio; en Windows se usan marcos Unicode y emojis solo si la consola los soporta
                             </li>
                         </ul>
                     </details>
@@ -2979,11 +3000,12 @@ Menú Principal → Bienestar (15)
                         <h3 id="testing">Testing</h3>
                         <h4 id="pruebas-automatizadas">Pruebas Automatizadas</h4>
                         <p>
-                            La carpeta <code>tests/</code> tiene <strong>19</strong> pruebas unitarias (Unity) que
+                            La carpeta <code>tests/</code> tiene <strong>25</strong> pruebas unitarias (Unity) que
                             <code>ctest</code> registra solas: pruebas de humo por módulo y pruebas sobre una base
                             SQLite real (<code>db_integridad</code>, <code>clima_diferido</code>, <code>import</code>,
-                            <code>sync</code>, <code>estadisticas_clima</code>, <code>resumen_general</code> y
-                            <code>resumen_anio</code>). Detalle en <a href="tests/README.md">tests/README.md</a>.
+                            <code>sync</code>, <code>borrados</code>, <code>estadisticas_clima</code>,
+                            <code>resumen_general</code>, <code>resumen_anio</code>, <code>partido_modificar</code> y
+                            los de Modificar/Eliminar). Detalle en <a href="tests/README.md">tests/README.md</a>.
                         </p>
                         <pre><code>cmake --preset mingw-debug -DMIFUTBOLC_BUILD_TESTS=ON
 cmake --build --preset build-debug

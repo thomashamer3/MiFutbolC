@@ -47,6 +47,19 @@ MiFutbolC es una herramienta integral diseñada para:
 - **Gestión de imágenes optimizada**: mejoras en selección, resolución y actualización de rutas de imágenes de camisetas.
 - **Mejor feedback en herramientas opcionales**: mensajes de éxito/advertencia más claros al configurar utilidades de imagen.
 
+### Novedades recientes (v4.7)
+
+- **Colores en toda la app**: el título va en un marco, los números de opción resaltados y los mensajes en verde (éxito), rojo (error) o amarillo (aviso), con un símbolo. Los resultados de los partidos, los gráficos, las finanzas, el estado de las lesiones y los tres primeros puestos de los rankings también llevan color. El color nunca reemplaza al texto; puedes apagarlo en **Ajustes → Accesibilidad → Colores**.
+- **Color de acento**: en **Ajustes → Accesibilidad → Color de acento** cambias el celeste de títulos, marcos y barras por azul, violeta, verde, amarillo o blanco.
+- **Racha en el inicio**: el menú principal muestra los resultados de tus últimos 5 partidos (por ejemplo `V V E D V`, el último a la derecha), sin contar entrenamientos.
+- **Barras de avance** en Logros, presupuesto, progreso del jugador y ranking de camisetas, y al exportar todo, importar y sincronizar.
+- **Modificar Partido muestra los datos actuales**: al elegir el partido ves su ficha y cada campo muestra su valor actual ("Actual: X") antes de pedir el nuevo. Nueva opción **16) Botin** para cambiar el botín del partido.
+- **Eliminar Partido** pregunta si también se borra el gasto de cancha asociado en Finanzas (por defecto se conserva).
+- **Modificar en Camisetas, Botines y Lesiones** muestra la ficha del registro y el valor actual de cada campo; **0 cancela** sin guardar.
+- **Sincronización ampliada**: además de los partidos, ahora se sincronizan las canchas, las camisetas y los botines, y también los borrados. Hace falta el servidor MiFutbolServidor actualizado.
+- **Arranque más rápido**: la copia de seguridad del inicio tarda cerca de la mitad y la búsqueda de actualizaciones ya no hace esperar.
+- **Correcciones**: vuelve a aparecer el aviso de versión nueva, el calendario marca los días con partido, los montos negativos se ven bien, los temas Oscuro y Alto Contraste se leen mejor y cambiar un ajuste ya no borra el botín predeterminado.
+
 ### Novedades recientes (v4.6)
 
 - **IDs de partido fijos**: el ID de un partido ya no cambia cuando cargas, borras o cambias la fecha de otro partido, y un partido nuevo nunca reutiliza el ID de uno borrado. El listado se sigue ordenando por fecha y hora; para modificar o eliminar, escribe el ID que muestra el listado.
@@ -657,15 +670,25 @@ deshabilitada. Solo se consideran partidos con clima registrado (opción "8. Obt
 1. Selecciona "6" en el menú principal
 2. Elige "3" para modificar un partido
 3. Ingresa el ID del partido a modificar (el que aparece en el listado)
-4. Actualiza los datos según sea necesario
+4. Verás la ficha del partido: cancha, fecha, goles, asistencias, resultado, diferencia de gol, camiseta, botín, clima, franja, precio y comentario
+5. Elige el campo a cambiar; cada pedido muestra el valor actual ("Actual: X") y **0** cancela sin guardar
+6. Reglas al modificar:
+    - **Fecha y hora**: formato `dd/mm/aaaa hh:mm` (Enter usa la fecha y hora actual); la franja horaria se recalcula sola
+    - **Goles y asistencias**: de 0 a 99; si pasan a 0, el detalle se limpia y, si cambian, se ofrece volver a cargarlo
+    - **Resultado**: ajusta el signo de la diferencia de gol (positiva en victoria, negativa en derrota, 0 en empate)
+    - **Precio**: de 0 a 1.000.000; actualiza el gasto del partido en Finanzas (lo crea, lo cambia o lo borra)
+    - **Fecha o cancha**: si la cancha tiene coordenadas y el modo no es Simple, se vuelve a pedir el clima real a Open-Meteo
+    - **16) Botin**: cambia el botín del partido (0 cancela)
+    - **Modificar Todo (datos principales)**: pide los datos principales de una vez, incluida la diferencia de gol y el botín (0 deja el partido sin botín)
 
 ### Eliminar un Partido
 
 1. Selecciona "6" en el menú principal
 2. Elige "4" para eliminar un partido
 3. Ingresa el ID del partido a eliminar (el que aparece en el listado)
-4. Confirma la eliminación
-5. Se borran también los datos propios del partido (metadatos como el favorito, tags, hitos de carrera y estadísticas de química) y sus lesiones, referencias multimedia, sesiones de bienestar y equipos quedan sin partido asociado. Los IDs de los demás partidos no cambian
+4. Confirma la eliminación (0 cancela)
+5. Si el partido tiene un gasto de cancha en Finanzas, se pregunta si también se borra (por defecto se conserva); las dos cosas se borran juntas o no se borra ninguna
+6. Se borran también los datos propios del partido (metadatos como el favorito, tags, hitos de carrera y estadísticas de química) y sus lesiones, referencias multimedia, sesiones de bienestar y equipos quedan sin partido asociado. Los IDs de los demás partidos no cambian
 
 ### Simular con Equipos Guardados
 
@@ -1696,7 +1719,12 @@ Selecciona "24" en el menú principal para acceder al menú de configuración de
 
 1. Selecciona "24" en el menú principal
 2. Elige "3" para abrir accesibilidad
-3. Ajusta el tamaño del texto o activa alto contraste
+3. Opciones:
+    - **1. Tamaño del texto**
+    - **2. Alto contraste**
+    - **3. Configuración normal**
+    - **4. Colores: activar o desactivar**: enciende o apaga los colores de la app. También se apagan con la variable de entorno `NO_COLOR` o cuando la salida va a un archivo
+    - **5. Color de acento**: elige el color de títulos, marcos, números de opción y barras (celeste, azul, violeta, verde, amarillo o blanco). Cada color se ve de muestra en el menú y queda guardado; **Restablecer** (opción 6 de Ajustes) vuelve al celeste, y **Ver configuración actual** muestra el elegido
 
 ### Gestión de Usuario y Seguridad
 
@@ -1959,8 +1987,8 @@ MiFutbolC es una herramienta completa y profesional para el seguimiento y análi
 ---
 
 **Desarrollado por**: Thomas Hamer
-**Versión**: 4.6
-**Última actualización**: 17/11/2026
+**Versión**: 4.7
+**Última actualización**: 09/12/2026
 **Licencia**: Open Source
 
 _Manual generado para MiFutbolC - Sistema Integral de Gestión de Fútbol_
