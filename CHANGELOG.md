@@ -7,7 +7,7 @@ La última versión publicada es la 4.7.0.
 ## [Sin publicar]
 
 ### Cambiado
-- **Contraseñas guardadas de forma mucho más segura.** Se guardan con PBKDF2-HMAC-SHA256 (600.000 iteraciones) en lugar del cálculo rápido anterior, que se podía adivinar por fuerza bruta si alguien copiaba la base. No hace falta hacer nada: la contraseña de cada perfil se actualiza sola la próxima vez que se inicia sesión. Iniciar sesión tarda alrededor de medio segundo más.
+- **Contraseñas guardadas de forma mucho más segura.** Se guardan con PBKDF2-HMAC-SHA256 (600.000 iteraciones) en lugar del cálculo rápido anterior, que se podía adivinar por fuerza bruta si alguien copiaba la base. No hace falta hacer nada: la contraseña de cada perfil se actualiza sola la próxima vez que se inicia sesión. Iniciar sesión tarda alrededor de medio segundo más. Después de ese primer inicio de sesión, una versión anterior de MiFutbolC ya no reconoce la contraseña de ese perfil.
 - **Las contraseñas no quedan en memoria.** Después de iniciar sesión, crear un usuario, cambiar o quitar la contraseña, o entrar a la sincronización, la contraseña escrita se borra de la memoria del programa.
 
 ### Desarrollo

@@ -188,7 +188,7 @@ void auth_generate_salt_hex(char *salt_out, size_t out_size)
 /* OWASP (2023) pide 600.000 iteraciones para PBKDF2-HMAC-SHA256. Va guardado en
  * cada hash, asi que se puede subir sin romper los hashes existentes. */
 static constexpr unsigned long AUTH_PBKDF2_ITERACIONES = 600000;
-static constexpr unsigned long AUTH_PBKDF2_ITERACIONES_MAX = 100000000;
+static constexpr unsigned long AUTH_PBKDF2_ITERACIONES_MAX = 10000000;
 #define AUTH_PREFIJO_PBKDF2 "pbkdf2-sha256$"
 
 /* Hash de las versiones anteriores (dos pasadas de FNV-1a): solo para verificar

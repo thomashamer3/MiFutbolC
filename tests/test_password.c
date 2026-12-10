@@ -76,6 +76,38 @@ static void test_pbkdf2_vectores(void)
                   "a1d425a1225833549adb841b51c9b3176a272bdebba1d078478f62b397f33c8d");
 }
 
+/* Largos 55/56/63/64: los bordes del relleno de SHA-256. */
+static void test_sha256_bordes_de_relleno(void)
+{
+    static const char *esperados[] = {
+        "e7313d333c272e639f790978283f9eb392e843d0f29b7016828bb1daa4aac70b",
+        "4324d65f3c103567f5589c710bc08f8523f929a9272e3af36fc968e52abc6c27",
+        "81c80242132f230c3bd41b3e63bbcff16107339549214a99614ff26664625055",
+        "39e3d7b6b5d075d37d053ad89b24b41bef4f3c29760c84447cab3f3be1882241"};
+    static const size_t largos[] = {55, 56, 63, 64};
+    unsigned char datos[64];
+    unsigned char digest[SHA256_DIGEST_LEN];
+    char hex[SHA256_DIGEST_LEN * 2 + 1];
+
+    for (size_t i = 0; i < sizeof(datos); i++)
+    {
+        datos[i] = (unsigned char)((i * 7 + 3) % 256);
+    }
+    for (size_t k = 0; k < 4; k++)
+    {
+        sha256(datos, largos[k], digest);
+        a_hex(digest, sizeof(digest), hex);
+        TEST_ASSERT_EQUAL_STRING(esperados[k], hex);
+    }
+}
+
+/* Las mismas 600.000 iteraciones que usa la app. */
+static void test_pbkdf2_iteraciones_reales(void)
+{
+    assert_pbkdf2("hunter2", "d1d2d3d4d5d6d7d8d9d0d1d2d3d4d5d6", 600000, 32,
+                  "395c99018801326d6cda1a848c14db6e8697499bd026a32e4e61ddceca583257");
+}
+
 static void test_pbkdf2_rechaza_parametros_invalidos(void)
 {
     unsigned char derivada[32];
@@ -123,6 +155,8 @@ static void test_hash_guardado_invalido_no_coincide(void)
     TEST_ASSERT_FALSE(auth_password_matches(CLAVE, SAL, "", &rehash));
     TEST_ASSERT_FALSE(auth_password_matches(CLAVE, SAL, "pbkdf2-sha256$0$00", &rehash));
     TEST_ASSERT_FALSE(auth_password_matches(CLAVE, SAL, "pbkdf2-sha256$abc$00", &rehash));
+    /* Por encima del tope: se rechaza sin calcular (no cuelga el login). */
+    TEST_ASSERT_FALSE(auth_password_matches(CLAVE, SAL, "pbkdf2-sha256$10000001$00", &rehash));
     TEST_ASSERT_FALSE(auth_password_matches(CLAVE, SAL, "pbkdf2-sha256$600000$zz", &rehash));
     TEST_ASSERT_FALSE(auth_password_matches(CLAVE, SAL, NULL, &rehash));
 }
@@ -165,6 +199,8 @@ int main(void)
 
     RUN_TEST(test_sha256_vectores);
     RUN_TEST(test_pbkdf2_vectores);
+    RUN_TEST(test_sha256_bordes_de_relleno);
+    RUN_TEST(test_pbkdf2_iteraciones_reales);
     RUN_TEST(test_pbkdf2_rechaza_parametros_invalidos);
     RUN_TEST(test_hash_nuevo_formato);
     RUN_TEST(test_hash_nuevo_no_entra_en_buffer_chico);
