@@ -6,6 +6,9 @@ La última versión publicada es la 4.7.0.
 
 ## [Sin publicar]
 
+### Cambiado
+- **Las contraseñas no quedan en memoria.** Después de iniciar sesión, crear un usuario, cambiar o quitar la contraseña, o entrar a la sincronización, la contraseña escrita se borra de la memoria del programa.
+
 ### Desarrollo
 - **El proyecto compila con C23.** Se necesita GCC 14 o más; el CI de Linux instala `gcc-14`. `db_prepare_stmt`, `preparar_stmt`, `sync_http_request` y `sync_http_auth` llevan `[[nodiscard]]`, así que el compilador avisa si se ignora su resultado. Los parámetros sin usar se marcan con `[[maybe_unused]]` en lugar de `(void)x;` o `__attribute__((unused))`.
 

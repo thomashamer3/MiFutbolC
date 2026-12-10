@@ -435,14 +435,13 @@ static void sync_menu_configurar(void)
     printf("Configuracion guardada.\n");
 }
 
-static void sync_menu_login(void)
+static void sync_login_con_password(char *password, int tam)
 {
     SyncConfig cfg;
     sync_config_load(&cfg);
     char email[256];
-    char password[256];
     sync_pedir_texto("Correo PocketBase", cfg.email, email, (int)sizeof(email));
-    if (!email[0] || !leer_contrasena_no_vacia("Contrasena: ", password, (int)sizeof(password)))
+    if (!email[0] || !leer_contrasena_no_vacia("Contrasena: ", password, tam))
     {
         printf("Correo y contrasena son obligatorios.\n");
         return;
@@ -483,6 +482,13 @@ static void sync_menu_login(void)
         ui_error("Fallo con %s: %s\n", servidores[i], error);
     }
     ui_error("No se pudo iniciar sesion.\n");
+}
+
+static void sync_menu_login(void)
+{
+    char password[256];
+    sync_login_con_password(password, (int)sizeof(password));
+    secure_zero(password, sizeof(password));
 }
 
 static void sync_menu_estado(void)

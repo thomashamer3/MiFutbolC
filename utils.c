@@ -1836,6 +1836,24 @@ static void leer_nombre_no_vacio(const char *prompt, const char *prompt_vacio, c
     }
 }
 
+void secure_zero(void *ptr, size_t size)
+{
+    if (!ptr || size == 0)
+    {
+        return;
+    }
+#if defined(__STDC_VERSION_STRING_H__) && __STDC_VERSION_STRING_H__ >= 202311L
+    memset_explicit(ptr, 0, size);
+#elif defined(_WIN32)
+    SecureZeroMemory(ptr, size);
+#else
+    /* Ni glibc 2.39 ni newlib traen memset_explicit: el puntero volatile impide
+     * que el optimizador quite un memset sobre un buffer que ya no se lee. */
+    static void *(*const volatile borrar)(void *, int, size_t) = memset;
+    borrar(ptr, 0, size);
+#endif
+}
+
 int leer_contrasena_no_vacia(const char *prompt, char *buffer, int size)
 {
     if (!buffer || size <= 1)
@@ -1998,12 +2016,9 @@ static const char *fortaleza_password(const char *password)
     return "BAJA";
 }
 
-static int flujo_configurar_password([[maybe_unused]] int requiere_actual)
+static int configurar_password_con_buffers(char *nueva, char *confirmar_pwd, int tam)
 {
-    char nueva[128];
-    char confirmar_pwd[128];
-
-    if (!leer_contrasena_no_vacia("Ingresa tu nueva contrasena: ", nueva, (int)sizeof(nueva)))
+    if (!leer_contrasena_no_vacia("Ingresa tu nueva contrasena: ", nueva, tam))
     {
         return 0;
     }
@@ -2026,8 +2041,7 @@ static int flujo_configurar_password([[maybe_unused]] int requiere_actual)
 
     ui_printf("Fortaleza estimada: %s\n", fortaleza_password(nueva));
 
-    if (!leer_contrasena_no_vacia("Confirma tu nueva contrasena: ", confirmar_pwd,
-                                  (int)sizeof(confirmar_pwd)))
+    if (!leer_contrasena_no_vacia("Confirma tu nueva contrasena: ", confirmar_pwd, tam))
     {
         return 0;
     }
@@ -2046,6 +2060,17 @@ static int flujo_configurar_password([[maybe_unused]] int requiere_actual)
 
     ui_exito("Contrasena guardada correctamente.\n");
     return 1;
+}
+
+static int flujo_configurar_password([[maybe_unused]] int requiere_actual)
+{
+    char nueva[128];
+    char confirmar_pwd[128];
+
+    int ok = configurar_password_con_buffers(nueva, confirmar_pwd, (int)sizeof(nueva));
+    secure_zero(nueva, sizeof(nueva));
+    secure_zero(confirmar_pwd, sizeof(confirmar_pwd));
+    return ok;
 }
 
 static int auth_username_exists(sqlite3 *auth_db, const char *username)
@@ -2165,28 +2190,29 @@ static int auth_user_requires_password(sqlite3 *auth_db, const char *username)
 static int auth_prompt_password_login(sqlite3 *auth_db, const char *username)
 {
     char intento[128];
+    int ok = 0;
 
     if (!auth_user_requires_password(auth_db, username))
     {
         return 1;
     }
 
-    for (int i = 0; i < 3; i++)
+    for (int i = 0; i < 3 && !ok; i++)
     {
         if (!leer_contrasena_no_vacia("Contrasena: ", intento, (int)sizeof(intento)))
         {
             continue;
         }
 
-        if (auth_verify_user_password(auth_db, username, intento))
+        ok = auth_verify_user_password(auth_db, username, intento);
+        if (!ok)
         {
-            return 1;
+            ui_printf("Contrasena incorrecta. Intentos restantes: %d\n", 2 - i);
         }
-
-        ui_printf("Contrasena incorrecta. Intentos restantes: %d\n", 2 - i);
     }
 
-    return 0;
+    secure_zero(intento, sizeof(intento));
+    return ok;
 }
 
 static int auth_open_for_active_user(sqlite3 **auth_db, const char **username_out)
@@ -2221,8 +2247,10 @@ static int auth_confirm_current_password(sqlite3 *auth_db, const char *username,
         return 1;
     }
 
-    if (!leer_contrasena_no_vacia(prompt, actual, (int)sizeof(actual)) ||
-            !auth_verify_user_password(auth_db, username, actual))
+    int ok = leer_contrasena_no_vacia(prompt, actual, (int)sizeof(actual)) &&
+             auth_verify_user_password(auth_db, username, actual);
+    secure_zero(actual, sizeof(actual));
+    if (!ok)
     {
         ui_printf("%s\n", error_message);
         sqlite3_close(auth_db);
@@ -2233,12 +2261,11 @@ static int auth_confirm_current_password(sqlite3 *auth_db, const char *username,
     return 1;
 }
 
-static int auth_registrar_usuario_interactivo(sqlite3 *auth_db)
+static int registrar_usuario_con_buffers(sqlite3 *auth_db, char *nueva, char *confirmar_pwd,
+                                         int tam)
 {
     char username[64];
     char respuesta[16];
-    char nueva[128] = "";
-    char confirmar_pwd[128] = "";
 
     leer_nombre_no_vacio("Nuevo usuario (3-32, letras/numeros/_/-): ", "Usuario obligatorio: ",
                          username, (int)sizeof(username));
@@ -2263,7 +2290,7 @@ static int auth_registrar_usuario_interactivo(sqlite3 *auth_db)
 
     if (respuesta[0] == 's' || respuesta[0] == 'S')
     {
-        if (!leer_contrasena_no_vacia("Ingresa contrasena: ", nueva, (int)sizeof(nueva)))
+        if (!leer_contrasena_no_vacia("Ingresa contrasena: ", nueva, tam))
         {
             return 0;
         }
@@ -2273,8 +2300,7 @@ static int auth_registrar_usuario_interactivo(sqlite3 *auth_db)
             return 0;
         }
         ui_printf("Fortaleza estimada: %s\n", fortaleza_password(nueva));
-        if (!leer_contrasena_no_vacia("Confirma contrasena: ", confirmar_pwd,
-                                      (int)sizeof(confirmar_pwd)))
+        if (!leer_contrasena_no_vacia("Confirma contrasena: ", confirmar_pwd, tam))
         {
             return 0;
         }
@@ -2293,6 +2319,17 @@ static int auth_registrar_usuario_interactivo(sqlite3 *auth_db)
 
     ui_exito("Usuario '%s' creado correctamente.\n", username);
     return 1;
+}
+
+static int auth_registrar_usuario_interactivo(sqlite3 *auth_db)
+{
+    char nueva[128] = "";
+    char confirmar_pwd[128] = "";
+
+    int ok = registrar_usuario_con_buffers(auth_db, nueva, confirmar_pwd, (int)sizeof(nueva));
+    secure_zero(nueva, sizeof(nueva));
+    secure_zero(confirmar_pwd, sizeof(confirmar_pwd));
+    return ok;
 }
 
 static int auth_seleccionar_usuario(sqlite3 *auth_db, char *username_out, size_t out_size)
@@ -2531,6 +2568,7 @@ void configurar_password_inicial_opcional(void)
 int autenticar_usuario_si_tiene_password(void)
 {
     char intento[128];
+    int ok = 0;
 
     if (!user_has_password())
     {
@@ -2538,29 +2576,27 @@ int autenticar_usuario_si_tiene_password(void)
     }
 
     ui_printf("\nEste perfil tiene contrasena.\n");
-    for (int i = 0; i < 3; i++)
+    for (int i = 0; i < 3 && !ok; i++)
     {
         if (!leer_contrasena_no_vacia("Ingresa tu contrasena: ", intento, (int)sizeof(intento)))
         {
             continue;
         }
 
-        if (verify_user_password(intento))
+        ok = verify_user_password(intento);
+        if (!ok)
         {
-            return 1;
+            ui_printf("Contrasena incorrecta. Intentos restantes: %d\n", 2 - i);
         }
-
-        ui_printf("Contrasena incorrecta. Intentos restantes: %d\n", 2 - i);
     }
 
-    return 0;
+    secure_zero(intento, sizeof(intento));
+    return ok;
 }
 
-static void configurar_o_cambiar_password_usuario(void)
+static void cambiar_password_con_buffers(char *nueva, char *confirmar_pwd, int tam)
 {
     sqlite3 *auth_db = NULL;
-    char nueva[128];
-    char confirmar_pwd[128];
     sqlite3_stmt *stmt = NULL;
     const char *username = NULL;
     char salt[33];
@@ -2573,7 +2609,7 @@ static void configurar_o_cambiar_password_usuario(void)
         return;
     }
 
-    if (!leer_contrasena_no_vacia("Ingresa tu nueva contrasena: ", nueva, (int)sizeof(nueva)))
+    if (!leer_contrasena_no_vacia("Ingresa tu nueva contrasena: ", nueva, tam))
     {
         sqlite3_close(auth_db);
         pause_console();
@@ -2587,8 +2623,7 @@ static void configurar_o_cambiar_password_usuario(void)
         return;
     }
     ui_printf("Fortaleza estimada: %s\n", fortaleza_password(nueva));
-    if (!leer_contrasena_no_vacia("Confirma tu nueva contrasena: ", confirmar_pwd,
-                                  (int)sizeof(confirmar_pwd)) ||
+    if (!leer_contrasena_no_vacia("Confirma tu nueva contrasena: ", confirmar_pwd, tam) ||
             strcmp(nueva, confirmar_pwd) != 0)
     {
         ui_printf("Las contrasenas no coinciden.\n");
@@ -2621,6 +2656,16 @@ static void configurar_o_cambiar_password_usuario(void)
 
     sqlite3_close(auth_db);
     pause_console();
+}
+
+static void configurar_o_cambiar_password_usuario(void)
+{
+    char nueva[128];
+    char confirmar_pwd[128];
+
+    cambiar_password_con_buffers(nueva, confirmar_pwd, (int)sizeof(nueva));
+    secure_zero(nueva, sizeof(nueva));
+    secure_zero(confirmar_pwd, sizeof(confirmar_pwd));
 }
 
 static void quitar_password_usuario(void)

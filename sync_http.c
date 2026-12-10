@@ -374,6 +374,7 @@ int sync_http_auth(const char *base, const char *email, const char *password,
              base);
     SyncHttp respuesta;
     int ok = sync_http_request("POST", url, NULL, json, &respuesta);
+    secure_zero(json, strlen(json)); /* lleva la contrasena en claro */
     free(json);
     if (!ok)
     {

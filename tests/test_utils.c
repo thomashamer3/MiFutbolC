@@ -334,6 +334,20 @@ static void test_input_double_eof_y_normal(void)
     TEST_ASSERT_TRUE(leer_double_con_guion("x\n12.5\n") == 12.5);
 }
 
+static void test_secure_zero_borra_todo_el_buffer(void)
+{
+    char clave[32];
+    memset(clave, 'x', sizeof(clave));
+
+    secure_zero(clave, sizeof(clave));
+
+    for (size_t i = 0; i < sizeof(clave); i++)
+    {
+        TEST_ASSERT_EQUAL_CHAR(0, clave[i]);
+    }
+    secure_zero(NULL, 10); /* no debe romper */
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -356,6 +370,7 @@ int main(void)
     RUN_TEST(test_input_texto_libre);
     RUN_TEST(test_input_double_eof_y_normal);
     RUN_TEST(test_formato_monto);
+    RUN_TEST(test_secure_zero_borra_todo_el_buffer);
 
     return UNITY_END();
 }

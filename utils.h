@@ -92,6 +92,12 @@ void input_texto_libre(const char *msg, char *buffer, int size);
 int leer_contrasena_no_vacia(const char *prompt, char *buffer, int size);
 
 /**
+ * @brief Borra un buffer con datos sensibles (contraseñas) de forma que el
+ * compilador no pueda eliminar el borrado. Acepta NULL.
+ */
+void secure_zero(void *ptr, size_t size);
+
+/**
  * @brief Solicita al usuario una fecha con formato específico.
  *
  * Muestra el mensaje proporcionado y lee una cadena desde la entrada estándar,
