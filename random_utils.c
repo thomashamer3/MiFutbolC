@@ -6,9 +6,19 @@
 #include <bcrypt.h>
 #endif
 
+#ifdef UNIT_TEST
+int random_test_fallar = 0;
+#endif
+
 #ifdef _WIN32
 int secure_random_bytes(unsigned char *buffer, size_t size)
 {
+#ifdef UNIT_TEST
+    if (random_test_fallar)
+    {
+        return -1;
+    }
+#endif
     BCRYPT_ALG_HANDLE hAlgorithm = NULL;
     NTSTATUS status =
         BCryptOpenAlgorithmProvider(&hAlgorithm, BCRYPT_RNG_ALGORITHM, NULL, 0);
@@ -23,6 +33,12 @@ int secure_random_bytes(unsigned char *buffer, size_t size)
 #else
 int secure_random_bytes(unsigned char *buffer, size_t size)
 {
+#ifdef UNIT_TEST
+    if (random_test_fallar)
+    {
+        return -1;
+    }
+#endif
     FILE *f = fopen("/dev/urandom", "rb");
     if (!f)
     {

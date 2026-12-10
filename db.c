@@ -62,19 +62,15 @@ static void sanitize_filename_token(char *token)
     }
 }
 
-static void generate_salt_hex(char *salt_out, size_t out_size)
+static int generate_salt_hex(char *salt_out, size_t out_size)
 {
-    enum
-    {
-        SALT_BYTES = 16
-    };
     char hex_buf[33];
-    auth_generate_salt_hex(hex_buf, sizeof(hex_buf));
-    if (!salt_out || out_size == 0)
+    if (!salt_out || out_size == 0 || !auth_generate_salt_hex(hex_buf, sizeof(hex_buf)))
     {
-        return;
+        return 0;
     }
     strncpy_s(salt_out, out_size, hex_buf, _TRUNCATE);
+    return 1;
 }
 
 static void build_password_hash(const char *plain_password, const char *salt_hex, char *hash_out,
@@ -2250,7 +2246,10 @@ int set_user_password(const char *plain_password)
         return 0;
     }
 
-    generate_salt_hex(salt_hex, sizeof(salt_hex));
+    if (!generate_salt_hex(salt_hex, sizeof(salt_hex)))
+    {
+        return 0;
+    }
     build_password_hash(plain_password, salt_hex, hash_hex, sizeof(hash_hex));
     if (hash_hex[0] == '\0')
     {

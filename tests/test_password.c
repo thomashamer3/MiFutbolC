@@ -5,6 +5,7 @@
  */
 #include "test_db_fixture.h"
 #include "pbkdf2_sha256.h"
+#include "random_utils.h"
 #include "utils.h"
 #include <string.h>
 
@@ -207,6 +208,28 @@ static void test_login_con_perfil_invalido_no_entra(void)
     TEST_ASSERT_EQUAL_STRING(PERFIL_TEST, db_get_active_user());
 }
 
+/* Sin generador aleatorio no se guarda una contrasena: la sal de respaldo
+ * (reloj y hora) era predecible y se repetia entre usuarios del mismo segundo. */
+static void test_sin_aleatoriedad_no_guarda_password(void)
+{
+    char sal[33] = "x";
+    random_test_fallar = 1;
+    int ok_sal = auth_generate_salt_hex(sal, sizeof(sal));
+    int ok_guardar = set_user_password(CLAVE);
+    random_test_fallar = 0;
+
+    TEST_ASSERT_EQUAL_INT(0, ok_sal);
+    TEST_ASSERT_EQUAL_STRING("", sal);
+    TEST_ASSERT_EQUAL_INT(0, ok_guardar);
+    TEST_ASSERT_EQUAL_INT(0, consultar_int("SELECT COUNT(*) FROM usuario"
+                                           " WHERE COALESCE(password_hash, '') <> '';"));
+
+    /* Con generador, la sal sigue siendo de 32 hex y la contrasena se guarda. */
+    TEST_ASSERT_EQUAL_INT(1, auth_generate_salt_hex(sal, sizeof(sal)));
+    TEST_ASSERT_EQUAL_size_t(32, strlen(sal));
+    TEST_ASSERT_TRUE(set_user_password(CLAVE));
+}
+
 int main(void)
 {
     if (!fixture_iniciar(PERFIL_TEST, NULL, 0, NULL))
@@ -229,6 +252,7 @@ int main(void)
     RUN_TEST(test_set_user_password_guarda_formato_nuevo);
     RUN_TEST(test_verificar_migra_el_hash_viejo);
     RUN_TEST(test_login_con_perfil_invalido_no_entra);
+    RUN_TEST(test_sin_aleatoriedad_no_guarda_password);
 
     return fixture_terminar();
 }

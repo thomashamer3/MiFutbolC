@@ -944,7 +944,9 @@ int app_is_path_safe_for_shell(const char *path);
 /** Tamaño de buffer suficiente para cualquier hash guardado (nuevo o viejo). */
 #define AUTH_HASH_SIZE 128
 
-void auth_generate_salt_hex(char *salt_out, size_t out_size);
+/** Escribe 32 hex aleatorios. Devuelve 0 (y deja la sal vacia) si no hay
+ * generador aleatorio o @p out_size < 33: no hay sal de respaldo. */
+[[nodiscard]] int auth_generate_salt_hex(char *salt_out, size_t out_size);
 
 /**
  * @brief Calcula el hash a guardar: "pbkdf2-sha256$<iteraciones>$<64 hex>".

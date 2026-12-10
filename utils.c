@@ -160,22 +160,25 @@ static uint64_t auth_fnv1a64_string(const char *text)
     return auth_fnv1a64_update(offset_basis, (const unsigned char *)text, strlen_s(text, SIZE_MAX));
 }
 
-void auth_generate_salt_hex(char *salt_out, size_t out_size)
+int auth_generate_salt_hex(char *salt_out, size_t out_size)
 {
     static const char hex[] = "0123456789abcdef";
     unsigned char salt[16];
 
     if (!salt_out || out_size < 33)
     {
-        return;
+        if (salt_out && out_size > 0)
+        {
+            salt_out[0] = '\0';
+        }
+        return 0;
     }
 
-    if (secure_random_bytes(salt, 16) != 0)
+    /* Una sal de reloj y hora es predecible y se repite: mejor no guardar. */
+    if (secure_random_bytes(salt, sizeof(salt)) != 0)
     {
-        for (int i = 0; i < 16; i++)
-        {
-            salt[i] = (unsigned char)((clock() ^ ((time(NULL)) + (time_t)i * 12345)) & 0xFF);
-        }
+        salt_out[0] = '\0';
+        return 0;
     }
 
     for (int i = 0; i < 16; i++)
@@ -184,6 +187,7 @@ void auth_generate_salt_hex(char *salt_out, size_t out_size)
         salt_out[(size_t)i * 2 + 1] = hex[salt[i] & 0x0F];
     }
     salt_out[32] = '\0';
+    return 1;
 }
 
 /* OWASP (2023) pide 600.000 iteraciones para PBKDF2-HMAC-SHA256. Va guardado en
@@ -2229,7 +2233,10 @@ static int auth_upsert_user(sqlite3 *auth_db, const char *username, const char *
 
     if (plain_password && plain_password[0] != '\0')
     {
-        auth_generate_salt_hex(salt, sizeof(salt));
+        if (!auth_generate_salt_hex(salt, sizeof(salt)))
+        {
+            return 0;
+        }
         auth_build_password_hash(plain_password, salt, hash, sizeof(hash));
     }
 
@@ -2295,7 +2302,10 @@ static int auth_guardar_password(sqlite3 *auth_db, const char *username,
     char hash[AUTH_HASH_SIZE];
     int ok = 0;
 
-    auth_generate_salt_hex(salt, sizeof(salt));
+    if (!auth_generate_salt_hex(salt, sizeof(salt)))
+    {
+        return 0;
+    }
     auth_build_password_hash(plain_password, salt, hash, sizeof(hash));
     if (hash[0] == '\0')
     {
