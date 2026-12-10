@@ -5,6 +5,7 @@
 #include "cJSON.h"
 #include "export_partidos_helpers.h"
 #include "backup.h"
+#include <stdckdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -949,13 +950,19 @@ static int expand_array_if_full(Reminder **arr, int actual, int *capacidad)
     {
         return 1;
     }
-    *capacidad *= 2;
-    Reminder *tmp = (Reminder*)realloc(*arr, sizeof(Reminder) * (size_t)*capacidad);
+    int nueva;
+    size_t bytes;
+    if (ckd_mul(&nueva, *capacidad, 2) || ckd_mul(&bytes, (size_t)nueva, sizeof(Reminder)))
+    {
+        return 0;
+    }
+    Reminder *tmp = (Reminder*)realloc(*arr, bytes);
     if (!tmp)
     {
         return 0;
     }
     *arr = tmp;
+    *capacidad = nueva; /* solo si realloc funciono: si no, el arreglo sigue del tamano viejo */
     return 1;
 }
 
@@ -1125,8 +1132,14 @@ static int append_agenda_item(AgendaItem **items, size_t *cap, size_t *nitems, c
 {
     if (*nitems >= *cap)
     {
-        size_t newcap = (*cap == 0) ? 16 : (*cap * 2);
-        AgendaItem *tmp = (AgendaItem*)realloc(*items, sizeof(AgendaItem) * newcap);
+        size_t newcap = 16;
+        size_t bytes;
+        if ((*cap != 0 && ckd_mul(&newcap, *cap, 2)) ||
+                ckd_mul(&bytes, newcap, sizeof(AgendaItem)))
+        {
+            return 0;
+        }
+        AgendaItem *tmp = (AgendaItem*)realloc(*items, bytes);
         if (!tmp)
         {
             return 0;
