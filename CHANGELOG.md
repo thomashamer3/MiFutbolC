@@ -10,8 +10,12 @@ La última versión publicada es la 4.7.0.
 - **Contraseñas guardadas de forma mucho más segura.** Se guardan con PBKDF2-HMAC-SHA256 (600.000 iteraciones) en lugar del cálculo rápido anterior, que se podía adivinar por fuerza bruta si alguien copiaba la base. No hace falta hacer nada: la contraseña de cada perfil se actualiza sola la próxima vez que se inicia sesión. Iniciar sesión tarda alrededor de medio segundo más. Después de ese primer inicio de sesión, una versión anterior de MiFutbolC ya no reconoce la contraseña de ese perfil.
 - **Las contraseñas no quedan en memoria.** Después de iniciar sesión, crear un usuario, cambiar o quitar la contraseña, o entrar a la sincronización, la contraseña escrita se borra de la memoria del programa.
 
+### Corregido
+- **Números fuera de rango al importar o sincronizar.** Un archivo importado o una respuesta del servidor con un número enorme (por ejemplo `99999999999` goles) ya no produce un valor impredecible: se toma como 0 al importar, o como dato faltante al sincronizar.
+
 ### Desarrollo
 - **El proyecto compila con C23.** Se necesita GCC 14 o más; el CI de Linux instala `gcc-14`. `db_prepare_stmt`, `preparar_stmt`, `sync_http_request` y `sync_http_auth` llevan `[[nodiscard]]`, así que el compilador avisa si se ignora su resultado. Los parámetros sin usar se marcan con `[[maybe_unused]]` en lugar de `(void)x;` o `__attribute__((unused))`.
+- **Arreglos que crecen sin desbordarse.** Los recordatorios, los consejos del entrenador y el clima diferido calculan la nueva capacidad con `ckd_mul` (`<stdckdint.h>`, C23). La agenda de recordatorios ya no anota una capacidad mayor si `realloc` falla.
 
 ## [4.7.0] - 2026-12-09
 

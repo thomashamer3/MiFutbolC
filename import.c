@@ -1696,9 +1696,9 @@ static int procesar_partido_txt_line(const char *line)
         return 0;
     }
 
-    rendimiento_general = atoi(rg_str);
-    cansancio = atoi(can_str);
-    estado_animo = atoi(ea_str);
+    rendimiento_general = texto_a_int(rg_str, 0);
+    cansancio = texto_a_int(can_str, 0);
+    estado_animo = texto_a_int(ea_str, 0);
 
     PartidoRawInput raw = {cancha,        fecha,     goles,   asistencias,         camiseta,
                            resultado_str, clima_str, dia_str, rendimiento_general, cansancio,
@@ -1826,7 +1826,7 @@ void importar_camisetas_html(void)
         }
 
         *end = '\0';
-        int id = atoi(ptr);
+        int id = texto_a_int(ptr, 0);
 
         // Siguiente <td> para nombre
         ptr = strstr(end + 5, "<td>");
@@ -1917,10 +1917,10 @@ static void asignar_celda_partido_html(PartidoHtmlRowData *data, int idx, const 
         strcpy_s(data->h_fecha, sizeof(data->h_fecha), value);
         break;
     case 2:
-        data->goles = atoi(value);
+        data->goles = texto_a_int(value, 0);
         break;
     case 3:
-        data->asistencias = atoi(value);
+        data->asistencias = texto_a_int(value, 0);
         break;
     case 4:
         strcpy_s(data->h_camiseta, sizeof(data->h_camiseta), value);
@@ -1935,13 +1935,13 @@ static void asignar_celda_partido_html(PartidoHtmlRowData *data, int idx, const 
         strcpy_s(data->dia_str, sizeof(data->dia_str), value);
         break;
     case 8:
-        data->h_rendimiento = atoi(value);
+        data->h_rendimiento = texto_a_int(value, 0);
         break;
     case 9:
-        data->h_cansancio = atoi(value);
+        data->h_cansancio = texto_a_int(value, 0);
         break;
     case 10:
-        data->h_animo = atoi(value);
+        data->h_animo = texto_a_int(value, 0);
         break;
     case 11:
         strcpy_s(data->h_comentario, sizeof(data->h_comentario), value);
@@ -2049,7 +2049,7 @@ void importar_lesiones_html(void)
             continue;
         }
         *end = '\0';
-        id = atoi(td);
+        id = texto_a_int(td, 0);
         ptr = end + 5;
 
         td = strstr(ptr, "<td>");
@@ -2183,27 +2183,27 @@ static bool extraer_datos_estadisticas_html(char **ptr, EstadisticasData *data)
         }
         else if (i == 1)
         {
-            data->goles = atoi(td);
+            data->goles = texto_a_int(td, 0);
         }
         else if (i == 2)
         {
-            data->asistencias = atoi(td);
+            data->asistencias = texto_a_int(td, 0);
         }
         else if (i == 3)
         {
-            data->partidos = atoi(td);
+            data->partidos = texto_a_int(td, 0);
         }
         else if (i == 4)
         {
-            data->victorias = atoi(td);
+            data->victorias = texto_a_int(td, 0);
         }
         else if (i == 5)
         {
-            data->empates = atoi(td);
+            data->empates = texto_a_int(td, 0);
         }
         else if (i == 6)
         {
-            data->derrotas = atoi(td);
+            data->derrotas = texto_a_int(td, 0);
         }
         *ptr = end + 5;
     }

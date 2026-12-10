@@ -543,6 +543,26 @@ static void test_refresh_rechazado_corta_sin_tocar_nada(void)
     }
 }
 
+/* Numeros del servidor fuera de rango: convertirlos a int seria comportamiento
+ * indefinido, asi que se usa el valor por defecto. */
+static void test_entero_desde_json_fuera_de_rango(void)
+{
+    cJSON *obj = cJSON_Parse("{\"n\":7,\"s\":\"15\",\"grande\":1e20,\"negativo\":-1e20,"
+                             "\"texto_grande\":\"99999999999\",\"basura\":\"abc\","
+                             "\"d\":\"2.5\",\"d_mal\":\"x\"}");
+    TEST_ASSERT_NOT_NULL(obj);
+    TEST_ASSERT_EQUAL_INT(7, sync_entero_desde_json(obj, "n", -1));
+    TEST_ASSERT_EQUAL_INT(15, sync_entero_desde_json(obj, "s", -1));
+    TEST_ASSERT_EQUAL_INT(-1, sync_entero_desde_json(obj, "grande", -1));
+    TEST_ASSERT_EQUAL_INT(-1, sync_entero_desde_json(obj, "negativo", -1));
+    TEST_ASSERT_EQUAL_INT(-1, sync_entero_desde_json(obj, "texto_grande", -1));
+    TEST_ASSERT_EQUAL_INT(-1, sync_entero_desde_json(obj, "basura", -1));
+    TEST_ASSERT_EQUAL_INT(-1, sync_entero_desde_json(obj, "falta", -1));
+    TEST_ASSERT_TRUE(sync_double_desde_json(obj, "d", -1.0) == 2.5);
+    TEST_ASSERT_TRUE(sync_double_desde_json(obj, "d_mal", -1.0) == -1.0);
+    cJSON_Delete(obj);
+}
+
 int main(void)
 {
     if (!fixture_iniciar(PERFIL_TEST, NULL, 0, NULL))
@@ -567,6 +587,7 @@ int main(void)
     RUN_TEST(test_conflicto);
     RUN_TEST(test_conflicto_gana_local);
     RUN_TEST(test_lapida_borra_o_desactiva);
+    RUN_TEST(test_entero_desde_json_fuera_de_rango);
     RUN_TEST(test_relacion_pendiente_se_resuelve);
     RUN_TEST(test_cursor_por_pagina);
     RUN_TEST(test_refresh_ok_renueva_token);

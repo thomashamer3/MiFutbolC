@@ -98,6 +98,13 @@ int leer_contrasena_no_vacia(const char *prompt, char *buffer, int size);
 void secure_zero(void *ptr, size_t size);
 
 /**
+ * @brief Convierte texto a int como atoi (espacios al inicio, ignora lo que sigue
+ * al número), pero devuelve @p defecto si no hay número o no entra en un int,
+ * en vez de caer en comportamiento indefinido. Para datos externos.
+ */
+int texto_a_int(const char *texto, int defecto);
+
+/**
  * @brief Solicita al usuario una fecha con formato específico.
  *
  * Muestra el mensaje proporcionado y lee una cadena desde la entrada estándar,

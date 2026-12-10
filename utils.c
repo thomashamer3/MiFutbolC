@@ -9,6 +9,7 @@
 #include <ctype.h>
 #include <errno.h>
 #include <inttypes.h>
+#include <limits.h>
 #include <locale.h>
 #include <stdarg.h>
 #include <stddef.h>
@@ -1958,6 +1959,22 @@ void secure_zero(void *ptr, size_t size)
     static void *(*const volatile borrar)(void *, int, size_t) = memset;
     borrar(ptr, 0, size);
 #endif
+}
+
+int texto_a_int(const char *texto, int defecto)
+{
+    if (!texto)
+    {
+        return defecto;
+    }
+    char *fin = NULL;
+    errno = 0;
+    long valor = strtol(texto, &fin, 10);
+    if (fin == texto || errno == ERANGE || valor < INT_MIN || valor > INT_MAX)
+    {
+        return defecto;
+    }
+    return (int)valor;
 }
 
 int leer_contrasena_no_vacia(const char *prompt, char *buffer, int size)

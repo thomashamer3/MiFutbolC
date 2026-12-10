@@ -348,6 +348,22 @@ static void test_secure_zero_borra_todo_el_buffer(void)
     secure_zero(NULL, 10); /* no debe romper */
 }
 
+/* Como atoi (ignora lo que sigue al numero) pero sin comportamiento indefinido
+ * fuera del rango de int. */
+static void test_texto_a_int(void)
+{
+    TEST_ASSERT_EQUAL_INT(42, texto_a_int("42", -1));
+    TEST_ASSERT_EQUAL_INT(-7, texto_a_int("  -7", -1));
+    TEST_ASSERT_EQUAL_INT(12, texto_a_int("12abc", -1));
+    TEST_ASSERT_EQUAL_INT(-2147483647 - 1, texto_a_int("-2147483648", -1));
+    TEST_ASSERT_EQUAL_INT(2147483647, texto_a_int("2147483647", -1));
+    TEST_ASSERT_EQUAL_INT(-1, texto_a_int("2147483648", -1));
+    TEST_ASSERT_EQUAL_INT(-1, texto_a_int("99999999999999999999", -1));
+    TEST_ASSERT_EQUAL_INT(-1, texto_a_int("abc", -1));
+    TEST_ASSERT_EQUAL_INT(-1, texto_a_int("", -1));
+    TEST_ASSERT_EQUAL_INT(-1, texto_a_int(NULL, -1));
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -371,6 +387,7 @@ int main(void)
     RUN_TEST(test_input_double_eof_y_normal);
     RUN_TEST(test_formato_monto);
     RUN_TEST(test_secure_zero_borra_todo_el_buffer);
+    RUN_TEST(test_texto_a_int);
 
     return UNITY_END();
 }
