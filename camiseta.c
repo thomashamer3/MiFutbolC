@@ -1422,7 +1422,6 @@ static int camiseta_listado_resumen(void *ctx)
 
 static int camiseta_listado_detalle(int id, [[maybe_unused]] void *ctx)
 {
-
     if (!existe_id("camiseta", id))
     {
         mostrar_no_existe("camiseta");

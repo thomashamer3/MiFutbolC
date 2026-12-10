@@ -1873,7 +1873,6 @@ static int cancha_listado_resumen([[maybe_unused]] void *ctx)
 
 static int cancha_listado_detalle(int id, [[maybe_unused]] void *ctx)
 {
-
     if (!existe_id("cancha", id))
     {
         mostrar_no_existe("cancha");

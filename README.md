@@ -339,7 +339,7 @@ El sistema utiliza **SQLite3** como base de datos para almacenamiento persistent
 
 - **Lenguaje C**: Desarrollo completo en C estándar
 - **Estándar**: C23 (GCC 14 o más)
-- **Compiladores**: GCC, MinGW, Clang
+- **Compiladores**: GCC 14 o más (MinGW en Windows); Clang 18 o más debería funcionar, pero el CI no lo prueba
 
 ### Bibliotecas y Dependencias
 
