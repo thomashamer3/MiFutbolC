@@ -60,11 +60,12 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      - name: Instalar Ninja
-        run: sudo apt-get update && sudo apt-get install -y ninja-build
+      # gcc-14: el proyecto es C23 y <stdckdint.h> no existe en el gcc 13 de la imagen.
+      - name: Instalar Ninja y gcc 14
+        run: sudo apt-get update && sudo apt-get install -y ninja-build gcc-14
 
       - name: Configurar
-        run: cmake --preset linux-release -DMIFUTBOLC_BUILD_TESTS=ON
+        run: cmake --preset linux-release -DMIFUTBOLC_BUILD_TESTS=ON -DCMAKE_C_COMPILER=gcc-14
 
       - name: Compilar
         run: cmake --build --preset build-linux-release

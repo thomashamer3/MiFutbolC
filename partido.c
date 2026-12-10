@@ -25,14 +25,6 @@
 #include <stdlib.h>
 #include <time.h>
 
-#ifndef UNUSED
-#if defined(__GNUC__) || defined(__clang__)
-#define UNUSED __attribute__((unused))
-#else
-#define UNUSED
-#endif
-#endif
-
 // Prototipos de funciones estaticas usadas antes de su definicion
 static int crear_cancha_inline(void);
 static int crear_camiseta_inline(void);
@@ -815,8 +807,8 @@ static void inicializar_datos_partido(DatosPartido *datos)
     datos->formal.rating.mental = 0;
 }
 
-static UNUSED int pedir_id_existente(const char *prompt, const char *tabla,
-                                     const char *mensaje_error, int permite_cancelar)
+[[maybe_unused]] static int pedir_id_existente(const char *prompt, const char *tabla,
+                                               const char *mensaje_error, int permite_cancelar)
 {
     while (1)
     {

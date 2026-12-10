@@ -26,8 +26,8 @@ typedef struct
 } SyncAuthDestino;
 
 /** Ejecuta una peticion HTTP con curl.exe. Devuelve 1 si hubo respuesta. */
-int sync_http_request(const char *metodo, const char *url, const char *token,
-                      const char *body, SyncHttp *salida);
+[[nodiscard]] int sync_http_request(const char *metodo, const char *url, const char *token,
+                                    const char *body, SyncHttp *salida);
 
 void sync_http_free(SyncHttp *respuesta);
 
@@ -38,8 +38,8 @@ extern int (*sync_test_http)(const char *metodo, const char *url, const char *to
 #endif
 
 /** Autentica contra PocketBase y devuelve token + id de usuario. */
-int sync_http_auth(const char *base, const char *email, const char *password,
-                   SyncAuthDestino *destino);
+[[nodiscard]] int sync_http_auth(const char *base, const char *email, const char *password,
+                                 SyncAuthDestino *destino);
 
 /* Utilidades compartidas. */
 int sync_columna_existe(sqlite3 *conexion, const char *tabla, const char *columna);

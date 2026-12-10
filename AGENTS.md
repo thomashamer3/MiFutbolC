@@ -1,7 +1,7 @@
 # AGENTS.md — MiFutbolC
 
 Reglas para cualquier agente (OpenCode, Claude Code, CI) que trabaje en este repositorio.
-Aplicación de consola en C11 con SQLite (amalgamation incluida), Windows (MinGW) y Linux.
+Aplicación de consola en C23 (GCC 14 o más) con SQLite (amalgamation incluida), Windows (MinGW) y Linux.
 
 ## Compilar y probar
 

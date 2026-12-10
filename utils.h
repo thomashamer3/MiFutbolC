@@ -116,7 +116,7 @@ void input_date_default(const char *msg, const char *default_val, char *buffer, 
  * @param sql Consulta SQL a preparar.
  * @return 1 si la sentencia se preparo correctamente; 0 en caso contrario.
  */
-int db_prepare_stmt(sqlite3_stmt **stmt, const char *sql);
+[[nodiscard]] int db_prepare_stmt(sqlite3_stmt **stmt, const char *sql);
 
 void db_stmt_release(sqlite3_stmt *stmt);
 

@@ -1,12 +1,12 @@
-cmake_minimum_required(VERSION 3.20)
+cmake_minimum_required(VERSION 3.21)
 
 project(MiFutbolC LANGUAGES C)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
-set(CMAKE_C_STANDARD 11)
+set(CMAKE_C_STANDARD 23)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 set(CMAKE_C_EXTENSIONS OFF)
 
-# Con -std=c11 la libc oculta POSIX (strnlen, mkstemp, kill, readlink...).
+# Con -std=c23 la libc oculta POSIX (strnlen, mkstemp, kill, readlink...).
 # Se define para todo el proyecto porque debe llegar antes del primer #include.
 if(NOT WIN32)
     add_compile_definitions(_GNU_SOURCE)

@@ -338,7 +338,7 @@ El sistema utiliza **SQLite3** como base de datos para almacenamiento persistent
 ### Lenguaje y Estándares
 
 - **Lenguaje C**: Desarrollo completo en C estándar
-- **Estándar**: Compatible con C99/C11
+- **Estándar**: C23 (GCC 14 o más)
 - **Compiladores**: GCC, MinGW, Clang
 
 ### Bibliotecas y Dependencias
@@ -1464,7 +1464,7 @@ Nota: Los PDF se generan a partir de los `.md` (por ejemplo con Pandoc) si neces
 
 #### Estilo de Código
 
-- **Estándar C**: C99/C11 compatible
+- **Estándar C**: C23
 - **Indentación**: 4 espacios (no tabs)
 - **Nombres de Variables**: `snake_case` para variables y funciones
 - **Nombres de Constantes**: `UPPER_CASE` para macros y constantes

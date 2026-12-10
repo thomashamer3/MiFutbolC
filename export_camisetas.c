@@ -38,17 +38,15 @@ static sqlite3_stmt *obtener_datos_camisetas(int *count)
 /** @name Funciones auxiliares para exportacion */
 /** @{ */
 
-static void write_csv_header(FILE *file, void *context)
+static void write_csv_header(FILE *file, [[maybe_unused]] void *context)
 {
-    (void)context;
     fprintf(file,
             "id,nombre,total_goles,total_asistencias,total_partidos,victorias,empates,derrotas,"
             "total_lesiones,rendimiento_promedio,cansancio_promedio,estado_animo_promedio\n");
 }
 
-static void write_csv_row(FILE *file, sqlite3_stmt *stmt, void *context)
+static void write_csv_row(FILE *file, sqlite3_stmt *stmt, [[maybe_unused]] void *context)
 {
-    (void)context;
     fprintf(file, "%d,%s,%d,%d,%d,%d,%d,%d,%d,%.2f,%.2f,%.2f\n", sqlite3_column_int(stmt, 0),
             sqlite3_column_text(stmt, 1), sqlite3_column_int(stmt, 2), sqlite3_column_int(stmt, 3),
             sqlite3_column_int(stmt, 4), sqlite3_column_int(stmt, 5), sqlite3_column_int(stmt, 6),
@@ -57,15 +55,13 @@ static void write_csv_row(FILE *file, sqlite3_stmt *stmt, void *context)
             sqlite3_column_double(stmt, 11));
 }
 
-static void write_txt_header(FILE *file, void *context)
+static void write_txt_header(FILE *file, [[maybe_unused]] void *context)
 {
-    (void)context;
     fprintf(file, "LISTADO DE CAMISETAS CON ESTADISTICAS\n\n");
 }
 
-static void write_txt_row(FILE *file, sqlite3_stmt *stmt, void *context)
+static void write_txt_row(FILE *file, sqlite3_stmt *stmt, [[maybe_unused]] void *context)
 {
-    (void)context;
     fprintf(file,
             "ID: %d - Nombre: %s\n"
             "  Goles Totales: %d\n"
@@ -85,9 +81,9 @@ static void write_txt_row(FILE *file, sqlite3_stmt *stmt, void *context)
             sqlite3_column_double(stmt, 11));
 }
 
-static void write_json_row(FILE *file, sqlite3_stmt *stmt, void *context) /* NOSONAR */
+static void write_json_row([[maybe_unused]] FILE *file, sqlite3_stmt *stmt, /* NOSONAR */
+                           void *context)
 {
-    (void)file;
     cJSON *root = (cJSON *)context;
     static const char *const enteros[] = {"total_goles", "total_asistencias", "total_partidos",
                                           "victorias",   "empates",           "derrotas",
@@ -100,9 +96,8 @@ static void write_json_row(FILE *file, sqlite3_stmt *stmt, void *context) /* NOS
     cJSON_AddItemToArray(root, item);
 }
 
-static void write_html_header(FILE *file, void *context)
+static void write_html_header(FILE *file, [[maybe_unused]] void *context)
 {
-    (void)context;
     export_write_html_begin(file, "Camisetas con Estadisticas");
     fprintf(file, "<table>\n<tr><th>ID</th><th>Nombre</th><th>Goles Totales</th><th>Asistencias "
             "Totales</th><th>Partidos "
@@ -111,9 +106,8 @@ static void write_html_header(FILE *file, void *context)
             "de Animo Promedio</th></tr>");
 }
 
-static void write_html_row(FILE *file, sqlite3_stmt *stmt, void *context)
+static void write_html_row(FILE *file, sqlite3_stmt *stmt, [[maybe_unused]] void *context)
 {
-    (void)context;
     fprintf(file,
             "<tr><td>%d</td><td>%s</td><td>%d</td><td>%d</td><td>%d</td><td>%d</td><td>%d</"
             "td><td>%d</td><td>%d</td><td>%.2f</td><td>%.2f</td><td>%.2f</td></tr>",
