@@ -1966,6 +1966,16 @@ static int create_performance_indexes(void)
         app_log_write("WARN", "DB", log_buf_);
     }
 
+    /* Sin version propia: IF NOT EXISTS es solo una busqueda en el esquema y
+     * evita subir user_version (las versiones anteriores lo leen). */
+    if (sqlite3_exec(db, "CREATE INDEX IF NOT EXISTS idx_partido_botin ON partido(botin_id);",
+                     NULL, NULL, NULL) != SQLITE_OK)
+    {
+        snprintf(log_buf_, sizeof(log_buf_), "Fallo indice idx_partido_botin: %s",
+                 sqlite3_errmsg(db));
+        app_log_write("WARN", "DB", log_buf_);
+    }
+
     if (current_version >= DB_VERSION_INDEXES)
     {
         if (current_version < DB_VERSION_ADDITIONAL_INDEXES)
