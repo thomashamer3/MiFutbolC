@@ -73,7 +73,7 @@ typedef struct
 /* ------------------------------------------------------------------ Init/BD */
 
 /** Crea tablas, triggers y columnas necesarias. Idempotente. */
-int sync_init_db(void);
+[[nodiscard]] int sync_init_db(void);
 
 /** Carga/guarda la configuracion. */
 int sync_config_load(SyncConfig *cfg);
@@ -89,7 +89,7 @@ int sync_queue_mark_error(const char *uuid, const char *error);
 int sync_queue_mark_conflict(const char *uuid);
 int sync_queue_count_pending(void);
 int sync_queue_count_conflicts(void);
-int sync_queue_enqueue_all(void);
+[[nodiscard]] int sync_queue_enqueue_all(void);
 
 int sync_conflict_first(SyncConflicto *salida);
 void sync_conflict_free(SyncConflicto *c);

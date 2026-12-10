@@ -116,7 +116,10 @@ int main(void)
     sincronizar_partidos_pendientes();
 
     // Cola local + envio automatico a PocketBase (si esta configurado).
-    sync_init_db();
+    if (!sync_init_db())
+    {
+        app_log_event("SYNC", "No se pudo preparar la base de sincronizacion");
+    }
     // Clima de partidos pendiente de sesiones anteriores (curl en segundo plano).
     clima_diferido_init();
     {

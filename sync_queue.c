@@ -202,12 +202,20 @@ int sync_config_set(const char *clave, const char *valor)
                            " actualizado_en=excluded.actualizado_en;",
                            -1, &stmt, NULL) != SQLITE_OK)
     {
+        app_log_event("SYNC", sqlite3_errmsg(db));
         return 0;
     }
     sqlite3_bind_text(stmt, 1, clave, -1, DB_TRANSIENT);
     sqlite3_bind_text(stmt, 2, valor ? valor : "", -1, DB_TRANSIENT);
     int ok = sqlite3_step(stmt) == SQLITE_DONE;
     sqlite3_finalize(stmt);
+    if (!ok)
+    {
+        char mensaje[192];
+        snprintf(mensaje, sizeof(mensaje), "No se pudo guardar %.40s: %.100s", clave,
+                 sqlite3_errmsg(db));
+        app_log_event("SYNC", mensaje);
+    }
     return ok;
 }
 

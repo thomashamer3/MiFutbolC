@@ -36,7 +36,7 @@ extern sqlite3 *db;
  * @param username Nombre de usuario local
  * @return 1 si se asignó correctamente, 0 en caso de entrada inválida
  */
-int db_set_active_user(const char *username);
+[[nodiscard]] int db_set_active_user(const char *username);
 
 /**
  * @brief Obtiene el usuario local activo
@@ -64,7 +64,7 @@ int backup_base_datos_automatico(const char *motivo);
  * @param dest_path Ruta del archivo destino (se crea o se reemplaza).
  * @return SQLITE_OK si la copia termino; otro codigo SQLite si fallo.
  */
-int db_backup_a_archivo(const char *dest_path);
+[[nodiscard]] int db_backup_a_archivo(const char *dest_path);
 
 /** Resultado de db_restaurar_desde_archivo(). */
 typedef enum
@@ -102,7 +102,7 @@ DbRestaurarResultado db_restaurar_desde_archivo(const char *source_path, char *d
  *
  * @return 1 si configuración completa exitosa, 0 en caso de error crítico
  */
-int db_init(void);
+[[nodiscard]] int db_init(void);
 
 /**
  * @brief Finaliza conexión y libera recursos del motor SQLite
@@ -148,7 +148,7 @@ int user_has_password(void);
  * @param plain_password Contraseña en texto plano
  * @return 1 si la operación fue exitosa, 0 en caso de error
  */
-int set_user_password(const char *plain_password);
+[[nodiscard]] int set_user_password(const char *plain_password);
 
 /**
  * @brief Verifica una contraseña contra el hash almacenado

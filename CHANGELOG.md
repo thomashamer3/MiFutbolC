@@ -13,10 +13,13 @@ La última versión publicada es la 4.7.0.
 - **Subir datos nuevos al sincronizar es unas 5 veces más rápido.** Un partido, camiseta, cancha o botín que todavía no se subió nunca se envía en una sola petición al servidor en lugar de dos: ya no se pregunta antes si existe, y esa pregunta era la petición lenta. Con 100 partidos nuevos y un servidor local, la sincronización pasa de 27 segundos a 6. Si ya estaba en el servidor (por ejemplo, porque se cortó la conexión justo después de subirlo), el servidor lo rechaza sin pisar nada y se concilia como antes, con la misma detección de conflictos.
 
 ### Corregido
+- **El inicio de sesión no entra a otro perfil si falla.** Si el nombre del usuario no se pudo usar como perfil, antes se entraba igual con el perfil anterior (al arrancar, la base compartida `mifutbol.db`). Ahora se muestra un error y no se entra.
+- **Iniciar sesión en la sincronización con otra cuenta no saltea registros.** Si no se pueden reiniciar los cursores de la cuenta anterior, la sesión nueva no se guarda y se muestra un error; antes la primera bajada de la cuenta nueva podía saltearse registros.
 - **Números fuera de rango al importar o sincronizar.** Un archivo importado o una respuesta del servidor con un número enorme (por ejemplo `99999999999` goles) ya no produce un valor impredecible: se toma como 0 al importar, o como dato faltante al sincronizar.
 
 ### Desarrollo
 - **El proyecto compila con C23.** Se necesita GCC 14 o más; el CI de Linux instala `gcc-14`. `db_prepare_stmt`, `preparar_stmt`, `sync_http_request` y `sync_http_auth` llevan `[[nodiscard]]`, así que el compilador avisa si se ignora su resultado. Los parámetros sin usar se marcan con `[[maybe_unused]]` en lugar de `(void)x;` o `__attribute__((unused))`.
+- **Más funciones con `[[nodiscard]]` (C23).** `db_init`, `db_set_active_user`, `db_backup_a_archivo`, `set_user_password`, `sync_init_db`, `sync_queue_enqueue_all`, `sync_sql_ejecutar`, `sync_agregar_columna`, `texto_a_int` y `app_executar_captura`: el compilador avisa si se ignora su resultado. Los seis lugares que lo ignoraban ahora lo revisan, y `sync_config_set` deja el error en el log.
 - **Arreglos que crecen sin desbordarse.** Los recordatorios, los consejos del entrenador y el clima diferido calculan la nueva capacidad con `ckd_mul` (`<stdckdint.h>`, C23). La agenda de recordatorios ya no anota una capacidad mayor si `realloc` falla.
 
 ## [4.7.0] - 2026-12-09

@@ -188,6 +188,25 @@ static void test_verificar_migra_el_hash_viejo(void)
     TEST_ASSERT_FALSE(verify_user_password("Clave124"));
 }
 
+/* Un nombre que no sirve como perfil no inicia sesion: antes se entraba igual
+ * con el perfil anterior (al arrancar, la base compartida mifutbol.db). */
+static void test_login_con_perfil_invalido_no_entra(void)
+{
+    char largo[200];
+    memset(largo, 'a', sizeof(largo) - 1);
+    largo[sizeof(largo) - 1] = '\0';
+    char antes[128];
+    snprintf(antes, sizeof(antes), "%s", db_get_active_user());
+
+    TEST_ASSERT_EQUAL_INT(0, auth_test_activar_usuario(largo));
+    TEST_ASSERT_EQUAL_INT(0, auth_test_activar_usuario(""));
+    TEST_ASSERT_EQUAL_STRING(antes, db_get_active_user());
+
+    /* Un nombre valido sigue entrando. */
+    TEST_ASSERT_EQUAL_INT(1, auth_test_activar_usuario(PERFIL_TEST));
+    TEST_ASSERT_EQUAL_STRING(PERFIL_TEST, db_get_active_user());
+}
+
 int main(void)
 {
     if (!fixture_iniciar(PERFIL_TEST, NULL, 0, NULL))
@@ -209,6 +228,7 @@ int main(void)
     RUN_TEST(test_hash_guardado_invalido_no_coincide);
     RUN_TEST(test_set_user_password_guarda_formato_nuevo);
     RUN_TEST(test_verificar_migra_el_hash_viejo);
+    RUN_TEST(test_login_con_perfil_invalido_no_entra);
 
     return fixture_terminar();
 }

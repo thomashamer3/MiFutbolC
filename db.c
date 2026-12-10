@@ -2310,7 +2310,10 @@ int verify_user_password(const char *plain_password)
     {
         /* Migra el hash viejo a PBKDF2. Si falla, el login vale igual y se
          * reintenta en el proximo. */
-        set_user_password(plain_password);
+        if (!set_user_password(plain_password))
+        {
+            app_log_write("WARN", "AUTH", "No se pudo migrar el hash de la contrasena");
+        }
     }
     return ok;
 }

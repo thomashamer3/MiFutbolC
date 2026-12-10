@@ -2565,11 +2565,17 @@ static int auth_get_single_username(sqlite3 *auth_db, char *username_out, size_t
     return ok;
 }
 
+/* Si el nombre no sirve como perfil, no se entra: db_init abriria el perfil
+ * anterior (al arrancar, la base compartida mifutbol.db). */
 static int auth_activar_usuario_y_cerrar(sqlite3 *auth_db, const char *username)
 {
-    db_set_active_user(username);
+    int ok = db_set_active_user(username);
     sqlite3_close(auth_db);
-    return 1;
+    if (!ok)
+    {
+        ui_error("No se pudo abrir el perfil de ese usuario.\n");
+    }
+    return ok;
 }
 
 static int auth_flujo_sin_usuarios(sqlite3 *auth_db, char *selected_user, size_t selected_user_size)
@@ -5757,3 +5763,16 @@ void format_double_es(double val, char *buf, size_t size, int precision)
         }
     }
 }
+
+#ifdef UNIT_TEST
+int auth_test_activar_usuario(const char *username)
+{
+    sqlite3 *auth_db = NULL;
+    if (sqlite3_open(":memory:", &auth_db) != SQLITE_OK)
+    {
+        sqlite3_close(auth_db);
+        return -1;
+    }
+    return auth_activar_usuario_y_cerrar(auth_db, username);
+}
+#endif

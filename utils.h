@@ -102,7 +102,12 @@ void secure_zero(void *ptr, size_t size);
  * al número), pero devuelve @p defecto si no hay número o no entra en un int,
  * en vez de caer en comportamiento indefinido. Para datos externos.
  */
-int texto_a_int(const char *texto, int defecto);
+[[nodiscard]] int texto_a_int(const char *texto, int defecto);
+
+#ifdef UNIT_TEST
+/* Activa @p username como lo hace el login; devuelve lo mismo que el login. */
+int auth_test_activar_usuario(const char *username);
+#endif
 
 /**
  * @brief Solicita al usuario una fecha con formato específico.
@@ -988,7 +993,7 @@ int app_open_with_command(const char *command, const char *path);
  * @param codigo_salida Recibe el codigo de salida (opcional).
  * @return 1 si se lanzo y se leyo la salida, 0 si fallo.
  */
-int app_executar_captura(const char *const argv[], char **salida, int *codigo_salida);
+[[nodiscard]] int app_executar_captura(const char *const argv[], char **salida, int *codigo_salida);
 
 /**
  * @brief Proceso hijo lanzado sin esperar (sondeo desde el hilo principal).
