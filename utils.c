@@ -192,6 +192,14 @@ static constexpr unsigned long AUTH_PBKDF2_ITERACIONES = 600000;
 static constexpr unsigned long AUTH_PBKDF2_ITERACIONES_MAX = 10000000;
 #define AUTH_PREFIJO_PBKDF2 "pbkdf2-sha256$"
 
+/* El hash mas largo ("pbkdf2-sha256$" + 8 digitos + "$" + 64 hex + NUL) tiene
+ * que entrar en AUTH_HASH_SIZE: si no, recien al guardar quedaria vacio y la
+ * contrasena no se podria verificar. */
+static_assert(AUTH_PBKDF2_ITERACIONES <= AUTH_PBKDF2_ITERACIONES_MAX);
+static_assert(AUTH_PBKDF2_ITERACIONES_MAX < 100000000UL);
+static_assert(sizeof(AUTH_PREFIJO_PBKDF2) - 1 + 8 + 1 + 2 * SHA256_DIGEST_LEN + 1 <=
+              AUTH_HASH_SIZE);
+
 /* Hash de las versiones anteriores (dos pasadas de FNV-1a): solo para verificar
  * contrasenas guardadas antes de PBKDF2 y migrarlas. */
 static void auth_legacy_fnv_hash(const char *plain_password, const char *salt_hex,

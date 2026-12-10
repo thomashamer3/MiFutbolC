@@ -312,6 +312,9 @@ static int marca_valida(const char *s)
     return cumple_patron(s, "0000-00-00T00:00:00.000Z");
 }
 
+/* Un uuid canonico (36) y un id de PocketBase (15) entran con su NUL. */
+static_assert(SYNC_UUID_SIZE > 36);
+
 /* uuid e id de PB viajan en la URL: solo alfanumericos y guiones. */
 static int id_valido(const char *s)
 {

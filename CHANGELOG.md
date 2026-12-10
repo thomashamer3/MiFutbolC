@@ -20,6 +20,7 @@ La última versión publicada es la 4.7.0.
 ### Desarrollo
 - **El proyecto compila con C23.** Se necesita GCC 14 o más; el CI de Linux instala `gcc-14`. `db_prepare_stmt`, `preparar_stmt`, `sync_http_request` y `sync_http_auth` llevan `[[nodiscard]]`, así que el compilador avisa si se ignora su resultado. Los parámetros sin usar se marcan con `[[maybe_unused]]` en lugar de `(void)x;` o `__attribute__((unused))`.
 - **Más funciones con `[[nodiscard]]` (C23).** `db_init`, `db_set_active_user`, `db_backup_a_archivo`, `set_user_password`, `sync_init_db`, `sync_queue_enqueue_all`, `sync_sql_ejecutar`, `sync_agregar_columna`, `texto_a_int` y `app_executar_captura`: el compilador avisa si se ignora su resultado. Los seis lugares que lo ignoraban ahora lo revisan, y `sync_config_set` deja el error en el log.
+- **Tamaños de buffer comprobados al compilar.** `static_assert` (C23) verifica que el hash PBKDF2 más largo posible entra en `AUTH_HASH_SIZE` y que `SYNC_UUID_SIZE` alcanza para un uuid; si alguien los achica, el programa no compila en lugar de fallar al iniciar sesión o al sincronizar.
 - **Arreglos que crecen sin desbordarse.** Los recordatorios, los consejos del entrenador y el clima diferido calculan la nueva capacidad con `ckd_mul` (`<stdckdint.h>`, C23). La agenda de recordatorios ya no anota una capacidad mayor si `realloc` falla.
 
 ## [4.7.0] - 2026-12-09
