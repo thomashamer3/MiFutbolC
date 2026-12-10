@@ -1795,7 +1795,11 @@ static int subir_uno(const char *base, const SyncConfig *cfg, const Entidad *e,
         sync_queue_mark_done(uuid);
         return 1;
     }
-    int rc = obtener_remoto(base, cfg, e, &l, uuid, &rem);
+    /* Nunca acordado con el servidor: va directo al POST. Si ya existe, la
+     * unicidad (owner, uuid) lo rechaza sin escribir y el reintento consulta y
+     * concilia. Ahorra un curl por registro nuevo. */
+    int nunca_subido = !reintento && l.base[0] == '\0' && l.remoto_id[0] == '\0';
+    int rc = nunca_subido ? 1 : obtener_remoto(base, cfg, e, &l, uuid, &rem);
     if (rc < 0)
     {
         return rc;
