@@ -929,9 +929,27 @@ char *utils_file_read_to_buffer(const char *path, long *out_size);
 
 int app_is_path_safe_for_shell(const char *path);
 
+/** Tamaño de buffer suficiente para cualquier hash guardado (nuevo o viejo). */
+#define AUTH_HASH_SIZE 128
+
 void auth_generate_salt_hex(char *salt_out, size_t out_size);
+
+/**
+ * @brief Calcula el hash a guardar: "pbkdf2-sha256$<iteraciones>$<64 hex>".
+ * Deja @p hash_out vacío si @p out_size no alcanza (usar AUTH_HASH_SIZE).
+ */
 void auth_build_password_hash(const char *plain_password, const char *salt_hex,
                               char *hash_out, size_t out_size);
+
+/**
+ * @brief Verifica una contraseña contra el hash guardado, en formato PBKDF2 o en
+ * el formato viejo (FNV-1a) de versiones anteriores.
+ * @param rehash Si no es NULL, recibe 1 cuando la contraseña coincide pero el hash
+ * es viejo o tiene menos iteraciones de las actuales: conviene regenerarlo.
+ * @return 1 si coincide.
+ */
+[[nodiscard]] int auth_password_matches(const char *plain_password, const char *salt_hex,
+                                        const char *stored_hash, int *rehash);
 int app_validate_file_exists(const char *path);
 const char *app_get_file_extension_simple(const char *filename);
 int app_get_file_extension(const char *filename, char *ext, size_t size);

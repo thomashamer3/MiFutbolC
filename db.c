@@ -2227,7 +2227,7 @@ int user_has_password(void)
 int set_user_password(const char *plain_password)
 {
     char salt_hex[33];
-    char hash_hex[17];
+    char hash_hex[AUTH_HASH_SIZE];
     int updated_rows = 0;
     char *nombre = NULL;
     const char *sql_update =
@@ -2242,6 +2242,10 @@ int set_user_password(const char *plain_password)
 
     generate_salt_hex(salt_hex, sizeof(salt_hex));
     build_password_hash(plain_password, salt_hex, hash_hex, sizeof(hash_hex));
+    if (hash_hex[0] == '\0')
+    {
+        return 0;
+    }
 
     const char *update_params[] = {salt_hex, hash_hex};
     if (ejecutar_stmt_texto(sql_update, update_params, 2, &updated_rows) && updated_rows > 0)
@@ -2290,9 +2294,15 @@ int verify_user_password(const char *plain_password)
         return 0;
     }
 
-    char computed_hash[17];
-    build_password_hash(plain_password, salt, computed_hash, sizeof(computed_hash));
-    return strcmp(computed_hash, stored_hash) == 0;
+    int rehash = 0;
+    int ok = auth_password_matches(plain_password, salt, stored_hash, &rehash);
+    if (ok && rehash)
+    {
+        /* Migra el hash viejo a PBKDF2. Si falla, el login vale igual y se
+         * reintenta en el proximo. */
+        set_user_password(plain_password);
+    }
+    return ok;
 }
 
 int clear_user_password(void)
