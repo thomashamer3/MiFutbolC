@@ -20,7 +20,6 @@
 
 #ifdef _WIN32
 #define MKDIR(path) _mkdir(path)
-#define STRDUP _strdup
 #define DB_PATH_SEP "\\"
 
 static int directorio_existe(const char *path)
@@ -35,7 +34,6 @@ static int directorio_existe(const char *path)
 }
 #else
 #define MKDIR(path) mkdir(path, 0755)
-#define STRDUP strdup
 #define DB_PATH_SEP "/"
 
 static int directorio_existe(const char *path)
@@ -2199,7 +2197,7 @@ char *get_user_name(void)
 
     if (db_query_single_text(sql, nombre_tmp, sizeof(nombre_tmp)))
     {
-        nombre = STRDUP(nombre_tmp);
+        nombre = strdup(nombre_tmp);
     }
 
     return nombre;
@@ -2265,7 +2263,7 @@ int set_user_password(const char *plain_password)
     nombre = get_user_name();
     if (!nombre)
     {
-        nombre = STRDUP("Usuario");
+        nombre = strdup("Usuario");
     }
 
     if (!nombre)

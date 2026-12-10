@@ -47,27 +47,6 @@ static inline size_t compat_strnlen_s(const char *s, size_t maxlen)
 /* Some strict C environments hide POSIX prototypes unless feature macros are set. */
 struct tm *localtime_r(const time_t *timep, struct tm *result);
 
-static inline char *compat_strdup_impl(const char *s)
-{
-    if (!s)
-    {
-        return NULL;
-    }
-
-    size_t n = compat_strnlen_s(s, (size_t)-1) + 1;
-    char *p = (char *)malloc(n);
-    if (!p)
-    {
-        return NULL;
-    }
-    memcpy(p, s, n);
-    return p;
-}
-
-#ifndef strdup
-#define strdup compat_strdup_impl
-#endif
-
 #ifndef _TRUNCATE
 #define _TRUNCATE ((size_t)-1)
 #endif

@@ -770,7 +770,7 @@ static char *leer_tag_de_json(const char *json_path)
     char *result = NULL;
     if (cJSON_IsObject(root))
     {
-        result = _strdup(obtener_release_label(cJSON_GetObjectItem(root, "tag_name"),
+        result = strdup(obtener_release_label(cJSON_GetObjectItem(root, "tag_name"),
                                                cJSON_GetObjectItem(root, "name")));
     }
     cJSON_Delete(root);
@@ -944,8 +944,8 @@ static int cargar_releases_ejecutables(cJSON *root, char *release_names[], char 
             continue;
         }
 
-        release_names[count] = _strdup(release_label);
-        asset_urls[count] = _strdup(asset_url);
+        release_names[count] = strdup(release_label);
+        asset_urls[count] = strdup(asset_url);
         if (!release_names[count] || !asset_urls[count])
         {
             free(release_names[count]);
