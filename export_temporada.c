@@ -23,25 +23,22 @@ static sqlite3_stmt *obtener_datos_temporadas(int *count)
 /** @name Funciones auxiliares para exportacion */
 /** @{ */
 
-static void write_csv_header(FILE *file, void *context)
+static void write_csv_header(FILE *file, [[maybe_unused]] void *context)
 {
-    (void)context;
     fprintf(file,
             "id,nombre,fecha_inicio,fecha_fin,presupuesto_total,estado,objetivos_cumplidos\n");
 }
 
-static void write_csv_row(FILE *file, sqlite3_stmt *stmt, void *context)
+static void write_csv_row(FILE *file, sqlite3_stmt *stmt, [[maybe_unused]] void *context)
 {
-    (void)context;
     fprintf(file, "%d,%s,%s,%s,%.2f,%d,%d\n", sqlite3_column_int(stmt, 0),
             sqlite3_column_text(stmt, 1), sqlite3_column_text(stmt, 2),
             sqlite3_column_text(stmt, 3), sqlite3_column_double(stmt, 4),
             sqlite3_column_int(stmt, 5), sqlite3_column_int(stmt, 6));
 }
 
-static void write_txt_header(FILE *file, void *context)
+static void write_txt_header(FILE *file, [[maybe_unused]] void *context)
 {
-    (void)context;
     fprintf(file, "LISTADO DE TEMPORADAS\n\n");
 }
 
@@ -60,9 +57,8 @@ static const char *estado_to_text(int estado)
     }
 }
 
-static void write_txt_row(FILE *file, sqlite3_stmt *stmt, void *context)
+static void write_txt_row(FILE *file, sqlite3_stmt *stmt, [[maybe_unused]] void *context)
 {
-    (void)context;
     int estado = sqlite3_column_int(stmt, 5);
     fprintf(file,
             "ID: %d - Nombre: %s\n"
@@ -76,9 +72,9 @@ static void write_txt_row(FILE *file, sqlite3_stmt *stmt, void *context)
             sqlite3_column_int(stmt, 6));
 }
 
-static void write_json_row(FILE *file, sqlite3_stmt *stmt, void *context) /* NOSONAR */
+static void write_json_row([[maybe_unused]] FILE *file, sqlite3_stmt *stmt, /* NOSONAR */
+                           void *context)
 {
-    (void)file;
     cJSON *root = (cJSON *)context;
     cJSON *item = cJSON_CreateObject();
     cJSON_AddNumberToObject(item, "id", sqlite3_column_int(stmt, 0));
@@ -91,17 +87,15 @@ static void write_json_row(FILE *file, sqlite3_stmt *stmt, void *context) /* NOS
     cJSON_AddItemToArray(root, item);
 }
 
-static void write_html_header(FILE *file, void *context)
+static void write_html_header(FILE *file, [[maybe_unused]] void *context)
 {
-    (void)context;
     export_write_html_begin(file, "Temporadas");
     fprintf(file, "<table>\n<tr><th>ID</th><th>Nombre</th><th>Fecha Inicio</th><th>Fecha Fin</th>"
             "<th>Presupuesto Total</th><th>Estado</th><th>Objetivos Cumplidos</th></tr>");
 }
 
-static void write_html_row(FILE *file, sqlite3_stmt *stmt, void *context)
+static void write_html_row(FILE *file, sqlite3_stmt *stmt, [[maybe_unused]] void *context)
 {
-    (void)context;
     int estado = sqlite3_column_int(stmt, 5);
     fprintf(
         file,

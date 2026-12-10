@@ -10,12 +10,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-#if defined(__GNUC__) || defined(__clang__)
-#define EXPORT_PARTIDOS_HELPERS_UNUSED __attribute__((unused))
-#else
-#define EXPORT_PARTIDOS_HELPERS_UNUSED
-#endif
-
 #define PARTIDO_EXPORT_LIMIT 50
 
 /* ===================== DATABASE HELPERS ===================== */
@@ -23,7 +17,7 @@
 /**
  * Counts total partido records in the database.
  */
-static EXPORT_PARTIDOS_HELPERS_UNUSED int contar_partidos_total(void)
+[[maybe_unused]] static int contar_partidos_total(void)
 {
     sqlite3_stmt *stmt;
     int total = 0;
@@ -40,7 +34,7 @@ static EXPORT_PARTIDOS_HELPERS_UNUSED int contar_partidos_total(void)
  * Asks the user if they want to limit export to last 50 or export all.
  * Returns PARTIDO_EXPORT_LIMIT for limited, 0 for all.
  */
-static EXPORT_PARTIDOS_HELPERS_UNUSED int obtener_limite_exportacion_partidos(void)
+[[maybe_unused]] static int obtener_limite_exportacion_partidos(void)
 {
     int total = contar_partidos_total();
     if (total <= PARTIDO_EXPORT_LIMIT)
@@ -120,7 +114,7 @@ static void close_export_file(FILE* file)
  * Generic export function for handling common export patterns.
  * Takes a filename and a write function pointer to handle format-specific writing.
  */
-static EXPORT_PARTIDOS_HELPERS_UNUSED void export_partidos_generic(const char* filename, void (*write_function)(FILE*, sqlite3_stmt*), int limit)
+[[maybe_unused]] static void export_partidos_generic(const char* filename, void (*write_function)(FILE*, sqlite3_stmt*), int limit)
 {
     if (!check_partido_records())
     {
@@ -155,7 +149,7 @@ static EXPORT_PARTIDOS_HELPERS_UNUSED void export_partidos_generic(const char* f
  * Generic export function for handling specific partido exports.
  * Takes an order by clause, filename, and write function pointer.
  */
-static EXPORT_PARTIDOS_HELPERS_UNUSED void export_partido_especifico_generic(const char* order_by_clause, const char* filename, void (*write_function)(FILE*, sqlite3_stmt*))
+[[maybe_unused]] static void export_partido_especifico_generic(const char* order_by_clause, const char* filename, void (*write_function)(FILE*, sqlite3_stmt*))
 {
     if (!check_partido_records())
     {

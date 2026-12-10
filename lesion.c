@@ -393,10 +393,8 @@ static Estilo estilo_de_lesion(const char *guardado)
     return strcmp(guardado, "RECUPERADO") == 0 ? ESTILO_EXITO : ESTILO_AVISO;
 }
 
-static void render_lesion_fila(sqlite3_stmt *stmt, void *ctx)
+static void render_lesion_fila(sqlite3_stmt *stmt, [[maybe_unused]] void *ctx)
 {
-    (void)ctx;
-
     const char *estado = (const char *)sqlite3_column_text(stmt, 6);
     const char *camiseta_nombre = (const char *)sqlite3_column_text(stmt, 8);
     const char *cancha_nombre = (const char *)sqlite3_column_text(stmt, 10);

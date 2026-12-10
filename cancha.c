@@ -1812,9 +1812,8 @@ static void render_cancha_fila(sqlite3_stmt *stmt, void *ctx)
         "==========================================================================");
 }
 
-static int cancha_listado_resumen(void *ctx)
+static int cancha_listado_resumen([[maybe_unused]] void *ctx)
 {
-    (void)ctx;
     sqlite3_stmt *stmt = NULL;
 
     printf("\n");
@@ -1872,10 +1871,8 @@ static int cancha_listado_resumen(void *ctx)
     return 1;
 }
 
-static int cancha_listado_detalle(int id, void *ctx)
+static int cancha_listado_detalle(int id, [[maybe_unused]] void *ctx)
 {
-    (void)ctx;
-
     if (!existe_id("cancha", id))
     {
         mostrar_no_existe("cancha");

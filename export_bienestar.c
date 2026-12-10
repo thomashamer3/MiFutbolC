@@ -73,15 +73,13 @@ static sqlite3_stmt *obtener_datos_bienestar(int *count)
 /** @name Funciones auxiliares para exportacion */
 /** @{ */
 
-static void write_csv_header(FILE *file, void *context)
+static void write_csv_header(FILE *file, [[maybe_unused]] void *context)
 {
-    (void)context;
     fprintf(file, "tipo,nombre,descripcion,fecha,valor\n");
 }
 
-static void write_csv_row(FILE *file, sqlite3_stmt *stmt, void *context)
+static void write_csv_row(FILE *file, sqlite3_stmt *stmt, [[maybe_unused]] void *context)
 {
-    (void)context;
     char tipo_limpio[64];
     char nombre_limpio[256];
     char desc_limpio[256];
@@ -101,15 +99,13 @@ static void write_csv_row(FILE *file, sqlite3_stmt *stmt, void *context)
             valor_limpio);
 }
 
-static void write_txt_header(FILE *file, void *context)
+static void write_txt_header(FILE *file, [[maybe_unused]] void *context)
 {
-    (void)context;
     fprintf(file, "DATOS DE BIENESTAR\n\n");
 }
 
-static void write_txt_row(FILE *file, sqlite3_stmt *stmt, void *context)
+static void write_txt_row(FILE *file, sqlite3_stmt *stmt, [[maybe_unused]] void *context)
 {
-    (void)context;
     fprintf(file,
             "Tipo: %s\n"
             "  Nombre: %s\n"
@@ -121,9 +117,9 @@ static void write_txt_row(FILE *file, sqlite3_stmt *stmt, void *context)
             sqlite3_column_text(stmt, 4));
 }
 
-static void write_json_row(FILE *file, sqlite3_stmt *stmt, void *context) /* NOSONAR */
+static void write_json_row([[maybe_unused]] FILE *file, sqlite3_stmt *stmt, /* NOSONAR */
+                           void *context)
 {
-    (void)file;
     cJSON *root = (cJSON *)context;
     cJSON *item = cJSON_CreateObject();
     cJSON_AddStringToObject(item, "tipo", (const char *)sqlite3_column_text(stmt, 0));
@@ -134,17 +130,15 @@ static void write_json_row(FILE *file, sqlite3_stmt *stmt, void *context) /* NOS
     cJSON_AddItemToArray(root, item);
 }
 
-static void write_html_header(FILE *file, void *context)
+static void write_html_header(FILE *file, [[maybe_unused]] void *context)
 {
-    (void)context;
     export_write_html_begin(file, "Bienestar");
     fprintf(file, "<table>\n"
             "<tr><th>Tipo</th><th>Nombre</th><th>Descripcion</th><th>Fecha</th><th>Valor</th></tr>");
 }
 
-static void write_html_row(FILE *file, sqlite3_stmt *stmt, void *context)
+static void write_html_row(FILE *file, sqlite3_stmt *stmt, [[maybe_unused]] void *context)
 {
-    (void)context;
     fprintf(file, "<tr><td>%s</td><td>%s</td><td>%s</td><td>%s</td><td>%s</td></tr>",
             html_texto((const char *)sqlite3_column_text(stmt, 0)),
             html_texto((const char *)sqlite3_column_text(stmt, 1)),

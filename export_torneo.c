@@ -26,15 +26,13 @@ static sqlite3_stmt *obtener_datos_torneos(int *count)
 /** @name Funciones auxiliares para exportacion */
 /** @{ */
 
-static void write_csv_header(FILE *file, void *context)
+static void write_csv_header(FILE *file, [[maybe_unused]] void *context)
 {
-    (void)context;
     fprintf(file, "id,nombre,tiene_equipo_fijo,cantidad_equipos,tipo,formato\n");
 }
 
-static void write_csv_row(FILE *file, sqlite3_stmt *stmt, void *context)
+static void write_csv_row(FILE *file, sqlite3_stmt *stmt, [[maybe_unused]] void *context)
 {
-    (void)context;
     int tipo = sqlite3_column_int(stmt, 5);
     int formato = sqlite3_column_int(stmt, 6);
     char nombre_limpio[256];
@@ -47,15 +45,13 @@ static void write_csv_row(FILE *file, sqlite3_stmt *stmt, void *context)
             get_nombre_formato_torneo((FormatoTorneos)formato));
 }
 
-static void write_txt_header(FILE *file, void *context)
+static void write_txt_header(FILE *file, [[maybe_unused]] void *context)
 {
-    (void)context;
     fprintf(file, "LISTADO DE TORNEOS\n\n");
 }
 
-static void write_txt_row(FILE *file, sqlite3_stmt *stmt, void *context)
+static void write_txt_row(FILE *file, sqlite3_stmt *stmt, [[maybe_unused]] void *context)
 {
-    (void)context;
     int tipo = sqlite3_column_int(stmt, 5);
     int formato = sqlite3_column_int(stmt, 6);
     int tiene_fijo = sqlite3_column_int(stmt, 2);
@@ -85,9 +81,9 @@ static void write_txt_row(FILE *file, sqlite3_stmt *stmt, void *context)
             get_nombre_formato_torneo((FormatoTorneos)formato));
 }
 
-static void write_json_row(FILE *file, sqlite3_stmt *stmt, void *context) /* NOSONAR */
+static void write_json_row([[maybe_unused]] FILE *file, sqlite3_stmt *stmt, /* NOSONAR */
+                           void *context)
 {
-    (void)file;
     cJSON *root = (cJSON *)context;
     cJSON *item = cJSON_CreateObject();
     int tipo = sqlite3_column_int(stmt, 5);
@@ -107,17 +103,15 @@ static void write_json_row(FILE *file, sqlite3_stmt *stmt, void *context) /* NOS
     cJSON_AddItemToArray(root, item);
 }
 
-static void write_html_header(FILE *file, void *context)
+static void write_html_header(FILE *file, [[maybe_unused]] void *context)
 {
-    (void)context;
     export_write_html_begin(file, "Torneos");
     fprintf(file, "<table>\n<tr><th>ID</th><th>Nombre</th><th>Equipo Fijo</th><th>Cantidad "
             "Equipos</th><th>Tipo</th><th>Formato</th></tr>");
 }
 
-static void write_html_row(FILE *file, sqlite3_stmt *stmt, void *context)
+static void write_html_row(FILE *file, sqlite3_stmt *stmt, [[maybe_unused]] void *context)
 {
-    (void)context;
     int tipo = sqlite3_column_int(stmt, 5);
     int formato = sqlite3_column_int(stmt, 6);
     int tiene_fijo = sqlite3_column_int(stmt, 2);

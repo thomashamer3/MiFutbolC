@@ -31,7 +31,7 @@
     "JOIN cancha can ON p.cancha_id = can.id "                                                     \
     "LEFT JOIN botin b ON p.botin_id = b.id"
 
-static inline int preparar_stmt(const char *sql, sqlite3_stmt **stmt)
+[[nodiscard]] static inline int preparar_stmt(const char *sql, sqlite3_stmt **stmt)
 {
     return db_prepare_stmt(stmt, sql);
 }

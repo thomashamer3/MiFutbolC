@@ -475,11 +475,9 @@ static int g_refresh_status;
 static int g_llamadas_registros;
 static char g_token_refresh[128];
 
-static int http_falso(const char *metodo, const char *url, const char *token,
-                      const char *body, SyncHttp *salida)
+static int http_falso([[maybe_unused]] const char *metodo, const char *url, const char *token,
+                      [[maybe_unused]] const char *body, SyncHttp *salida)
 {
-    (void)metodo;
-    (void)body;
     if (strstr(url, "/api/collections/users/auth-refresh"))
     {
         snprintf(g_token_refresh, sizeof(g_token_refresh), "%s", token ? token : "");

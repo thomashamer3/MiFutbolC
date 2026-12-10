@@ -2062,10 +2062,8 @@ void eliminar_transaccion(void)
     pause_console();
 }
 
-static void render_transaccion_fila(sqlite3_stmt *stmt, void *ctx)
+static void render_transaccion_fila(sqlite3_stmt *stmt, [[maybe_unused]] void *ctx)
 {
-    (void)ctx;
-
     TransaccionFinanciera transaccion;
 
     transaccion.id = sqlite3_column_int(stmt, 0);

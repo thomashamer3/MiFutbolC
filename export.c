@@ -222,9 +222,8 @@ void export_write_html_begin(FILE *f, const char *title)
             html_texto(title), EXPORT_HTML_CSS, html_texto(title), fecha);
 }
 
-void export_write_html_footer(FILE *file, void *context)
+void export_write_html_footer(FILE *file, [[maybe_unused]] void *context)
 {
-    (void)context;
     fprintf(file,
             "</main>\n"
             "<footer class=\"page-foot\">\n"
@@ -235,9 +234,8 @@ void export_write_html_footer(FILE *file, void *context)
             export_html_anio());
 }
 
-void export_write_html_table_footer(FILE *file, void *context)
+void export_write_html_table_footer(FILE *file, [[maybe_unused]] void *context)
 {
-    (void)context;
     fprintf(file,
             "</table>\n"
             "</main>\n"

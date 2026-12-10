@@ -246,7 +246,9 @@ int utils_get_env_var_copy(const char *name, char *buffer, size_t size)
 #endif
 }
 
-static int app_build_local_appdata_path(char *dest, size_t size, const char *suffix)
+static int app_build_local_appdata_path([[maybe_unused]] char *dest,
+                                        [[maybe_unused]] size_t size,
+                                        [[maybe_unused]] const char *suffix)
 {
 #ifdef _WIN32
     char local_app_data[1024] = {0};
@@ -282,9 +284,6 @@ static int app_build_local_appdata_path(char *dest, size_t size, const char *suf
     }
     return 1;
 #else
-    (void)dest;
-    (void)size;
-    (void)suffix;
     return 0;
 #endif
 }
@@ -1999,12 +1998,10 @@ static const char *fortaleza_password(const char *password)
     return "BAJA";
 }
 
-static int flujo_configurar_password(int requiere_actual)
+static int flujo_configurar_password([[maybe_unused]] int requiere_actual)
 {
     char nueva[128];
     char confirmar_pwd[128];
-
-    (void)requiere_actual;
 
     if (!leer_contrasena_no_vacia("Ingresa tu nueva contrasena: ", nueva, (int)sizeof(nueva)))
     {
@@ -5369,7 +5366,7 @@ int app_copy_file_binary(const char *source_path, const char *dest_path)
     return app_copy_binary_file(source_path, dest_path);
 }
 
-int app_select_existing_file(char *ruta, size_t size, const char *prompt,
+int app_select_existing_file(char *ruta, size_t size, [[maybe_unused]] const char *prompt,
                              const char *windows_filter, const char *windows_userprofile_subdir)
 {
     if (!ruta || size == 0)
@@ -5378,7 +5375,6 @@ int app_select_existing_file(char *ruta, size_t size, const char *prompt,
     }
 
 #ifdef _WIN32
-    (void)prompt;
     char file_buffer[MAX_PATH] = {0};
     char initial_dir[MAX_PATH] = {0};
 

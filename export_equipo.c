@@ -102,29 +102,25 @@ static void posiciones_to_text(const char *posiciones_csv, char *out, size_t out
 /** @name Funciones auxiliares para exportacion */
 /** @{ */
 
-static void write_csv_header(FILE *file, void *context)
+static void write_csv_header(FILE *file, [[maybe_unused]] void *context)
 {
-    (void)context;
     fprintf(file, "id,nombre,tipo,tipo_futbol,num_jugadores,posiciones\n");
 }
 
-static void write_csv_row(FILE *file, sqlite3_stmt *stmt, void *context)
+static void write_csv_row(FILE *file, sqlite3_stmt *stmt, [[maybe_unused]] void *context)
 {
-    (void)context;
     fprintf(file, "%d,%s,%d,%d,%d,%s\n", sqlite3_column_int(stmt, 0), sqlite3_column_text(stmt, 1),
             sqlite3_column_int(stmt, 2), sqlite3_column_int(stmt, 3), sqlite3_column_int(stmt, 5),
             sqlite3_column_text(stmt, 6));
 }
 
-static void write_txt_header(FILE *file, void *context)
+static void write_txt_header(FILE *file, [[maybe_unused]] void *context)
 {
-    (void)context;
     fprintf(file, "LISTADO DE EQUIPOS\n\n");
 }
 
-static void write_txt_row(FILE *file, sqlite3_stmt *stmt, void *context)
+static void write_txt_row(FILE *file, sqlite3_stmt *stmt, [[maybe_unused]] void *context)
 {
-    (void)context;
     char pos_etiquetas[256] = "";
     const char *pos_raw = (const char *)sqlite3_column_text(stmt, 6);
     if (pos_raw && pos_raw[0] != '\0')
@@ -150,9 +146,9 @@ static void write_txt_row(FILE *file, sqlite3_stmt *stmt, void *context)
             sqlite3_column_int(stmt, 5), pos_etiquetas);
 }
 
-static void write_json_row(FILE *file, sqlite3_stmt *stmt, void *context) /* NOSONAR */
+static void write_json_row([[maybe_unused]] FILE *file, sqlite3_stmt *stmt, /* NOSONAR */
+                           void *context)
 {
-    (void)file;
     cJSON *root = (cJSON *)context;
     static const char *const enteros[] = {"tipo", "tipo_futbol", "partido_id", "num_jugadores"};
     cJSON *item = export_json_item_id_nombre(stmt, enteros, 4);
@@ -160,17 +156,15 @@ static void write_json_row(FILE *file, sqlite3_stmt *stmt, void *context) /* NOS
     cJSON_AddItemToArray(root, item);
 }
 
-static void write_html_header(FILE *file, void *context)
+static void write_html_header(FILE *file, [[maybe_unused]] void *context)
 {
-    (void)context;
     export_write_html_begin(file, "Equipos");
     fprintf(file, "<table>\n<tr><th>ID</th><th>Nombre</th><th>Tipo</th><th>Tipo de Futbol</th>"
             "<th>Numero de Jugadores</th><th>Posiciones</th></tr>");
 }
 
-static void write_html_row(FILE *file, sqlite3_stmt *stmt, void *context)
+static void write_html_row(FILE *file, sqlite3_stmt *stmt, [[maybe_unused]] void *context)
 {
-    (void)context;
     char pos_etiquetas[256] = "";
     const char *pos_raw = (const char *)sqlite3_column_text(stmt, 6);
     if (pos_raw && pos_raw[0] != '\0')

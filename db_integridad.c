@@ -14,9 +14,8 @@
  * Callbacks para sqlite3_exec
  */
 
-static int callback_integridad(void *data, int argc, char **argv, char **col_name)
+static int callback_integridad(void *data, int argc, char **argv, [[maybe_unused]] char **col_name)
 {
-    (void)col_name;
     int *errores = (int *)data;
     for (int i = 0; i < argc; i++)
     {
@@ -41,9 +40,8 @@ static int callback_integridad(void *data, int argc, char **argv, char **col_nam
     return 0;
 }
 
-static int callback_info(void *data, int argc, char **argv, char **col_name)
+static int callback_info([[maybe_unused]] void *data, int argc, char **argv, char **col_name)
 {
-    (void)data;
     for (int i = 0; i < argc; i++)
     {
         if (col_name[i] && argv[i])
