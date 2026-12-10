@@ -631,7 +631,9 @@ static void subir_con_servidor_falso(int remoto_existe, const char *marca_remota
 {
     g_remoto_existe = remoto_existe;
     snprintf(g_marca_remota, sizeof(g_marca_remota), "%s", marca_remota ? marca_remota : "");
-    g_get_previos = g_posts = g_patches = 0;
+    g_get_previos = 0;
+    g_posts = 0;
+    g_patches = 0;
     sync_config_set("url_local", "http://127.0.0.1:8090");
     sync_config_set("user_id", "usuario1");
     sync_config_set("token", "token-viejo");

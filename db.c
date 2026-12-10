@@ -2303,14 +2303,11 @@ int verify_user_password(const char *plain_password)
 
     int rehash = 0;
     int ok = auth_password_matches(plain_password, salt, stored_hash, &rehash);
-    if (ok && rehash)
+    /* Migra el hash viejo a PBKDF2. Si falla, el login vale igual y se
+     * reintenta en el proximo. */
+    if (ok && rehash && !set_user_password(plain_password))
     {
-        /* Migra el hash viejo a PBKDF2. Si falla, el login vale igual y se
-         * reintenta en el proximo. */
-        if (!set_user_password(plain_password))
-        {
-            app_log_write("WARN", "AUTH", "No se pudo migrar el hash de la contrasena");
-        }
+        app_log_write("WARN", "AUTH", "No se pudo migrar el hash de la contrasena");
     }
     return ok;
 }

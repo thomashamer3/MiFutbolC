@@ -65,7 +65,9 @@ typedef struct
     "WHERE fecha_hora >= ?1 AND fecha_hora < ?2;"
 
 /* "fecha_hora empieza con prefijo" como rango (prefijo <= x < prefijo con el
- * ultimo caracter siguiente): substr() en el WHERE obliga a recorrer la tabla. */
+ * ultimo caracter siguiente): substr() en el WHERE obliga a recorrer la tabla.
+ * shortcut: supone un prefijo de fecha ASCII (YYYY-MM o YYYY-MM-DD); con un
+ * ultimo byte 0x7f o 0xff habria que propagar el acarreo. */
 static void enlazar_prefijo(sqlite3_stmt *stmt, const char *prefijo)
 {
     char hasta[32];
@@ -75,8 +77,8 @@ static void enlazar_prefijo(sqlite3_stmt *stmt, const char *prefijo)
     {
         hasta[largo - 1]++;
     }
-    sqlite3_bind_text(stmt, 1, prefijo, -1, SQLITE_TRANSIENT);
-    sqlite3_bind_text(stmt, 2, hasta, -1, SQLITE_TRANSIENT);
+    sqlite3_bind_text(stmt, 1, prefijo, -1, DB_TRANSIENT);
+    sqlite3_bind_text(stmt, 2, hasta, -1, DB_TRANSIENT);
 }
 
 static EventosMes cargar_eventos_mes(int mes, int anio)

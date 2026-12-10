@@ -70,11 +70,13 @@ static void assert_busca_con_indice(const char *sql)
 {
     sqlite3_stmt *stmt = NULL;
     char plan[512] = "";
+    size_t usado = 0;
     TEST_ASSERT_EQUAL_INT(SQLITE_OK, sqlite3_prepare_v2(db, sql, -1, &stmt, NULL));
-    while (sqlite3_step(stmt) == SQLITE_ROW)
+    while (sqlite3_step(stmt) == SQLITE_ROW && usado < sizeof(plan) - 1)
     {
         const char *paso = (const char *)sqlite3_column_text(stmt, 3);
-        strncat(plan, paso ? paso : "", sizeof(plan) - strlen(plan) - 1);
+        int escrito = snprintf(plan + usado, sizeof(plan) - usado, "%s", paso ? paso : "");
+        usado += escrito > 0 ? (size_t)escrito : 0;
     }
     sqlite3_finalize(stmt);
     TEST_ASSERT_NOT_NULL_MESSAGE(strstr(plan, "SEARCH partido USING"), plan);
