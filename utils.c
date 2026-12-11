@@ -2457,7 +2457,7 @@ static int auth_confirm_current_password(sqlite3 *auth_db, const char *username,
 }
 
 static int registrar_usuario_con_buffers(sqlite3 *auth_db, char *nueva, char *confirmar_pwd,
-                                         int tam)
+        int tam)
 {
     char username[64];
     char respuesta[16];

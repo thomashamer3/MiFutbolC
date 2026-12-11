@@ -771,7 +771,7 @@ static char *leer_tag_de_json(const char *json_path)
     if (cJSON_IsObject(root))
     {
         result = strdup(obtener_release_label(cJSON_GetObjectItem(root, "tag_name"),
-                                               cJSON_GetObjectItem(root, "name")));
+                                              cJSON_GetObjectItem(root, "name")));
     }
     cJSON_Delete(root);
     return result;

@@ -1865,7 +1865,7 @@ static int subir_coleccion(const char *base, const SyncConfig *cfg, const Entida
             size_t nueva = 32;
             size_t bytes;
             if ((capacidad && ckd_mul(&nueva, capacidad, 2)) ||
-                ckd_mul(&bytes, nueva, sizeof(*uuids)))
+                    ckd_mul(&bytes, nueva, sizeof(*uuids)))
             {
                 break;
             }
