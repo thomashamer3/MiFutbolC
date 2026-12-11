@@ -808,7 +808,7 @@ static void inicializar_datos_partido(DatosPartido *datos)
 }
 
 [[maybe_unused]] static int pedir_id_existente(const char *prompt, const char *tabla,
-                                               const char *mensaje_error, int permite_cancelar)
+        const char *mensaje_error, int permite_cancelar)
 {
     while (1)
     {
