@@ -15,6 +15,7 @@
 
 #include <ctype.h>
 #include <math.h>
+#include <stdckdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -1861,8 +1862,14 @@ static int subir_coleccion(const char *base, const SyncConfig *cfg, const Entida
     {
         if (total == capacidad)
         {
-            size_t nueva = capacidad ? capacidad * 2 : 32;
-            char (*tmp)[SYNC_UUID_SIZE] = realloc(uuids, nueva * sizeof(*uuids));
+            size_t nueva = 32;
+            size_t bytes;
+            if ((capacidad && ckd_mul(&nueva, capacidad, 2)) ||
+                ckd_mul(&bytes, nueva, sizeof(*uuids)))
+            {
+                break;
+            }
+            char (*tmp)[SYNC_UUID_SIZE] = realloc(uuids, bytes);
             if (!tmp)
             {
                 break;

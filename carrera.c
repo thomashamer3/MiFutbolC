@@ -625,7 +625,7 @@ static void identidad_editar_entero_campo(const char *label_actual, const char *
     input_string_extended(prompt, buffer, (int)sizeof(buffer));
     if (buffer[0] != '\0')
     {
-        *valor = atoi(buffer);
+        *valor = texto_a_int(buffer, *valor);
     }
 }
 
@@ -646,7 +646,7 @@ static void identidad_editar_decimal_campo(const char *label_actual, const char 
     input_string_extended(prompt, buffer, (int)sizeof(buffer));
     if (buffer[0] != '\0')
     {
-        *valor = atof(buffer);
+        *valor = texto_a_double(buffer, *valor);
     }
 }
 
@@ -1853,7 +1853,7 @@ static void retro_obtener_fecha_actual(int *dia, int *mes, int *anio, int *seman
     strftime(semana_buffer, sizeof(semana_buffer), "%W", &tm_ahora);
     if (semana_anio)
     {
-        *semana_anio = atoi(semana_buffer);
+        *semana_anio = texto_a_int(semana_buffer, 0);
     }
 }
 
@@ -1976,7 +1976,7 @@ static int retro_semana_del_anio(int dia, int mes, int anio)
     }
 
     strftime(semana_buffer, sizeof(semana_buffer), "%W", &tm_fecha);
-    return atoi(semana_buffer);
+    return texto_a_int(semana_buffer, 0);
 }
 
 static void retro_reset_recuerdo(RetroRecuerdo *recuerdo)

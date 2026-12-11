@@ -104,6 +104,12 @@ void secure_zero(void *ptr, size_t size);
  */
 [[nodiscard]] int texto_a_int(const char *texto, int defecto);
 
+/**
+ * @brief Como texto_a_int pero para double (reemplaza a atof): devuelve
+ * @p defecto si no hay número o si no es finito ("1e999", "nan", "inf").
+ */
+[[nodiscard]] double texto_a_double(const char *texto, double defecto);
+
 #ifdef UNIT_TEST
 /* Activa @p username como lo hace el login; devuelve lo mismo que el login. */
 int auth_test_activar_usuario(const char *username);

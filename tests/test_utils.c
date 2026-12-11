@@ -364,6 +364,22 @@ static void test_texto_a_int(void)
     TEST_ASSERT_EQUAL_INT(-1, texto_a_int(NULL, -1));
 }
 
+/* Como atof, pero un valor que no es un numero finito ("1e999", "nan") no
+ * llega a la base: devuelve el valor por defecto. Unity se compila sin double,
+ * asi que se compara con == (los valores esperados son exactos). */
+static void test_texto_a_double(void)
+{
+    TEST_ASSERT_TRUE(texto_a_double("70.5", -1.0) == 70.5);
+    TEST_ASSERT_TRUE(texto_a_double("  -3kg", -1.0) == -3.0);
+    TEST_ASSERT_TRUE(texto_a_double("1e999", -1.0) == -1.0);
+    TEST_ASSERT_TRUE(texto_a_double("-1e999", -1.0) == -1.0);
+    TEST_ASSERT_TRUE(texto_a_double("nan", -1.0) == -1.0);
+    TEST_ASSERT_TRUE(texto_a_double("inf", -1.0) == -1.0);
+    TEST_ASSERT_TRUE(texto_a_double("abc", -1.0) == -1.0);
+    TEST_ASSERT_TRUE(texto_a_double("", -1.0) == -1.0);
+    TEST_ASSERT_TRUE(texto_a_double(NULL, -1.0) == -1.0);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -388,6 +404,7 @@ int main(void)
     RUN_TEST(test_formato_monto);
     RUN_TEST(test_secure_zero_borra_todo_el_buffer);
     RUN_TEST(test_texto_a_int);
+    RUN_TEST(test_texto_a_double);
 
     return UNITY_END();
 }

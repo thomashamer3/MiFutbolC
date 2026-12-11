@@ -87,7 +87,7 @@ static void posiciones_to_text(const char *posiciones_csv, char *out, size_t out
     token = strtok_r(buffer, ",", &saveptr);
     while (token != NULL)
     {
-        int pos = atoi(token);
+        int pos = texto_a_int(token, 0);
         const char *label = posicion_to_text(pos);
         if (!first)
         {

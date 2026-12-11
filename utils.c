@@ -11,7 +11,9 @@
 #include <inttypes.h>
 #include <limits.h>
 #include <locale.h>
+#include <math.h>
 #include <stdarg.h>
+#include <stdckdint.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -1384,10 +1386,10 @@ double input_double(const char *msg)
         process_numeric_input(buffer, processed, sizeof(processed));
 
 #if defined(_WIN32) && defined(_MSC_VER)
-        if (sscanf_s(processed, "%lf", &v) == 1)
+        if (sscanf_s(processed, "%lf", &v) == 1 && isfinite(v))
         {
 #else
-        if (sscanf(processed, "%lf", &v) == 1)
+        if (sscanf(processed, "%lf", &v) == 1 && isfinite(v))
         {
 #endif
             return v;
@@ -1987,6 +1989,22 @@ int texto_a_int(const char *texto, int defecto)
         return defecto;
     }
     return (int)valor;
+}
+
+double texto_a_double(const char *texto, double defecto)
+{
+    if (!texto)
+    {
+        return defecto;
+    }
+    char *fin = NULL;
+    errno = 0;
+    double valor = strtod(texto, &fin);
+    if (fin == texto || errno == ERANGE || !isfinite(valor))
+    {
+        return defecto;
+    }
+    return valor;
 }
 
 int leer_contrasena_no_vacia(const char *prompt, char *buffer, int size)
@@ -4751,14 +4769,19 @@ int app_open_with_command(const char *command, const char *path)
 /** Amplia el buffer de lectura de la captura al doble de su capacidad. */
 static int app_captura_ampliar(char **datos, size_t *capacidad)
 {
-    char *ampliado = (char *)realloc(*datos, *capacidad * 2);
+    size_t nueva;
+    if (ckd_mul(&nueva, *capacidad, 2))
+    {
+        return 0;
+    }
+    char *ampliado = (char *)realloc(*datos, nueva);
 
     if (!ampliado)
     {
         return 0;
     }
     *datos = ampliado;
-    *capacidad *= 2;
+    *capacidad = nueva;
     return 1;
 }
 

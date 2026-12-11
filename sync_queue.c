@@ -236,7 +236,7 @@ int sync_config_load(SyncConfig *cfg)
     sync_config_get("ultima_sync", cfg->ultima_sync, sizeof(cfg->ultima_sync));
     char auto_sync[8];
     sync_config_get("auto_sync", auto_sync, sizeof(auto_sync));
-    cfg->auto_sync = atoi(auto_sync) == 1;
+    cfg->auto_sync = texto_a_int(auto_sync, 0) == 1;
     return 1;
 }
 

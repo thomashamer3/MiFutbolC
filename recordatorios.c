@@ -371,7 +371,7 @@ static void agregar_recordatorio(void)
 
     char per_buf[16];
     elegir_periodicidad(per_buf, sizeof(per_buf));
-    nuevo.periodicidad = atoi(per_buf);
+    nuevo.periodicidad = texto_a_int(per_buf, 0);
     if (nuevo.periodicidad != PERIODICIDAD_UNA_VEZ)
     {
         input_date("Fecha fin (dd/mm/yyyy hh:mm) - opcional, dejar vacío si no aplica:", nuevo.fecha_fin, MAX_FECHA);
