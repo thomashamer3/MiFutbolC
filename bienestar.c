@@ -3,6 +3,7 @@
 #include "export_pdf.h"
 #include "menu.h"
 #include "utils.h"
+#include <math.h>
 #include <ctype.h>
 #include <limits.h>
 #include <stdio.h>
@@ -1814,7 +1815,7 @@ static int parse_mes_anio(const char *entrada, char *salida, int size)
     char mes[3] = {entrada[0], entrada[1], '\0'};
     char yyyy[5] = {entrada[3], entrada[4], entrada[5], entrada[6], '\0'};
 
-    int mes_val = atoi(mes);
+    int mes_val = texto_a_int(mes, 0);
     if (mes_val < 1 || mes_val > 12)
     {
         return 0;
@@ -2377,7 +2378,11 @@ static void registrar_dia_nutricional(void)
                           sizeof(peso_str));
     if (safe_strnlen(peso_str, sizeof(peso_str)) > 0)
     {
-        peso = atof(peso_str);
+        peso = texto_a_double(peso_str, -1.0);
+        if (peso < 0.0)
+        {
+            ui_aviso("Peso no valido: se guarda sin peso.\n");
+        }
     }
 
     input_string_extended("Notas (opcional): ", notas, sizeof(notas));
@@ -2655,8 +2660,9 @@ static void actualizar_salud_perfil(void)
     input_string_extended("Mediciones (ej: cintura 80, cadera 95): ", medidas, sizeof(medidas));
     input_string_extended("Notas (opcional): ", notas, sizeof(notas));
 
-    double altura = atof(altura_str);
-    double peso = atof(peso_str);
+    /* Un valor no numerico o negativo se guarda como 0, igual que vacio. */
+    double altura = fmax(texto_a_double(altura_str, 0.0), 0.0);
+    double peso = fmax(texto_a_double(peso_str, 0.0), 0.0);
 
     const char *sql =
         "INSERT INTO bienestar_salud (id, altura_cm, peso_kg, tipo_sangre, ultima_revision, "

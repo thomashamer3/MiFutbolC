@@ -92,6 +92,30 @@ void input_texto_libre(const char *msg, char *buffer, int size);
 int leer_contrasena_no_vacia(const char *prompt, char *buffer, int size);
 
 /**
+ * @brief Borra un buffer con datos sensibles (contraseñas) de forma que el
+ * compilador no pueda eliminar el borrado. Acepta NULL.
+ */
+void secure_zero(void *ptr, size_t size);
+
+/**
+ * @brief Convierte texto a int como atoi (espacios al inicio, ignora lo que sigue
+ * al número), pero devuelve @p defecto si no hay número o no entra en un int,
+ * en vez de caer en comportamiento indefinido. Para datos externos.
+ */
+[[nodiscard]] int texto_a_int(const char *texto, int defecto);
+
+/**
+ * @brief Como texto_a_int pero para double (reemplaza a atof): devuelve
+ * @p defecto si no hay número o si no es finito ("1e999", "nan", "inf").
+ */
+[[nodiscard]] double texto_a_double(const char *texto, double defecto);
+
+#ifdef UNIT_TEST
+/* Activa @p username como lo hace el login; devuelve lo mismo que el login. */
+int auth_test_activar_usuario(const char *username);
+#endif
+
+/**
  * @brief Solicita al usuario una fecha con formato específico.
  *
  * Muestra el mensaje proporcionado y lee una cadena desde la entrada estándar,
@@ -923,9 +947,29 @@ char *utils_file_read_to_buffer(const char *path, long *out_size);
 
 int app_is_path_safe_for_shell(const char *path);
 
-void auth_generate_salt_hex(char *salt_out, size_t out_size);
+/** Tamaño de buffer suficiente para cualquier hash guardado (nuevo o viejo). */
+#define AUTH_HASH_SIZE 128
+
+/** Escribe 32 hex aleatorios. Devuelve 0 (y deja la sal vacia) si no hay
+ * generador aleatorio o @p out_size < 33: no hay sal de respaldo. */
+[[nodiscard]] int auth_generate_salt_hex(char *salt_out, size_t out_size);
+
+/**
+ * @brief Calcula el hash a guardar: "pbkdf2-sha256$<iteraciones>$<64 hex>".
+ * Deja @p hash_out vacío si @p out_size no alcanza (usar AUTH_HASH_SIZE).
+ */
 void auth_build_password_hash(const char *plain_password, const char *salt_hex,
                               char *hash_out, size_t out_size);
+
+/**
+ * @brief Verifica una contraseña contra el hash guardado, en formato PBKDF2 o en
+ * el formato viejo (FNV-1a) de versiones anteriores.
+ * @param rehash Si no es NULL, recibe 1 cuando la contraseña coincide pero el hash
+ * es viejo o tiene menos iteraciones de las actuales: conviene regenerarlo.
+ * @return 1 si coincide.
+ */
+[[nodiscard]] int auth_password_matches(const char *plain_password, const char *salt_hex,
+                                        const char *stored_hash, int *rehash);
 int app_validate_file_exists(const char *path);
 const char *app_get_file_extension_simple(const char *filename);
 int app_get_file_extension(const char *filename, char *ext, size_t size);
@@ -957,7 +1001,7 @@ int app_open_with_command(const char *command, const char *path);
  * @param codigo_salida Recibe el codigo de salida (opcional).
  * @return 1 si se lanzo y se leyo la salida, 0 si fallo.
  */
-int app_executar_captura(const char *const argv[], char **salida, int *codigo_salida);
+[[nodiscard]] int app_executar_captura(const char *const argv[], char **salida, int *codigo_salida);
 
 /**
  * @brief Proceso hijo lanzado sin esperar (sondeo desde el hilo principal).

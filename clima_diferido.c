@@ -4,6 +4,7 @@
 #include "partido.h"
 #include "settings.h"
 #include "utils.h"
+#include <stdckdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -125,8 +126,14 @@ static void marcar_intentado(long long partido_id)
     }
     if (g_intentados_cant == g_intentados_cap)
     {
-        size_t nueva = g_intentados_cap ? g_intentados_cap * 2 : 16;
-        long long *ampliado = (long long *)realloc(g_intentados, nueva * sizeof(long long));
+        size_t nueva = 16;
+        size_t bytes;
+        if ((g_intentados_cap != 0 && ckd_mul(&nueva, g_intentados_cap, 2)) ||
+                ckd_mul(&bytes, nueva, sizeof(long long)))
+        {
+            return;
+        }
+        long long *ampliado = (long long *)realloc(g_intentados, bytes);
         if (!ampliado)
         {
             return;

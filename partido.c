@@ -98,13 +98,13 @@ static int obtener_mes_desde_fecha(const char *fecha_hora)
     if (len >= 7 && fecha_hora[4] == '-')
     {
         char buf[3] = {fecha_hora[5], fecha_hora[6], '\0'};
-        return atoi(buf);
+        return texto_a_int(buf, 0);
     }
     /* Display format: dd/mm/yyyy HH:MM */
     if (len >= 10 && fecha_hora[2] == '/')
     {
         char buf[3] = {fecha_hora[3], fecha_hora[4], '\0'};
-        return atoi(buf);
+        return texto_a_int(buf, 0);
     }
     return 0;
 }

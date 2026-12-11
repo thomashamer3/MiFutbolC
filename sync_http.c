@@ -5,6 +5,7 @@
 #include "utils.h"
 
 #include <ctype.h>
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -135,7 +136,7 @@ static int parsear_respuesta_http(char *datos, int rc, SyncHttp *salida)
                         : strdup("No se pudo conectar al servidor");
         return 0;
     }
-    salida->status = atoi(marca + strlen(SYNC_MARCA));
+    salida->status = texto_a_int(marca + strlen(SYNC_MARCA), 0);
     *marca = '\0';
     size_t len = strlen(datos);
     while (len > 0 && (datos[len - 1] == '\n' || datos[len - 1] == '\r'))
@@ -374,6 +375,7 @@ int sync_http_auth(const char *base, const char *email, const char *password,
              base);
     SyncHttp respuesta;
     int ok = sync_http_request("POST", url, NULL, json, &respuesta);
+    secure_zero(json, strlen(json)); /* lleva la contrasena en claro */
     free(json);
     if (!ok)
     {
@@ -449,11 +451,13 @@ int sync_entero_desde_json(const cJSON *obj, const char *clave, int defecto)
     }
     if (cJSON_IsNumber(item))
     {
-        return (int)item->valuedouble;
+        /* Convertir a int un double fuera de rango (o NaN) es comportamiento indefinido. */
+        double valor = item->valuedouble;
+        return valor >= INT_MIN && valor <= INT_MAX ? (int)valor : defecto;
     }
     if (cJSON_IsString(item) && item->valuestring)
     {
-        return atoi(item->valuestring);
+        return texto_a_int(item->valuestring, defecto);
     }
     if (cJSON_IsBool(item))
     {
@@ -475,7 +479,9 @@ double sync_double_desde_json(const cJSON *obj, const char *clave, double defect
     }
     if (cJSON_IsString(item) && item->valuestring)
     {
-        return atof(item->valuestring);
+        char *fin = NULL;
+        double valor = strtod(item->valuestring, &fin);
+        return fin == item->valuestring ? defecto : valor;
     }
     return defecto;
 }

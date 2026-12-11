@@ -44,4 +44,10 @@ void menu_calendario(void);
  */
 void mostrar_eventos_dia(int dia, int mes, int anio);
 
+#ifdef UNIT_TEST
+unsigned calendario_test_dias_partido(int mes, int anio);
+int calendario_test_partidos_del_dia(const char *fecha);
+const char *calendario_test_sql_mes(void);
+#endif
+
 #endif // CALENDARIO_H

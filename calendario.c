@@ -60,6 +60,27 @@ typedef struct
     unsigned dias_finanza;
 } EventosMes;
 
+#define SQL_PARTIDOS_MES \
+    "SELECT CAST(substr(fecha_hora, 9, 2) AS INTEGER) FROM partido " \
+    "WHERE fecha_hora >= ?1 AND fecha_hora < ?2;"
+
+/* "fecha_hora empieza con prefijo" como rango (prefijo <= x < prefijo con el
+ * ultimo caracter siguiente): substr() en el WHERE obliga a recorrer la tabla.
+ * shortcut: supone un prefijo de fecha ASCII (YYYY-MM o YYYY-MM-DD); con un
+ * ultimo byte 0x7f o 0xff habria que propagar el acarreo. */
+static void enlazar_prefijo(sqlite3_stmt *stmt, const char *prefijo)
+{
+    char hasta[32];
+    snprintf(hasta, sizeof(hasta), "%s", prefijo);
+    size_t largo = strlen(hasta);
+    if (largo > 0)
+    {
+        hasta[largo - 1]++;
+    }
+    sqlite3_bind_text(stmt, 1, prefijo, -1, DB_TRANSIENT);
+    sqlite3_bind_text(stmt, 2, hasta, -1, DB_TRANSIENT);
+}
+
 static EventosMes cargar_eventos_mes(int mes, int anio)
 {
     EventosMes eventos = {0, 0};
@@ -68,11 +89,9 @@ static EventosMes cargar_eventos_mes(int mes, int anio)
 
     sqlite3_stmt *stmt;
 
-    const char *sql_partidos = "SELECT CAST(substr(fecha_hora, 9, 2) AS INTEGER) FROM partido "
-                               "WHERE substr(fecha_hora, 1, 7) = ?;";
-    if (preparar_stmt(sql_partidos, &stmt))
+    if (preparar_stmt(SQL_PARTIDOS_MES, &stmt))
     {
-        sqlite3_bind_text(stmt, 1, mes_str, -1, SQLITE_STATIC);
+        enlazar_prefijo(stmt, mes_str);
         while (sqlite3_step(stmt) == SQLITE_ROW)
         {
             int dia = sqlite3_column_int(stmt, 0);
@@ -120,7 +139,7 @@ static int mostrar_eventos_partidos(const char *fecha)
     const char *sql_partidos =
         "SELECT IFNULL(c.nombre, 'N/A'), substr(p.fecha_hora, 12, 5), p.goles, p.asistencias "
         "FROM partido p LEFT JOIN cancha c ON c.id = p.cancha_id "
-        "WHERE substr(p.fecha_hora, 1, 10) = ? ORDER BY p.fecha_hora;";
+        "WHERE p.fecha_hora >= ?1 AND p.fecha_hora < ?2 ORDER BY p.fecha_hora;";
     int eventos = 0;
 
     if (!preparar_stmt(sql_partidos, &stmt))
@@ -128,7 +147,7 @@ static int mostrar_eventos_partidos(const char *fecha)
         return 0;
     }
 
-    sqlite3_bind_text(stmt, 1, fecha, -1, SQLITE_STATIC);
+    enlazar_prefijo(stmt, fecha);
 
     int tiene_partidos = 0;
     while (sqlite3_step(stmt) == SQLITE_ROW)
@@ -521,3 +540,20 @@ void menu_calendario(void)
         }
     }
 }
+
+#ifdef UNIT_TEST
+unsigned calendario_test_dias_partido(int mes, int anio)
+{
+    return cargar_eventos_mes(mes, anio).dias_partido;
+}
+
+int calendario_test_partidos_del_dia(const char *fecha)
+{
+    return mostrar_eventos_partidos(fecha);
+}
+
+const char *calendario_test_sql_mes(void)
+{
+    return "EXPLAIN QUERY PLAN " SQL_PARTIDOS_MES;
+}
+#endif

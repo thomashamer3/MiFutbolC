@@ -5780,7 +5780,7 @@ static int resumen_anio_pedir_anio(void)
 
     snprintf(defecto, sizeof(defecto), "%d", actual);
     input_string_default("Año del resumen", defecto, texto, (int)sizeof(texto));
-    anio = atoi(texto);
+    anio = texto_a_int(texto, 0);
     if (anio < 1900 || anio > 9999)
     {
         printf("Año no valido, se usa %d.\n", actual);

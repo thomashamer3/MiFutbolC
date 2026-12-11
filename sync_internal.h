@@ -54,8 +54,8 @@ int sync_entero_desde_json(const cJSON *obj, const char *clave, int defecto);
 double sync_double_desde_json(const cJSON *obj, const char *clave, double defecto);
 /* Definidas en sync_queue.c; las comparte sync_entidades.c. */
 void sync_texto_copiar(char *destino, size_t tam, const char *origen);
-int sync_sql_ejecutar(const char *sql, const char *modulo_log);
+[[nodiscard]] int sync_sql_ejecutar(const char *sql, const char *modulo_log);
 /* Agrega la columna si la tabla no la tiene (ALTER TABLE). */
-int sync_agregar_columna(const char *tabla, const char *columna, const char *definicion);
+[[nodiscard]] int sync_agregar_columna(const char *tabla, const char *columna, const char *definicion);
 
 #endif /* SYNC_INTERNAL_H */

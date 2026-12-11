@@ -202,12 +202,20 @@ int sync_config_set(const char *clave, const char *valor)
                            " actualizado_en=excluded.actualizado_en;",
                            -1, &stmt, NULL) != SQLITE_OK)
     {
+        app_log_event("SYNC", sqlite3_errmsg(db));
         return 0;
     }
     sqlite3_bind_text(stmt, 1, clave, -1, DB_TRANSIENT);
     sqlite3_bind_text(stmt, 2, valor ? valor : "", -1, DB_TRANSIENT);
     int ok = sqlite3_step(stmt) == SQLITE_DONE;
     sqlite3_finalize(stmt);
+    if (!ok)
+    {
+        char mensaje[192];
+        snprintf(mensaje, sizeof(mensaje), "No se pudo guardar %.40s: %.100s", clave,
+                 sqlite3_errmsg(db));
+        app_log_event("SYNC", mensaje);
+    }
     return ok;
 }
 
@@ -228,7 +236,7 @@ int sync_config_load(SyncConfig *cfg)
     sync_config_get("ultima_sync", cfg->ultima_sync, sizeof(cfg->ultima_sync));
     char auto_sync[8];
     sync_config_get("auto_sync", auto_sync, sizeof(auto_sync));
-    cfg->auto_sync = atoi(auto_sync) == 1;
+    cfg->auto_sync = texto_a_int(auto_sync, 0) == 1;
     return 1;
 }
 

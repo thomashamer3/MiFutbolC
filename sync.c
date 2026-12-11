@@ -182,9 +182,9 @@ int sync_normalizar_url(const char *entrada, char *salida, size_t tam)
 /* ------------------------------------------------------------------ Conflictos */
 
 /* Cursores de bajada (cursor_<coleccion>): se reinician al cambiar de sesion. */
-static void sync_cursores_reiniciar(void)
+static int sync_cursores_reiniciar(void)
 {
-    sync_sql_ejecutar("DELETE FROM sync_config WHERE clave LIKE 'cursor%';", "SYNC");
+    return sync_sql_ejecutar("DELETE FROM sync_config WHERE clave LIKE 'cursor%';", "SYNC");
 }
 
 int sync_conflict_resolve(int id, int conservar_local)
@@ -435,14 +435,13 @@ static void sync_menu_configurar(void)
     printf("Configuracion guardada.\n");
 }
 
-static void sync_menu_login(void)
+static void sync_login_con_password(char *password, int tam)
 {
     SyncConfig cfg;
     sync_config_load(&cfg);
     char email[256];
-    char password[256];
     sync_pedir_texto("Correo PocketBase", cfg.email, email, (int)sizeof(email));
-    if (!email[0] || !leer_contrasena_no_vacia("Contrasena: ", password, (int)sizeof(password)))
+    if (!email[0] || !leer_contrasena_no_vacia("Contrasena: ", password, tam))
     {
         printf("Correo y contrasena son obligatorios.\n");
         return;
@@ -475,8 +474,13 @@ static void sync_menu_login(void)
             sync_copiar(cfg.user_id, sizeof(cfg.user_id), user_id);
             sync_copiar(cfg.servidor_activo, sizeof(cfg.servidor_activo),
                         servidores[i]);
+            /* Con los cursores de otra cuenta, la bajada saltearia registros. */
+            if (!sync_cursores_reiniciar())
+            {
+                ui_error("No se pudo preparar la sesion nueva.\n");
+                return;
+            }
             sync_config_save(&cfg);
-            sync_cursores_reiniciar();
             printf("Sesion iniciada contra %s\n", servidores[i]);
             return;
         }
@@ -485,9 +489,15 @@ static void sync_menu_login(void)
     ui_error("No se pudo iniciar sesion.\n");
 }
 
+static void sync_menu_login(void)
+{
+    char password[256];
+    sync_login_con_password(password, (int)sizeof(password));
+    secure_zero(password, sizeof(password));
+}
+
 static void sync_menu_estado(void)
 {
-    sync_init_db();
     SyncConfig cfg;
     sync_config_load(&cfg);
     printf("\nSincronizacion PocketBase\n");
@@ -521,7 +531,6 @@ static void sync_mostrar_version(const char *titulo, const cJSON *registro)
 
 static void sync_menu_conflictos(void)
 {
-    sync_init_db();
     for (;;)
     {
         SyncConflicto conflicto;
@@ -595,7 +604,12 @@ static void sync_menu_subir_todos(void)
 
 void menu_sincronizacion(void)
 {
-    sync_init_db();
+    if (!sync_init_db())
+    {
+        ui_error("No se pudo preparar la sincronizacion.\n");
+        pause_console();
+        return;
+    }
     MenuItem items[] =
     {
         {1, "Configurar servidor", &sync_menu_configurar},

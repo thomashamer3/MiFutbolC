@@ -8,3 +8,11 @@ no se editan en este repo.
 
 Los usa `tests/test_sync.c`: `serializar(parsear(F)) == F.payload`, LWW,
 conflictos, lápidas y cursor.
+
+## Requisito del servidor
+
+Cada colección `*_sync` necesita el índice `UNIQUE(owner, uuid)` (regla 1 del
+contrato; lo crea `MiFutbolServidor/pb_migrations/1795564800_sync_v2.js`).
+La subida lo usa: un registro que nunca se subió va directo al POST, y si ya
+existía en el servidor, el 400 `validation_not_unique` hace que se consulte y
+se concilie. Sin ese índice, ese caso duplicaría el registro.

@@ -5,10 +5,15 @@
 #include "export.h"
 #include "export_partidos_helpers.h"
 #include "menu.h"
+#include "pbkdf2_sha256.h"
 #include <ctype.h>
+#include <errno.h>
 #include <inttypes.h>
+#include <limits.h>
 #include <locale.h>
+#include <math.h>
 #include <stdarg.h>
+#include <stdckdint.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -157,22 +162,25 @@ static uint64_t auth_fnv1a64_string(const char *text)
     return auth_fnv1a64_update(offset_basis, (const unsigned char *)text, strlen_s(text, SIZE_MAX));
 }
 
-void auth_generate_salt_hex(char *salt_out, size_t out_size)
+int auth_generate_salt_hex(char *salt_out, size_t out_size)
 {
     static const char hex[] = "0123456789abcdef";
     unsigned char salt[16];
 
     if (!salt_out || out_size < 33)
     {
-        return;
+        if (salt_out && out_size > 0)
+        {
+            salt_out[0] = '\0';
+        }
+        return 0;
     }
 
-    if (secure_random_bytes(salt, 16) != 0)
+    /* Una sal de reloj y hora es predecible y se repite: mejor no guardar. */
+    if (secure_random_bytes(salt, sizeof(salt)) != 0)
     {
-        for (int i = 0; i < 16; i++)
-        {
-            salt[i] = (unsigned char)((clock() ^ ((time(NULL)) + (time_t)i * 12345)) & 0xFF);
-        }
+        salt_out[0] = '\0';
+        return 0;
     }
 
     for (int i = 0; i < 16; i++)
@@ -181,30 +189,143 @@ void auth_generate_salt_hex(char *salt_out, size_t out_size)
         salt_out[(size_t)i * 2 + 1] = hex[salt[i] & 0x0F];
     }
     salt_out[32] = '\0';
+    return 1;
 }
 
-void auth_build_password_hash(const char *plain_password, const char *salt_hex, char *hash_out,
-                              size_t out_size)
+/* OWASP (2023) pide 600.000 iteraciones para PBKDF2-HMAC-SHA256. Va guardado en
+ * cada hash, asi que se puede subir sin romper los hashes existentes. */
+static constexpr unsigned long AUTH_PBKDF2_ITERACIONES = 600000;
+static constexpr unsigned long AUTH_PBKDF2_ITERACIONES_MAX = 10000000;
+#define AUTH_PREFIJO_PBKDF2 "pbkdf2-sha256$"
+
+/* El hash mas largo ("pbkdf2-sha256$" + 8 digitos + "$" + 64 hex + NUL) tiene
+ * que entrar en AUTH_HASH_SIZE: si no, recien al guardar quedaria vacio y la
+ * contrasena no se podria verificar. */
+static_assert(AUTH_PBKDF2_ITERACIONES <= AUTH_PBKDF2_ITERACIONES_MAX);
+static_assert(AUTH_PBKDF2_ITERACIONES_MAX < 100000000UL);
+static_assert(sizeof(AUTH_PREFIJO_PBKDF2) - 1 + 8 + 1 + 2 * SHA256_DIGEST_LEN + 1 <=
+              AUTH_HASH_SIZE);
+
+/* Hash de las versiones anteriores (dos pasadas de FNV-1a): solo para verificar
+ * contrasenas guardadas antes de PBKDF2 y migrarlas. */
+static void auth_legacy_fnv_hash(const char *plain_password, const char *salt_hex,
+                                 char *hash_out, size_t out_size)
 {
     char round_input[512];
     uint64_t h1;
     uint64_t h2;
-
-    if (!plain_password || !salt_hex || !hash_out || out_size < 17)
-    {
-        if (hash_out && out_size > 0)
-        {
-            hash_out[0] = '\0';
-        }
-        return;
-    }
 
     snprintf(round_input, sizeof(round_input), "%s:%s", salt_hex, plain_password);
     h1 = auth_fnv1a64_string(round_input);
     snprintf(round_input, sizeof(round_input), "%s:%016" PRIx64 ":%s", plain_password, h1,
              salt_hex);
     h2 = auth_fnv1a64_string(round_input);
+    secure_zero(round_input, sizeof(round_input));
     snprintf(hash_out, out_size, "%016" PRIx64, h2);
+}
+
+/* Escribe "pbkdf2-sha256$<iteraciones>$<64 hex>". Devuelve 0 si no entra. */
+static int auth_pbkdf2_hash(const char *plain_password, const char *salt_hex,
+                            unsigned long iteraciones, char *hash_out, size_t out_size)
+{
+    unsigned char derivada[SHA256_DIGEST_LEN];
+    int ok = pbkdf2_hmac_sha256((const unsigned char *)plain_password, strlen(plain_password),
+                                (const unsigned char *)salt_hex, strlen(salt_hex), iteraciones,
+                                derivada, sizeof(derivada));
+    int escrito = ok ? snprintf(hash_out, out_size, AUTH_PREFIJO_PBKDF2 "%lu$", iteraciones) : -1;
+
+    if (escrito < 0 || (size_t)escrito + sizeof(derivada) * 2 >= out_size)
+    {
+        secure_zero(derivada, sizeof(derivada));
+        hash_out[0] = '\0';
+        return 0;
+    }
+    for (size_t i = 0; i < sizeof(derivada); i++)
+    {
+        snprintf(hash_out + escrito + i * 2, 3, "%02x", derivada[i]);
+    }
+    secure_zero(derivada, sizeof(derivada));
+    return 1;
+}
+
+/* Compara sin cortar en el primer byte distinto, para no filtrar por tiempo
+ * cuantos caracteres del hash coinciden. */
+static int auth_iguales_tiempo_constante(const char *a, const char *b)
+{
+    size_t largo_a = strlen(a);
+    size_t largo_b = strlen(b);
+    size_t comun = largo_a < largo_b ? largo_a : largo_b;
+    unsigned char diferencia = (unsigned char)(largo_a != largo_b);
+
+    for (size_t i = 0; i < comun; i++)
+    {
+        diferencia |= (unsigned char)(a[i] ^ b[i]);
+    }
+    return diferencia == 0;
+}
+
+void auth_build_password_hash(const char *plain_password, const char *salt_hex, char *hash_out,
+                              size_t out_size)
+{
+    if (!hash_out || out_size == 0)
+    {
+        return;
+    }
+    hash_out[0] = '\0';
+    if (plain_password && salt_hex)
+    {
+        auth_pbkdf2_hash(plain_password, salt_hex, AUTH_PBKDF2_ITERACIONES, hash_out, out_size);
+    }
+}
+
+int auth_password_matches(const char *plain_password, const char *salt_hex,
+                          const char *stored_hash, int *rehash)
+{
+    char calculado[AUTH_HASH_SIZE];
+    size_t largo_prefijo = strlen(AUTH_PREFIJO_PBKDF2);
+    int ok = 0;
+    int viejo = 1;
+
+    if (rehash)
+    {
+        *rehash = 0;
+    }
+    if (!plain_password || !salt_hex || !stored_hash || stored_hash[0] == '\0')
+    {
+        return 0;
+    }
+
+    if (strncmp(stored_hash, AUTH_PREFIJO_PBKDF2, largo_prefijo) == 0)
+    {
+        const char *numero = stored_hash + largo_prefijo;
+        char *fin = NULL;
+        errno = 0;
+        unsigned long iteraciones = isdigit((unsigned char)numero[0])
+                                    ? strtoul(numero, &fin, 10)
+                                    : 0;
+        /* El tope evita que una base modificada a mano cuelgue el login. */
+        if (iteraciones == 0 || errno == ERANGE || *fin != '$' ||
+                iteraciones > AUTH_PBKDF2_ITERACIONES_MAX)
+        {
+            return 0;
+        }
+        ok = auth_pbkdf2_hash(plain_password, salt_hex, iteraciones, calculado,
+                              sizeof(calculado)) &&
+             auth_iguales_tiempo_constante(calculado, stored_hash);
+        viejo = iteraciones < AUTH_PBKDF2_ITERACIONES;
+    }
+    else
+    {
+        auth_legacy_fnv_hash(plain_password, salt_hex, calculado, sizeof(calculado));
+        ok = auth_iguales_tiempo_constante(calculado, stored_hash);
+    }
+
+    secure_zero(calculado, sizeof(calculado));
+    if (ok && rehash)
+    {
+        *rehash = viejo;
+    }
+    return ok;
 }
 
 static int auth_username_exists(sqlite3 *auth_db, const char *username);
@@ -600,7 +721,7 @@ static int auth_import_legacy_from_db(sqlite3 *auth_db, const char *legacy_db_pa
     char username_raw[128] = "";
     char username_norm[64] = "";
     char salt[64] = "";
-    char hash[64] = "";
+    char hash[AUTH_HASH_SIZE] = "";
     int inserted = 0;
 
     if (!auth_legacy_open_if_exists(legacy_db_path, &legacy_db))
@@ -1265,10 +1386,10 @@ double input_double(const char *msg)
         process_numeric_input(buffer, processed, sizeof(processed));
 
 #if defined(_WIN32) && defined(_MSC_VER)
-        if (sscanf_s(processed, "%lf", &v) == 1)
+        if (sscanf_s(processed, "%lf", &v) == 1 && isfinite(v))
         {
 #else
-        if (sscanf(processed, "%lf", &v) == 1)
+        if (sscanf(processed, "%lf", &v) == 1 && isfinite(v))
         {
 #endif
             return v;
@@ -1836,6 +1957,56 @@ static void leer_nombre_no_vacio(const char *prompt, const char *prompt_vacio, c
     }
 }
 
+void secure_zero(void *ptr, size_t size)
+{
+    if (!ptr || size == 0)
+    {
+        return;
+    }
+#if defined(__STDC_VERSION_STRING_H__) && __STDC_VERSION_STRING_H__ >= 202311L
+    memset_explicit(ptr, 0, size);
+#elif defined(_WIN32)
+    SecureZeroMemory(ptr, size);
+#else
+    /* Ni glibc 2.39 ni newlib traen memset_explicit: el puntero volatile impide
+     * que el optimizador quite un memset sobre un buffer que ya no se lee. */
+    static void *(*const volatile borrar)(void *, int, size_t) = memset;
+    borrar(ptr, 0, size);
+#endif
+}
+
+int texto_a_int(const char *texto, int defecto)
+{
+    if (!texto)
+    {
+        return defecto;
+    }
+    char *fin = NULL;
+    errno = 0;
+    long valor = strtol(texto, &fin, 10);
+    if (fin == texto || errno == ERANGE || valor < INT_MIN || valor > INT_MAX)
+    {
+        return defecto;
+    }
+    return (int)valor;
+}
+
+double texto_a_double(const char *texto, double defecto)
+{
+    if (!texto)
+    {
+        return defecto;
+    }
+    char *fin = NULL;
+    errno = 0;
+    double valor = strtod(texto, &fin);
+    if (fin == texto || errno == ERANGE || !isfinite(valor))
+    {
+        return defecto;
+    }
+    return valor;
+}
+
 int leer_contrasena_no_vacia(const char *prompt, char *buffer, int size)
 {
     if (!buffer || size <= 1)
@@ -1998,12 +2169,9 @@ static const char *fortaleza_password(const char *password)
     return "BAJA";
 }
 
-static int flujo_configurar_password([[maybe_unused]] int requiere_actual)
+static int configurar_password_con_buffers(char *nueva, char *confirmar_pwd, int tam)
 {
-    char nueva[128];
-    char confirmar_pwd[128];
-
-    if (!leer_contrasena_no_vacia("Ingresa tu nueva contrasena: ", nueva, (int)sizeof(nueva)))
+    if (!leer_contrasena_no_vacia("Ingresa tu nueva contrasena: ", nueva, tam))
     {
         return 0;
     }
@@ -2026,8 +2194,7 @@ static int flujo_configurar_password([[maybe_unused]] int requiere_actual)
 
     ui_printf("Fortaleza estimada: %s\n", fortaleza_password(nueva));
 
-    if (!leer_contrasena_no_vacia("Confirma tu nueva contrasena: ", confirmar_pwd,
-                                  (int)sizeof(confirmar_pwd)))
+    if (!leer_contrasena_no_vacia("Confirma tu nueva contrasena: ", confirmar_pwd, tam))
     {
         return 0;
     }
@@ -2046,6 +2213,17 @@ static int flujo_configurar_password([[maybe_unused]] int requiere_actual)
 
     ui_exito("Contrasena guardada correctamente.\n");
     return 1;
+}
+
+static int flujo_configurar_password([[maybe_unused]] int requiere_actual)
+{
+    char nueva[128];
+    char confirmar_pwd[128];
+
+    int ok = configurar_password_con_buffers(nueva, confirmar_pwd, (int)sizeof(nueva));
+    secure_zero(nueva, sizeof(nueva));
+    secure_zero(confirmar_pwd, sizeof(confirmar_pwd));
+    return ok;
 }
 
 static int auth_username_exists(sqlite3 *auth_db, const char *username)
@@ -2067,13 +2245,16 @@ static int auth_upsert_user(sqlite3 *auth_db, const char *username, const char *
 {
     sqlite3_stmt *stmt = NULL;
     char salt[33] = "";
-    char hash[17] = "";
+    char hash[AUTH_HASH_SIZE] = "";
     const char *sql = "INSERT INTO local_users(username, password_salt, "
                       "password_hash) VALUES(?, ?, ?);";
 
     if (plain_password && plain_password[0] != '\0')
     {
-        auth_generate_salt_hex(salt, sizeof(salt));
+        if (!auth_generate_salt_hex(salt, sizeof(salt)))
+        {
+            return 0;
+        }
         auth_build_password_hash(plain_password, salt, hash, sizeof(hash));
     }
 
@@ -2130,12 +2311,45 @@ static int auth_get_password_fields(sqlite3 *auth_db, const char *username, char
     return ok;
 }
 
+/* Guarda sal y hash nuevos para @p username en local_users. */
+static int auth_guardar_password(sqlite3 *auth_db, const char *username,
+                                 const char *plain_password)
+{
+    sqlite3_stmt *stmt = NULL;
+    char salt[33];
+    char hash[AUTH_HASH_SIZE];
+    int ok = 0;
+
+    if (!auth_generate_salt_hex(salt, sizeof(salt)))
+    {
+        return 0;
+    }
+    auth_build_password_hash(plain_password, salt, hash, sizeof(hash));
+    if (hash[0] == '\0')
+    {
+        return 0;
+    }
+
+    if (sqlite3_prepare_v2(auth_db,
+                           "UPDATE local_users SET password_salt = ?, "
+                           "password_hash = ? WHERE username = ?;",
+                           -1, &stmt, NULL) == SQLITE_OK)
+    {
+        sqlite3_bind_text(stmt, 1, salt, -1, SQLITE_STATIC);
+        sqlite3_bind_text(stmt, 2, hash, -1, SQLITE_STATIC);
+        sqlite3_bind_text(stmt, 3, username, -1, SQLITE_STATIC);
+        ok = sqlite3_step(stmt) == SQLITE_DONE;
+        db_stmt_release(stmt);
+    }
+    return ok;
+}
+
 static int auth_verify_user_password(sqlite3 *auth_db, const char *username,
                                      const char *plain_password)
 {
     char salt[64];
-    char hash[64];
-    char computed[32];
+    char hash[AUTH_HASH_SIZE];
+    int rehash = 0;
 
     if (!auth_get_password_fields(auth_db, username, salt, sizeof(salt), hash, sizeof(hash)))
     {
@@ -2147,14 +2361,20 @@ static int auth_verify_user_password(sqlite3 *auth_db, const char *username,
         return 1;
     }
 
-    auth_build_password_hash(plain_password, salt, computed, sizeof(computed));
-    return strcmp(hash, computed) == 0;
+    int ok = auth_password_matches(plain_password, salt, hash, &rehash);
+    if (ok && rehash)
+    {
+        /* Migra el hash viejo a PBKDF2. Si falla, el login vale igual y se
+         * reintenta en el proximo. */
+        auth_guardar_password(auth_db, username, plain_password);
+    }
+    return ok;
 }
 
 static int auth_user_requires_password(sqlite3 *auth_db, const char *username)
 {
     char salt[64];
-    char hash[64];
+    char hash[AUTH_HASH_SIZE];
     if (!auth_get_password_fields(auth_db, username, salt, sizeof(salt), hash, sizeof(hash)))
     {
         return 0;
@@ -2165,28 +2385,29 @@ static int auth_user_requires_password(sqlite3 *auth_db, const char *username)
 static int auth_prompt_password_login(sqlite3 *auth_db, const char *username)
 {
     char intento[128];
+    int ok = 0;
 
     if (!auth_user_requires_password(auth_db, username))
     {
         return 1;
     }
 
-    for (int i = 0; i < 3; i++)
+    for (int i = 0; i < 3 && !ok; i++)
     {
         if (!leer_contrasena_no_vacia("Contrasena: ", intento, (int)sizeof(intento)))
         {
             continue;
         }
 
-        if (auth_verify_user_password(auth_db, username, intento))
+        ok = auth_verify_user_password(auth_db, username, intento);
+        if (!ok)
         {
-            return 1;
+            ui_printf("Contrasena incorrecta. Intentos restantes: %d\n", 2 - i);
         }
-
-        ui_printf("Contrasena incorrecta. Intentos restantes: %d\n", 2 - i);
     }
 
-    return 0;
+    secure_zero(intento, sizeof(intento));
+    return ok;
 }
 
 static int auth_open_for_active_user(sqlite3 **auth_db, const char **username_out)
@@ -2221,8 +2442,10 @@ static int auth_confirm_current_password(sqlite3 *auth_db, const char *username,
         return 1;
     }
 
-    if (!leer_contrasena_no_vacia(prompt, actual, (int)sizeof(actual)) ||
-            !auth_verify_user_password(auth_db, username, actual))
+    int ok = leer_contrasena_no_vacia(prompt, actual, (int)sizeof(actual)) &&
+             auth_verify_user_password(auth_db, username, actual);
+    secure_zero(actual, sizeof(actual));
+    if (!ok)
     {
         ui_printf("%s\n", error_message);
         sqlite3_close(auth_db);
@@ -2233,12 +2456,11 @@ static int auth_confirm_current_password(sqlite3 *auth_db, const char *username,
     return 1;
 }
 
-static int auth_registrar_usuario_interactivo(sqlite3 *auth_db)
+static int registrar_usuario_con_buffers(sqlite3 *auth_db, char *nueva, char *confirmar_pwd,
+                                         int tam)
 {
     char username[64];
     char respuesta[16];
-    char nueva[128] = "";
-    char confirmar_pwd[128] = "";
 
     leer_nombre_no_vacio("Nuevo usuario (3-32, letras/numeros/_/-): ", "Usuario obligatorio: ",
                          username, (int)sizeof(username));
@@ -2263,7 +2485,7 @@ static int auth_registrar_usuario_interactivo(sqlite3 *auth_db)
 
     if (respuesta[0] == 's' || respuesta[0] == 'S')
     {
-        if (!leer_contrasena_no_vacia("Ingresa contrasena: ", nueva, (int)sizeof(nueva)))
+        if (!leer_contrasena_no_vacia("Ingresa contrasena: ", nueva, tam))
         {
             return 0;
         }
@@ -2273,8 +2495,7 @@ static int auth_registrar_usuario_interactivo(sqlite3 *auth_db)
             return 0;
         }
         ui_printf("Fortaleza estimada: %s\n", fortaleza_password(nueva));
-        if (!leer_contrasena_no_vacia("Confirma contrasena: ", confirmar_pwd,
-                                      (int)sizeof(confirmar_pwd)))
+        if (!leer_contrasena_no_vacia("Confirma contrasena: ", confirmar_pwd, tam))
         {
             return 0;
         }
@@ -2293,6 +2514,17 @@ static int auth_registrar_usuario_interactivo(sqlite3 *auth_db)
 
     ui_exito("Usuario '%s' creado correctamente.\n", username);
     return 1;
+}
+
+static int auth_registrar_usuario_interactivo(sqlite3 *auth_db)
+{
+    char nueva[128] = "";
+    char confirmar_pwd[128] = "";
+
+    int ok = registrar_usuario_con_buffers(auth_db, nueva, confirmar_pwd, (int)sizeof(nueva));
+    secure_zero(nueva, sizeof(nueva));
+    secure_zero(confirmar_pwd, sizeof(confirmar_pwd));
+    return ok;
 }
 
 static int auth_seleccionar_usuario(sqlite3 *auth_db, char *username_out, size_t out_size)
@@ -2369,11 +2601,17 @@ static int auth_get_single_username(sqlite3 *auth_db, char *username_out, size_t
     return ok;
 }
 
+/* Si el nombre no sirve como perfil, no se entra: db_init abriria el perfil
+ * anterior (al arrancar, la base compartida mifutbol.db). */
 static int auth_activar_usuario_y_cerrar(sqlite3 *auth_db, const char *username)
 {
-    db_set_active_user(username);
+    int ok = db_set_active_user(username);
     sqlite3_close(auth_db);
-    return 1;
+    if (!ok)
+    {
+        ui_error("No se pudo abrir el perfil de ese usuario.\n");
+    }
+    return ok;
 }
 
 static int auth_flujo_sin_usuarios(sqlite3 *auth_db, char *selected_user, size_t selected_user_size)
@@ -2531,6 +2769,7 @@ void configurar_password_inicial_opcional(void)
 int autenticar_usuario_si_tiene_password(void)
 {
     char intento[128];
+    int ok = 0;
 
     if (!user_has_password())
     {
@@ -2538,33 +2777,28 @@ int autenticar_usuario_si_tiene_password(void)
     }
 
     ui_printf("\nEste perfil tiene contrasena.\n");
-    for (int i = 0; i < 3; i++)
+    for (int i = 0; i < 3 && !ok; i++)
     {
         if (!leer_contrasena_no_vacia("Ingresa tu contrasena: ", intento, (int)sizeof(intento)))
         {
             continue;
         }
 
-        if (verify_user_password(intento))
+        ok = verify_user_password(intento);
+        if (!ok)
         {
-            return 1;
+            ui_printf("Contrasena incorrecta. Intentos restantes: %d\n", 2 - i);
         }
-
-        ui_printf("Contrasena incorrecta. Intentos restantes: %d\n", 2 - i);
     }
 
-    return 0;
+    secure_zero(intento, sizeof(intento));
+    return ok;
 }
 
-static void configurar_o_cambiar_password_usuario(void)
+static void cambiar_password_con_buffers(char *nueva, char *confirmar_pwd, int tam)
 {
     sqlite3 *auth_db = NULL;
-    char nueva[128];
-    char confirmar_pwd[128];
-    sqlite3_stmt *stmt = NULL;
     const char *username = NULL;
-    char salt[33];
-    char hash[17];
 
     if (!auth_open_for_active_user(&auth_db, &username) ||
             !auth_confirm_current_password(
@@ -2573,7 +2807,7 @@ static void configurar_o_cambiar_password_usuario(void)
         return;
     }
 
-    if (!leer_contrasena_no_vacia("Ingresa tu nueva contrasena: ", nueva, (int)sizeof(nueva)))
+    if (!leer_contrasena_no_vacia("Ingresa tu nueva contrasena: ", nueva, tam))
     {
         sqlite3_close(auth_db);
         pause_console();
@@ -2587,8 +2821,7 @@ static void configurar_o_cambiar_password_usuario(void)
         return;
     }
     ui_printf("Fortaleza estimada: %s\n", fortaleza_password(nueva));
-    if (!leer_contrasena_no_vacia("Confirma tu nueva contrasena: ", confirmar_pwd,
-                                  (int)sizeof(confirmar_pwd)) ||
+    if (!leer_contrasena_no_vacia("Confirma tu nueva contrasena: ", confirmar_pwd, tam) ||
             strcmp(nueva, confirmar_pwd) != 0)
     {
         ui_printf("Las contrasenas no coinciden.\n");
@@ -2597,30 +2830,27 @@ static void configurar_o_cambiar_password_usuario(void)
         return;
     }
 
-    auth_generate_salt_hex(salt, sizeof(salt));
-    auth_build_password_hash(nueva, salt, hash, sizeof(hash));
-
-    if (sqlite3_prepare_v2(auth_db,
-                           "UPDATE local_users SET password_salt = ?, "
-                           "password_hash = ? WHERE username = ?;",
-                           -1, &stmt, NULL) == SQLITE_OK)
+    if (auth_guardar_password(auth_db, username, nueva))
     {
-        sqlite3_bind_text(stmt, 1, salt, -1, SQLITE_STATIC);
-        sqlite3_bind_text(stmt, 2, hash, -1, SQLITE_STATIC);
-        sqlite3_bind_text(stmt, 3, username, -1, SQLITE_STATIC);
-        if (sqlite3_step(stmt) == SQLITE_DONE)
-        {
-            ui_exito("Contrasena actualizada correctamente.\n");
-        }
-        else
-        {
-            ui_error("No se pudo actualizar la contrasena.\n");
-        }
-        db_stmt_release(stmt);
+        ui_exito("Contrasena actualizada correctamente.\n");
+    }
+    else
+    {
+        ui_error("No se pudo actualizar la contrasena.\n");
     }
 
     sqlite3_close(auth_db);
     pause_console();
+}
+
+static void configurar_o_cambiar_password_usuario(void)
+{
+    char nueva[128];
+    char confirmar_pwd[128];
+
+    cambiar_password_con_buffers(nueva, confirmar_pwd, (int)sizeof(nueva));
+    secure_zero(nueva, sizeof(nueva));
+    secure_zero(confirmar_pwd, sizeof(confirmar_pwd));
 }
 
 static void quitar_password_usuario(void)
@@ -4539,14 +4769,19 @@ int app_open_with_command(const char *command, const char *path)
 /** Amplia el buffer de lectura de la captura al doble de su capacidad. */
 static int app_captura_ampliar(char **datos, size_t *capacidad)
 {
-    char *ampliado = (char *)realloc(*datos, *capacidad * 2);
+    size_t nueva;
+    if (ckd_mul(&nueva, *capacidad, 2))
+    {
+        return 0;
+    }
+    char *ampliado = (char *)realloc(*datos, nueva);
 
     if (!ampliado)
     {
         return 0;
     }
     *datos = ampliado;
-    *capacidad *= 2;
+    *capacidad = nueva;
     return 1;
 }
 
@@ -5569,3 +5804,16 @@ void format_double_es(double val, char *buf, size_t size, int precision)
         }
     }
 }
+
+#ifdef UNIT_TEST
+int auth_test_activar_usuario(const char *username)
+{
+    sqlite3 *auth_db = NULL;
+    if (sqlite3_open(":memory:", &auth_db) != SQLITE_OK)
+    {
+        sqlite3_close(auth_db);
+        return -1;
+    }
+    return auth_activar_usuario_y_cerrar(auth_db, username);
+}
+#endif

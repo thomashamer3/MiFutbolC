@@ -15,6 +15,7 @@
 
 #include <ctype.h>
 #include <math.h>
+#include <stdckdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -311,6 +312,9 @@ static int marca_valida(const char *s)
 {
     return cumple_patron(s, "0000-00-00T00:00:00.000Z");
 }
+
+/* Un uuid canonico (36) y un id de PocketBase (15) entran con su NUL. */
+static_assert(SYNC_UUID_SIZE > 36);
 
 /* uuid e id de PB viajan en la URL: solo alfanumericos y guiones. */
 static int id_valido(const char *s)
@@ -1795,7 +1799,12 @@ static int subir_uno(const char *base, const SyncConfig *cfg, const Entidad *e,
         sync_queue_mark_done(uuid);
         return 1;
     }
-    int rc = obtener_remoto(base, cfg, e, &l, uuid, &rem);
+    /* Nunca acordado con el servidor: va directo al POST. Si ya existe, la
+     * unicidad (owner, uuid) lo rechaza sin escribir y el reintento consulta y
+     * concilia. Ahorra un curl por registro nuevo. Requiere el indice UNIQUE
+     * (owner, uuid) de CONTRATO_SYNC.md, regla 1 (migracion sync_v2 del hub). */
+    int nunca_subido = !reintento && l.base[0] == '\0' && l.remoto_id[0] == '\0';
+    int rc = nunca_subido ? 1 : obtener_remoto(base, cfg, e, &l, uuid, &rem);
     if (rc < 0)
     {
         return rc;
@@ -1853,8 +1862,14 @@ static int subir_coleccion(const char *base, const SyncConfig *cfg, const Entida
     {
         if (total == capacidad)
         {
-            size_t nueva = capacidad ? capacidad * 2 : 32;
-            char (*tmp)[SYNC_UUID_SIZE] = realloc(uuids, nueva * sizeof(*uuids));
+            size_t nueva = 32;
+            size_t bytes;
+            if ((capacidad && ckd_mul(&nueva, capacidad, 2)) ||
+                ckd_mul(&bytes, nueva, sizeof(*uuids)))
+            {
+                break;
+            }
+            char (*tmp)[SYNC_UUID_SIZE] = realloc(uuids, bytes);
             if (!tmp)
             {
                 break;

@@ -543,6 +543,173 @@ static void test_refresh_rechazado_corta_sin_tocar_nada(void)
     }
 }
 
+/* Numeros del servidor fuera de rango: convertirlos a int seria comportamiento
+ * indefinido, asi que se usa el valor por defecto. */
+static void test_entero_desde_json_fuera_de_rango(void)
+{
+    cJSON *obj = cJSON_Parse("{\"n\":7,\"s\":\"15\",\"grande\":1e20,\"negativo\":-1e20,"
+                             "\"texto_grande\":\"99999999999\",\"basura\":\"abc\","
+                             "\"d\":\"2.5\",\"d_mal\":\"x\"}");
+    TEST_ASSERT_NOT_NULL(obj);
+    TEST_ASSERT_EQUAL_INT(7, sync_entero_desde_json(obj, "n", -1));
+    TEST_ASSERT_EQUAL_INT(15, sync_entero_desde_json(obj, "s", -1));
+    TEST_ASSERT_EQUAL_INT(-1, sync_entero_desde_json(obj, "grande", -1));
+    TEST_ASSERT_EQUAL_INT(-1, sync_entero_desde_json(obj, "negativo", -1));
+    TEST_ASSERT_EQUAL_INT(-1, sync_entero_desde_json(obj, "texto_grande", -1));
+    TEST_ASSERT_EQUAL_INT(-1, sync_entero_desde_json(obj, "basura", -1));
+    TEST_ASSERT_EQUAL_INT(-1, sync_entero_desde_json(obj, "falta", -1));
+    TEST_ASSERT_TRUE(sync_double_desde_json(obj, "d", -1.0) == 2.5);
+    TEST_ASSERT_TRUE(sync_double_desde_json(obj, "d_mal", -1.0) == -1.0);
+    cJSON_Delete(obj);
+}
+
+/* PB falso para la subida: cuenta las consultas previas (GET por id o por
+ * filtro de uuid) y los POST/PATCH. Con g_remoto_existe el registro ya esta
+ * en el servidor con updated_at_client = g_marca_remota. */
+static int g_remoto_existe;
+static char g_marca_remota[48];
+static int g_get_previos;
+static int g_posts;
+static int g_patches;
+
+static char *registro_remoto(void)
+{
+    char texto[512];
+    snprintf(texto, sizeof(texto),
+             "{\"id\":\"rem1\",\"uuid\":\"" UUID_PARTIDO "\",\"deleted\":false,"
+             "\"updated_at_client\":\"%s\",\"schema_version\":2,\"payload\":{}}",
+             g_marca_remota);
+    return strdup(texto);
+}
+
+static int servidor_falso(const char *metodo, const char *url, [[maybe_unused]] const char *token,
+                          [[maybe_unused]] const char *body, SyncHttp *salida)
+{
+    salida->status = 200;
+    if (strstr(url, "/auth-refresh"))
+    {
+        salida->body = strdup("{\"token\":\"token-nuevo\",\"record\":{\"id\":\"usuario1\"}}");
+    }
+    else if (strcmp(metodo, "GET") == 0 && strstr(url, "sort=updated"))
+    {
+        salida->body = strdup("{\"items\":[]}");
+    }
+    else if (strcmp(metodo, "GET") == 0 && strstr(url, "/records/rem1"))
+    {
+        g_get_previos++;
+        salida->status = g_remoto_existe ? 200 : 404;
+        salida->body = g_remoto_existe ? registro_remoto() : strdup("{}");
+    }
+    else if (strcmp(metodo, "GET") == 0)
+    {
+        g_get_previos++;
+        char *registro = g_remoto_existe ? registro_remoto() : NULL;
+        char texto[640];
+        snprintf(texto, sizeof(texto), "{\"items\":[%s]}", registro ? registro : "");
+        free(registro);
+        salida->body = strdup(texto);
+    }
+    else if (strcmp(metodo, "POST") == 0)
+    {
+        g_posts++;
+        salida->status = g_remoto_existe ? 400 : 200;
+        salida->body = strdup(g_remoto_existe
+                              ? "{\"status\":400,\"message\":\"Failed to create record.\","
+                              "\"data\":{\"uuid\":{\"code\":\"validation_not_unique\"}}}"
+                              : "{\"id\":\"rem1\"}");
+    }
+    else
+    {
+        g_patches++;
+        salida->body = strdup("{\"id\":\"rem1\"}");
+    }
+    return 1;
+}
+
+static void subir_con_servidor_falso(int remoto_existe, const char *marca_remota,
+                                     SyncResultado *res)
+{
+    g_remoto_existe = remoto_existe;
+    snprintf(g_marca_remota, sizeof(g_marca_remota), "%s", marca_remota ? marca_remota : "");
+    g_get_previos = 0;
+    g_posts = 0;
+    g_patches = 0;
+    sync_config_set("url_local", "http://127.0.0.1:8090");
+    sync_config_set("user_id", "usuario1");
+    sync_config_set("token", "token-viejo");
+    sync_test_http = servidor_falso;
+    sync_ejecutar(res);
+    sync_test_http = NULL;
+}
+
+static int pendientes_partido(void)
+{
+    return consultar_int("SELECT COUNT(*) FROM sync_dirty WHERE entidad = 'partido'"
+                         " AND estado = 'pendiente';");
+}
+
+/* Un partido que nunca se subio va directo al POST: la unicidad (owner, uuid)
+ * del servidor reemplaza a la consulta previa. */
+static void test_subida_nueva_sin_consulta_previa(void)
+{
+    insertar_partido(1, "'" UUID_PARTIDO "'");
+    SyncResultado res;
+    subir_con_servidor_falso(0, NULL, &res);
+    TEST_ASSERT_EQUAL_INT(0, g_get_previos);
+    TEST_ASSERT_EQUAL_INT(1, g_posts);
+    TEST_ASSERT_EQUAL_INT(1, res.enviados);
+    TEST_ASSERT_EQUAL_INT(0, res.conflictos);
+    TEST_ASSERT_EQUAL_INT(0, pendientes_partido());
+    char valor[64];
+    consultar_texto("SELECT remoto_id FROM partido WHERE id = 1;", valor, sizeof(valor));
+    TEST_ASSERT_EQUAL_STRING("rem1", valor);
+}
+
+/* Ya estaba en el servidor con la misma version (se perdio la confirmacion):
+ * el POST rebota por unicidad, se consulta y se confirma sin conflicto. */
+static void test_subida_nueva_que_ya_existe_se_confirma(void)
+{
+    insertar_partido(1, "'" UUID_PARTIDO "'");
+    char marca[48];
+    consultar_texto("SELECT actualizado_en FROM partido WHERE id = 1;", marca, sizeof(marca));
+    SyncResultado res;
+    subir_con_servidor_falso(1, marca, &res);
+    TEST_ASSERT_EQUAL_INT(1, g_get_previos);
+    TEST_ASSERT_EQUAL_INT(0, g_patches);
+    TEST_ASSERT_EQUAL_INT(0, res.conflictos);
+    TEST_ASSERT_EQUAL_INT(0, pendientes_partido());
+    char base[48];
+    consultar_texto("SELECT sync_base FROM partido WHERE id = 1;", base, sizeof(base));
+    TEST_ASSERT_EQUAL_STRING(marca, base);
+}
+
+/* Ya estaba en el servidor con otra version: conflicto, y nada se pisa. */
+static void test_subida_nueva_que_ya_existe_distinta_es_conflicto(void)
+{
+    insertar_partido(1, "'" UUID_PARTIDO "'");
+    SyncResultado res;
+    subir_con_servidor_falso(1, "2020-01-01T00:00:00.000Z", &res);
+    TEST_ASSERT_EQUAL_INT(1, g_get_previos);
+    TEST_ASSERT_EQUAL_INT(0, g_patches);
+    TEST_ASSERT_EQUAL_INT(1, res.conflictos);
+    TEST_ASSERT_EQUAL_INT(1, consultar_int("SELECT COUNT(*) FROM sync_conflicto;"));
+}
+
+/* Un partido ya acordado con el servidor se sigue consultando antes del PATCH. */
+static void test_subida_ya_sincronizada_consulta_antes(void)
+{
+    insertar_partido(1, "'" UUID_PARTIDO "'");
+    exec_ok("UPDATE partido SET sync_base = '2025-01-01T00:00:00.000Z', remoto_id = 'rem1'"
+            " WHERE id = 1;");
+    SyncResultado res;
+    subir_con_servidor_falso(1, "2025-01-01T00:00:00.000Z", &res);
+    TEST_ASSERT_EQUAL_INT(1, g_get_previos);
+    TEST_ASSERT_EQUAL_INT(1, g_patches);
+    TEST_ASSERT_EQUAL_INT(0, g_posts);
+    TEST_ASSERT_EQUAL_INT(1, res.enviados);
+    TEST_ASSERT_EQUAL_INT(0, pendientes_partido());
+}
+
 int main(void)
 {
     if (!fixture_iniciar(PERFIL_TEST, NULL, 0, NULL))
@@ -567,10 +734,15 @@ int main(void)
     RUN_TEST(test_conflicto);
     RUN_TEST(test_conflicto_gana_local);
     RUN_TEST(test_lapida_borra_o_desactiva);
+    RUN_TEST(test_entero_desde_json_fuera_de_rango);
     RUN_TEST(test_relacion_pendiente_se_resuelve);
     RUN_TEST(test_cursor_por_pagina);
     RUN_TEST(test_refresh_ok_renueva_token);
     RUN_TEST(test_refresh_rechazado_corta_sin_tocar_nada);
+    RUN_TEST(test_subida_nueva_sin_consulta_previa);
+    RUN_TEST(test_subida_nueva_que_ya_existe_se_confirma);
+    RUN_TEST(test_subida_nueva_que_ya_existe_distinta_es_conflicto);
+    RUN_TEST(test_subida_ya_sincronizada_consulta_antes);
 
     return fixture_terminar();
 }

@@ -20,7 +20,6 @@
 
 #ifdef _WIN32
 #define MKDIR(path) _mkdir(path)
-#define STRDUP _strdup
 #define DB_PATH_SEP "\\"
 
 static int directorio_existe(const char *path)
@@ -35,7 +34,6 @@ static int directorio_existe(const char *path)
 }
 #else
 #define MKDIR(path) mkdir(path, 0755)
-#define STRDUP strdup
 #define DB_PATH_SEP "/"
 
 static int directorio_existe(const char *path)
@@ -62,19 +60,15 @@ static void sanitize_filename_token(char *token)
     }
 }
 
-static void generate_salt_hex(char *salt_out, size_t out_size)
+static int generate_salt_hex(char *salt_out, size_t out_size)
 {
-    enum
-    {
-        SALT_BYTES = 16
-    };
     char hex_buf[33];
-    auth_generate_salt_hex(hex_buf, sizeof(hex_buf));
-    if (!salt_out || out_size == 0)
+    if (!salt_out || out_size == 0 || !auth_generate_salt_hex(hex_buf, sizeof(hex_buf)))
     {
-        return;
+        return 0;
     }
     strncpy_s(salt_out, out_size, hex_buf, _TRUNCATE);
+    return 1;
 }
 
 static void build_password_hash(const char *plain_password, const char *salt_hex, char *hash_out,
@@ -1966,6 +1960,16 @@ static int create_performance_indexes(void)
         app_log_write("WARN", "DB", log_buf_);
     }
 
+    /* Sin version propia: IF NOT EXISTS es solo una busqueda en el esquema y
+     * evita subir user_version (las versiones anteriores lo leen). */
+    if (sqlite3_exec(db, "CREATE INDEX IF NOT EXISTS idx_partido_botin ON partido(botin_id);",
+                     NULL, NULL, NULL) != SQLITE_OK)
+    {
+        snprintf(log_buf_, sizeof(log_buf_), "Fallo indice idx_partido_botin: %s",
+                 sqlite3_errmsg(db));
+        app_log_write("WARN", "DB", log_buf_);
+    }
+
     if (current_version >= DB_VERSION_INDEXES)
     {
         if (current_version < DB_VERSION_ADDITIONAL_INDEXES)
@@ -2193,7 +2197,7 @@ char *get_user_name(void)
 
     if (db_query_single_text(sql, nombre_tmp, sizeof(nombre_tmp)))
     {
-        nombre = STRDUP(nombre_tmp);
+        nombre = strdup(nombre_tmp);
     }
 
     return nombre;
@@ -2227,7 +2231,7 @@ int user_has_password(void)
 int set_user_password(const char *plain_password)
 {
     char salt_hex[33];
-    char hash_hex[17];
+    char hash_hex[AUTH_HASH_SIZE];
     int updated_rows = 0;
     char *nombre = NULL;
     const char *sql_update =
@@ -2240,8 +2244,15 @@ int set_user_password(const char *plain_password)
         return 0;
     }
 
-    generate_salt_hex(salt_hex, sizeof(salt_hex));
+    if (!generate_salt_hex(salt_hex, sizeof(salt_hex)))
+    {
+        return 0;
+    }
     build_password_hash(plain_password, salt_hex, hash_hex, sizeof(hash_hex));
+    if (hash_hex[0] == '\0')
+    {
+        return 0;
+    }
 
     const char *update_params[] = {salt_hex, hash_hex};
     if (ejecutar_stmt_texto(sql_update, update_params, 2, &updated_rows) && updated_rows > 0)
@@ -2252,7 +2263,7 @@ int set_user_password(const char *plain_password)
     nombre = get_user_name();
     if (!nombre)
     {
-        nombre = STRDUP("Usuario");
+        nombre = strdup("Usuario");
     }
 
     if (!nombre)
@@ -2290,9 +2301,15 @@ int verify_user_password(const char *plain_password)
         return 0;
     }
 
-    char computed_hash[17];
-    build_password_hash(plain_password, salt, computed_hash, sizeof(computed_hash));
-    return strcmp(computed_hash, stored_hash) == 0;
+    int rehash = 0;
+    int ok = auth_password_matches(plain_password, salt, stored_hash, &rehash);
+    /* Migra el hash viejo a PBKDF2. Si falla, el login vale igual y se
+     * reintenta en el proximo. */
+    if (ok && rehash && !set_user_password(plain_password))
+    {
+        app_log_write("WARN", "AUTH", "No se pudo migrar el hash de la contrasena");
+    }
+    return ok;
 }
 
 int clear_user_password(void)

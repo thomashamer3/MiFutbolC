@@ -2,6 +2,7 @@
 #include "db.h"
 #include "menu.h"
 #include "utils.h"
+#include <stdckdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -152,8 +153,14 @@ static void agregar_consejo(Consejo **consejos, int *num_consejos, int *capacida
 {
     if (*num_consejos >= *capacidad)
     {
-        int nueva_capacidad = (*capacidad == 0) ? 8 : (*capacidad * 2);
-        Consejo *tmp = realloc(*consejos, (size_t)nueva_capacidad * sizeof(Consejo));
+        int nueva_capacidad = 8;
+        size_t bytes;
+        if ((*capacidad != 0 && ckd_mul(&nueva_capacidad, *capacidad, 2)) ||
+                ckd_mul(&bytes, (size_t)nueva_capacidad, sizeof(Consejo)))
+        {
+            return;
+        }
+        Consejo *tmp = realloc(*consejos, bytes);
         if (!tmp)
         {
             return;

@@ -1278,8 +1278,8 @@ static int calcular_estadisticas_mensuales(EstadisticasMensuales *stats, int max
     int count = 0;
     while (sqlite3_step(stmt) == SQLITE_ROW && count < max_stats)
     {
-        stats[count].mes = atoi((const char *)sqlite3_column_text(stmt, 0));
-        stats[count].anio = atoi((const char *)sqlite3_column_text(stmt, 1));
+        stats[count].mes = texto_a_int((const char *)sqlite3_column_text(stmt, 0), 0);
+        stats[count].anio = texto_a_int((const char *)sqlite3_column_text(stmt, 1), 0);
         stats[count].avg_valor = sqlite3_column_double(stmt, 2);
         stats[count].total_partidos = sqlite3_column_int(stmt, 3);
         count++;
@@ -1341,8 +1341,8 @@ static void encontrar_mes_historico(int mejor)
 
     if (sqlite3_step(stmt) == SQLITE_ROW)
     {
-        int mes = atoi((const char *)sqlite3_column_text(stmt, 0));
-        int anio = atoi((const char *)sqlite3_column_text(stmt, 1));
+        int mes = texto_a_int((const char *)sqlite3_column_text(stmt, 0), 0);
+        int anio = texto_a_int((const char *)sqlite3_column_text(stmt, 1), 0);
         double avg_rendimiento = sqlite3_column_double(stmt, 2);
         int partidos = sqlite3_column_int(stmt, 3);
 

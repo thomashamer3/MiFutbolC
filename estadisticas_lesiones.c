@@ -13,7 +13,7 @@ static const char *NOMBRES_MESES[] =
 
 static const char *mes_a_nombre(const char *mes_str)
 {
-    int mes = mes_str ? atoi(mes_str) : 0;
+    int mes = mes_str ? texto_a_int(mes_str, 0) : 0;
     if (mes >= 1 && mes <= 12)
     {
         return NOMBRES_MESES[mes];

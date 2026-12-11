@@ -6,8 +6,26 @@ La última versión publicada es la 4.7.0.
 
 ## [Sin publicar]
 
+### Cambiado
+- **Contraseñas guardadas de forma mucho más segura.** Se guardan con PBKDF2-HMAC-SHA256 (600.000 iteraciones) en lugar del cálculo rápido anterior, que se podía adivinar por fuerza bruta si alguien copiaba la base. No hace falta hacer nada: la contraseña de cada perfil se actualiza sola la próxima vez que se inicia sesión. Iniciar sesión tarda alrededor de medio segundo más. Después de ese primer inicio de sesión, una versión anterior de MiFutbolC ya no reconoce la contraseña de ese perfil.
+- **Las contraseñas no quedan en memoria.** Después de iniciar sesión, crear un usuario, cambiar o quitar la contraseña, o entrar a la sincronización, la contraseña escrita se borra de la memoria del programa.
+- **Calendario y botines más rápidos con muchos partidos.** Buscar los partidos de un mes o de un día en el Calendario, y contar los partidos de un botín, ya no recorre todos los partidos: usa un índice. Con 5.000 partidos, el mes pasa de 0,55 ms a 0,05 ms y el botín de 0,58 ms a 0,02 ms.
+- **Subir datos nuevos al sincronizar es unas 5 veces más rápido.** Un partido, camiseta, cancha o botín que todavía no se subió nunca se envía en una sola petición al servidor en lugar de dos: ya no se pregunta antes si existe, y esa pregunta era la petición lenta. Con 100 partidos nuevos y un servidor local, la sincronización pasa de 27 segundos a 6. Si ya estaba en el servidor (por ejemplo, porque se cortó la conexión justo después de subirlo), el servidor lo rechaza sin pisar nada y se concilia como antes, con la misma detección de conflictos.
+
+### Corregido
+- **Números escritos a mano sin valores absurdos.** Un número enorme como `1e999` ya no se guarda como infinito: en montos y precios se vuelve a pedir. En el día nutricional, un peso no válido o negativo no se guarda (con aviso); en la ficha de salud, una altura o un peso no válidos o negativos quedan en 0. Un entero que no entra (por ejemplo, `99999999999` en la identidad de carrera) deja el valor anterior.
+- **No se guarda una contraseña con una sal predecible.** Si el generador aleatorio del sistema falla, crear un usuario, poner o cambiar la contraseña ya no usa una sal hecha con el reloj y la hora (predecible, y repetida entre usuarios creados en el mismo segundo): la contraseña no se guarda y la operación falla.
+- **El inicio de sesión no entra a otro perfil si falla.** Si el nombre del usuario no se pudo usar como perfil, antes se entraba igual con el perfil anterior (al arrancar, la base compartida `mifutbol.db`). Ahora se muestra un error y no se entra.
+- **Iniciar sesión en la sincronización con otra cuenta no saltea registros.** Si no se pueden reiniciar los cursores de la cuenta anterior, la sesión nueva no se guarda y se muestra un error; antes la primera bajada de la cuenta nueva podía saltearse registros.
+- **Números fuera de rango al importar o sincronizar.** Un archivo importado o una respuesta del servidor con un número enorme (por ejemplo `99999999999` goles) ya no produce un valor impredecible: se toma como 0 al importar, o como dato faltante al sincronizar.
+
 ### Desarrollo
+- **Sin `atoi` ni `atof`.** Todo número leído de texto pasa por `texto_a_int` o por el nuevo `texto_a_double`, y los dos buffers que se duplican (lista de uuids de sync y salida de `curl`) calculan su tamaño con `ckd_mul`.
 - **El proyecto compila con C23.** Se necesita GCC 14 o más; el CI de Linux instala `gcc-14`. `db_prepare_stmt`, `preparar_stmt`, `sync_http_request` y `sync_http_auth` llevan `[[nodiscard]]`, así que el compilador avisa si se ignora su resultado. Los parámetros sin usar se marcan con `[[maybe_unused]]` en lugar de `(void)x;` o `__attribute__((unused))`.
+- **Más funciones con `[[nodiscard]]` (C23).** `db_init`, `db_set_active_user`, `db_backup_a_archivo`, `set_user_password`, `sync_init_db`, `sync_queue_enqueue_all`, `sync_sql_ejecutar`, `sync_agregar_columna`, `texto_a_int` y `app_executar_captura`: el compilador avisa si se ignora su resultado. Los seis lugares que lo ignoraban ahora lo revisan, y `sync_config_set` deja el error en el log.
+- **Tamaños de buffer comprobados al compilar.** `static_assert` (C23) verifica que el hash PBKDF2 más largo posible entra en `AUTH_HASH_SIZE` y que `SYNC_UUID_SIZE` alcanza para un uuid; si alguien los achica, el programa no compila en lugar de fallar al iniciar sesión o al sincronizar.
+- **`strdup` estándar (C23).** Se usa el `strdup` de `<string.h>` en todas las plataformas: se quitan `_strdup`, la macro `STRDUP` de `db.c` y la copia propia de `compat_port.h`.
+- **Arreglos que crecen sin desbordarse.** Los recordatorios, los consejos del entrenador y el clima diferido calculan la nueva capacidad con `ckd_mul` (`<stdckdint.h>`, C23). La agenda de recordatorios ya no anota una capacidad mayor si `realloc` falla.
 
 ## [4.7.0] - 2026-12-09
 
