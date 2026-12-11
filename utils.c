@@ -2392,7 +2392,7 @@ static int auth_prompt_password_login(sqlite3 *auth_db, const char *username)
         return 1;
     }
 
-    for (int i = 0; i < 3 && !ok; i++)
+    for (int i = 0; i < 3; i++)
     {
         if (!leer_contrasena_no_vacia("Contrasena: ", intento, (int)sizeof(intento)))
         {
@@ -2400,10 +2400,11 @@ static int auth_prompt_password_login(sqlite3 *auth_db, const char *username)
         }
 
         ok = auth_verify_user_password(auth_db, username, intento);
-        if (!ok)
+        if (ok)
         {
-            ui_printf("Contrasena incorrecta. Intentos restantes: %d\n", 2 - i);
+            break;
         }
+        ui_printf("Contrasena incorrecta. Intentos restantes: %d\n", 2 - i);
     }
 
     secure_zero(intento, sizeof(intento));
@@ -2777,7 +2778,7 @@ int autenticar_usuario_si_tiene_password(void)
     }
 
     ui_printf("\nEste perfil tiene contrasena.\n");
-    for (int i = 0; i < 3 && !ok; i++)
+    for (int i = 0; i < 3; i++)
     {
         if (!leer_contrasena_no_vacia("Ingresa tu contrasena: ", intento, (int)sizeof(intento)))
         {
@@ -2785,10 +2786,11 @@ int autenticar_usuario_si_tiene_password(void)
         }
 
         ok = verify_user_password(intento);
-        if (!ok)
+        if (ok)
         {
-            ui_printf("Contrasena incorrecta. Intentos restantes: %d\n", 2 - i);
+            break;
         }
+        ui_printf("Contrasena incorrecta. Intentos restantes: %d\n", 2 - i);
     }
 
     secure_zero(intento, sizeof(intento));

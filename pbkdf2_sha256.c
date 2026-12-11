@@ -220,8 +220,10 @@ int pbkdf2_hmac_sha256(const unsigned char *pass, size_t pass_len, const unsigne
     unsigned char t[SHA256_DIGEST_LEN];
     hmac_preparar(&hmac, pass, pass_len);
 
-    for (uint32_t bloque = 1; out_len > 0; bloque++)
+    uint32_t bloque = 0;
+    while (out_len > 0)
     {
+        bloque++;
         const unsigned char indice[4] = {(unsigned char)(bloque >> 24),
                                          (unsigned char)(bloque >> 16),
                                          (unsigned char)(bloque >> 8), (unsigned char)bloque

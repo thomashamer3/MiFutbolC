@@ -1787,6 +1787,25 @@ static int procesar_respuesta_subida(const Entidad *e, const Local *l, const cha
     return repetir ? 1 : resultado_rechazo(uuid, r, res);
 }
 
+/* Cuerpo del POST/PATCH de un registro (lapida si fue borrado). NULL si no se
+ * pudo leer la fila local. */
+static cJSON *armar_cuerpo_subida(const Entidad *e, const Local *l, const char *uuid)
+{
+    int borrado = l->existe == 2;
+    cJSON *payload = borrado ? cJSON_CreateObject() : serializar_local(e, uuid, 1);
+    if (!payload)
+    {
+        return NULL;
+    }
+    cJSON *cuerpo = cJSON_CreateObject();
+    cJSON_AddStringToObject(cuerpo, "uuid", uuid);
+    cJSON_AddBoolToObject(cuerpo, "deleted", borrado);
+    cJSON_AddStringToObject(cuerpo, "updated_at_client", l->actualizado);
+    cJSON_AddNumberToObject(cuerpo, "schema_version", 2);
+    cJSON_AddItemToObject(cuerpo, "payload", payload);
+    return cuerpo;
+}
+
 /* Sube un pendiente (seccion 5, subir). Devuelve 1 para seguir, -1 si hay
  * que cortar (red o servidor) y -2 si la sesion vencio. */
 static int subir_uno(const char *base, const SyncConfig *cfg, const Entidad *e,
@@ -1814,20 +1833,14 @@ static int subir_uno(const char *base, const SyncConfig *cfg, const Entidad *e,
         cJSON_Delete(rem);
         return 1;
     }
-    int borrado = l.existe == 2;
-    cJSON *payload = borrado ? cJSON_CreateObject() : serializar_local(e, uuid, 1);
-    if (!payload)
+    cJSON *cuerpo = armar_cuerpo_subida(e, &l, uuid);
+    if (!cuerpo)
     {
         cJSON_Delete(rem);
         marcar_error(uuid, "No se pudo leer la fila local", res);
         return 1;
     }
-    cJSON *cuerpo = cJSON_CreateObject();
-    cJSON_AddStringToObject(cuerpo, "uuid", uuid);
-    cJSON_AddBoolToObject(cuerpo, "deleted", borrado);
-    cJSON_AddStringToObject(cuerpo, "updated_at_client", l.actualizado);
-    cJSON_AddNumberToObject(cuerpo, "schema_version", 2);
-    cJSON_AddItemToObject(cuerpo, "payload", payload);
+    const cJSON *payload = cJSON_GetObjectItem(cuerpo, "payload");
 
     Respuesta r = {0};
     int post = enviar_registro(base, cfg, e, sync_json_texto(rem, "id"), cuerpo, &r);
@@ -1838,6 +1851,27 @@ static int subir_uno(const char *base, const SyncConfig *cfg, const Entidad *e,
     cJSON_Delete(r.json);
     cJSON_Delete(cuerpo);
     return repetir ? subir_uno(base, cfg, e, uuid, res, 1) : rc;
+}
+
+/* Duplica la lista de uuids (32 la primera vez). 0 si no hay memoria o el
+ * tamano desborda; la lista anterior queda intacta. */
+static int ampliar_uuids(char (**uuids)[SYNC_UUID_SIZE], size_t *capacidad)
+{
+    size_t nueva = 32;
+    size_t bytes;
+    if ((*capacidad && ckd_mul(&nueva, *capacidad, 2)) ||
+        ckd_mul(&bytes, nueva, sizeof(**uuids)))
+    {
+        return 0;
+    }
+    char (*tmp)[SYNC_UUID_SIZE] = realloc(*uuids, bytes);
+    if (!tmp)
+    {
+        return 0;
+    }
+    *uuids = tmp;
+    *capacidad = nueva;
+    return 1;
 }
 
 static int subir_coleccion(const char *base, const SyncConfig *cfg, const Entidad *e,
@@ -1860,22 +1894,9 @@ static int subir_coleccion(const char *base, const SyncConfig *cfg, const Entida
     sqlite3_bind_text(stmt, 1, e->tabla, -1, SQLITE_STATIC);
     while (sqlite3_step(stmt) == SQLITE_ROW)
     {
-        if (total == capacidad)
+        if (total == capacidad && !ampliar_uuids(&uuids, &capacidad))
         {
-            size_t nueva = 32;
-            size_t bytes;
-            if ((capacidad && ckd_mul(&nueva, capacidad, 2)) ||
-                    ckd_mul(&bytes, nueva, sizeof(*uuids)))
-            {
-                break;
-            }
-            char (*tmp)[SYNC_UUID_SIZE] = realloc(uuids, bytes);
-            if (!tmp)
-            {
-                break;
-            }
-            uuids = tmp;
-            capacidad = nueva;
+            break;
         }
         sync_texto_copiar(uuids[total++], SYNC_UUID_SIZE,
                           (const char *)sqlite3_column_text(stmt, 0));

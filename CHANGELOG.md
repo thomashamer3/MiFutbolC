@@ -20,6 +20,7 @@ La última versión publicada es la 4.7.0.
 - **Números fuera de rango al importar o sincronizar.** Un archivo importado o una respuesta del servidor con un número enorme (por ejemplo `99999999999` goles) ya no produce un valor impredecible: se toma como 0 al importar, o como dato faltante al sincronizar.
 
 ### Desarrollo
+- **Sin issues abiertos en SonarCloud ni CodeFactor.** Los bucles de intentos de contraseña y de bloques de PBKDF2 prueban solo su contador (S886), la ampliación de la lista de uuids de sync sale a `ampliar_uuids` (S924) y el armado del cuerpo de subida a `armar_cuerpo_subida` (complejidad de `subir_uno` 16 → 15). No cambia el comportamiento.
 - **Proyecto de Code::Blocks al día.** `MiFutbolC.cbp` incluye `pbkdf2_sha256.c` (sin él, el build del IDE no enlazaba el nuevo hash de contraseñas) y `export_partidos_helpers.h`.
 - **Sin `atoi` ni `atof`.** Todo número leído de texto pasa por `texto_a_int` o por el nuevo `texto_a_double`, y los dos buffers que se duplican (lista de uuids de sync y salida de `curl`) calculan su tamaño con `ckd_mul`.
 - **El proyecto compila con C23.** Se necesita GCC 14 o más; el CI de Linux instala `gcc-14`. `db_prepare_stmt`, `preparar_stmt`, `sync_http_request` y `sync_http_auth` llevan `[[nodiscard]]`, así que el compilador avisa si se ignora su resultado. Los parámetros sin usar se marcan con `[[maybe_unused]]` en lugar de `(void)x;` o `__attribute__((unused))`.
