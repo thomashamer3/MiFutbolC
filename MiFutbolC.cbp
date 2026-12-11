@@ -278,6 +278,7 @@
 			<Option compilerVar="CC" />
 		</Unit>
 		<Unit filename="export_partidos.h" />
+		<Unit filename="export_partidos_helpers.h" />
 		<Unit filename="export_pdf.c">
 			<Option compilerVar="CC" />
 		</Unit>
@@ -362,6 +363,10 @@
 		<Unit filename="partido_ultimo.c">
 			<Option compilerVar="CC" />
 		</Unit>
+		<Unit filename="pbkdf2_sha256.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="pbkdf2_sha256.h" />
 		<Unit filename="pdfgen.c">
 			<Option compilerVar="CC" />
 		</Unit>
