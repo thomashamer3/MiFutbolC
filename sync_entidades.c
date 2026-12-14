@@ -1860,7 +1860,7 @@ static int ampliar_uuids(char (**uuids)[SYNC_UUID_SIZE], size_t *capacidad)
     size_t nueva = 32;
     size_t bytes;
     if ((*capacidad && ckd_mul(&nueva, *capacidad, 2)) ||
-        ckd_mul(&bytes, nueva, sizeof(**uuids)))
+            ckd_mul(&bytes, nueva, sizeof(**uuids)))
     {
         return 0;
     }
