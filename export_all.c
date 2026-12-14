@@ -410,8 +410,7 @@ static void exportar_todo_md(void)
     {"ID", "Descripcion"
     }, 2);
 
-    fclose(file);
-    printf("Exportado a: %s\n", get_export_path("exportacion_completa.md"));
+    app_cerrar_exportacion(file, get_export_path("exportacion_completa.md"), "Exportado a: ");
     pause_console();
 }
 

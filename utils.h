@@ -985,6 +985,8 @@ int app_optimize_image_file(const char *input_path, const char *output_path);
 [[nodiscard]] int app_reemplazar_archivo(const char *origen, const char *destino);
 /** Escribe @p largo bytes en "<ruta>.tmp" y reemplaza @p ruta solo si todo se escribio. */
 [[nodiscard]] int app_escribir_archivo_atomico(const char *ruta, const char *datos, size_t largo);
+/** Cierra una exportacion: imprime "<prefijo_exito><ruta>" si se escribio entera, o un error. Devuelve 1 si se escribio. */
+int app_cerrar_exportacion(FILE *archivo, const char *ruta, const char *prefijo_exito);
 int app_copy_file_binary(const char *source_path, const char *dest_path);
 int app_cargar_imagen_entidad(int id, const char *tabla, const char *config_file);
 int app_select_existing_file(char *ruta, size_t size, const char *prompt,

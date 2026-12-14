@@ -178,9 +178,7 @@ static int calendario_escribir_archivo(const char *filename, const char *error_m
     }
 
     write_fn(file, eventos, total);
-    fclose(file);
-    printf("Archivo exportado a: %s\n", get_export_path(filename));
-    return 1;
+    return app_cerrar_exportacion(file, get_export_path(filename), "Archivo exportado a: ");
 }
 
 static int exportar_calendario_base(const char *filename, const char *error_msg,

@@ -201,8 +201,7 @@ static void generar_reporte_general_html(void)
     }
 
     export_write_html_footer(f, NULL);
-    fclose(f);
-    printf("Reporte generado: %s\n", path);
+    app_cerrar_exportacion(f, path, "Reporte generado: ");
 
     if (preparar_stmt("INSERT INTO reporte_generado (nombre, archivo) VALUES (?,?)", &stmt))
     {
@@ -266,8 +265,7 @@ static void generar_reporte_rendimiento_txt(void)
     }
 
     fprintf(f, "\n");
-    fclose(f);
-    printf("Reporte de rendimiento generado: %s\n", path);
+    app_cerrar_exportacion(f, path, "Reporte de rendimiento generado: ");
 
     if (preparar_stmt("INSERT INTO reporte_generado (nombre, archivo) VALUES (?,?)", &stmt))
     {

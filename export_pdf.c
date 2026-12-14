@@ -68,6 +68,7 @@ typedef struct
     int page_count;
     int page_cap;
     int warned_pdf_error;
+    int pages_fallo;
 } PdfCtx;
 
 static void sanitize_to_ascii(const char *src, char *dst, size_t dst_size)
@@ -170,11 +171,19 @@ static void new_page(PdfCtx *ctx)
             ctx->pages = new_pages;
             ctx->page_cap = new_cap;
         }
+        else
+        {
+            ctx->pages_fallo = 1;
+        }
     }
 
     if (ctx->pages && ctx->page_count < ctx->page_cap)
     {
         ctx->pages[ctx->page_count++] = ctx->page;
+    }
+    else
+    {
+        ctx->pages_fallo = 1;
     }
 }
 
@@ -795,6 +804,11 @@ static void procesar_archivo_txt(const char *path, const char *titulo, PdfCtx *c
 static int escribir_pdf(const char *filepath, PdfCtx *ctx)
 {
     if (!filepath || !ctx || !ctx->pdf)
+    {
+        return 0;
+    }
+
+    if (ctx->pages_fallo)
     {
         return 0;
     }

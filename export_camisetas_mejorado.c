@@ -129,8 +129,7 @@ void exportar_camisetas_csv_mejorado(void)
     }
 
     sqlite3_finalize(stmt);
-    printf("Archivo exportado a: %s\n", get_export_path("camisetas_mejorado.csv"));
-    fclose(file);
+    app_cerrar_exportacion(file, get_export_path("camisetas_mejorado.csv"), "Archivo exportado a: ");
 }
 
 void exportar_camisetas_txt_mejorado(void)
@@ -180,8 +179,7 @@ void exportar_camisetas_txt_mejorado(void)
     }
 
     sqlite3_finalize(stmt);
-    printf("Archivo exportado a: %s\n", get_export_path("camisetas_mejorado.txt"));
-    fclose(file);
+    app_cerrar_exportacion(file, get_export_path("camisetas_mejorado.txt"), "Archivo exportado a: ");
 }
 
 void exportar_camisetas_json_mejorado(void)
@@ -239,8 +237,7 @@ void exportar_camisetas_json_mejorado(void)
     free(json_string);
     cJSON_Delete(root);
     sqlite3_finalize(stmt);
-    printf("Archivo exportado a: %s\n", get_export_path("camisetas_mejorado.json"));
-    fclose(file);
+    app_cerrar_exportacion(file, get_export_path("camisetas_mejorado.json"), "Archivo exportado a: ");
 }
 
 void exportar_camisetas_html_mejorado(void)
@@ -287,6 +284,5 @@ void exportar_camisetas_html_mejorado(void)
 
     export_write_html_footer(file, NULL);
     sqlite3_finalize(stmt);
-    printf("Archivo exportado a: %s\n", get_export_path("camisetas_mejorado.html"));
-    fclose(file);
+    app_cerrar_exportacion(file, get_export_path("camisetas_mejorado.html"), "Archivo exportado a: ");
 }

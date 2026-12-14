@@ -63,9 +63,7 @@ int exportar_archivo_si_hay_registros(const char *tabla, const char *mensaje_sin
 
     writer(file);
 
-    fclose(file);
-    printf("Archivo exportado a: %s\n", get_export_path(filename));
-    return 1;
+    return app_cerrar_exportacion(file, get_export_path(filename), "Archivo exportado a: ");
 }
 
 void export_write_json_footer(FILE *file, void *context)
@@ -364,7 +362,10 @@ void exportar_finanzas_resumen_txt(void)
     if (!has_records("financiamiento"))
     {
         fprintf(file, "No hay transacciones financieras registradas.\n");
-        fclose(file);
+        if (!app_fclose_escritura(file))
+        {
+            ui_error("Error: no se pudo escribir el archivo %s\n", get_export_path("finanzas_resumen.txt"));
+        }
         return;
     }
 
@@ -406,7 +407,10 @@ void exportar_finanzas_resumen_txt(void)
         sqlite3_finalize(stmt);
     }
 
-    fclose(file);
+    if (!app_fclose_escritura(file))
+    {
+        ui_error("Error: no se pudo escribir el archivo %s\n", get_export_path("finanzas_resumen.txt"));
+    }
 }
 
 void exportar_ranking_canchas_txt(void)
@@ -423,7 +427,10 @@ void exportar_ranking_canchas_txt(void)
     if (!has_records("cancha"))
     {
         fprintf(file, "No hay canchas registradas.\n");
-        fclose(file);
+        if (!app_fclose_escritura(file))
+        {
+            ui_error("Error: no se pudo escribir el archivo %s\n", get_export_path("ranking_canchas.txt"));
+        }
         return;
     }
 
@@ -451,7 +458,10 @@ void exportar_ranking_canchas_txt(void)
         sqlite3_finalize(stmt);
     }
 
-    fclose(file);
+    if (!app_fclose_escritura(file))
+    {
+        ui_error("Error: no se pudo escribir el archivo %s\n", get_export_path("ranking_canchas.txt"));
+    }
 }
 
 void exportar_partidos_por_clima_txt(void)
@@ -468,7 +478,10 @@ void exportar_partidos_por_clima_txt(void)
     if (!has_records("partido"))
     {
         fprintf(file, "No hay partidos registrados.\n");
-        fclose(file);
+        if (!app_fclose_escritura(file))
+        {
+            ui_error("Error: no se pudo escribir el archivo %s\n", get_export_path("partidos_por_clima.txt"));
+        }
         return;
     }
 
@@ -489,7 +502,10 @@ void exportar_partidos_por_clima_txt(void)
         sqlite3_finalize(stmt);
     }
 
-    fclose(file);
+    if (!app_fclose_escritura(file))
+    {
+        ui_error("Error: no se pudo escribir el archivo %s\n", get_export_path("partidos_por_clima.txt"));
+    }
 }
 
 void exportar_lesiones_por_tipo_estado_txt(void)
@@ -506,7 +522,10 @@ void exportar_lesiones_por_tipo_estado_txt(void)
     if (!has_records("lesion"))
     {
         fprintf(file, "No hay lesiones registradas.\n");
-        fclose(file);
+        if (!app_fclose_escritura(file))
+        {
+            ui_error("Error: no se pudo escribir el archivo %s\n", get_export_path("partidos_por_clima.txt"));
+        }
         return;
     }
 
@@ -525,7 +544,10 @@ void exportar_lesiones_por_tipo_estado_txt(void)
         sqlite3_finalize(stmt);
     }
 
-    fclose(file);
+    if (!app_fclose_escritura(file))
+    {
+        ui_error("Error: no se pudo escribir el archivo %s\n", get_export_path("partidos_por_clima.txt"));
+    }
 }
 
 void exportar_rachas_historial_txt(void)
@@ -542,7 +564,10 @@ void exportar_rachas_historial_txt(void)
     if (!has_records("partido"))
     {
         fprintf(file, "No hay partidos registrados.\n");
-        fclose(file);
+        if (!app_fclose_escritura(file))
+        {
+            ui_error("Error: no se pudo escribir el archivo %s\n", get_export_path("rachas_historial.txt"));
+        }
         return;
     }
 
@@ -550,7 +575,7 @@ void exportar_rachas_historial_txt(void)
     if (!preparar_stmt_export(&stmt,
                               "SELECT resultado, fecha_hora FROM partido ORDER BY fecha_hora"))
     {
-        fclose(file);
+        (void)app_fclose_escritura(file);
         return;
     }
 
@@ -605,7 +630,10 @@ void exportar_rachas_historial_txt(void)
     }
 
     sqlite3_finalize(stmt);
-    fclose(file);
+    if (!app_fclose_escritura(file))
+    {
+        ui_error("Error: no se pudo escribir el archivo %s\n", get_export_path("rachas_historial.txt"));
+    }
 }
 
 void exportar_estado_animo_cansancio_txt(void)
@@ -622,7 +650,10 @@ void exportar_estado_animo_cansancio_txt(void)
     if (!has_records("partido"))
     {
         fprintf(file, "No hay partidos registrados.\n");
-        fclose(file);
+        if (!app_fclose_escritura(file))
+        {
+            ui_error("Error: no se pudo escribir el archivo %s\n", get_export_path("rachas_historial.txt"));
+        }
         return;
     }
 
@@ -656,7 +687,10 @@ void exportar_estado_animo_cansancio_txt(void)
         sqlite3_finalize(stmt);
     }
 
-    fclose(file);
+    if (!app_fclose_escritura(file))
+    {
+        ui_error("Error: no se pudo escribir el archivo exportado.\n");
+    }
 }
 
 static const char *mensaje_motivacional(const Estadisticas *ultimos, const Estadisticas *generales)
@@ -816,8 +850,7 @@ void exportar_analisis_csv(void)
     const char *msg = mensaje_motivacional(&ultimos5, &generales);
     write_analisis_csv(file, &generales, &ultimos5, mejor_racha_v, peor_racha_d, msg);
 
-    printf("Archivo exportado a: %s\n", get_export_path("analisis.csv"));
-    fclose(file);
+    app_cerrar_exportacion(file, get_export_path("analisis.csv"), "Archivo exportado a: ");
 }
 
 /**
@@ -847,8 +880,7 @@ void exportar_analisis_txt(void)
     const char *msg = mensaje_motivacional(&ultimos5, &generales);
     write_analisis_txt(file, &generales, &ultimos5, mejor_racha_v, peor_racha_d, msg);
 
-    printf("Archivo exportado a: %s\n", get_export_path("analisis.txt"));
-    fclose(file);
+    app_cerrar_exportacion(file, get_export_path("analisis.txt"), "Archivo exportado a: ");
 }
 
 /**
@@ -878,8 +910,7 @@ void exportar_analisis_json(void)
     const char *msg = mensaje_motivacional(&ultimos5, &generales);
     write_analisis_json(file, &generales, &ultimos5, mejor_racha_v, peor_racha_d, msg);
 
-    printf("Archivo exportado a: %s\n", get_export_path("analisis.json"));
-    fclose(file);
+    app_cerrar_exportacion(file, get_export_path("analisis.json"), "Archivo exportado a: ");
 }
 
 /**
@@ -909,8 +940,7 @@ void exportar_analisis_html(void)
     const char *msg = mensaje_motivacional(&ultimos5, &generales);
     write_analisis_html(file, &generales, &ultimos5, mejor_racha_v, peor_racha_d, msg);
 
-    printf("Archivo exportado a: %s\n", get_export_path("analisis.html"));
-    fclose(file);
+    app_cerrar_exportacion(file, get_export_path("analisis.html"), "Archivo exportado a: ");
 }
 
 /**
@@ -938,32 +968,28 @@ void exportar_analisis_all(void)
     if (file)
     {
         write_analisis_csv(file, &generales, &ultimos5, mejor_racha_v, peor_racha_d, msg);
-        printf("Archivo exportado a: %s\n", get_export_path("analisis.csv"));
-        fclose(file);
+        app_cerrar_exportacion(file, get_export_path("analisis.csv"), "Archivo exportado a: ");
     }
 
     file = abrir_archivo_exportacion("analisis.txt", "Error al crear TXT");
     if (file)
     {
         write_analisis_txt(file, &generales, &ultimos5, mejor_racha_v, peor_racha_d, msg);
-        printf("Archivo exportado a: %s\n", get_export_path("analisis.txt"));
-        fclose(file);
+        app_cerrar_exportacion(file, get_export_path("analisis.txt"), "Archivo exportado a: ");
     }
 
     file = abrir_archivo_exportacion("analisis.json", "Error al crear JSON");
     if (file)
     {
         write_analisis_json(file, &generales, &ultimos5, mejor_racha_v, peor_racha_d, msg);
-        printf("Archivo exportado a: %s\n", get_export_path("analisis.json"));
-        fclose(file);
+        app_cerrar_exportacion(file, get_export_path("analisis.json"), "Archivo exportado a: ");
     }
 
     file = abrir_archivo_exportacion("analisis.html", "Error al crear HTML");
     if (file)
     {
         write_analisis_html(file, &generales, &ultimos5, mejor_racha_v, peor_racha_d, msg);
-        printf("Archivo exportado a: %s\n", get_export_path("analisis.html"));
-        fclose(file);
+        app_cerrar_exportacion(file, get_export_path("analisis.html"), "Archivo exportado a: ");
     }
 }
 
@@ -1477,7 +1503,10 @@ void exportar_para_mifutbolmobile(void)
         fputs(json, file);
         free(json);
     }
-    fclose(file);
+    if (!app_fclose_escritura(file))
+    {
+        ui_error("Error: no se pudo escribir el archivo %s\n", get_export_path("mifutbolmobile_import.json"));
+    }
     cJSON_Delete(root);
     printf("Archivo para MiFutbolMobile exportado a: %s\n", ruta);
 }

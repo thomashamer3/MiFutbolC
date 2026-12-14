@@ -1098,14 +1098,21 @@ static void exportar_backup_colecciones_json(void)
     if (!json)
     {
         cJSON_Delete(root);
-        fclose(file);
+        (void)app_fclose_escritura(file);
         ui_error("No se pudo serializar el backup JSON.\n");
         pause_console();
         return;
     }
 
     fwrite(json, 1, strlen_s(json, SIZE_MAX), file);
-    fclose(file);
+    if (!app_fclose_escritura(file))
+    {
+        ui_error("Error: no se pudo escribir el archivo %s\n", path);
+        free(json);
+        cJSON_Delete(root);
+        pause_console();
+        return;
+    }
     free(json);
     cJSON_Delete(root);
 

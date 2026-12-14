@@ -194,8 +194,7 @@ void exportar_lesiones_html(void)
 
     export_write_html_table_footer(file, NULL);
 
-    fclose(file);
-    printf("Archivo exportado a: %s\n", get_export_path("lesiones.html"));
+    app_cerrar_exportacion(file, get_export_path("lesiones.html"), "Archivo exportado a: ");
 }
 
 void exportar_lesiones_all(void)
@@ -220,8 +219,7 @@ void exportar_lesiones_all(void)
     {
         fprintf(file, "id,jugador,tipo,descripcion,fecha\n");
         write_lesiones_csv_rows(file, stmt);
-        printf("Archivo exportado a: %s\n", get_export_path("lesiones.csv"));
-        fclose(file);
+        app_cerrar_exportacion(file, get_export_path("lesiones.csv"), "Archivo exportado a: ");
     }
 
     sqlite3_reset(stmt);
@@ -232,8 +230,7 @@ void exportar_lesiones_all(void)
     {
         fprintf(file, "LISTADO DE LESIONES\n\n");
         write_lesiones_txt_rows(file, stmt);
-        printf("Archivo exportado a: %s\n", get_export_path("lesiones.txt"));
-        fclose(file);
+        app_cerrar_exportacion(file, get_export_path("lesiones.txt"), "Archivo exportado a: ");
     }
 
     sqlite3_reset(stmt);
@@ -243,8 +240,7 @@ void exportar_lesiones_all(void)
     if (file)
     {
         write_lesiones_json_rows(file, stmt);
-        printf("Archivo exportado a: %s\n", get_export_path("lesiones.json"));
-        fclose(file);
+        app_cerrar_exportacion(file, get_export_path("lesiones.json"), "Archivo exportado a: ");
     }
 
     sqlite3_reset(stmt);
@@ -257,8 +253,7 @@ void exportar_lesiones_all(void)
         fprintf(file, "<table>\n<tr><th>ID</th><th>Jugador</th><th>Tipo</th><th>Descripcion</th><th>Fecha</th></tr>");
         write_lesiones_html_rows(file, stmt);
         export_write_html_table_footer(file, NULL);
-        printf("Archivo exportado a: %s\n", get_export_path("lesiones.html"));
-        fclose(file);
+        app_cerrar_exportacion(file, get_export_path("lesiones.html"), "Archivo exportado a: ");
     }
 
     sqlite3_finalize(stmt);

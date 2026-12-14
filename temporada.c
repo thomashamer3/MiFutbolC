@@ -1284,8 +1284,14 @@ void exportar_resumen_temporada(int temporada_id)
         sqlite3_finalize(stmt);
     }
 
-    fclose(file);
-    mostrar_alerta_operacion("Resumen de Temporada", "Exportado", filepath);
+    if (app_fclose_escritura(file))
+    {
+        mostrar_alerta_operacion("Resumen de Temporada", "Exportado", filepath);
+    }
+    else
+    {
+        ui_error("Error: no se pudo escribir el archivo %s\n", filepath);
+    }
 }
 
 // ========== MENu PRINCIPAL ==========
@@ -1866,8 +1872,14 @@ void exportar_resumen_mensual(int temporada_id, const char *mes_anio)
         sqlite3_finalize(stmt);
     }
 
-    fclose(file);
-    mostrar_alerta_operacion("Resumen Mensual", "Exportado", filepath);
+    if (app_fclose_escritura(file))
+    {
+        mostrar_alerta_operacion("Resumen Mensual", "Exportado", filepath);
+    }
+    else
+    {
+        ui_error("Error: no se pudo escribir el archivo %s\n", filepath);
+    }
 }
 
 // ========== FUNCIoN DE COMPARACIoN DE TEMPORADAS ==========

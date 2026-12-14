@@ -195,8 +195,7 @@ void exportar_partidos_all(void)
             sqlite3_reset(stmt);
         }
         writers[i](file, stmt);
-        printf("Archivo exportado a: %s\n", get_export_path(fnames[i]));
-        fclose(file);
+        app_cerrar_exportacion(file, get_export_path(fnames[i]), "Archivo exportado a: ");
     }
 
     sqlite3_finalize(stmt);

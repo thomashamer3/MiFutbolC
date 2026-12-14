@@ -2953,7 +2953,7 @@ static int cancha_export_info_txt(int exportar_todas, int cancha_id, int filtro_
 
     if (!cancha_export_preparar_stmt(&stmt, exportar_todas, cancha_id, filtro_estado))
     {
-        fclose(file);
+        (void)app_fclose_escritura(file);
         ui_error("Error al consultar canchas para exportar.\n");
         return 0;
     }
@@ -3004,7 +3004,11 @@ static int cancha_export_info_txt(int exportar_todas, int cancha_id, int filtro_
     }
 
     db_stmt_release(stmt);
-    fclose(file);
+    if (!app_fclose_escritura(file))
+    {
+        ui_error("Error: no se pudo escribir el archivo %s\n", get_export_path(filename));
+        return 0;
+    }
 
     if (total == 0)
     {
@@ -3031,7 +3035,7 @@ static int cancha_export_info_csv(int exportar_todas, int cancha_id, int filtro_
 
     if (!cancha_export_preparar_stmt(&stmt, exportar_todas, cancha_id, filtro_estado))
     {
-        fclose(file);
+        (void)app_fclose_escritura(file);
         ui_error("Error al consultar canchas para exportar.\n");
         return 0;
     }
@@ -3096,7 +3100,11 @@ static int cancha_export_info_csv(int exportar_todas, int cancha_id, int filtro_
     }
 
     db_stmt_release(stmt);
-    fclose(file);
+    if (!app_fclose_escritura(file))
+    {
+        ui_error("Error: no se pudo escribir el archivo %s\n", get_export_path(filename));
+        return 0;
+    }
 
     if (total == 0)
     {
@@ -3170,7 +3178,7 @@ static int cancha_export_info_json(int exportar_todas, int cancha_id, int filtro
 
     if (!cancha_export_preparar_stmt(&stmt, exportar_todas, cancha_id, filtro_estado))
     {
-        fclose(file);
+        (void)app_fclose_escritura(file);
         ui_error("Error al consultar canchas para exportar.\n");
         return 0;
     }
@@ -3188,7 +3196,7 @@ static int cancha_export_info_json(int exportar_todas, int cancha_id, int filtro
             cJSON_Delete(array);
         }
         db_stmt_release(stmt);
-        fclose(file);
+        (void)app_fclose_escritura(file);
         ui_error("Error al construir el JSON de canchas.\n");
         return 0;
     }
@@ -3219,7 +3227,7 @@ static int cancha_export_info_json(int exportar_todas, int cancha_id, int filtro
     if (total == 0)
     {
         cJSON_Delete(root);
-        fclose(file);
+        (void)app_fclose_escritura(file);
         printf("No se encontraron canchas para exportar.\n");
         return 0;
     }
@@ -3229,7 +3237,7 @@ static int cancha_export_info_json(int exportar_todas, int cancha_id, int filtro
     if (!json_str)
     {
         cJSON_Delete(root);
-        fclose(file);
+        (void)app_fclose_escritura(file);
         ui_error("Error al serializar el JSON de canchas.\n");
         return 0;
     }
@@ -3237,7 +3245,11 @@ static int cancha_export_info_json(int exportar_todas, int cancha_id, int filtro
     fprintf(file, "%s", json_str);
     free(json_str);
     cJSON_Delete(root);
-    fclose(file);
+    if (!app_fclose_escritura(file))
+    {
+        ui_error("Error: no se pudo escribir el archivo %s\n", filename);
+        return 0;
+    }
 
     printf("Exportado JSON: %s\n", filename);
     return 1;
@@ -3258,7 +3270,7 @@ static int cancha_export_info_html(int exportar_todas, int cancha_id, int filtro
 
     if (!cancha_export_preparar_stmt(&stmt, exportar_todas, cancha_id, filtro_estado))
     {
-        fclose(file);
+        (void)app_fclose_escritura(file);
         ui_error("Error al consultar canchas para exportar.\n");
         return 0;
     }
@@ -3324,7 +3336,11 @@ static int cancha_export_info_html(int exportar_todas, int cancha_id, int filtro
 
     fprintf(file, "</tbody></table></div>");
     export_write_html_footer(file, NULL);
-    fclose(file);
+    if (!app_fclose_escritura(file))
+    {
+        ui_error("Error: no se pudo escribir el archivo %s\n", get_export_path(filename));
+        return 0;
+    }
 
     if (total == 0)
     {

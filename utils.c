@@ -4156,6 +4156,17 @@ void mostrar_temporada_simple(const char *titulo, const char *sql)
     db_stmt_release(stmt);
 }
 
+int app_cerrar_exportacion(FILE *archivo, const char *ruta, const char *prefijo_exito)
+{
+    if (!app_fclose_escritura(archivo))
+    {
+        ui_error("Error: no se pudo escribir el archivo %s\n", ruta);
+        return 0;
+    }
+    printf("%s%s\n", prefijo_exito, ruta);
+    return 1;
+}
+
 void exportar_record_simple_csv(const char *titulo, const char *sql, const char *filename)
 {
     FILE *file = NULL;
@@ -4180,8 +4191,7 @@ void exportar_record_simple_csv(const char *titulo, const char *sql, const char 
     {
         db_stmt_release(stmt);
     }
-    printf("Exportado a %s\n", get_export_path(filename));
-    fclose(file);
+    app_cerrar_exportacion(file, get_export_path(filename), "Exportado a ");
 }
 
 void exportar_partido_especifico_csv(const char *order_by, const char *filename)
@@ -4207,8 +4217,7 @@ void exportar_partido_especifico_csv(const char *order_by, const char *filename)
         }
         db_stmt_release(stmt);
     }
-    printf("Archivo exportado a: %s\n", get_export_path(filename));
-    fclose(f);
+    app_cerrar_exportacion(f, get_export_path(filename), "Archivo exportado a: ");
 }
 
 void exportar_partido_especifico_txt(const char *order_by, const char *filename, const char *title)
@@ -4233,8 +4242,7 @@ void exportar_partido_especifico_txt(const char *order_by, const char *filename,
         }
         db_stmt_release(stmt);
     }
-    printf("Archivo exportado a: %s\n", get_export_path(filename));
-    fclose(f);
+    app_cerrar_exportacion(f, get_export_path(filename), "Archivo exportado a: ");
 }
 
 void exportar_partido_especifico_json(const char *order_by, const char *filename)
@@ -4263,8 +4271,7 @@ void exportar_partido_especifico_json(const char *order_by, const char *filename
     fprintf(f, "%s", json_string);
     free(json_string);
     cJSON_Delete(root);
-    printf("Archivo exportado a: %s\n", get_export_path(filename));
-    fclose(f);
+    app_cerrar_exportacion(f, get_export_path(filename), "Archivo exportado a: ");
 }
 
 void exportar_partido_especifico_html(const char *order_by, const char *filename, const char *title)
@@ -4295,8 +4302,7 @@ void exportar_partido_especifico_html(const char *order_by, const char *filename
         db_stmt_release(stmt);
     }
     export_write_html_table_footer(f, NULL);
-    printf("Archivo exportado a: %s\n", get_export_path(filename));
-    fclose(f);
+    app_cerrar_exportacion(f, get_export_path(filename), "Archivo exportado a: ");
 }
 
 /* ===================== FUNCIONES DE ESTADiSTICAS COMPARTIDAS

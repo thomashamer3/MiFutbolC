@@ -64,8 +64,7 @@ void export_generic_rows(ExportConfig *config, sqlite3_stmt *stmt)
     }
 
     sqlite3_finalize(stmt);
-    printf("Archivo exportado a: %s\n", get_export_path(config->filename));
-    fclose(file);
+    app_cerrar_exportacion(file, get_export_path(config->filename), "Archivo exportado a: ");
 }
 
 void export_all_formats(ExportDataFn data_fn, ExportConfig configs[], int num_formats)
@@ -113,8 +112,7 @@ void export_all_formats(ExportDataFn data_fn, ExportConfig configs[], int num_fo
             configs[i].write_footer(file, configs[i].context);
         }
 
-        printf("Archivo exportado a: %s\n", get_export_path(configs[i].filename));
-        fclose(file);
+        app_cerrar_exportacion(file, get_export_path(configs[i].filename), "Archivo exportado a: ");
     }
 
     sqlite3_finalize(stmt);
@@ -144,8 +142,7 @@ void export_generic_single(ExportConfig *config, sqlite3_stmt *stmt)
     }
 
     sqlite3_finalize(stmt);
-    printf("Archivo exportado a: %s\n", get_export_path(config->filename));
-    fclose(file);
+    app_cerrar_exportacion(file, get_export_path(config->filename), "Archivo exportado a: ");
 }
 
 int escribir_seccion_csv(FILE *file, const char *sql, const char *cabecera,

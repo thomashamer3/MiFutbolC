@@ -217,8 +217,7 @@ static void exportar_combinacion_csv(const char *titulo, const char *sql, const 
     {
         sqlite3_finalize(stmt);
     }
-    fclose(file);
-    printf("Exportado a %s\n", filepath);
+    app_cerrar_exportacion(file, filepath, "Exportado a ");
 }
 
 /**
@@ -251,8 +250,7 @@ static void exportar_temporada_csv(const char *titulo, const char *sql, const ch
     {
         sqlite3_finalize(stmt);
     }
-    fclose(file);
-    printf("Exportado a %s\n", filepath);
+    app_cerrar_exportacion(file, filepath, "Exportado a ");
 }
 
 /**
@@ -479,8 +477,7 @@ void exportar_records_rankings_txt(void)
         "partido p WHERE p.fecha_hora IS NOT NULL AND p.fecha_hora != '' GROUP BY "
         "substr(p.fecha_hora, 7, 4) ORDER BY AVG(p.rendimiento_general) ASC LIMIT 1");
 
-    fclose(file);
-    printf("Exportado a %s\n", get_export_path("records_rankings.txt"));
+    app_cerrar_exportacion(file, get_export_path("records_rankings.txt"), "Exportado a ");
 }
 
 /**
@@ -534,8 +531,7 @@ void exportar_records_rankings_json(void)
     fprintf(file, "\n  }\n");
     fprintf(file, "}\n");
 
-    fclose(file);
-    printf("Exportado a %s\n", get_export_path("records_rankings.json"));
+    app_cerrar_exportacion(file, get_export_path("records_rankings.json"), "Exportado a ");
 }
 
 /**
@@ -584,6 +580,5 @@ void exportar_records_rankings_html(void)
 
     export_write_html_footer(file, NULL);
 
-    fclose(file);
-    printf("Exportado a %s\n", get_export_path("records_rankings.html"));
+    app_cerrar_exportacion(file, get_export_path("records_rankings.html"), "Exportado a ");
 }
