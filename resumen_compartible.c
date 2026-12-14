@@ -2281,16 +2281,16 @@ static void generar_resumen_formato(int es_markdown)
     if (es_markdown)
     {
         resumen_general_escribir_markdown(f, &r);
-        ui_exito("\nResumen Markdown generado correctamente.\n");
     }
     else
     {
         resumen_general_escribir_html(f, &r);
-        ui_exito("\nResumen HTML generado correctamente.\n");
     }
 
     if (app_fclose_escritura(f))
     {
+        ui_exito(es_markdown ? "\nResumen Markdown generado correctamente.\n"
+                 : "\nResumen HTML generado correctamente.\n");
         ui_printf("Archivo: %s\n\n", filepath);
     }
     else

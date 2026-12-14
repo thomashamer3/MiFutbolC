@@ -5427,11 +5427,12 @@ int app_copy_binary_file(const char *source_path, const char *dest_path)
     }
 
     char buffer[8192];
-    size_t bytes = 0;
     int ok = 1;
-    while (ok && (bytes = fread(buffer, 1, sizeof(buffer), src)) > 0)
+    size_t bytes = fread(buffer, 1, sizeof(buffer), src);
+    while (ok && bytes > 0)
     {
         ok = fwrite(buffer, 1, bytes, dst) == bytes;
+        bytes = fread(buffer, 1, sizeof(buffer), src);
     }
     ok = ok && !ferror(src);
     fclose(src);

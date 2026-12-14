@@ -446,6 +446,13 @@ static void test_copia_binaria_fallida_conserva_destino(void)
     TEST_ASSERT_EQUAL_INT(0, app_copy_binary_file(".", COPIA_DESTINO));
     assert_contenido(COPIA_DESTINO, "viejo");
     TEST_ASSERT_FALSE(app_validate_file_exists(COPIA_TEMPORAL));
+
+    /* El temporal se escribe bien pero el reemplazo falla: un directorio
+     * (el de build, donde corre ctest) no se puede pisar con un archivo. */
+    escribir_texto(COPIA_ORIGEN, "nuevo");
+    TEST_ASSERT_EQUAL_INT(0, app_copy_binary_file(COPIA_ORIGEN, "CMakeFiles"));
+    TEST_ASSERT_FALSE(app_validate_file_exists("CMakeFiles.tmp"));
+    TEST_ASSERT_TRUE(app_validate_file_exists("CMakeFiles"));
     borrar_archivos_copia();
 }
 

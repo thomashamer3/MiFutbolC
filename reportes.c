@@ -13,6 +13,23 @@ static int preparar_stmt(const char *sql, sqlite3_stmt **stmt)
     return sqlite3_prepare_v2(db, sql, -1, stmt, NULL) == SQLITE_OK;
 }
 
+/* Solo se llama con el archivo ya escrito entero: el historial no lista reportes cortados. */
+static void registrar_reporte(const char *nombre, const char *filename, const char *evento)
+{
+    sqlite3_stmt *stmt;
+    if (preparar_stmt("INSERT INTO reporte_generado (nombre, archivo) VALUES (?,?)", &stmt))
+    {
+        sqlite3_bind_text(stmt, 1, nombre, -1, DB_TRANSIENT);
+        sqlite3_bind_text(stmt, 2, filename, -1, DB_TRANSIENT);
+        if (sqlite3_step(stmt) != SQLITE_DONE)
+        {
+            app_log_event("REPORTES", "No se pudo registrar el reporte en el historial");
+        }
+        sqlite3_finalize(stmt);
+    }
+    app_log_event("REPORTES", evento);
+}
+
 static void configurar_reporte_automatico(void)
 {
     char nombre[256];
@@ -201,17 +218,10 @@ static void generar_reporte_general_html(void)
     }
 
     export_write_html_footer(f, NULL);
-    app_cerrar_exportacion(f, path, "Reporte generado: ");
-
-    if (preparar_stmt("INSERT INTO reporte_generado (nombre, archivo) VALUES (?,?)", &stmt))
+    if (app_cerrar_exportacion(f, path, "Reporte generado: "))
     {
-        sqlite3_bind_text(stmt, 1, "Reporte General HTML", -1, SQLITE_STATIC);
-        sqlite3_bind_text(stmt, 2, filename, -1, SQLITE_STATIC);
-        sqlite3_step(stmt);
-        sqlite3_finalize(stmt);
+        registrar_reporte("Reporte General HTML", filename, "Reporte general generado");
     }
-
-    app_log_event("REPORTES", "Reporte general generado");
     pause_console();
 }
 
@@ -265,17 +275,10 @@ static void generar_reporte_rendimiento_txt(void)
     }
 
     fprintf(f, "\n");
-    app_cerrar_exportacion(f, path, "Reporte de rendimiento generado: ");
-
-    if (preparar_stmt("INSERT INTO reporte_generado (nombre, archivo) VALUES (?,?)", &stmt))
+    if (app_cerrar_exportacion(f, path, "Reporte de rendimiento generado: "))
     {
-        sqlite3_bind_text(stmt, 1, "Reporte Rendimiento TXT", -1, SQLITE_STATIC);
-        sqlite3_bind_text(stmt, 2, filename, -1, SQLITE_STATIC);
-        sqlite3_step(stmt);
-        sqlite3_finalize(stmt);
+        registrar_reporte("Reporte Rendimiento TXT", filename, "Reporte rendimiento generado");
     }
-
-    app_log_event("REPORTES", "Reporte rendimiento generado");
     pause_console();
 }
 
