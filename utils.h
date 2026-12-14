@@ -987,6 +987,10 @@ int app_optimize_image_file(const char *input_path, const char *output_path);
 [[nodiscard]] int app_escribir_archivo_atomico(const char *ruta, const char *datos, size_t largo);
 /** Cierra una exportacion: imprime "<prefijo_exito><ruta>" si se escribio entera, o un error. Devuelve 1 si se escribio. */
 int app_cerrar_exportacion(FILE *archivo, const char *ruta, const char *prefijo_exito);
+/** Cuantas exportaciones fallaron (al abrir o al escribir) desde que arranco la app. */
+int app_exportaciones_fallidas(void);
+/** Fin de un menu que exporta varios archivos: muestra @p mensaje_exito solo si ninguno fallo desde @p fallidas_antes. */
+void app_informar_fin_exportacion(int fallidas_antes, const char *mensaje_exito);
 int app_copy_file_binary(const char *source_path, const char *dest_path);
 int app_cargar_imagen_entidad(int id, const char *tabla, const char *config_file);
 int app_select_existing_file(char *ruta, size_t size, const char *prompt,
@@ -1057,6 +1061,12 @@ int app_ruta_temporal(char *ruta, size_t tam);
  * @return Buffer a liberar con free(), o NULL si no se pudo abrir.
  */
 char *app_leer_archivo_completo(const char *ruta, size_t *tam);
+
+/**
+ * @brief Comprueba un archivo contra un digest con el formato de GitHub ("sha256:<64 hex>").
+ * @return 1 solo si el archivo existe y su SHA-256 coincide; 0 si no, o si el digest falta o es invalido.
+ */
+[[nodiscard]] int app_archivo_coincide_sha256(const char *ruta, const char *digest);
 
 /**
  * @brief Formatea un double en un buffer usando siempre punto como separador

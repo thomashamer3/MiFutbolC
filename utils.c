@@ -4156,10 +4156,31 @@ void mostrar_temporada_simple(const char *titulo, const char *sql)
     db_stmt_release(stmt);
 }
 
+/* Los menus que exportan varios archivos lo comparan para no informar exito si alguno fallo. */
+static int exportaciones_fallidas = 0;
+
+int app_exportaciones_fallidas(void)
+{
+    return exportaciones_fallidas;
+}
+
+void app_informar_fin_exportacion(int fallidas_antes, const char *mensaje_exito)
+{
+    int fallidas = exportaciones_fallidas - fallidas_antes;
+    if (fallidas > 0)
+    {
+        ui_error("La exportacion termino con %d archivo(s) sin escribir: revise los errores anteriores.\n",
+                 fallidas);
+        return;
+    }
+    printf("%s\n", mensaje_exito);
+}
+
 int app_cerrar_exportacion(FILE *archivo, const char *ruta, const char *prefijo_exito)
 {
     if (!app_fclose_escritura(archivo))
     {
+        exportaciones_fallidas++;
         ui_error("Error: no se pudo escribir el archivo %s\n", ruta);
         return 0;
     }
@@ -4169,11 +4190,9 @@ int app_cerrar_exportacion(FILE *archivo, const char *ruta, const char *prefijo_
 
 void exportar_record_simple_csv(const char *titulo, const char *sql, const char *filename)
 {
-    FILE *file = NULL;
-    errno_t err = fopen_s(&file, get_export_path(filename), "w");
-    if (err != 0 || !file)
+    FILE *file = abrir_archivo_exportacion(filename, "Error al crear el archivo");
+    if (!file)
     {
-        ui_error("Error al crear el archivo\n");
         return;
     }
 
@@ -4201,8 +4220,8 @@ void exportar_partido_especifico_csv(const char *order_by, const char *filename)
         mostrar_no_hay_registros("partidos para exportar");
         return;
     }
-    FILE *f = NULL;
-    if (fopen_s(&f, get_export_path(filename), "w") != 0 || !f)
+    FILE *f = abrir_archivo_exportacion(filename, "Error al crear el archivo");
+    if (!f)
     {
         return;
     }
@@ -4227,8 +4246,8 @@ void exportar_partido_especifico_txt(const char *order_by, const char *filename,
         mostrar_no_hay_registros("partidos para exportar");
         return;
     }
-    FILE *f = NULL;
-    if (fopen_s(&f, get_export_path(filename), "w") != 0 || !f)
+    FILE *f = abrir_archivo_exportacion(filename, "Error al crear el archivo");
+    if (!f)
     {
         return;
     }
@@ -4252,8 +4271,8 @@ void exportar_partido_especifico_json(const char *order_by, const char *filename
         mostrar_no_hay_registros("partidos para exportar");
         return;
     }
-    FILE *f = NULL;
-    if (fopen_s(&f, get_export_path(filename), "w") != 0 || !f)
+    FILE *f = abrir_archivo_exportacion(filename, "Error al crear el archivo");
+    if (!f)
     {
         return;
     }
@@ -4281,8 +4300,8 @@ void exportar_partido_especifico_html(const char *order_by, const char *filename
         mostrar_no_hay_registros("partidos para exportar");
         return;
     }
-    FILE *f = NULL;
-    if (fopen_s(&f, get_export_path(filename), "w") != 0 || !f)
+    FILE *f = abrir_archivo_exportacion(filename, "Error al crear el archivo");
+    if (!f)
     {
         return;
     }
@@ -4412,7 +4431,8 @@ FILE *abrir_archivo_exportacion(const char *filename, const char *error_msg)
     errno_t err = fopen_s(&file, path, "w");
     if (err != 0 || file == NULL)
     {
-        printf("%s\n", error_msg);
+        exportaciones_fallidas++;
+        ui_error("%s\n", error_msg);
         return NULL;
     }
     setvbuf(file, NULL, _IOFBF, 65536);
@@ -4999,6 +5019,40 @@ char *app_leer_archivo_completo(const char *ruta, size_t *tam)
         *tam = total;
     }
     return datos;
+}
+
+int app_archivo_coincide_sha256(const char *ruta, const char *digest)
+{
+    static const char prefijo[] = "sha256:";
+    const size_t largo_prefijo = sizeof(prefijo) - 1;
+    if (!digest || strncmp(digest, prefijo, largo_prefijo) != 0 ||
+            strlen(digest) != largo_prefijo + 2 * SHA256_DIGEST_LEN)
+    {
+        return 0;
+    }
+
+    size_t largo = 0;
+    char *datos = app_leer_archivo_completo(ruta, &largo);
+    if (!datos)
+    {
+        return 0;
+    }
+    unsigned char hash[SHA256_DIGEST_LEN];
+    sha256((const unsigned char *)datos, largo, hash);
+    free(datos);
+
+    const char *esperado = digest + largo_prefijo;
+    for (int i = 0; i < SHA256_DIGEST_LEN; i++)
+    {
+        char hex[3];
+        snprintf(hex, sizeof(hex), "%02x", hash[i]);
+        if (tolower((unsigned char)esperado[2 * i]) != hex[0] ||
+                tolower((unsigned char)esperado[2 * i + 1]) != hex[1])
+        {
+            return 0;
+        }
+    }
+    return 1;
 }
 
 #ifdef _WIN32

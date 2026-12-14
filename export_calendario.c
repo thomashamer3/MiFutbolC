@@ -169,11 +169,9 @@ static int calendario_escribir_archivo(const char *filename, const char *error_m
                                        EscribirEventosFn write_fn,
                                        const EventoCalendario *eventos, int total)
 {
-    FILE *file;
-    errno_t err = fopen_s(&file, get_export_path(filename), "w");
-    if (err != 0 || file == NULL)
+    FILE *file = abrir_archivo_exportacion(filename, error_msg);
+    if (!file)
     {
-        printf("%s\n", error_msg);
         return 0;
     }
 

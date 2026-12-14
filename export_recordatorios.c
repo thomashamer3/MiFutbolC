@@ -132,11 +132,9 @@ void exportar_recordatorios_csv(void)
         return;
     }
 
-    FILE *file;
-    errno_t err = fopen_s(&file, get_export_path("recordatorios.csv"), "w");
-    if (err != 0 || file == NULL)
+    FILE *file = abrir_archivo_exportacion("recordatorios.csv", "Error al crear el archivo CSV.");
+    if (!file)
     {
-        ui_error("Error al crear el archivo CSV.\n");
         free(arr);
         return;
     }
@@ -167,11 +165,9 @@ void exportar_recordatorios_txt(void)
         return;
     }
 
-    FILE *file;
-    errno_t err = fopen_s(&file, get_export_path("recordatorios.txt"), "w");
-    if (err != 0 || file == NULL)
+    FILE *file = abrir_archivo_exportacion("recordatorios.txt", "Error al crear el archivo TXT.");
+    if (!file)
     {
-        ui_error("Error al crear el archivo TXT.\n");
         free(arr);
         return;
     }
@@ -208,11 +204,9 @@ void exportar_recordatorios_json(void)
         cJSON_AddItemToArray(root, item);
     }
 
-    FILE *file;
-    errno_t err = fopen_s(&file, get_export_path("recordatorios.json"), "w");
-    if (err != 0 || file == NULL)
+    FILE *file = abrir_archivo_exportacion("recordatorios.json", "Error al crear el archivo JSON.");
+    if (!file)
     {
-        ui_error("Error al crear el archivo JSON.\n");
         cJSON_Delete(root);
         free(arr);
         return;
@@ -236,11 +230,9 @@ void exportar_recordatorios_html(void)
         return;
     }
 
-    FILE *file;
-    errno_t err = fopen_s(&file, get_export_path("recordatorios.html"), "w");
-    if (err != 0 || file == NULL)
+    FILE *file = abrir_archivo_exportacion("recordatorios.html", "Error al crear el archivo HTML.");
+    if (!file)
     {
-        ui_error("Error al crear el archivo HTML.\n");
         free(arr);
         return;
     }

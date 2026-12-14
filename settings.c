@@ -636,12 +636,14 @@ static void liberar_descargador(HMODULE module)
     }
 }
 
-static void liberar_releases(char *release_names[], char *asset_urls[], int count)
+static void liberar_releases(char *release_names[], char *asset_urls[], char *asset_digests[],
+                             int count)
 {
     for (int i = 0; i < count; i++)
     {
         free(release_names[i]);
         free(asset_urls[i]);
+        free(asset_digests[i]);
     }
 }
 
@@ -675,6 +677,20 @@ static int ejecutar_instalador(const char *dest)
         return 0;
     }
     return 1;
+}
+
+/* GitHub calcula el digest al subir el asset: si no coincide, la descarga se
+ * corrompio o alguien la altero en el camino, y no se ejecuta. */
+static int verificar_y_ejecutar_instalador(const char *dest, const char *digest)
+{
+    if (!app_archivo_coincide_sha256(dest, digest))
+    {
+        ui_error("El instalador descargado no coincide con el publicado en GitHub (SHA-256). "
+                 "No se ejecuto.\n");
+        remove(dest);
+        return 0;
+    }
+    return ejecutar_instalador(dest);
 }
 
 // Compara versiones semanticas simples (mayor.minor.patch).
@@ -870,7 +886,8 @@ static const char *obtener_release_label(const cJSON *tag, const cJSON *name)
     return "(sin nombre)";
 }
 
-static int extraer_asset_exe(const cJSON *assets, const char **asset_url)
+/* @p asset_digest queda en NULL si la release no publica el SHA-256 del asset. */
+static int extraer_asset_exe(const cJSON *assets, const char **asset_url, const char **asset_digest)
 {
     if (!assets || !cJSON_IsArray(assets))
     {
@@ -891,6 +908,7 @@ static int extraer_asset_exe(const cJSON *assets, const char **asset_url)
         if (strstr(asset_name_item->valuestring, ".exe") != NULL)
         {
             *asset_url = url_item->valuestring;
+            *asset_digest = cJSON_GetStringValue(cJSON_GetObjectItem(asset, "digest"));
             return 1;
         }
     }
@@ -921,7 +939,7 @@ static const char *buscar_nombre_asset(const cJSON *assets, const char *target_u
 }
 
 static int cargar_releases_ejecutables(cJSON *root, char *release_names[], char *asset_urls[],
-                                       int max_releases)
+                                       char *asset_digests[], int max_releases)
 {
     int count = 0;
     cJSON *rel = NULL;
@@ -938,18 +956,21 @@ static int cargar_releases_ejecutables(cJSON *root, char *release_names[], char 
         const char *release_label = obtener_release_label(tag, name);
         const cJSON *assets = cJSON_GetObjectItem(rel, "assets");
         const char *asset_url = NULL;
+        const char *asset_digest = NULL;
 
-        if (!extraer_asset_exe(assets, &asset_url))
+        if (!extraer_asset_exe(assets, &asset_url, &asset_digest))
         {
             continue;
         }
 
         release_names[count] = strdup(release_label);
         asset_urls[count] = strdup(asset_url);
-        if (!release_names[count] || !asset_urls[count])
+        asset_digests[count] = strdup(asset_digest ? asset_digest : "");
+        if (!release_names[count] || !asset_urls[count] || !asset_digests[count])
         {
             free(release_names[count]);
             free(asset_urls[count]);
+            free(asset_digests[count]);
             break;
         }
         count++;
@@ -989,7 +1010,8 @@ static int descargar_y_ejecutar_latest(const char *owner_repo, const char *repo_
 
     const cJSON *assets = cJSON_GetObjectItem(root, "assets");
     const char *asset_url = NULL;
-    if (!extraer_asset_exe(assets, &asset_url))
+    const char *asset_digest = NULL;
+    if (!extraer_asset_exe(assets, &asset_url, &asset_digest))
     {
         printf("No se encontro ningun asset .exe en la ultima release.\n");
         goto cleanup;
@@ -1013,8 +1035,7 @@ static int descargar_y_ejecutar_latest(const char *owner_repo, const char *repo_
     }
 
     printf("Descarga completada: %s\n", dest);
-    ejecutar_instalador(dest);
-    success = 1;
+    success = verificar_y_ejecutar_instalador(dest, asset_digest);
 
 cleanup:
     if (root)
@@ -1076,7 +1097,9 @@ static int descargar_y_ejecutar_release_seleccionada(const char *owner_repo, con
     };
     char *asset_urls[SETTINGS_MAX_RELEASES] = {0};
     char *release_names[SETTINGS_MAX_RELEASES] = {0};
-    int count = cargar_releases_ejecutables(root, release_names, asset_urls, SETTINGS_MAX_RELEASES);
+    char *asset_digests[SETTINGS_MAX_RELEASES] = {0};
+    int count = cargar_releases_ejecutables(root, release_names, asset_urls, asset_digests,
+                                            SETTINGS_MAX_RELEASES);
     cJSON_Delete(root);
 
     if (count == 0)
@@ -1096,7 +1119,7 @@ static int descargar_y_ejecutar_release_seleccionada(const char *owner_repo, con
     int choice = input_int("> ");
     if (choice <= 0 || choice > count)
     {
-        liberar_releases(release_names, asset_urls, count);
+        liberar_releases(release_names, asset_urls, asset_digests, count);
         liberar_descargador(module);
         return 0;
     }
@@ -1108,19 +1131,19 @@ static int descargar_y_ejecutar_release_seleccionada(const char *owner_repo, con
 
     printf("Descargando %s -> %s\n", chosen_url, dest);
     int ok = descargar_archivo(downloader, chosen_url, dest);
-
-    liberar_releases(release_names, asset_urls, count);
     liberar_descargador(module);
 
-    if (!ok)
+    if (ok)
+    {
+        printf("Descarga completada: %s\n", dest);
+        ok = verificar_y_ejecutar_instalador(dest, asset_digests[selected_index]);
+    }
+    else
     {
         ui_error("Error descargando el asset.\n");
-        return 0;
     }
-
-    printf("Descarga completada: %s\n", dest);
-    ejecutar_instalador(dest);
-    return 1;
+    liberar_releases(release_names, asset_urls, asset_digests, count);
+    return ok;
 }
 #endif
 

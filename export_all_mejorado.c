@@ -43,22 +43,25 @@ static void exportar_lesiones_basicas(void)
 void exportar_camisetas_todo_mejorado(void)
 {
     printf("Exportando camisetas con analisis avanzado...\n");
+    int fallidas_antes = app_exportaciones_fallidas();
     exportar_camisetas_mejoradas();
-    printf("Exportacion de camisetas con analisis avanzado completada.\n");
+    app_informar_fin_exportacion(fallidas_antes, "Exportacion de camisetas con analisis avanzado completada.");
     pause_console();
 }
 
 void exportar_lesiones_todo_mejorado(void)
 {
     printf("Exportando lesiones con analisis avanzado...\n");
+    int fallidas_antes = app_exportaciones_fallidas();
     exportar_lesiones_mejoradas();
-    printf("Exportacion de lesiones con analisis avanzado completada.\n");
+    app_informar_fin_exportacion(fallidas_antes, "Exportacion de lesiones con analisis avanzado completada.");
     pause_console();
 }
 
 void exportar_todo_mejorado(void)
 {
     printf("Exportando todo con analisis avanzado...\n");
+    int fallidas_antes = app_exportaciones_fallidas();
 
     // Exportar datos mejorados
     progreso_paso("Camisetas con analisis", 1, 4);
@@ -73,7 +76,7 @@ void exportar_todo_mejorado(void)
     exportar_lesiones_basicas();
     barra_imprimir(100.0, 20, ESTILO_EXITO);
 
-    printf("Exportacion de todo con analisis avanzado completada.\n");
+    app_informar_fin_exportacion(fallidas_antes, "Exportacion de todo con analisis avanzado completada.");
     pause_console();
 }
 

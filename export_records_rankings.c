@@ -182,24 +182,21 @@ static sqlite3_stmt *execute_records_query(const char *sql)
  * Funcion auxiliar para exportar records a CSV.
  * Centraliza la logica comun de exportacion CSV para records individuales.
  */
-static void exportar_record_csv(const char *titulo, const char *sql, const char *filepath)
+static void exportar_record_csv(const char *titulo, const char *sql, const char *filename)
 {
-    exportar_record_simple_csv(titulo, sql, filepath);
+    exportar_record_simple_csv(titulo, sql, filename);
 }
 
 /**
  * Funcion auxiliar para exportar combinaciones a CSV.
  * Centraliza la logica comun de exportacion CSV para combinaciones cancha-camiseta.
  */
-static void exportar_combinacion_csv(const char *titulo, const char *sql, const char *filepath)
+static void exportar_combinacion_csv(const char *titulo, const char *sql, const char *filename)
 {
     sqlite3_stmt *stmt;
-    FILE *file;
-    errno_t err = fopen_s(&file, filepath, "w");
-
-    if (err != 0 || !file)
+    FILE *file = abrir_archivo_exportacion(filename, "Error al crear el archivo");
+    if (!file)
     {
-        ui_error("Error al crear el archivo\n");
         return;
     }
 
@@ -217,22 +214,19 @@ static void exportar_combinacion_csv(const char *titulo, const char *sql, const 
     {
         sqlite3_finalize(stmt);
     }
-    app_cerrar_exportacion(file, filepath, "Exportado a ");
+    app_cerrar_exportacion(file, get_export_path(filename), "Exportado a ");
 }
 
 /**
  * Funcion auxiliar para exportar temporadas a CSV.
  * Centraliza la logica comun de exportacion CSV para temporadas.
  */
-static void exportar_temporada_csv(const char *titulo, const char *sql, const char *filepath)
+static void exportar_temporada_csv(const char *titulo, const char *sql, const char *filename)
 {
     sqlite3_stmt *stmt;
-    FILE *file;
-    errno_t err = fopen_s(&file, filepath, "w");
-
-    if (err != 0 || !file)
+    FILE *file = abrir_archivo_exportacion(filename, "Error al crear el archivo");
+    if (!file)
     {
-        ui_error("Error al crear el archivo\n");
         return;
     }
 
@@ -250,7 +244,7 @@ static void exportar_temporada_csv(const char *titulo, const char *sql, const ch
     {
         sqlite3_finalize(stmt);
     }
-    app_cerrar_exportacion(file, filepath, "Exportado a ");
+    app_cerrar_exportacion(file, get_export_path(filename), "Exportado a ");
 }
 
 /**
@@ -372,7 +366,7 @@ void exportar_record_goles_partido_csv(void)
                         "FROM partido p "
                         "JOIN camiseta c ON p.camiseta_id = c.id "
                         "ORDER BY p.goles DESC LIMIT 1",
-                        get_export_path("record_goles_partido.csv"));
+                        "record_goles_partido.csv");
 }
 
 void exportar_record_asistencias_partido_csv(void)
@@ -382,7 +376,7 @@ void exportar_record_asistencias_partido_csv(void)
                         "FROM partido p "
                         "JOIN camiseta c ON p.camiseta_id = c.id "
                         "ORDER BY p.asistencias DESC LIMIT 1",
-                        get_export_path("record_asistencias_partido.csv"));
+                        "record_asistencias_partido.csv");
 }
 
 void exportar_mejor_combinacion_cancha_camiseta_csv(void)
@@ -395,7 +389,7 @@ void exportar_mejor_combinacion_cancha_camiseta_csv(void)
         "JOIN camiseta c ON p.camiseta_id = c.id "
         "GROUP BY p.cancha_id, p.camiseta_id "
         "ORDER BY AVG(p.rendimiento_general) DESC LIMIT 1",
-        get_export_path("mejor_combinacion_cancha_camiseta.csv"));
+        "mejor_combinacion_cancha_camiseta.csv");
 }
 
 void exportar_peor_combinacion_cancha_camiseta_csv(void)
@@ -408,7 +402,7 @@ void exportar_peor_combinacion_cancha_camiseta_csv(void)
         "JOIN camiseta c ON p.camiseta_id = c.id "
         "GROUP BY p.cancha_id, p.camiseta_id "
         "ORDER BY AVG(p.rendimiento_general) ASC LIMIT 1",
-        get_export_path("peor_combinacion_cancha_camiseta.csv"));
+        "peor_combinacion_cancha_camiseta.csv");
 }
 
 void exportar_mejor_temporada_csv(void)
@@ -420,7 +414,7 @@ void exportar_mejor_temporada_csv(void)
         "WHERE p.fecha_hora IS NOT NULL AND p.fecha_hora != '' "
         "GROUP BY substr(p.fecha_hora, 7, 4) "
         "ORDER BY AVG(p.rendimiento_general) DESC LIMIT 1",
-        get_export_path("mejor_temporada.csv"));
+        "mejor_temporada.csv");
 }
 
 void exportar_peor_temporada_csv(void)
@@ -432,7 +426,7 @@ void exportar_peor_temporada_csv(void)
         "WHERE p.fecha_hora IS NOT NULL AND p.fecha_hora != '' "
         "GROUP BY substr(p.fecha_hora, 7, 4) "
         "ORDER BY AVG(p.rendimiento_general) ASC LIMIT 1",
-        get_export_path("peor_temporada.csv"));
+        "peor_temporada.csv");
 }
 
 /**
