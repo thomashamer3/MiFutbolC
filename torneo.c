@@ -2173,8 +2173,7 @@ void exportar_tabla_posiciones(int torneo_id)
     fprintf(f, "=== TABLA DE POSICIONES ===\n\n");
     escribir_tabla_posiciones_reporte(f, torneo_id);
 
-    fclose(f);
-    printf("Tabla de posiciones exportada a: %s\n", filename);
+    app_cerrar_exportacion(f, filename, "Tabla de posiciones exportada a: ");
     pause_console();
 }
 
@@ -2266,8 +2265,7 @@ void exportar_estadisticas_jugadores(int torneo_id, int equipo_id)
         exportar_estadisticas_todas(f, torneo_id);
     }
 
-    fclose(f);
-    printf("Estadisticas exportadas a: %s\n", filename);
+    app_cerrar_exportacion(f, filename, "Estadisticas exportadas a: ");
     pause_console();
 }
 
@@ -2355,8 +2353,7 @@ void generar_reporte_torneo(int torneo_id)
     fprintf(f, "\n--- RESULTADOS ---\n\n");
     escribir_resultados_reporte(f, torneo_id);
 
-    fclose(f);
-    printf("Reporte generado: %s\n", filename);
+    app_cerrar_exportacion(f, filename, "Reporte generado: ");
     pause_console();
 }
 

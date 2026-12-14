@@ -130,8 +130,7 @@ void exportar_carrera_csv(void)
     fprintf(file, "=== RESUMENES ===\n");
     escribir_seccion_csv(file, SQL_RESUMENES, "id,anio,resumen", escribir_fila_resumen_csv);
 
-    fclose(file);
-    printf("Archivo exportado a: %s\n", get_export_path("carrera.csv"));
+    app_cerrar_exportacion(file, get_export_path("carrera.csv"), "Archivo exportado a: ");
 }
 
 void exportar_carrera_txt(void)
@@ -155,8 +154,7 @@ void exportar_carrera_txt(void)
     escribir_seccion_txt(file, "HITOS", SQL_HITOS, escribir_fila_hito_txt);
     escribir_seccion_txt(file, "RESUMENES NARRATIVOS", SQL_RESUMENES, escribir_fila_resumen_txt);
 
-    fclose(file);
-    printf("Archivo exportado a: %s\n", get_export_path("carrera.txt"));
+    app_cerrar_exportacion(file, get_export_path("carrera.txt"), "Archivo exportado a: ");
 }
 
 void exportar_carrera_json(void)
@@ -195,8 +193,7 @@ void exportar_carrera_json(void)
     fprintf(file, "%s", json_string);
     free(json_string);
     cJSON_Delete(root);
-    fclose(file);
-    printf("Archivo exportado a: %s\n", get_export_path("carrera.json"));
+    app_cerrar_exportacion(file, get_export_path("carrera.json"), "Archivo exportado a: ");
 }
 
 void exportar_carrera_html(void)
@@ -228,8 +225,7 @@ void exportar_carrera_html(void)
                           escribir_fila_resumen_html);
 
     export_write_html_footer(file, NULL);
-    fclose(file);
-    printf("Archivo exportado a: %s\n", get_export_path("carrera.html"));
+    app_cerrar_exportacion(file, get_export_path("carrera.html"), "Archivo exportado a: ");
 }
 
 typedef void (*pdf_fila_callback)(struct pdf_doc *pdf, float y, sqlite3_stmt *stmt, float margin,
@@ -527,8 +523,7 @@ void exportar_carrera_all(void)
     if (file)
     {
         carrera_csv_section(file, sid, shit, sres);
-        fclose(file);
-        printf("Exportado: %s\n", get_export_path("carrera.csv"));
+        app_cerrar_exportacion(file, get_export_path("carrera.csv"), "Exportado: ");
     }
     sqlite3_reset(sid);
     sqlite3_reset(shit);
@@ -538,8 +533,7 @@ void exportar_carrera_all(void)
     if (file)
     {
         carrera_txt_section(file, sid, shit, sres);
-        fclose(file);
-        printf("Exportado: %s\n", get_export_path("carrera.txt"));
+        app_cerrar_exportacion(file, get_export_path("carrera.txt"), "Exportado: ");
     }
     sqlite3_reset(sid);
     sqlite3_reset(shit);
@@ -553,8 +547,7 @@ void exportar_carrera_all(void)
         char *json_str = cJSON_PrintUnformatted(root);
         fprintf(file, "%s", json_str);
         free(json_str);
-        fclose(file);
-        printf("Exportado: %s\n", get_export_path("carrera.json"));
+        app_cerrar_exportacion(file, get_export_path("carrera.json"), "Exportado: ");
     }
     cJSON_Delete(root);
     sqlite3_reset(sid);
@@ -565,8 +558,7 @@ void exportar_carrera_all(void)
     if (file)
     {
         carrera_html_section(file, sid, shit, sres);
-        fclose(file);
-        printf("Exportado: %s\n", get_export_path("carrera.html"));
+        app_cerrar_exportacion(file, get_export_path("carrera.html"), "Exportado: ");
     }
 
     sqlite3_finalize(sid);

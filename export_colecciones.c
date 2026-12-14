@@ -132,8 +132,7 @@ void exportar_colecciones_csv(void)
     escribir_seccion_csv(file, SQL_INVENTARIO, "id,coleccion_id,item_id,cantidad",
                          escribir_fila_inventario_csv);
 
-    fclose(file);
-    printf("Archivo exportado a: %s\n", get_export_path("colecciones.csv"));
+    app_cerrar_exportacion(file, get_export_path("colecciones.csv"), "Archivo exportado a: ");
 }
 
 void exportar_colecciones_txt(void)
@@ -156,8 +155,7 @@ void exportar_colecciones_txt(void)
     escribir_seccion_txt(file, "ITEMS", SQL_ITEMS, escribir_fila_item_txt);
     escribir_seccion_txt(file, "INVENTARIO", SQL_INVENTARIO, escribir_fila_inventario_txt);
 
-    fclose(file);
-    printf("Archivo exportado a: %s\n", get_export_path("colecciones.txt"));
+    app_cerrar_exportacion(file, get_export_path("colecciones.txt"), "Archivo exportado a: ");
 }
 
 void exportar_colecciones_json(void)
@@ -196,8 +194,7 @@ void exportar_colecciones_json(void)
     fprintf(file, "%s", json_string);
     free(json_string);
     cJSON_Delete(root);
-    fclose(file);
-    printf("Archivo exportado a: %s\n", get_export_path("colecciones.json"));
+    app_cerrar_exportacion(file, get_export_path("colecciones.json"), "Archivo exportado a: ");
 }
 
 void exportar_colecciones_html(void)
@@ -229,8 +226,7 @@ void exportar_colecciones_html(void)
                           escribir_fila_inventario_html);
 
     export_write_html_footer(file, NULL);
-    fclose(file);
-    printf("Archivo exportado a: %s\n", get_export_path("colecciones.html"));
+    app_cerrar_exportacion(file, get_export_path("colecciones.html"), "Archivo exportado a: ");
 }
 
 /* ============================================================================
@@ -380,8 +376,7 @@ void exportar_colecciones_all(void)
     if (file)
     {
         colecciones_csv_section(file, stmt_colec, stmt_items, stmt_inv);
-        fclose(file);
-        printf("Exportado: %s\n", get_export_path("colecciones.csv"));
+        app_cerrar_exportacion(file, get_export_path("colecciones.csv"), "Exportado: ");
     }
     sqlite3_reset(stmt_colec);
     sqlite3_reset(stmt_items);
@@ -391,8 +386,7 @@ void exportar_colecciones_all(void)
     if (file)
     {
         colecciones_txt_section(file, stmt_colec, stmt_items, stmt_inv);
-        fclose(file);
-        printf("Exportado: %s\n", get_export_path("colecciones.txt"));
+        app_cerrar_exportacion(file, get_export_path("colecciones.txt"), "Exportado: ");
     }
     sqlite3_reset(stmt_colec);
     sqlite3_reset(stmt_items);
@@ -406,8 +400,7 @@ void exportar_colecciones_all(void)
         char *json_str = cJSON_PrintUnformatted(root);
         fprintf(file, "%s", json_str);
         free(json_str);
-        fclose(file);
-        printf("Exportado: %s\n", get_export_path("colecciones.json"));
+        app_cerrar_exportacion(file, get_export_path("colecciones.json"), "Exportado: ");
     }
     cJSON_Delete(root);
     sqlite3_reset(stmt_colec);
@@ -418,8 +411,7 @@ void exportar_colecciones_all(void)
     if (file)
     {
         colecciones_html_section(file, stmt_colec, stmt_items, stmt_inv);
-        fclose(file);
-        printf("Exportado: %s\n", get_export_path("colecciones.html"));
+        app_cerrar_exportacion(file, get_export_path("colecciones.html"), "Exportado: ");
     }
 
     sqlite3_finalize(stmt_colec);

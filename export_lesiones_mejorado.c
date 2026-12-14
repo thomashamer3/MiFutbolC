@@ -201,6 +201,5 @@ void exportar_lesiones_html_mejorado(void)
 
     export_write_html_table_footer(file, NULL);
 
-    fclose(file);
-    printf("Archivo exportado a: %s\n", get_export_path("lesiones_mejorado.html"));
+    app_cerrar_exportacion(file, get_export_path("lesiones_mejorado.html"), "Archivo exportado a: ");
 }

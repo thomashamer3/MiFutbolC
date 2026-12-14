@@ -298,8 +298,7 @@ void exportar_estadisticas_csv(void)
     fprintf(file, "Camiseta,Goles,Asistencias,Partidos,Victorias,Empates,Derrotas\n");
     write_stats_csv(file);
 
-    fclose(file);
-    printf("Archivo exportado a: %s\n", get_export_path("estadisticas.csv"));
+    app_cerrar_exportacion(file, get_export_path("estadisticas.csv"), "Archivo exportado a: ");
 }
 
 void exportar_estadisticas_txt(void)
@@ -318,8 +317,7 @@ void exportar_estadisticas_txt(void)
 
     write_stats_txt(file);
 
-    fclose(file);
-    printf("Archivo exportado a: %s\n", get_export_path("estadisticas.txt"));
+    app_cerrar_exportacion(file, get_export_path("estadisticas.txt"), "Archivo exportado a: ");
 }
 
 void exportar_estadisticas_json(void)
@@ -338,8 +336,7 @@ void exportar_estadisticas_json(void)
 
     write_stats_json(file);
 
-    fclose(file);
-    printf("Archivo exportado a: %s\n", get_export_path("estadisticas.json"));
+    app_cerrar_exportacion(file, get_export_path("estadisticas.json"), "Archivo exportado a: ");
 }
 
 void exportar_estadisticas_html(void)
@@ -364,8 +361,7 @@ void exportar_estadisticas_html(void)
 
     export_write_html_table_footer(file, NULL);
 
-    fclose(file);
-    printf("Archivo exportado a: %s\n", get_export_path("estadisticas.html"));
+    app_cerrar_exportacion(file, get_export_path("estadisticas.html"), "Archivo exportado a: ");
 }
 
 void exportar_estadisticas_md(void)
@@ -387,8 +383,7 @@ void exportar_estadisticas_md(void)
     write_stats_md(file);
     fprintf(file, "\n");
 
-    fclose(file);
-    printf("Archivo exportado a: %s\n", get_export_path("estadisticas.md"));
+    app_cerrar_exportacion(file, get_export_path("estadisticas.md"), "Archivo exportado a: ");
 }
 
 /* ============================================================================
@@ -413,8 +408,7 @@ void exportar_estadisticas_por_anio_csv(void)
     fprintf(file, "Anio,Camiseta,Partidos,Goles,Asistencias,Promedio Goles,Promedio Asistencias\n");
     write_stats_anio_csv(file);
 
-    fclose(file);
-    printf("Archivo exportado a: %s\n", get_export_path("estadisticas_por_anio.csv"));
+    app_cerrar_exportacion(file, get_export_path("estadisticas_por_anio.csv"), "Archivo exportado a: ");
 }
 
 void exportar_estadisticas_por_anio_txt(void)
@@ -434,8 +428,7 @@ void exportar_estadisticas_por_anio_txt(void)
 
     write_stats_anio_txt(file);
 
-    fclose(file);
-    printf("Archivo exportado a: %s\n", get_export_path("estadisticas_por_anio.txt"));
+    app_cerrar_exportacion(file, get_export_path("estadisticas_por_anio.txt"), "Archivo exportado a: ");
 }
 
 void exportar_estadisticas_por_anio_json(void)
@@ -455,8 +448,7 @@ void exportar_estadisticas_por_anio_json(void)
 
     write_stats_anio_json(file);
 
-    fclose(file);
-    printf("Archivo exportado a: %s\n", get_export_path("estadisticas_por_anio.json"));
+    app_cerrar_exportacion(file, get_export_path("estadisticas_por_anio.json"), "Archivo exportado a: ");
 }
 
 void exportar_estadisticas_por_anio_html(void)
@@ -480,8 +472,7 @@ void exportar_estadisticas_por_anio_html(void)
 
     export_write_html_footer(file, NULL);
 
-    fclose(file);
-    printf("Archivo exportado a: %s\n", get_export_path("estadisticas_por_anio.html"));
+    app_cerrar_exportacion(file, get_export_path("estadisticas_por_anio.html"), "Archivo exportado a: ");
 }
 
 /* ============================================================================
@@ -663,8 +654,7 @@ void exportar_estadisticas_all(void)
     if (file)
     {
         stats_camiseta_csv_rows(file, stmt);
-        printf("Archivo exportado a: %s\n", get_export_path("estadisticas.csv"));
-        fclose(file);
+        app_cerrar_exportacion(file, get_export_path("estadisticas.csv"), "Archivo exportado a: ");
     }
 
     sqlite3_reset(stmt);
@@ -672,8 +662,7 @@ void exportar_estadisticas_all(void)
     if (file)
     {
         stats_camiseta_txt_rows(file, stmt);
-        printf("Archivo exportado a: %s\n", get_export_path("estadisticas.txt"));
-        fclose(file);
+        app_cerrar_exportacion(file, get_export_path("estadisticas.txt"), "Archivo exportado a: ");
     }
 
     sqlite3_reset(stmt);
@@ -681,8 +670,7 @@ void exportar_estadisticas_all(void)
     if (file)
     {
         stats_camiseta_json_rows(file, stmt);
-        printf("Archivo exportado a: %s\n", get_export_path("estadisticas.json"));
-        fclose(file);
+        app_cerrar_exportacion(file, get_export_path("estadisticas.json"), "Archivo exportado a: ");
     }
 
     sqlite3_reset(stmt);
@@ -694,8 +682,7 @@ void exportar_estadisticas_all(void)
                 "th><th>Victorias</th><th>Empates</th><th>Derrotas</th></tr>");
         stats_camiseta_html_rows(file, stmt);
         export_write_html_table_footer(file, NULL);
-        printf("Archivo exportado a: %s\n", get_export_path("estadisticas.html"));
-        fclose(file);
+        app_cerrar_exportacion(file, get_export_path("estadisticas.html"), "Archivo exportado a: ");
     }
 
     sqlite3_reset(stmt);
@@ -705,8 +692,7 @@ void exportar_estadisticas_all(void)
         fprintf(file, "# Estadisticas por Camiseta\n\n*Generado por MiFutbolC*\n\n");
         stats_camiseta_md_rows(file, stmt);
         fprintf(file, "\n");
-        printf("Archivo exportado a: %s\n", get_export_path("estadisticas.md"));
-        fclose(file);
+        app_cerrar_exportacion(file, get_export_path("estadisticas.md"), "Archivo exportado a: ");
     }
 
     sqlite3_finalize(stmt);
@@ -731,8 +717,7 @@ void exportar_estadisticas_por_anio_all(void)
     if (file)
     {
         stats_anio_csv_rows(file, stmt);
-        printf("Archivo exportado a: %s\n", get_export_path("estadisticas_por_anio.csv"));
-        fclose(file);
+        app_cerrar_exportacion(file, get_export_path("estadisticas_por_anio.csv"), "Archivo exportado a: ");
     }
 
     sqlite3_reset(stmt);
@@ -740,8 +725,7 @@ void exportar_estadisticas_por_anio_all(void)
     if (file)
     {
         stats_anio_txt_rows(file, stmt);
-        printf("Archivo exportado a: %s\n", get_export_path("estadisticas_por_anio.txt"));
-        fclose(file);
+        app_cerrar_exportacion(file, get_export_path("estadisticas_por_anio.txt"), "Archivo exportado a: ");
     }
 
     sqlite3_reset(stmt);
@@ -749,8 +733,7 @@ void exportar_estadisticas_por_anio_all(void)
     if (file)
     {
         stats_anio_json_rows(file, stmt);
-        printf("Archivo exportado a: %s\n", get_export_path("estadisticas_por_anio.json"));
-        fclose(file);
+        app_cerrar_exportacion(file, get_export_path("estadisticas_por_anio.json"), "Archivo exportado a: ");
     }
 
     sqlite3_reset(stmt);
@@ -760,8 +743,7 @@ void exportar_estadisticas_por_anio_all(void)
         export_write_html_begin(file, "Estadisticas por Anio");
         stats_anio_html_rows(file, stmt);
         export_write_html_footer(file, NULL);
-        printf("Archivo exportado a: %s\n", get_export_path("estadisticas_por_anio.html"));
-        fclose(file);
+        app_cerrar_exportacion(file, get_export_path("estadisticas_por_anio.html"), "Archivo exportado a: ");
     }
 
     sqlite3_finalize(stmt);

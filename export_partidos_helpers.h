@@ -102,12 +102,14 @@ static FILE* open_export_file(const char* filename)
 /**
  * Closes an export file and handles error checking.
  */
-static void close_export_file(FILE* file)
+static int close_export_file(FILE* file, const char* filename)
 {
-    if (file)
+    if (!app_fclose_escritura(file))
     {
-        fclose(file);
+        printf("Error: no se pudo escribir el archivo %s\n", get_export_path(filename));
+        return 0;
     }
+    return 1;
 }
 
 /**
@@ -135,14 +137,16 @@ static void close_export_file(FILE* file)
     sqlite3_stmt *stmt = prepare_partido_query(order_by);
     if (!stmt)
     {
-        close_export_file(f);
+        (void)close_export_file(f, filename);
         return;
     }
     write_function(f, stmt);
     sqlite3_finalize(stmt);
 
-    printf("Archivo exportado a: %s\n", get_export_path(filename));
-    close_export_file(f);
+    if (close_export_file(f, filename))
+    {
+        printf("Archivo exportado a: %s\n", get_export_path(filename));
+    }
 }
 
 /**
@@ -164,14 +168,16 @@ static void close_export_file(FILE* file)
     sqlite3_stmt *stmt = prepare_partido_query(order_by_clause);
     if (!stmt)
     {
-        close_export_file(f);
+        (void)close_export_file(f, filename);
         return;
     }
     write_function(f, stmt);
     sqlite3_finalize(stmt);
 
-    printf("Archivo exportado a: %s\n", get_export_path(filename));
-    close_export_file(f);
+    if (close_export_file(f, filename))
+    {
+        printf("Archivo exportado a: %s\n", get_export_path(filename));
+    }
 }
 
 #endif // EXPORT_PARTIDOS_HELPERS_H

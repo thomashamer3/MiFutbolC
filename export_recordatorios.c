@@ -153,9 +153,8 @@ void exportar_recordatorios_csv(void)
         fprintf(file, "%lld,%s,%s,%s\n", arr[i].id, fecha_limpio, tema_limpio, nota_limpio);
     }
 
-    fclose(file);
     free(arr);
-    printf("Archivo exportado a: %s\n", get_export_path("recordatorios.csv"));
+    app_cerrar_exportacion(file, get_export_path("recordatorios.csv"), "Archivo exportado a: ");
 }
 
 void exportar_recordatorios_txt(void)
@@ -184,9 +183,8 @@ void exportar_recordatorios_txt(void)
                 arr[i].fecha, arr[i].tematica, arr[i].nota);
     }
 
-    fclose(file);
     free(arr);
-    printf("Archivo exportado a: %s\n", get_export_path("recordatorios.txt"));
+    app_cerrar_exportacion(file, get_export_path("recordatorios.txt"), "Archivo exportado a: ");
 }
 
 void exportar_recordatorios_json(void)
@@ -224,9 +222,8 @@ void exportar_recordatorios_json(void)
     fprintf(file, "%s", json_string);
     free(json_string);
     cJSON_Delete(root);
-    fclose(file);
     free(arr);
-    printf("Archivo exportado a: %s\n", get_export_path("recordatorios.json"));
+    app_cerrar_exportacion(file, get_export_path("recordatorios.json"), "Archivo exportado a: ");
 }
 
 void exportar_recordatorios_html(void)
@@ -258,7 +255,6 @@ void exportar_recordatorios_html(void)
     }
 
     export_write_html_table_footer(file, NULL);
-    fclose(file);
     free(arr);
-    printf("Archivo exportado a: %s\n", get_export_path("recordatorios.html"));
+    app_cerrar_exportacion(file, get_export_path("recordatorios.html"), "Archivo exportado a: ");
 }

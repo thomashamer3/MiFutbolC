@@ -197,8 +197,7 @@ void exportar_estadisticas_generales_csv(void)
         }
     }
 
-    fclose(file);
-    printf("Exportado: %s\n", get_export_path("estadisticas_generales.csv"));
+    app_cerrar_exportacion(file, get_export_path("estadisticas_generales.csv"), "Exportado: ");
 }
 
 void exportar_estadisticas_generales_txt(void)
@@ -223,8 +222,7 @@ void exportar_estadisticas_generales_txt(void)
         }
     }
 
-    fclose(file);
-    printf("Exportado: %s\n", get_export_path("estadisticas_generales.txt"));
+    app_cerrar_exportacion(file, get_export_path("estadisticas_generales.txt"), "Exportado: ");
 }
 
 void exportar_estadisticas_generales_json(void)
@@ -253,8 +251,7 @@ void exportar_estadisticas_generales_json(void)
 
     free(json_str);
     cJSON_Delete(root);
-    fclose(file);
-    printf("Exportado: %s\n", get_export_path("estadisticas_generales.json"));
+    app_cerrar_exportacion(file, get_export_path("estadisticas_generales.json"), "Exportado: ");
 }
 
 void exportar_estadisticas_generales_html(void)
@@ -282,8 +279,7 @@ void exportar_estadisticas_generales_html(void)
     }
 
     export_write_html_table_footer(file, NULL);
-    fclose(file);
-    printf("Exportado: %s\n", get_export_path("estadisticas_generales.html"));
+    app_cerrar_exportacion(file, get_export_path("estadisticas_generales.html"), "Exportado: ");
 }
 
 void exportar_estadisticas_generales_md(void)
@@ -310,8 +306,7 @@ void exportar_estadisticas_generales_md(void)
         fprintf(file, "\n");
     }
 
-    fclose(file);
-    printf("Exportado: %s\n", get_export_path("estadisticas_generales.md"));
+    app_cerrar_exportacion(file, get_export_path("estadisticas_generales.md"), "Exportado: ");
 }
 
 /* ============================================================================
@@ -337,14 +332,13 @@ void exportar_estadisticas_por_mes_csv(void)
     {
         /* Si falla la consulta el archivo queda solo con el encabezado, como antes. */
         fprintf(file, "Mes,Camiseta,Partidos,Goles,Asist,AvgG,AvgA\n");
-        fclose(file);
+        (void)app_fclose_escritura(file);
         return;
     }
 
     stats_mes_csv_rows(file, stmt);
     sqlite3_finalize(stmt);
-    fclose(file);
-    printf("Exportado: %s\n", get_export_path("estadisticas_por_mes.csv"));
+    app_cerrar_exportacion(file, get_export_path("estadisticas_por_mes.csv"), "Exportado: ");
 }
 
 void exportar_estadisticas_por_mes_txt(void)
@@ -366,14 +360,13 @@ void exportar_estadisticas_por_mes_txt(void)
     {
         /* Si falla la consulta el archivo queda solo con el encabezado, como antes. */
         fprintf(file, "ESTADISTICAS POR MES\n====================\n\n");
-        fclose(file);
+        (void)app_fclose_escritura(file);
         return;
     }
 
     stats_mes_txt_rows(file, stmt);
     sqlite3_finalize(stmt);
-    fclose(file);
-    printf("Exportado: %s\n", get_export_path("estadisticas_por_mes.txt"));
+    app_cerrar_exportacion(file, get_export_path("estadisticas_por_mes.txt"), "Exportado: ");
 }
 
 void exportar_estadisticas_por_mes_json(void)
@@ -393,13 +386,12 @@ void exportar_estadisticas_por_mes_json(void)
     sqlite3_stmt *stmt;
     if (!preparar_stmt_export(&stmt, SQL_STATS_MONTH))
     {
-        fclose(file);
+        (void)app_fclose_escritura(file);
         return;
     }
 
     stats_mes_json_rows(file, stmt);
-    fclose(file);
-    printf("Exportado: %s\n", get_export_path("estadisticas_por_mes.json"));
+    app_cerrar_exportacion(file, get_export_path("estadisticas_por_mes.json"), "Exportado: ");
 }
 
 void exportar_estadisticas_por_mes_html(void)
@@ -419,13 +411,12 @@ void exportar_estadisticas_por_mes_html(void)
     sqlite3_stmt *stmt;
     if (!preparar_stmt_export(&stmt, SQL_STATS_MONTH))
     {
-        fclose(file);
+        (void)app_fclose_escritura(file);
         return;
     }
 
     stats_mes_html_rows(file, stmt);
-    fclose(file);
-    printf("Exportado: %s\n", get_export_path("estadisticas_por_mes.html"));
+    app_cerrar_exportacion(file, get_export_path("estadisticas_por_mes.html"), "Exportado: ");
 }
 
 /* ============================================================================
@@ -648,40 +639,35 @@ void exportar_estadisticas_generales_all(void)
     if (file)
     {
         write_cached_csv(file);
-        fclose(file);
-        printf("Exportado: %s\n", get_export_path("estadisticas_generales.csv"));
+        app_cerrar_exportacion(file, get_export_path("estadisticas_generales.csv"), "Exportado: ");
     }
 
     file = abrir_archivo_exportacion("estadisticas_generales.txt", "Error TXT");
     if (file)
     {
         write_cached_txt(file);
-        fclose(file);
-        printf("Exportado: %s\n", get_export_path("estadisticas_generales.txt"));
+        app_cerrar_exportacion(file, get_export_path("estadisticas_generales.txt"), "Exportado: ");
     }
 
     file = abrir_archivo_exportacion("estadisticas_generales.json", "Error JSON");
     if (file)
     {
         write_cached_json(file);
-        fclose(file);
-        printf("Exportado: %s\n", get_export_path("estadisticas_generales.json"));
+        app_cerrar_exportacion(file, get_export_path("estadisticas_generales.json"), "Exportado: ");
     }
 
     file = abrir_archivo_exportacion("estadisticas_generales.html", "Error HTML");
     if (file)
     {
         write_cached_html(file);
-        fclose(file);
-        printf("Exportado: %s\n", get_export_path("estadisticas_generales.html"));
+        app_cerrar_exportacion(file, get_export_path("estadisticas_generales.html"), "Exportado: ");
     }
 
     file = abrir_archivo_exportacion("estadisticas_generales.md", "Error MD");
     if (file)
     {
         write_cached_md(file);
-        fclose(file);
-        printf("Exportado: %s\n", get_export_path("estadisticas_generales.md"));
+        app_cerrar_exportacion(file, get_export_path("estadisticas_generales.md"), "Exportado: ");
     }
 }
 
@@ -704,8 +690,7 @@ void exportar_estadisticas_por_mes_all(void)
     if (file)
     {
         stats_mes_csv_rows(file, stmt);
-        fclose(file);
-        printf("Exportado: %s\n", get_export_path("estadisticas_por_mes.csv"));
+        app_cerrar_exportacion(file, get_export_path("estadisticas_por_mes.csv"), "Exportado: ");
     }
 
     sqlite3_reset(stmt);
@@ -713,8 +698,7 @@ void exportar_estadisticas_por_mes_all(void)
     if (file)
     {
         stats_mes_txt_rows(file, stmt);
-        fclose(file);
-        printf("Exportado: %s\n", get_export_path("estadisticas_por_mes.txt"));
+        app_cerrar_exportacion(file, get_export_path("estadisticas_por_mes.txt"), "Exportado: ");
     }
 
     sqlite3_reset(stmt);
@@ -722,8 +706,7 @@ void exportar_estadisticas_por_mes_all(void)
     if (file)
     {
         stats_mes_json_rows(file, stmt);
-        fclose(file);
-        printf("Exportado: %s\n", get_export_path("estadisticas_por_mes.json"));
+        app_cerrar_exportacion(file, get_export_path("estadisticas_por_mes.json"), "Exportado: ");
     }
 
     sqlite3_reset(stmt);
@@ -731,8 +714,7 @@ void exportar_estadisticas_por_mes_all(void)
     if (file)
     {
         stats_mes_html_rows(file, stmt);
-        fclose(file);
-        printf("Exportado: %s\n", get_export_path("estadisticas_por_mes.html"));
+        app_cerrar_exportacion(file, get_export_path("estadisticas_por_mes.html"), "Exportado: ");
     }
 
     sqlite3_finalize(stmt);

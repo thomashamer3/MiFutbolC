@@ -821,15 +821,10 @@ static void undo_escribir_archivo_json(const char *filepath, cJSON *array)
         return;
     }
 
-    FILE *f = NULL;
-    if (fopen_s(&f, filepath, "w") != 0 || !f)
+    if (!app_escribir_archivo_atomico(filepath, json_str, strlen(json_str)))
     {
-        cJSON_free(json_str);
-        return;
+        app_log_event("UNDO", "No se pudo guardar el historial de deshacer");
     }
-
-    fprintf(f, "%s\n", json_str);
-    fclose(f);
     cJSON_free(json_str);
 }
 

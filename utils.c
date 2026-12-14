@@ -4156,6 +4156,17 @@ void mostrar_temporada_simple(const char *titulo, const char *sql)
     db_stmt_release(stmt);
 }
 
+int app_cerrar_exportacion(FILE *archivo, const char *ruta, const char *prefijo_exito)
+{
+    if (!app_fclose_escritura(archivo))
+    {
+        ui_error("Error: no se pudo escribir el archivo %s\n", ruta);
+        return 0;
+    }
+    printf("%s%s\n", prefijo_exito, ruta);
+    return 1;
+}
+
 void exportar_record_simple_csv(const char *titulo, const char *sql, const char *filename)
 {
     FILE *file = NULL;
@@ -4180,8 +4191,7 @@ void exportar_record_simple_csv(const char *titulo, const char *sql, const char 
     {
         db_stmt_release(stmt);
     }
-    printf("Exportado a %s\n", get_export_path(filename));
-    fclose(file);
+    app_cerrar_exportacion(file, get_export_path(filename), "Exportado a ");
 }
 
 void exportar_partido_especifico_csv(const char *order_by, const char *filename)
@@ -4207,8 +4217,7 @@ void exportar_partido_especifico_csv(const char *order_by, const char *filename)
         }
         db_stmt_release(stmt);
     }
-    printf("Archivo exportado a: %s\n", get_export_path(filename));
-    fclose(f);
+    app_cerrar_exportacion(f, get_export_path(filename), "Archivo exportado a: ");
 }
 
 void exportar_partido_especifico_txt(const char *order_by, const char *filename, const char *title)
@@ -4233,8 +4242,7 @@ void exportar_partido_especifico_txt(const char *order_by, const char *filename,
         }
         db_stmt_release(stmt);
     }
-    printf("Archivo exportado a: %s\n", get_export_path(filename));
-    fclose(f);
+    app_cerrar_exportacion(f, get_export_path(filename), "Archivo exportado a: ");
 }
 
 void exportar_partido_especifico_json(const char *order_by, const char *filename)
@@ -4263,8 +4271,7 @@ void exportar_partido_especifico_json(const char *order_by, const char *filename
     fprintf(f, "%s", json_string);
     free(json_string);
     cJSON_Delete(root);
-    printf("Archivo exportado a: %s\n", get_export_path(filename));
-    fclose(f);
+    app_cerrar_exportacion(f, get_export_path(filename), "Archivo exportado a: ");
 }
 
 void exportar_partido_especifico_html(const char *order_by, const char *filename, const char *title)
@@ -4295,8 +4302,7 @@ void exportar_partido_especifico_html(const char *order_by, const char *filename
         db_stmt_release(stmt);
     }
     export_write_html_table_footer(f, NULL);
-    printf("Archivo exportado a: %s\n", get_export_path(filename));
-    fclose(f);
+    app_cerrar_exportacion(f, get_export_path(filename), "Archivo exportado a: ");
 }
 
 /* ===================== FUNCIONES DE ESTADiSTICAS COMPARTIDAS
@@ -5351,37 +5357,93 @@ void app_build_path(char *dest, size_t size, const char *dir, const char *file_n
     strncpy_s(dest, size, full, size - 1);
 }
 
+int app_fclose_escritura(FILE *archivo)
+{
+    if (!archivo)
+    {
+        return 0;
+    }
+    /* fclose vacia el buffer: un disco lleno puede aparecer recien ahi. */
+    int ok = !ferror(archivo);
+    return (fclose(archivo) == 0) && ok;
+}
+
+int app_reemplazar_archivo(const char *origen, const char *destino)
+{
+    if (!origen || !destino)
+    {
+        return 0;
+    }
+#ifdef _WIN32
+    return MoveFileExA(origen, destino, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != 0;
+#else
+    return rename(origen, destino) == 0;
+#endif
+}
+
+/* Las rutas de los llamadores caben en 1024 bytes; se suma ".tmp". */
+static int ruta_temporal(char (*temporal)[1024 + 8], const char *ruta)
+{
+    return ruta && snprintf(*temporal, sizeof(*temporal), "%s.tmp", ruta) < (int)sizeof(*temporal);
+}
+
+int app_escribir_archivo_atomico(const char *ruta, const char *datos, size_t largo)
+{
+    char temporal[1024 + 8];
+    FILE *archivo = NULL;
+    if ((!datos && largo) || !ruta_temporal(&temporal, ruta) ||
+            fopen_s(&archivo, temporal, "wb") != 0 || !archivo)
+    {
+        return 0;
+    }
+    int ok = largo == 0 || fwrite(datos, 1, largo, archivo) == largo;
+    ok = app_fclose_escritura(archivo) && ok;
+    ok = ok && app_reemplazar_archivo(temporal, ruta);
+    if (!ok)
+    {
+        remove(temporal);
+    }
+    return ok;
+}
+
 int app_copy_binary_file(const char *source_path, const char *dest_path)
 {
-    FILE *src = NULL;
-    FILE *dst = NULL;
-
-    if (fopen_s(&src, source_path, "rb") != 0 || !src)
+    char temporal[1024 + 8];
+    if (!source_path || !ruta_temporal(&temporal, dest_path))
     {
         return 0;
     }
 
-    if (fopen_s(&dst, dest_path, "wb") != 0 || !dst)
+    FILE *src = NULL;
+    FILE *dst = NULL;
+    if (fopen_s(&src, source_path, "rb") != 0 || !src)
+    {
+        return 0;
+    }
+    if (fopen_s(&dst, temporal, "wb") != 0 || !dst)
     {
         fclose(src);
         return 0;
     }
 
     char buffer[8192];
-    size_t bytes = 0;
-    while ((bytes = fread(buffer, 1, sizeof(buffer), src)) > 0)
+    int ok = 1;
+    size_t bytes = fread(buffer, 1, sizeof(buffer), src);
+    while (ok && bytes > 0)
     {
-        if (fwrite(buffer, 1, bytes, dst) != bytes)
-        {
-            fclose(src);
-            fclose(dst);
-            return 0;
-        }
+        ok = fwrite(buffer, 1, bytes, dst) == bytes;
+        bytes = fread(buffer, 1, sizeof(buffer), src);
     }
-
+    ok = ok && !ferror(src);
     fclose(src);
-    fclose(dst);
-    return 1;
+    /* El temporal se cierra siempre; el destino solo se toca si la copia llego entera. */
+    ok = app_fclose_escritura(dst) && ok;
+    ok = ok && app_reemplazar_archivo(temporal, dest_path);
+    if (!ok)
+    {
+        remove(temporal);
+    }
+    return ok;
 }
 
 int app_get_file_name_from_path(const char *path, char *nombre, size_t size)

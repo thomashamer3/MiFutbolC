@@ -2281,16 +2281,22 @@ static void generar_resumen_formato(int es_markdown)
     if (es_markdown)
     {
         resumen_general_escribir_markdown(f, &r);
-        ui_exito("\nResumen Markdown generado correctamente.\n");
     }
     else
     {
         resumen_general_escribir_html(f, &r);
-        ui_exito("\nResumen HTML generado correctamente.\n");
     }
 
-    fclose(f);
-    ui_printf("Archivo: %s\n\n", filepath);
+    if (app_fclose_escritura(f))
+    {
+        ui_exito(es_markdown ? "\nResumen Markdown generado correctamente.\n"
+                 : "\nResumen HTML generado correctamente.\n");
+        ui_printf("Archivo: %s\n\n", filepath);
+    }
+    else
+    {
+        ui_error("Error: no se pudo escribir el archivo %s\n", filepath);
+    }
     mostrar_detalle_racha();
     app_log_event("RESUMEN_COMPARTIBLE",
                   es_markdown ? "Resumen Markdown generado" : "Resumen HTML generado");
@@ -5717,7 +5723,11 @@ static int resumen_anio_generar_txt(const ResumenAnio *r)
     }
 
     resumen_anio_escribir_txt(f, r);
-    fclose(f);
+    if (!app_fclose_escritura(f))
+    {
+        ui_error("Error: no se pudo escribir el archivo %s\n", ruta);
+        return 0;
+    }
     ui_printf("Resumen TXT generado: %s\n", ruta);
     return 1;
 }
@@ -5738,7 +5748,11 @@ static int resumen_anio_generar_html(const ResumenAnio *r)
     }
 
     resumen_anio_escribir_html(f, r);
-    fclose(f);
+    if (!app_fclose_escritura(f))
+    {
+        ui_error("Error: no se pudo escribir el archivo %s\n", ruta);
+        return 0;
+    }
     ui_printf("Resumen HTML generado: %s\n", ruta);
     return 1;
 }

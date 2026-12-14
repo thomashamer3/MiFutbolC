@@ -3,6 +3,7 @@
 #include "db.h"
 #include "export.h"
 #include "menu.h"
+#include "utils.h"
 #include <stdarg.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -282,9 +283,7 @@ static int ods_exportar_tabla(const char *nombre_hoja, const char *sql, const ch
     fprintf(file, " </table:table>\n");
     fprintf(file, "</office:spreadsheet></office:body>\n");
     fprintf(file, "</office:document-content>\n");
-    fclose(file);
-
-    printf("Exportado a: %s\n", path);
+    app_cerrar_exportacion(file, path, "Exportado a: ");
     app_log_event("EXPORT_ODS", "Exportacion ODS generada");
     return 1;
 }
@@ -663,10 +662,8 @@ static int xlsx_exportar_tabla(const char *nombre_hoja, const char *sql, const c
 
     zip_write_end(file, cd_offset, cd_size, 2);
 
-    fclose(file);
     dynbuf_free(&buf);
-
-    printf("Exportado a: %s\n", path);
+    app_cerrar_exportacion(file, path, "Exportado a: ");
     app_log_event("EXPORT_XLSX", "Exportacion XLSX generada");
     return 1;
 }
