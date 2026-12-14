@@ -16,12 +16,10 @@
 
 static FILE *open_export_file(const char *filename, sqlite3_stmt *stmt)
 {
-    FILE *file;
-    errno_t err = fopen_s(&file, get_export_path(filename), "w");
-    if (err != 0 || file == NULL)
+    FILE *file = abrir_archivo_exportacion(filename, "Error al crear el archivo de exportacion");
+    if (!file)
     {
         sqlite3_finalize(stmt);
-        return NULL;
     }
     return file;
 }
@@ -78,11 +76,11 @@ void export_all_formats(ExportDataFn data_fn, ExportConfig configs[], int num_fo
 
     for (int i = 0; i < num_formats; i++)
     {
-        FILE *file;
-        errno_t err = fopen_s(&file, get_export_path(configs[i].filename), "w");
-        if (err != 0 || file == NULL)
+        char error_msg[300];
+        snprintf(error_msg, sizeof(error_msg), "Error: No se pudo crear %s", configs[i].filename);
+        FILE *file = abrir_archivo_exportacion(configs[i].filename, error_msg);
+        if (!file)
         {
-            ui_error("Error: No se pudo crear %s\n", configs[i].filename);
             /* El pie de JSON es quien libera el root cJSON del contexto. Sin
              * archivo el pie no se ejecuta, asi que se libera aqui. */
             if (configs[i].write_footer == &export_write_json_footer)

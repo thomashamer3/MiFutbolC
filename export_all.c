@@ -41,8 +41,9 @@
     static void exportar_##name##_todo(void)                                                       \
     {                                                                                              \
         printf("Exportando " label "...\n");                                                       \
+        int fallidas_antes = app_exportaciones_fallidas();                                         \
         exportar_##name##_all();                                                                   \
-        printf("Exportacion de " label " completada.\n");                                          \
+        app_informar_fin_exportacion(fallidas_antes, "Exportacion de " label " completada.");      \
         pause_console();                                                                           \
     }
 
@@ -105,6 +106,7 @@ DEFINE_EXPORT_TODO(calendario, "calendario")
 static void exportar_todo_json(void)
 {
     printf("Exportando todo (JSON)...\n");
+    int fallidas_antes = app_exportaciones_fallidas();
 
     sqlite3_exec(db, "BEGIN TRANSACTION;", NULL, NULL, NULL);
 
@@ -128,13 +130,14 @@ static void exportar_todo_json(void)
 
     sqlite3_exec(db, "COMMIT;", NULL, NULL, NULL);
 
-    printf("Exportacion JSON completada.\n");
+    app_informar_fin_exportacion(fallidas_antes, "Exportacion JSON completada.");
     pause_console();
 }
 
 static void exportar_todo_csv(void)
 {
     printf("Exportando todo (CSV)...\n");
+    int fallidas_antes = app_exportaciones_fallidas();
 
     sqlite3_exec(db, "BEGIN TRANSACTION;", NULL, NULL, NULL);
 
@@ -163,7 +166,7 @@ static void exportar_todo_csv(void)
 
     sqlite3_exec(db, "COMMIT;", NULL, NULL, NULL);
 
-    printf("Exportacion CSV completada.\n");
+    app_informar_fin_exportacion(fallidas_antes, "Exportacion CSV completada.");
     pause_console();
 }
 
@@ -179,46 +182,52 @@ DEFINE_EXPORT_TODO(estadisticas_por_anio, "estadisticas por anio")
 static void exportar_records_rankings_todo(void)
 {
     printf("Exportando records & rankings...\n");
+    int fallidas_antes = app_exportaciones_fallidas();
     exportar_records_rankings_all();
-    printf("Exportacion de records & rankings completada.\n");
+    app_informar_fin_exportacion(fallidas_antes, "Exportacion de records & rankings completada.");
     pause_console();
 }
 
 static void exportar_partido_mas_goles_todo(void)
 {
     printf("Exportando partido con mas goles...\n");
+    int fallidas_antes = app_exportaciones_fallidas();
     exportar_partido_mas_goles_all();
-    printf("Exportacion completada.\n");
+    app_informar_fin_exportacion(fallidas_antes, "Exportacion completada.");
     pause_console();
 }
 
 static void exportar_partido_mas_asistencias_todo(void)
 {
     printf("Exportando partido con mas asistencias...\n");
+    int fallidas_antes = app_exportaciones_fallidas();
     exportar_partido_mas_asistencias_all();
-    printf("Exportacion completada.\n");
+    app_informar_fin_exportacion(fallidas_antes, "Exportacion completada.");
     pause_console();
 }
 
 static void exportar_partido_menos_goles_reciente_todo(void)
 {
     printf("Exportando partido menos goles reciente...\n");
+    int fallidas_antes = app_exportaciones_fallidas();
     exportar_partido_menos_goles_reciente_all();
-    printf("Exportacion completada.\n");
+    app_informar_fin_exportacion(fallidas_antes, "Exportacion completada.");
     pause_console();
 }
 
 static void exportar_partido_menos_asistencias_reciente_todo(void)
 {
     printf("Exportando partido menos asistencias reciente...\n");
+    int fallidas_antes = app_exportaciones_fallidas();
     exportar_partido_menos_asistencias_reciente_all();
-    printf("Exportacion completada.\n");
+    app_informar_fin_exportacion(fallidas_antes, "Exportacion completada.");
     pause_console();
 }
 
 static void exportar_todo(void)
 {
     printf("Exportando todo...\n");
+    int fallidas_antes = app_exportaciones_fallidas();
 
     static const PasoExportacion pasos[] =
     {
@@ -246,7 +255,7 @@ static void exportar_todo(void)
     };
     EJECUTAR_PASOS(pasos);
 
-    printf("Exportacion de todo completada.\n");
+    app_informar_fin_exportacion(fallidas_antes, "Exportacion de todo completada.");
     pause_console();
 }
 

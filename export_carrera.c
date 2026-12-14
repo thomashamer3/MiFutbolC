@@ -180,11 +180,9 @@ void exportar_carrera_json(void)
     escribir_seccion_json(resumenes, SQL_RESUMENES, escribir_objeto_resumen);
     cJSON_AddItemToObject(root, "resumenes", resumenes);
 
-    FILE *file;
-    errno_t err = fopen_s(&file, get_export_path("carrera.json"), "w");
-    if (err != 0 || file == NULL)
+    FILE *file = abrir_archivo_exportacion("carrera.json", "Error al crear el archivo JSON.");
+    if (!file)
     {
-        ui_error("Error al crear el archivo JSON.\n");
         cJSON_Delete(root);
         return;
     }

@@ -426,6 +426,23 @@ static void test_fclose_escritura_detecta_error(void)
     borrar_archivos_copia();
 }
 
+static void test_exportacion_fallida_se_cuenta(void)
+{
+    int antes = app_exportaciones_fallidas();
+    escribir_texto(COPIA_DESTINO, "x");
+    FILE *f = NULL;
+    TEST_ASSERT_EQUAL_INT(0, fopen_s(&f, COPIA_DESTINO, "rb"));
+    fputs("no entra", f);
+    TEST_ASSERT_EQUAL_INT(0, app_cerrar_exportacion(f, COPIA_DESTINO, "Exportado a: "));
+    TEST_ASSERT_NULL(abrir_archivo_exportacion("carpeta_inexistente/x.csv", "Error esperado"));
+    TEST_ASSERT_EQUAL_INT(antes + 2, app_exportaciones_fallidas());
+
+    TEST_ASSERT_EQUAL_INT(0, fopen_s(&f, COPIA_DESTINO, "wb"));
+    TEST_ASSERT_EQUAL_INT(1, app_cerrar_exportacion(f, COPIA_DESTINO, "Exportado a: "));
+    TEST_ASSERT_EQUAL_INT(antes + 2, app_exportaciones_fallidas());
+    borrar_archivos_copia();
+}
+
 static void test_copia_binaria_reemplaza_sin_dejar_temporal(void)
 {
     escribir_texto(COPIA_ORIGEN, "nuevo");
@@ -505,6 +522,7 @@ int main(void)
     RUN_TEST(test_texto_a_int);
     RUN_TEST(test_texto_a_double);
     RUN_TEST(test_fclose_escritura_detecta_error);
+    RUN_TEST(test_exportacion_fallida_se_cuenta);
     RUN_TEST(test_copia_binaria_reemplaza_sin_dejar_temporal);
     RUN_TEST(test_copia_binaria_fallida_conserva_destino);
     RUN_TEST(test_reemplazar_archivo_pisa_destino);
