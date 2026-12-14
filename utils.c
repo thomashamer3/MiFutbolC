@@ -5021,6 +5021,40 @@ char *app_leer_archivo_completo(const char *ruta, size_t *tam)
     return datos;
 }
 
+int app_archivo_coincide_sha256(const char *ruta, const char *digest)
+{
+    static const char prefijo[] = "sha256:";
+    const size_t largo_prefijo = sizeof(prefijo) - 1;
+    if (!digest || strncmp(digest, prefijo, largo_prefijo) != 0 ||
+            strlen(digest) != largo_prefijo + 2 * SHA256_DIGEST_LEN)
+    {
+        return 0;
+    }
+
+    size_t largo = 0;
+    char *datos = app_leer_archivo_completo(ruta, &largo);
+    if (!datos)
+    {
+        return 0;
+    }
+    unsigned char hash[SHA256_DIGEST_LEN];
+    sha256((const unsigned char *)datos, largo, hash);
+    free(datos);
+
+    const char *esperado = digest + largo_prefijo;
+    for (int i = 0; i < SHA256_DIGEST_LEN; i++)
+    {
+        char hex[3];
+        snprintf(hex, sizeof(hex), "%02x", hash[i]);
+        if (tolower((unsigned char)esperado[2 * i]) != hex[0] ||
+                tolower((unsigned char)esperado[2 * i + 1]) != hex[1])
+        {
+            return 0;
+        }
+    }
+    return 1;
+}
+
 #ifdef _WIN32
 int app_ruta_temporal(char *ruta, size_t tam)
 {

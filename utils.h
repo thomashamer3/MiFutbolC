@@ -1063,6 +1063,12 @@ int app_ruta_temporal(char *ruta, size_t tam);
 char *app_leer_archivo_completo(const char *ruta, size_t *tam);
 
 /**
+ * @brief Comprueba un archivo contra un digest con el formato de GitHub ("sha256:<64 hex>").
+ * @return 1 solo si el archivo existe y su SHA-256 coincide; 0 si no, o si el digest falta o es invalido.
+ */
+[[nodiscard]] int app_archivo_coincide_sha256(const char *ruta, const char *digest);
+
+/**
  * @brief Formatea un double en un buffer usando siempre punto como separador
  *        decimal (locale "C"/en_US), independientemente del locale del sistema.
  *

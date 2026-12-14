@@ -443,6 +443,27 @@ static void test_exportacion_fallida_se_cuenta(void)
     borrar_archivos_copia();
 }
 
+static void test_archivo_coincide_sha256(void)
+{
+    /* SHA-256 de "abc" (FIPS 180-4, ejemplo B.1), con el formato del campo digest de GitHub. */
+    static const char digest[] =
+        "sha256:ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
+    escribir_texto(COPIA_DESTINO, "abc");
+    TEST_ASSERT_EQUAL_INT(1, app_archivo_coincide_sha256(COPIA_DESTINO, digest));
+    TEST_ASSERT_EQUAL_INT(1, app_archivo_coincide_sha256(COPIA_DESTINO,
+                          "sha256:BA7816BF8F01CFEA414140DE5DAE2223B00361A396177A9CB410FF61F20015AD"));
+    TEST_ASSERT_EQUAL_INT(0, app_archivo_coincide_sha256(COPIA_DESTINO,
+                          "sha256:ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ae"));
+    TEST_ASSERT_EQUAL_INT(0, app_archivo_coincide_sha256(COPIA_DESTINO, digest + 7));
+    TEST_ASSERT_EQUAL_INT(0, app_archivo_coincide_sha256(COPIA_DESTINO, "sha256:ba7816bf"));
+    TEST_ASSERT_EQUAL_INT(0, app_archivo_coincide_sha256(COPIA_DESTINO, NULL));
+
+    escribir_texto(COPIA_DESTINO, "abd");
+    TEST_ASSERT_EQUAL_INT(0, app_archivo_coincide_sha256(COPIA_DESTINO, digest));
+    borrar_archivos_copia();
+    TEST_ASSERT_EQUAL_INT(0, app_archivo_coincide_sha256(COPIA_DESTINO, digest));
+}
+
 static void test_copia_binaria_reemplaza_sin_dejar_temporal(void)
 {
     escribir_texto(COPIA_ORIGEN, "nuevo");
@@ -523,6 +544,7 @@ int main(void)
     RUN_TEST(test_texto_a_double);
     RUN_TEST(test_fclose_escritura_detecta_error);
     RUN_TEST(test_exportacion_fallida_se_cuenta);
+    RUN_TEST(test_archivo_coincide_sha256);
     RUN_TEST(test_copia_binaria_reemplaza_sin_dejar_temporal);
     RUN_TEST(test_copia_binaria_fallida_conserva_destino);
     RUN_TEST(test_reemplazar_archivo_pisa_destino);
