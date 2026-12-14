@@ -478,6 +478,41 @@ int listar_backups(void)
     return 1;
 }
 
+/* Con la conexion abierta no se pisa el archivo: al cerrar, SQLite
+ * volcaria el WAL viejo encima y corromperia la base. Se restaura con la
+ * API de backup sobre la conexion, que valida el origen primero. */
+static int restaurar_base_desde(const char *source_path, const char *db_path)
+{
+    if (!db)
+    {
+        if (!app_copy_binary_file(source_path, db_path))
+        {
+            return 0;
+        }
+        /* Un WAL que quedo de la base anterior se aplicaria sobre la copia. */
+        char sidecar[MAX_BUFFER];
+        snprintf_s(sidecar, sizeof(sidecar), "%s-wal", db_path);
+        remove(sidecar);
+        snprintf_s(sidecar, sizeof(sidecar), "%s-shm", db_path);
+        remove(sidecar);
+        return 1;
+    }
+
+    char detalle[256];
+    DbRestaurarResultado res = db_restaurar_desde_archivo(source_path, detalle, sizeof(detalle));
+    if (res == DB_RESTAURAR_FALLO_MIGRACION)
+    {
+        app_log_event("BACKUP", "Restauracion con migraciones pendientes");
+    }
+    else if (res != DB_RESTAURAR_OK)
+    {
+        printf("Motivo: %s\n", detalle);
+        printf("La base de datos actual no fue modificada.\n");
+        return 0;
+    }
+    return 1;
+}
+
 int restaurar_backup(const char *filename)
 {
     if (!filename || filename[0] == '\0')
@@ -533,32 +568,7 @@ int restaurar_backup(const char *filename)
         return 0;
     }
 
-    /* Con la conexion abierta no se pisa el archivo: al cerrar, SQLite
-     * volcaria el WAL viejo encima y corromperia la base. Se restaura con la
-     * API de backup sobre la conexion, que valida el origen primero. */
-    int restaurado = 0;
-    if (db)
-    {
-        char detalle[256];
-        DbRestaurarResultado res =
-            db_restaurar_desde_archivo(source_path, detalle, sizeof(detalle));
-        restaurado = (res == DB_RESTAURAR_OK || res == DB_RESTAURAR_FALLO_MIGRACION);
-        if (!restaurado)
-        {
-            printf("Motivo: %s\n", detalle);
-            printf("La base de datos actual no fue modificada.\n");
-        }
-        else if (res == DB_RESTAURAR_FALLO_MIGRACION)
-        {
-            app_log_event("BACKUP", "Restauracion con migraciones pendientes");
-        }
-    }
-    else
-    {
-        restaurado = app_copy_binary_file(source_path, db_path);
-    }
-
-    if (!restaurado)
+    if (!restaurar_base_desde(source_path, db_path))
     {
         ui_error("Error: No se pudo restaurar la base de datos desde el backup.\n");
         snprintf_s(backup_dir, sizeof(backup_dir), "Fallo restauracion desde: %.970s", source_path);
@@ -991,19 +1001,13 @@ static void importar_db_externa(void)
         pause_console();
         return;
     }
-    if (!app_copy_binary_file(ruta, db_path))
+    if (!restaurar_base_desde(ruta, db_path))
     {
         ui_error("Error: no se pudo copiar la base externa.\n");
         app_log_event("BACKUP", "Fallo importacion de DB externa");
         pause_console();
         return;
     }
-
-    char sidecar[MAX_BUFFER];
-    snprintf_s(sidecar, sizeof(sidecar), "%s-wal", db_path);
-    remove(sidecar);
-    snprintf_s(sidecar, sizeof(sidecar), "%s-shm", db_path);
-    remove(sidecar);
 
     ui_exito("\nBase de datos importada correctamente.\n");
     printf("IMPORTANTE: reinicie MiFutbolC para usar los datos importados.\n");
@@ -1023,3 +1027,10 @@ void menu_backup_restore(void)
     };
     ejecutar_menu("BACKUP Y RESTAURACION", items, 7);
 }
+
+#ifdef UNIT_TEST
+int backup_test_restaurar_base_desde(const char *source_path, const char *db_path)
+{
+    return restaurar_base_desde(source_path, db_path);
+}
+#endif

@@ -19,6 +19,11 @@
  */
 void menu_backup_restore(void);
 
+#ifdef UNIT_TEST
+/* Gancho de prueba: el paso de restauracion que comparten restaurar e importar. */
+int backup_test_restaurar_base_desde(const char *source_path, const char *db_path);
+#endif
+
 /**
  * @brief Crea una copia de seguridad con marca de tiempo y descripción
  *
