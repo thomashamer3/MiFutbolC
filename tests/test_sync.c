@@ -710,6 +710,18 @@ static void test_subida_ya_sincronizada_consulta_antes(void)
     TEST_ASSERT_EQUAL_INT(0, pendientes_partido());
 }
 
+static void test_argumento_datos_con_espacios_llega_entero(void)
+{
+#ifdef _WIN32
+    /* _spawnvp une los argumentos con espacios sin entrecomillar. */
+    TEST_ASSERT_EQUAL_STRING("\"@C:\\Users\\Juan Perez\\Temp\\x.json\"",
+                             sync_test_argumento_datos("C:\\Users\\Juan Perez\\Temp\\x.json"));
+#else
+    TEST_ASSERT_EQUAL_STRING("@/tmp/con espacio/x.json",
+                             sync_test_argumento_datos("/tmp/con espacio/x.json"));
+#endif
+}
+
 int main(void)
 {
     if (!fixture_iniciar(PERFIL_TEST, NULL, 0, NULL))
@@ -743,6 +755,7 @@ int main(void)
     RUN_TEST(test_subida_nueva_que_ya_existe_se_confirma);
     RUN_TEST(test_subida_nueva_que_ya_existe_distinta_es_conflicto);
     RUN_TEST(test_subida_ya_sincronizada_consulta_antes);
+    RUN_TEST(test_argumento_datos_con_espacios_llega_entero);
 
     return fixture_terminar();
 }

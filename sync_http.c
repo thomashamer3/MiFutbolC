@@ -110,11 +110,15 @@ static char *escribir_temporal(const char *contenido)
         free(ruta);
         return NULL;
     }
-    if (contenido && *contenido)
+    size_t largo = contenido ? strlen(contenido) : 0;
+    int ok = largo == 0 || fwrite(contenido, 1, largo, f) == largo;
+    /* Un cuerpo cortado se enviaria al servidor como si estuviera completo. */
+    if (!app_fclose_escritura(f) || !ok)
     {
-        fwrite(contenido, 1, strlen(contenido), f);
+        remove(ruta);
+        free(ruta);
+        return NULL;
     }
-    fclose(f);
     return ruta;
 }
 
@@ -206,7 +210,12 @@ static void armar_argv_curl(const char **argv, SyncCurlBuffers *buf, const char 
     }
     if (temporal)
     {
+#ifdef _WIN32
+        /* La carpeta temporal puede tener espacios (perfil "Juan Perez"). */
+        snprintf(buf->argumento_datos, sizeof(buf->argumento_datos), "\"@%s\"", temporal);
+#else
         snprintf(buf->argumento_datos, sizeof(buf->argumento_datos), "@%s", temporal);
+#endif
         argv[argc++] = "-H";
         argv[argc++] = "Content-Type:application/json";
         argv[argc++] = "--data-binary";
@@ -222,6 +231,14 @@ static void armar_argv_curl(const char **argv, SyncCurlBuffers *buf, const char 
 #ifdef UNIT_TEST
 int (*sync_test_http)(const char *, const char *, const char *, const char *,
                       SyncHttp *) = NULL;
+
+const char *sync_test_argumento_datos(const char *temporal)
+{
+    static SyncCurlBuffers buf;
+    const char *argv[24];
+    armar_argv_curl(argv, &buf, "POST", "http://127.0.0.1", NULL, temporal);
+    return buf.argumento_datos;
+}
 #endif
 
 int sync_http_request(const char *metodo, const char *url, const char *token,
