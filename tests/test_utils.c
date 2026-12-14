@@ -380,6 +380,85 @@ static void test_texto_a_double(void)
     TEST_ASSERT_TRUE(texto_a_double(NULL, -1.0) == -1.0);
 }
 
+#define COPIA_ORIGEN "test_utils_copia_origen.bin"
+#define COPIA_DESTINO "test_utils_copia_destino.bin"
+#define COPIA_TEMPORAL COPIA_DESTINO ".tmp"
+
+static void escribir_texto(const char *ruta, const char *texto)
+{
+    FILE *f = NULL;
+    TEST_ASSERT_EQUAL_INT(0, fopen_s(&f, ruta, "wb"));
+    fputs(texto, f);
+    fclose(f);
+}
+
+static void assert_contenido(const char *ruta, const char *esperado)
+{
+    char leido[64] = {0};
+    FILE *f = NULL;
+    TEST_ASSERT_EQUAL_INT(0, fopen_s(&f, ruta, "rb"));
+    size_t n = fread(leido, 1, sizeof(leido) - 1, f);
+    fclose(f);
+    leido[n] = '\0';
+    TEST_ASSERT_EQUAL_STRING(esperado, leido);
+}
+
+static void borrar_archivos_copia(void)
+{
+    remove(COPIA_ORIGEN);
+    remove(COPIA_DESTINO);
+    remove(COPIA_TEMPORAL);
+}
+
+static void test_fclose_escritura_detecta_error(void)
+{
+    escribir_texto(COPIA_DESTINO, "x");
+    FILE *f = NULL;
+    TEST_ASSERT_EQUAL_INT(0, fopen_s(&f, COPIA_DESTINO, "rb"));
+    /* Escribir en un flujo de solo lectura enciende su indicador de error. */
+    fputs("no entra", f);
+    TEST_ASSERT_EQUAL_INT(0, app_fclose_escritura(f));
+
+    TEST_ASSERT_EQUAL_INT(0, fopen_s(&f, COPIA_DESTINO, "wb"));
+    fputs("ok", f);
+    TEST_ASSERT_EQUAL_INT(1, app_fclose_escritura(f));
+    TEST_ASSERT_EQUAL_INT(0, app_fclose_escritura(NULL));
+    borrar_archivos_copia();
+}
+
+static void test_copia_binaria_reemplaza_sin_dejar_temporal(void)
+{
+    escribir_texto(COPIA_ORIGEN, "nuevo");
+    escribir_texto(COPIA_DESTINO, "viejo contenido");
+    TEST_ASSERT_EQUAL_INT(1, app_copy_binary_file(COPIA_ORIGEN, COPIA_DESTINO));
+    assert_contenido(COPIA_DESTINO, "nuevo");
+    TEST_ASSERT_FALSE(app_validate_file_exists(COPIA_TEMPORAL));
+    borrar_archivos_copia();
+}
+
+static void test_copia_binaria_fallida_conserva_destino(void)
+{
+    escribir_texto(COPIA_DESTINO, "viejo");
+    TEST_ASSERT_EQUAL_INT(0, app_copy_binary_file("test_utils_no_existe.bin", COPIA_DESTINO));
+    assert_contenido(COPIA_DESTINO, "viejo");
+
+    /* En POSIX fopen abre un directorio y la lectura falla a mitad de la copia. */
+    TEST_ASSERT_EQUAL_INT(0, app_copy_binary_file(".", COPIA_DESTINO));
+    assert_contenido(COPIA_DESTINO, "viejo");
+    TEST_ASSERT_FALSE(app_validate_file_exists(COPIA_TEMPORAL));
+    borrar_archivos_copia();
+}
+
+static void test_reemplazar_archivo_pisa_destino(void)
+{
+    escribir_texto(COPIA_ORIGEN, "reemplazo");
+    escribir_texto(COPIA_DESTINO, "anterior");
+    TEST_ASSERT_EQUAL_INT(1, app_reemplazar_archivo(COPIA_ORIGEN, COPIA_DESTINO));
+    assert_contenido(COPIA_DESTINO, "reemplazo");
+    TEST_ASSERT_FALSE(app_validate_file_exists(COPIA_ORIGEN));
+    borrar_archivos_copia();
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -405,6 +484,10 @@ int main(void)
     RUN_TEST(test_secure_zero_borra_todo_el_buffer);
     RUN_TEST(test_texto_a_int);
     RUN_TEST(test_texto_a_double);
+    RUN_TEST(test_fclose_escritura_detecta_error);
+    RUN_TEST(test_copia_binaria_reemplaza_sin_dejar_temporal);
+    RUN_TEST(test_copia_binaria_fallida_conserva_destino);
+    RUN_TEST(test_reemplazar_archivo_pisa_destino);
 
     return UNITY_END();
 }

@@ -400,31 +400,12 @@ static int configurar_directorio_usuario(const char *dir_preferido_local,
 
 static CopyResult copiar_archivo(const char *source_path, const char *dest_path)
 {
-    FILE *src = app_fopen(source_path, "rb");
-    if (!src)
+    if (!app_validate_file_exists(source_path))
     {
         return COPY_SRC_ERROR;
     }
-
-    FILE *dst = app_fopen(dest_path, "wb");
-    if (!dst)
-    {
-        fclose(src);
-        return COPY_DST_ERROR;
-    }
-
-    char buffer[8192];
-    size_t bytes;
-
-    while ((bytes = fread(buffer, 1, sizeof(buffer), src)) > 0)
-    {
-        fwrite(buffer, 1, bytes, dst);
-    }
-
-    fclose(src);
-    fclose(dst);
-
-    return COPY_OK;
+    /* Copia atomica: si falla, el destino (que puede ser la base) queda intacto. */
+    return app_copy_binary_file(source_path, dest_path) ? COPY_OK : COPY_DST_ERROR;
 }
 
 static int append_str(char *dest, size_t *used, size_t cap, const char *str)

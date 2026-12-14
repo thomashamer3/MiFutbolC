@@ -5351,17 +5351,47 @@ void app_build_path(char *dest, size_t size, const char *dir, const char *file_n
     strncpy_s(dest, size, full, size - 1);
 }
 
+int app_fclose_escritura(FILE *archivo)
+{
+    if (!archivo)
+    {
+        return 0;
+    }
+    /* fclose vacia el buffer: un disco lleno puede aparecer recien ahi. */
+    int ok = !ferror(archivo);
+    return (fclose(archivo) == 0) && ok;
+}
+
+int app_reemplazar_archivo(const char *origen, const char *destino)
+{
+    if (!origen || !destino)
+    {
+        return 0;
+    }
+#ifdef _WIN32
+    return MoveFileExA(origen, destino, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != 0;
+#else
+    return rename(origen, destino) == 0;
+#endif
+}
+
 int app_copy_binary_file(const char *source_path, const char *dest_path)
 {
-    FILE *src = NULL;
-    FILE *dst = NULL;
-
-    if (fopen_s(&src, source_path, "rb") != 0 || !src)
+    /* Las rutas de los llamadores caben en 1024 bytes; se suma ".tmp". */
+    char temporal[1024 + 8];
+    if (!source_path || !dest_path ||
+            snprintf(temporal, sizeof(temporal), "%s.tmp", dest_path) >= (int)sizeof(temporal))
     {
         return 0;
     }
 
-    if (fopen_s(&dst, dest_path, "wb") != 0 || !dst)
+    FILE *src = NULL;
+    FILE *dst = NULL;
+    if (fopen_s(&src, source_path, "rb") != 0 || !src)
+    {
+        return 0;
+    }
+    if (fopen_s(&dst, temporal, "wb") != 0 || !dst)
     {
         fclose(src);
         return 0;
@@ -5369,19 +5399,21 @@ int app_copy_binary_file(const char *source_path, const char *dest_path)
 
     char buffer[8192];
     size_t bytes = 0;
-    while ((bytes = fread(buffer, 1, sizeof(buffer), src)) > 0)
+    int ok = 1;
+    while (ok && (bytes = fread(buffer, 1, sizeof(buffer), src)) > 0)
     {
-        if (fwrite(buffer, 1, bytes, dst) != bytes)
-        {
-            fclose(src);
-            fclose(dst);
-            return 0;
-        }
+        ok = fwrite(buffer, 1, bytes, dst) == bytes;
     }
-
+    ok = ok && !ferror(src);
     fclose(src);
-    fclose(dst);
-    return 1;
+    /* El temporal se cierra siempre; el destino solo se toca si la copia llego entera. */
+    ok = app_fclose_escritura(dst) && ok;
+    ok = ok && app_reemplazar_archivo(temporal, dest_path);
+    if (!ok)
+    {
+        remove(temporal);
+    }
+    return ok;
 }
 
 int app_get_file_name_from_path(const char *path, char *nombre, size_t size)
