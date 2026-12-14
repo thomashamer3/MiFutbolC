@@ -456,7 +456,12 @@ static void test_archivo_coincide_sha256(void)
                           "sha256:ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ae"));
     TEST_ASSERT_EQUAL_INT(0, app_archivo_coincide_sha256(COPIA_DESTINO, digest + 7));
     TEST_ASSERT_EQUAL_INT(0, app_archivo_coincide_sha256(COPIA_DESTINO, "sha256:ba7816bf"));
+    TEST_ASSERT_EQUAL_INT(0, app_archivo_coincide_sha256(COPIA_DESTINO,
+                          "sha256:ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad0"));
+    TEST_ASSERT_EQUAL_INT(0, app_archivo_coincide_sha256(COPIA_DESTINO,
+                          "sha256:gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg"));
     TEST_ASSERT_EQUAL_INT(0, app_archivo_coincide_sha256(COPIA_DESTINO, NULL));
+    TEST_ASSERT_EQUAL_INT(0, app_archivo_coincide_sha256(NULL, digest));
 
     escribir_texto(COPIA_DESTINO, "abd");
     TEST_ASSERT_EQUAL_INT(0, app_archivo_coincide_sha256(COPIA_DESTINO, digest));
