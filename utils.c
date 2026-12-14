@@ -5375,12 +5375,35 @@ int app_reemplazar_archivo(const char *origen, const char *destino)
 #endif
 }
 
+/* Las rutas de los llamadores caben en 1024 bytes; se suma ".tmp". */
+static int ruta_temporal(char (*temporal)[1024 + 8], const char *ruta)
+{
+    return ruta && snprintf(*temporal, sizeof(*temporal), "%s.tmp", ruta) < (int)sizeof(*temporal);
+}
+
+int app_escribir_archivo_atomico(const char *ruta, const char *datos, size_t largo)
+{
+    char temporal[1024 + 8];
+    FILE *archivo = NULL;
+    if ((!datos && largo) || !ruta_temporal(&temporal, ruta) ||
+            fopen_s(&archivo, temporal, "wb") != 0 || !archivo)
+    {
+        return 0;
+    }
+    int ok = largo == 0 || fwrite(datos, 1, largo, archivo) == largo;
+    ok = app_fclose_escritura(archivo) && ok;
+    ok = ok && app_reemplazar_archivo(temporal, ruta);
+    if (!ok)
+    {
+        remove(temporal);
+    }
+    return ok;
+}
+
 int app_copy_binary_file(const char *source_path, const char *dest_path)
 {
-    /* Las rutas de los llamadores caben en 1024 bytes; se suma ".tmp". */
     char temporal[1024 + 8];
-    if (!source_path || !dest_path ||
-            snprintf(temporal, sizeof(temporal), "%s.tmp", dest_path) >= (int)sizeof(temporal))
+    if (!source_path || !ruta_temporal(&temporal, dest_path))
     {
         return 0;
     }

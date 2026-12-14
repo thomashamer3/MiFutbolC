@@ -210,17 +210,10 @@ static int guardar_manifest(const char *backup_dir, cJSON const *manifest)
         return 0;
     }
 
-    FILE *f_archivo = NULL;
-    if (fopen_s(&f_archivo, manifest_path, "w") != 0 || !f_archivo)
-    {
-        cJSON_free(json_str);
-        return 0;
-    }
-
-    fprintf_s(f_archivo, "%s\n", json_str);
-    fclose(f_archivo);
+    /* Un manifiesto cortado se lee como vacio y se pierde el historial de backups. */
+    int ok = app_escribir_archivo_atomico(manifest_path, json_str, strlen(json_str));
     cJSON_free(json_str);
-    return 1;
+    return ok;
 }
 
 static int backup_existe_en_manifest(cJSON const *manifest, const char *filename)

@@ -459,6 +459,19 @@ static void test_reemplazar_archivo_pisa_destino(void)
     borrar_archivos_copia();
 }
 
+static void test_escribir_archivo_atomico(void)
+{
+    escribir_texto(COPIA_DESTINO, "anterior");
+    TEST_ASSERT_EQUAL_INT(1, app_escribir_archivo_atomico(COPIA_DESTINO, "[1,2]", 5));
+    assert_contenido(COPIA_DESTINO, "[1,2]");
+    TEST_ASSERT_FALSE(app_validate_file_exists(COPIA_TEMPORAL));
+
+    TEST_ASSERT_EQUAL_INT(0, app_escribir_archivo_atomico(COPIA_DESTINO, NULL, 5));
+    TEST_ASSERT_EQUAL_INT(0, app_escribir_archivo_atomico(NULL, "x", 1));
+    assert_contenido(COPIA_DESTINO, "[1,2]");
+    borrar_archivos_copia();
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -488,6 +501,7 @@ int main(void)
     RUN_TEST(test_copia_binaria_reemplaza_sin_dejar_temporal);
     RUN_TEST(test_copia_binaria_fallida_conserva_destino);
     RUN_TEST(test_reemplazar_archivo_pisa_destino);
+    RUN_TEST(test_escribir_archivo_atomico);
 
     return UNITY_END();
 }

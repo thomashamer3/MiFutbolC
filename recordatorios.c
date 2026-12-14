@@ -224,18 +224,26 @@ static int write_reminders_to_file(const Reminder *arr, int count, const char *p
         int periodicidad = r->periodicidad;
         const char *fecha_fin = r->fecha_fin;
 
+        /* Sin memoria se cancela el guardado: seguir reescribiria el archivo
+         * sin este recordatorio y lo perderia. */
         cJSON *obj = cJSON_CreateObject();
-        if (!obj)
+        if (!obj || !cJSON_AddItemToArray(root, obj))
         {
-            continue;
+            cJSON_Delete(obj);
+            cJSON_Delete(root);
+            return 0;
         }
-        cJSON_AddNumberToObject(obj, "id", (double)id_value);
-        cJSON_AddStringToObject(obj, "fecha", fecha);
-        cJSON_AddStringToObject(obj, "nota", nota);
-        cJSON_AddStringToObject(obj, "tematica", tematica);
-        cJSON_AddNumberToObject(obj, "periodicidad", (double)periodicidad);
-        cJSON_AddStringToObject(obj, "fecha_fin", fecha_fin);
-        cJSON_AddItemToArray(root, obj);
+        /* obj ya cuelga de root: borrar root lo libera. */
+        if (!cJSON_AddNumberToObject(obj, "id", (double)id_value) ||
+                !cJSON_AddStringToObject(obj, "fecha", fecha) ||
+                !cJSON_AddStringToObject(obj, "nota", nota) ||
+                !cJSON_AddStringToObject(obj, "tematica", tematica) ||
+                !cJSON_AddNumberToObject(obj, "periodicidad", (double)periodicidad) ||
+                !cJSON_AddStringToObject(obj, "fecha_fin", fecha_fin))
+        {
+            cJSON_Delete(root);
+            return 0;
+        }
     }
 
     char *out = cJSON_PrintUnformatted(root);
@@ -245,18 +253,11 @@ static int write_reminders_to_file(const Reminder *arr, int count, const char *p
         return 0;
     }
 
-    FILE *f = open_file_portable(path, "wb");
-    if (!f)
-    {
-        free(out);
-        return 0;
-    }
     /* Use bounded length to avoid unbounded reads (c:S3519). Cap at 10 MiB. */
     size_t out_len = safe_strlen_s(out, (size_t)10 * 1024 * 1024);
-    fwrite(out, 1, out_len, f);
-    fclose(f);
+    int ok = app_escribir_archivo_atomico(path, out, out_len);
     free(out);
-    return 1;
+    return ok;
 }
 
 static int save_reminders(const Reminder *arr, int count)
