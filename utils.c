@@ -4949,6 +4949,25 @@ static int app_captura_ejecutar(const char *const argv[], char *ruta,
 }
 #endif
 
+const char *app_ruta_curl(void)
+{
+#ifdef _WIN32
+    static char ruta[MAX_PATH + 16];
+    if (ruta[0] == '\0')
+    {
+        char sistema[MAX_PATH];
+        UINT largo = GetSystemDirectoryA(sistema, MAX_PATH);
+        if (largo > 0 && largo < MAX_PATH)
+        {
+            snprintf(ruta, sizeof(ruta), "%s\\curl.exe", sistema);
+        }
+    }
+    return ruta;
+#else
+    return "curl";
+#endif
+}
+
 int app_executar_captura(const char *const argv[], char **salida, int *codigo_salida)
 {
     char ruta[1024];

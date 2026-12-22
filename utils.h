@@ -1017,6 +1017,16 @@ int app_open_with_command(const char *command, const char *path);
 [[nodiscard]] int app_executar_captura(const char *const argv[], char **salida, int *codigo_salida);
 
 /**
+ * @brief Programa curl que se debe ejecutar.
+ *
+ * En Windows es la ruta completa al de System32: por nombre, Windows ejecuta
+ * antes un curl.exe que haya en la carpeta actual o junto al programa.
+ *
+ * @return Texto estatico; "" si no se pudo resolver (lanzarlo falla).
+ */
+const char *app_ruta_curl(void);
+
+/**
  * @brief Proceso hijo lanzado sin esperar (sondeo desde el hilo principal).
  *
  * En Windows @c handle es el HANDLE del proceso; en POSIX se usa @c pid.

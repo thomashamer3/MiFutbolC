@@ -324,7 +324,7 @@ int openmeteo_fetch(const OpenMeteoParams *params, OpenMeteoResult *out_result)
     if (!openmeteo_build_url(params, url, sizeof(url)))
         return 0;
 
-    const char *argv[] = {"curl.exe", "-s", "--compressed", "--connect-timeout", "5",
+    const char *argv[] = {app_ruta_curl(), "-s", "--compressed", "--connect-timeout", "5",
                           "--max-time", "15", url, NULL
                          };
     char *json_data = NULL;

@@ -1668,7 +1668,7 @@ void actualizacion_iniciar(void)
     {
         return;
     }
-    const char *argv[] = {"curl.exe", "-s", "-f", "-L", "--connect-timeout", "5", "--max-time", "15",
+    const char *argv[] = {app_ruta_curl(), "-s", "-f", "-L", "--connect-timeout", "5", "--max-time", "15",
                           "-o", g_consulta_ruta,
                           "https://api.github.com/repos/" UPDATE_REPO "/releases/latest", NULL
                          };

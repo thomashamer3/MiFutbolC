@@ -177,6 +177,22 @@ static void test_ruta_temporal_y_lectura(void)
     TEST_ASSERT_NULL(app_leer_archivo_completo(ruta, &tam));
 }
 
+/* En Windows, un curl.exe en la carpeta actual o junto al programa no debe
+ * ejecutarse en lugar del que trae el sistema. */
+static void test_ruta_curl_es_la_del_sistema(void)
+{
+    const char *ruta = app_ruta_curl();
+#ifdef _WIN32
+    char sistema[MAX_PATH];
+    char esperada[MAX_PATH + 16];
+    TEST_ASSERT_TRUE(GetSystemDirectoryA(sistema, MAX_PATH) > 0);
+    snprintf(esperada, sizeof(esperada), "%s\\curl.exe", sistema);
+    TEST_ASSERT_EQUAL_STRING(esperada, ruta);
+#else
+    TEST_ASSERT_EQUAL_STRING("curl", ruta);
+#endif
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -187,5 +203,6 @@ int main(void)
     RUN_TEST(test_proceso_asincrono_codigo_salida);
     RUN_TEST(test_proceso_inexistente_falla);
     RUN_TEST(test_ruta_temporal_y_lectura);
+    RUN_TEST(test_ruta_curl_es_la_del_sistema);
     return UNITY_END();
 }
