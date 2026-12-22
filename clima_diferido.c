@@ -21,12 +21,6 @@
 #define CLIMA_URL_TAM 1536
 #define CLIMA_RUTA_TAM 1024
 
-#ifdef _WIN32
-#define CLIMA_CURL "curl.exe"
-#else
-#define CLIMA_CURL "curl"
-#endif
-
 /* Datos del curl en curso. Se guarda la fecha y la cancha con que se lanzo
  * para no aplicar el clima si el partido cambio mientras tanto. */
 typedef struct
@@ -456,7 +450,7 @@ static void lanzar_siguiente(void)
         return;
     }
 
-    const char *argv[] = {CLIMA_CURL, "-s", "--compressed", "--connect-timeout", "5",
+    const char *argv[] = {app_ruta_curl(), "-s", "--compressed", "--connect-timeout", "5",
                           "--max-time", "15", "-o", t.ruta, url, NULL
                          };
     if (!app_proceso_iniciar(argv, &t.proceso))

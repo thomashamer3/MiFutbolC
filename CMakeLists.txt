@@ -69,6 +69,20 @@ if(NOT MAIN_SOURCE)
     message(FATAL_ERROR "/main.c not found")
 endif()
 
+# ---- Endurecimiento de Release ----
+# Detecta desbordes de buffer en ejecucion y corta el programa en lugar de
+# seguir con la memoria pisada. -U evita el aviso de redefinicion en las
+# distribuciones cuyo gcc ya define _FORTIFY_SOURCE.
+# No agregar -fdata-sections: en Windows pasa .bss a .data (exe de 2,4 a 4,4 MB).
+set(ENDURECIMIENTO "")
+if(NOT MSVC)
+    set(ENDURECIMIENTO
+        $<$<CONFIG:Release>:-fstack-protector-strong>
+        $<$<CONFIG:Release>:-U_FORTIFY_SOURCE>
+        $<$<CONFIG:Release>:-D_FORTIFY_SOURCE=3>
+    )
+endif()
+
 # ---- Vendor library (SQLite, cJSON, pdfgen) ----
 # Se compila siempre optimizada, sin sanitizers, sin informacion de depuracion
 # y sin warnings: es codigo de terceros que no cambia. Con los flags de Debug
@@ -101,7 +115,7 @@ endif()
 if(MSVC)
     target_compile_options(mifutbolc_vendor PRIVATE /W0 /O2)
 else()
-    target_compile_options(mifutbolc_vendor PRIVATE -w -O2 -g0)
+    target_compile_options(mifutbolc_vendor PRIVATE -w -O2 -g0 ${ENDURECIMIENTO})
 endif()
 
 # ---- Core library ----
@@ -148,6 +162,7 @@ if(NOT MSVC)
             -DNDEBUG
             -fomit-frame-pointer
         >
+        ${ENDURECIMIENTO}
     )
 endif()
 
@@ -158,6 +173,7 @@ endif()
 
 # ---- Main executable ----
 add_executable(MiFutbolC ${MAIN_SOURCE})
+target_compile_options(MiFutbolC PRIVATE ${ENDURECIMIENTO})
 
 target_link_libraries(MiFutbolC PRIVATE
     mifutbolc_core

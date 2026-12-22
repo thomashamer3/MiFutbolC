@@ -1,7 +1,6 @@
 #include "sync_internal.h"
 
 #include "compat_port.h"
-#include "random_utils.h"
 #include "utils.h"
 
 #include <ctype.h>
@@ -9,16 +8,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <time.h>
-
-#ifdef _WIN32
-#include <process.h>
-#include <Windows.h>
-#define SYNC_CURL "curl.exe"
-#else
-#include <unistd.h>
-#define SYNC_CURL "curl"
-#endif
 
 #define SYNC_BUF 8192
 #define SYNC_MARCA "__MIFUTBOL_STATUS__:"
@@ -67,47 +56,20 @@ static int token_seguro(const char *token)
     return 1;
 }
 
+/* Escribe @p contenido en un archivo temporal que solo puede leer el usuario:
+ * lleva la contrasena o el token. */
 static char *escribir_temporal(const char *contenido)
 {
-    char base[1024] = {0};
-#ifdef _WIN32
-    if (GetTempPathA((DWORD)sizeof(base), base) == 0)
-    {
-        base[0] = '\0';
-    }
-    unsigned long pid = (unsigned long)_getpid();
-    const char separador = '\\';
-#else
-    snprintf(base, sizeof(base), "%s", P_tmpdir);
-    unsigned long pid = (unsigned long)getpid();
-    const char separador = '/';
-#endif
-    if (!base[0])
-    {
-        base[0] = '.';
-        base[1] = '\0';
-    }
-    size_t capacidad = sizeof(base) + 128;
-    char *ruta = (char *)malloc(capacidad);
-    if (!ruta)
+    char ruta[1024];
+    if (!app_ruta_temporal(ruta, sizeof(ruta)))
     {
         return NULL;
     }
-    unsigned int nonce = (unsigned int)time(NULL);
-    unsigned char aleatorio[4];
-    if (secure_random_bytes(aleatorio, sizeof(aleatorio)) == 0)
-    {
-        nonce = ((unsigned int)aleatorio[0] << 24) |
-                ((unsigned int)aleatorio[1] << 16) |
-                ((unsigned int)aleatorio[2] << 8) | (unsigned int)aleatorio[3];
-    }
-    snprintf(ruta, capacidad, "%s%cmifutbol_sync_%lu_%u.json", base, separador,
-             pid, nonce);
 
     FILE *f = NULL;
     if (fopen_s(&f, ruta, "wb") != 0 || !f)
     {
-        free(ruta);
+        remove(ruta);
         return NULL;
     }
     size_t largo = contenido ? strlen(contenido) : 0;
@@ -116,10 +78,14 @@ static char *escribir_temporal(const char *contenido)
     if (!app_fclose_escritura(f) || !ok)
     {
         remove(ruta);
-        free(ruta);
         return NULL;
     }
-    return ruta;
+    char *copia = strdup(ruta);
+    if (!copia)
+    {
+        remove(ruta);
+    }
+    return copia;
 }
 
 static void liberar_temporal(char *temporal)
@@ -177,18 +143,31 @@ static int validar_peticion(const char *metodo, const char *url, const char *tok
 /* Textos de argv que se arman con snprintf: viven mientras corre curl. */
 typedef struct
 {
-    char encabezado_auth[SYNC_BUF];
+    char argumento_auth[SYNC_BUF];
     char argumento_datos[SYNC_BUF];
     char formato_salida[64];
 } SyncCurlBuffers;
 
-/* Arma la linea de comandos de curl en @p argv (24 lugares, termina en NULL). */
+/* Argumento "@archivo" con el que curl lee un dato desde @p ruta. */
+static void argumento_archivo(char *salida, size_t tam, const char *ruta)
+{
+#ifdef _WIN32
+    /* La carpeta temporal puede tener espacios (perfil "Juan Perez"). */
+    snprintf(salida, tam, "\"@%s\"", ruta);
+#else
+    snprintf(salida, tam, "@%s", ruta);
+#endif
+}
+
+/* Arma la linea de comandos de curl en @p argv (24 lugares, termina en NULL).
+ * El token y el cuerpo van en archivos: la linea de comandos la puede leer
+ * cualquier otro proceso. */
 static void armar_argv_curl(const char **argv, SyncCurlBuffers *buf, const char *metodo,
-                            const char *url, const char *token, const char *temporal)
+                            const char *url, const char *archivo_auth, const char *temporal)
 {
     int argc = 0;
 
-    argv[argc++] = SYNC_CURL;
+    argv[argc++] = app_ruta_curl();
     argv[argc++] = "--silent";
     argv[argc++] = "--show-error";
     argv[argc++] = "--location";
@@ -202,20 +181,15 @@ static void armar_argv_curl(const char **argv, SyncCurlBuffers *buf, const char 
     argv[argc++] = "-H";
     /* Sin espacios: _spawnvp de Windows no entrecomilla los argumentos. */
     argv[argc++] = "Accept:application/json";
-    if (token && *token)
+    if (archivo_auth)
     {
-        snprintf(buf->encabezado_auth, sizeof(buf->encabezado_auth), "Authorization:%s", token);
+        argumento_archivo(buf->argumento_auth, sizeof(buf->argumento_auth), archivo_auth);
         argv[argc++] = "-H";
-        argv[argc++] = buf->encabezado_auth;
+        argv[argc++] = buf->argumento_auth;
     }
     if (temporal)
     {
-#ifdef _WIN32
-        /* La carpeta temporal puede tener espacios (perfil "Juan Perez"). */
-        snprintf(buf->argumento_datos, sizeof(buf->argumento_datos), "\"@%s\"", temporal);
-#else
-        snprintf(buf->argumento_datos, sizeof(buf->argumento_datos), "@%s", temporal);
-#endif
+        argumento_archivo(buf->argumento_datos, sizeof(buf->argumento_datos), temporal);
         argv[argc++] = "-H";
         argv[argc++] = "Content-Type:application/json";
         argv[argc++] = "--data-binary";
@@ -229,6 +203,7 @@ static void armar_argv_curl(const char **argv, SyncCurlBuffers *buf, const char 
 }
 
 #ifdef UNIT_TEST
+int (*sync_test_captura)(const char *const argv[], char **salida, int *codigo_salida);
 int (*sync_test_http)(const char *, const char *, const char *, const char *,
                       SyncHttp *) = NULL;
 
@@ -240,6 +215,28 @@ const char *sync_test_argumento_datos(const char *temporal)
     return buf.argumento_datos;
 }
 #endif
+
+/* Archivo con el encabezado Authorization para "curl -H @archivo". */
+static char *escribir_encabezado_auth(const char *token)
+{
+    char encabezado[SYNC_BUF];
+    int largo = snprintf(encabezado, sizeof(encabezado), "Authorization: %s\n", token);
+    char *ruta = largo > 0 && (size_t)largo < sizeof(encabezado) ? escribir_temporal(encabezado)
+                 : NULL;
+    secure_zero(encabezado, sizeof(encabezado));
+    return ruta;
+}
+
+static int ejecutar_curl(const char *const argv[], char **datos, int *rc)
+{
+#ifdef UNIT_TEST
+    if (sync_test_captura)
+    {
+        return sync_test_captura(argv, datos, rc);
+    }
+#endif
+    return app_executar_captura(argv, datos, rc);
+}
 
 int sync_http_request(const char *metodo, const char *url, const char *token,
                       const char *body, SyncHttp *salida)
@@ -260,12 +257,24 @@ int sync_http_request(const char *metodo, const char *url, const char *token,
     }
 #endif
 
+    char *archivo_auth = NULL;
+    if (token && *token)
+    {
+        archivo_auth = escribir_encabezado_auth(token);
+        if (!archivo_auth)
+        {
+            salida->error = strdup("No se pudo preparar el token de sesion");
+            return 0;
+        }
+    }
+
     char *temporal = NULL;
     if (body && *body)
     {
         temporal = escribir_temporal(body);
         if (!temporal)
         {
+            liberar_temporal(archivo_auth);
             salida->error = strdup("No se pudo preparar el cuerpo HTTP");
             return 0;
         }
@@ -273,17 +282,18 @@ int sync_http_request(const char *metodo, const char *url, const char *token,
 
     SyncCurlBuffers buf;
     const char *argv[24];
-    armar_argv_curl(argv, &buf, metodo, url, token, temporal);
+    armar_argv_curl(argv, &buf, metodo, url, archivo_auth, temporal);
 
     char *datos = NULL;
     int rc = 0;
-    if (!app_executar_captura(argv, &datos, &rc))
+    int ejecutado = ejecutar_curl(argv, &datos, &rc);
+    liberar_temporal(archivo_auth);
+    liberar_temporal(temporal);
+    if (!ejecutado)
     {
-        liberar_temporal(temporal);
         salida->error = strdup("No se pudo ejecutar curl");
         return 0;
     }
-    liberar_temporal(temporal);
     if (!parsear_respuesta_http(datos, rc, salida))
     {
         free(datos);

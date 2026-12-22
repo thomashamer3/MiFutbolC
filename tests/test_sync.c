@@ -15,9 +15,13 @@
 #include "cJSON.h"
 #include "sync.h"
 #include "sync_internal.h"
+#include "utils.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#ifndef _WIN32
+#include <sys/stat.h>
+#endif
 
 #define PERFIL_TEST "test_sync"
 #define UUID_OTRO "22222222-2222-4222-8222-222222222222"
@@ -722,6 +726,93 @@ static void test_argumento_datos_con_espacios_llega_entero(void)
 #endif
 }
 
+#define TOKEN_PRUEBA "tok.de-prueba_123"
+#define CUERPO_PRUEBA "{\"password\":\"clave secreta\"}"
+
+static char g_archivos_curl[2][1100]; /* [0] encabezado con el token, [1] cuerpo */
+static int g_curl_llamado;
+static int g_curl_falla;
+
+/* Comprueba que @p arg es "@archivo" (en Windows, entre comillas), que el
+ * archivo contiene @p contenido y que solo lo puede leer su dueño. */
+static void comprobar_archivo_curl(const char *arg, const char *contenido, char *ruta, size_t tam)
+{
+    const char *inicio = arg[0] == '"' ? arg + 1 : arg;
+    TEST_ASSERT_EQUAL_INT('@', inicio[0]);
+    snprintf(ruta, tam, "%s", inicio + 1);
+    size_t largo = strlen(ruta);
+    if (largo > 0 && ruta[largo - 1] == '"')
+    {
+        ruta[largo - 1] = '\0';
+    }
+    char *texto = app_leer_archivo_completo(ruta, NULL);
+    TEST_ASSERT_NOT_NULL(texto);
+    TEST_ASSERT_EQUAL_STRING(contenido, texto);
+    free(texto);
+#if !defined(_WIN32) && !defined(__CYGWIN__) /* MSYS informa 0644 aunque sea 0600 */
+    struct stat info;
+    TEST_ASSERT_EQUAL_INT(0, stat(ruta, &info));
+    TEST_ASSERT_EQUAL_INT(0, (int)(info.st_mode & 077));
+#endif
+}
+
+static int curl_falso(const char *const argv[], char **salida, int *codigo_salida)
+{
+    int encabezados_archivo = 0;
+    int cuerpos = 0;
+    g_curl_llamado++;
+#ifdef _WIN32
+    TEST_ASSERT_EQUAL_STRING(app_ruta_curl(), argv[0]);
+#endif
+    for (int i = 0; argv[i]; i++)
+    {
+        /* La linea de comandos la puede leer cualquier otro proceso. */
+        TEST_ASSERT_NULL(strstr(argv[i], TOKEN_PRUEBA));
+        TEST_ASSERT_NULL(strstr(argv[i], "clave secreta"));
+        if (strcmp(argv[i], "-H") == 0 && strchr(argv[i + 1], '@'))
+        {
+            encabezados_archivo++;
+            comprobar_archivo_curl(argv[i + 1], "Authorization: " TOKEN_PRUEBA "\n",
+                                   g_archivos_curl[0], sizeof(g_archivos_curl[0]));
+        }
+        if (strcmp(argv[i], "--data-binary") == 0)
+        {
+            cuerpos++;
+            comprobar_archivo_curl(argv[i + 1], CUERPO_PRUEBA, g_archivos_curl[1],
+                                   sizeof(g_archivos_curl[1]));
+        }
+    }
+    TEST_ASSERT_EQUAL_INT(1, encabezados_archivo);
+    TEST_ASSERT_EQUAL_INT(1, cuerpos);
+    if (g_curl_falla)
+    {
+        return 0;
+    }
+    *salida = strdup("{}\n__MIFUTBOL_STATUS__:200");
+    *codigo_salida = 0;
+    return 1;
+}
+
+/* El token y la contrasena viajan en archivos privados, no en la linea de
+ * comandos, y los archivos se borran tanto si curl anda como si falla. */
+static void test_token_y_cuerpo_no_van_en_la_linea_de_comandos(void)
+{
+    for (g_curl_falla = 0; g_curl_falla < 2; g_curl_falla++)
+    {
+        SyncHttp r;
+        g_curl_llamado = 0;
+        sync_test_captura = curl_falso;
+        int ok = sync_http_request("POST", "http://127.0.0.1/x", TOKEN_PRUEBA, CUERPO_PRUEBA, &r);
+        sync_test_captura = NULL;
+        TEST_ASSERT_EQUAL_INT(1, g_curl_llamado);
+        TEST_ASSERT_EQUAL_INT(!g_curl_falla, ok);
+        TEST_ASSERT_EQUAL_INT(g_curl_falla ? 0 : 200, r.status);
+        sync_http_free(&r);
+        TEST_ASSERT_FALSE(app_validate_file_exists(g_archivos_curl[0]));
+        TEST_ASSERT_FALSE(app_validate_file_exists(g_archivos_curl[1]));
+    }
+}
+
 int main(void)
 {
     if (!fixture_iniciar(PERFIL_TEST, NULL, 0, NULL))
@@ -756,6 +847,7 @@ int main(void)
     RUN_TEST(test_subida_nueva_que_ya_existe_distinta_es_conflicto);
     RUN_TEST(test_subida_ya_sincronizada_consulta_antes);
     RUN_TEST(test_argumento_datos_con_espacios_llega_entero);
+    RUN_TEST(test_token_y_cuerpo_no_van_en_la_linea_de_comandos);
 
     return fixture_terminar();
 }

@@ -37,6 +37,8 @@ extern int (*sync_test_http)(const char *metodo, const char *url, const char *to
                              const char *body, SyncHttp *salida);
 /* Gancho de prueba: el argumento de --data-binary que se le pasa a curl. */
 const char *sync_test_argumento_datos(const char *temporal);
+/* Gancho de prueba: si no es NULL, reemplaza la ejecucion de curl y recibe su argv. */
+extern int (*sync_test_captura)(const char *const argv[], char **salida, int *codigo_salida);
 #endif
 
 /** Autentica contra PocketBase y devuelve token + id de usuario. */

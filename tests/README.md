@@ -75,7 +75,8 @@ TEST_ASSERT_TRUE(capture.last_item.accion == NULL);   /* el último ítem siempr
   caso y borra sus archivos (base, `-wal`, `-shm`, log y archivos de entrada) al terminar, así que no
   toca los perfiles reales ni la carpeta de importaciones.
 - Ninguna prueba hace llamadas de red: `test_clima_diferido` aplica un JSON de Open-Meteo escrito en un
-  archivo en lugar de lanzar curl, y `test_sync` solo prueba la parte local.
+  archivo en lugar de lanzar curl, y `test_sync` reemplaza a curl con ganchos: además de la parte local,
+  comprueba qué recibiría curl (ni el token ni la contraseña van en la línea de comandos).
 - Los internals que estas pruebas necesitan se exponen con ganchos `*_test_*` declarados bajo
   `#ifdef UNIT_TEST` en `clima_diferido.h`, `import.h`, `sync.h` y `partido.h` (el mismo patrón que `menu.h`); el
   core se compila con `UNIT_TEST` solo cuando `MIFUTBOLC_BUILD_TESTS=ON`.
