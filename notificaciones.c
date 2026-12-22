@@ -227,6 +227,36 @@ static void torneos_por_vencer(void)
     pause_console();
 }
 
+int notificaciones_estado_cumpleanos(const char *fecha, int mes_actual, int dia_actual,
+                                     char *estado, size_t tam)
+{
+    int anio;
+    int mes;
+    int dia;
+#ifdef _WIN32
+    if (sscanf_s(fecha, "%d-%d-%d", &anio, &mes, &dia) != 3 || mes != mes_actual)
+#else
+    if (sscanf(fecha, "%d-%d-%d", &anio, &mes, &dia) != 3 || mes != mes_actual)
+#endif
+    {
+        return 0;
+    }
+    int dias = dia - dia_actual;
+    if (dias == 0)
+    {
+        snprintf(estado, tam, "HOY!");
+    }
+    else if (dias > 0)
+    {
+        snprintf(estado, tam, "En %d dia%s", dias, dias == 1 ? "" : "s");
+    }
+    else
+    {
+        snprintf(estado, tam, "Pasado");
+    }
+    return 1;
+}
+
 static void cumpleanos_jugadores(void)
 {
     sqlite3_stmt *stmt;
@@ -253,30 +283,10 @@ static void cumpleanos_jugadores(void)
         {
             continue;
         }
-        int anio;
-        int mes;
-        int dia;
-#ifdef _WIN32
-        if (sscanf_s(fnac, "%d-%d-%d", &anio, &mes, &dia) >= 2 && mes == mes_actual)
-#else
-        if (sscanf(fnac, "%d-%d-%d", &anio, &mes, &dia) >= 2 && mes == mes_actual)
-#endif
+        char estado[32];
+        if (notificaciones_estado_cumpleanos(fnac, mes_actual, dia_actual, estado, sizeof(estado)))
         {
             count++;
-            int dias = dia - dia_actual;
-            const char *estado;
-            if (dias == 0)
-            {
-                estado = "HOY!";
-            }
-            else if (dias > 0)
-            {
-                estado = "En %d dias";
-            }
-            else
-            {
-                estado = "Pasado";
-            }
             printf("  %s: %s (%s)\n",
                    sqlite3_column_text(stmt, 0), fnac, estado);
         }

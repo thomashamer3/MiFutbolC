@@ -22,6 +22,7 @@
 #include "temporada.h"
 #include "entrenador_ia.h"
 #include "settings.h"
+#include "notificaciones.h"
 #include <string.h>
 #include <stdlib.h>
 #include <stdio.h>
@@ -522,6 +523,22 @@ static void test_escribir_archivo_atomico(void)
     borrar_archivos_copia();
 }
 
+static void test_estado_cumpleanos(void)
+{
+    char estado[32] = "sin tocar";
+    TEST_ASSERT_EQUAL_INT(1, notificaciones_estado_cumpleanos("2000-12-25", 12, 22, estado, sizeof(estado)));
+    TEST_ASSERT_EQUAL_STRING("En 3 dias", estado);
+    TEST_ASSERT_EQUAL_INT(1, notificaciones_estado_cumpleanos("2000-12-23", 12, 22, estado, sizeof(estado)));
+    TEST_ASSERT_EQUAL_STRING("En 1 dia", estado);
+    TEST_ASSERT_EQUAL_INT(1, notificaciones_estado_cumpleanos("2000-12-22", 12, 22, estado, sizeof(estado)));
+    TEST_ASSERT_EQUAL_STRING("HOY!", estado);
+    TEST_ASSERT_EQUAL_INT(1, notificaciones_estado_cumpleanos("2000-12-01", 12, 22, estado, sizeof(estado)));
+    TEST_ASSERT_EQUAL_STRING("Pasado", estado);
+    TEST_ASSERT_EQUAL_INT(0, notificaciones_estado_cumpleanos("2000-11-25", 12, 22, estado, sizeof(estado)));
+    /* Sin dia no se puede calcular nada. */
+    TEST_ASSERT_EQUAL_INT(0, notificaciones_estado_cumpleanos("2000-12", 12, 22, estado, sizeof(estado)));
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -554,6 +571,7 @@ int main(void)
     RUN_TEST(test_copia_binaria_fallida_conserva_destino);
     RUN_TEST(test_reemplazar_archivo_pisa_destino);
     RUN_TEST(test_escribir_archivo_atomico);
+    RUN_TEST(test_estado_cumpleanos);
 
     return UNITY_END();
 }
