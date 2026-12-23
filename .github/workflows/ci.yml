@@ -72,3 +72,11 @@ jobs:
 
       - name: Tests
         run: ctest --test-dir build/linux-release --output-on-failure
+
+      # El README recomienda estos dos caminos y ninguno pasa por CMake.
+      - name: Makefile e Instalador-Linux.sh
+        run: |
+          make CC=gcc-14
+          make clean
+          bash ./Instalador-Linux.sh --no-path --without-image-tools
+          test -x ./MiFutbolC
