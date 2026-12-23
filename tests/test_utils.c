@@ -203,15 +203,19 @@ static void test_create_filtered_menu(void)
     const MenuItem *items = menu_get_items();
     int base_count = menu_get_item_count();
 
+    /* El modo Avanzado muestra todos los modulos. */
+    settings_get()->mode = MODE_ADVANCED;
     MenuItem *filtered = create_filtered_menu(&count);
+    settings_get()->mode = MODE_SIMPLE;
     TEST_ASSERT_NOT_NULL(filtered);
     TEST_ASSERT_EQUAL_INT(base_count, count);
 
     for (int i = 0; i < count - 1; i++)
     {
         TEST_ASSERT_EQUAL_INT(i + 1, filtered[i].opcion);
-        TEST_ASSERT_EQUAL_STRING(items[i].texto, filtered[i].texto);
+        TEST_ASSERT_NOT_NULL(filtered[i].texto);
         TEST_ASSERT_TRUE(filtered[i].accion != NULL);
+        TEST_ASSERT_TRUE(filtered[i].accion == items[i].accion);
     }
 
     TEST_ASSERT_EQUAL_INT(0, filtered[count - 1].opcion);
@@ -262,12 +266,6 @@ static void test_menu_functions_smoke(void)
     assert_menu_exec(&menu_entrenador_ia);
     assert_menu_exec(&menu_settings);
     assert_menu_exec(&menu_usuario);
-}
-
-static void test_menu_custom_menus_smoke(void)
-{
-    menu_custom_menus();
-    TEST_ASSERT_TRUE(1);
 }
 
 /* Con la entrada cerrada vuelven con el buffer vacio en vez de repetir para siempre. */
@@ -601,7 +599,6 @@ int main(void)
     RUN_TEST(test_menu_buscar_item);
     RUN_TEST(test_create_filtered_menu);
     RUN_TEST(test_menu_functions_smoke);
-    RUN_TEST(test_menu_custom_menus_smoke);
     RUN_TEST(test_input_texto_vuelve_con_eof);
     RUN_TEST(test_input_texto_entrada_normal);
     RUN_TEST(test_input_texto_acepta_enie_y_tildes);

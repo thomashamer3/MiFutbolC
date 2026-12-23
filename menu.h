@@ -66,7 +66,8 @@ MenuItem *create_filtered_menu(int *count);
  * @brief Ejecuta el menú principal y libera recursos
  *
  * Muestra el menú principal de la aplicación y gestiona la navegación
- * del usuario. Al finalizar, libera los recursos asignados.
+ * del usuario. Rearma los ítems en cada vuelta para reflejar los cambios
+ * hechos en Ajustes. Al finalizar, libera los recursos asignados.
  *
  * @param filtered_items Array de ítems del menú a mostrar
  * @param count Número de ítems en el array
