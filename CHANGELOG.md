@@ -7,6 +7,9 @@ La última versión publicada es la 4.8.1.
 ## [Sin publicar]
 
 ### Corregido
+- **Importar camisetas desde HTML ya no crea camisetas de más.** Las estadísticas de cada fila se tomaban como si fueran otras camisetas.
+- **Importar desde HTML respeta los nombres con `&`, comillas o `<`.** Antes "Norte & Sur" volvía como "Norte &amp;amp; Sur" y se creaba una cancha nueva. Los nombres que ya quedaron mal guardados hay que corregirlos a mano.
+- **Crear un equipo desde un torneo y elegir "Volver" ya no dice "creado exitosamente".** Tampoco muestra un número de equipo equivocado al crearlo.
 - **Las bases de la versión 2.x vuelven a abrirse.** Faltaba agregar dos datos a la tabla de lesiones y el programa se cerraba con error al iniciar. Tus partidos, camisetas y lesiones se conservan.
 - **Las planillas ODS y XLSX se pueden abrir.** Los archivos salían incompletos y ni Excel ni LibreOffice los reconocían. Ahora llevan todas sus partes, y los números quedan como números.
 - **"Generado" muestra la fecha de hoy** en los resúmenes de temporada y en la exportación completa a Markdown; antes mostraba la fecha en que se compiló el programa.

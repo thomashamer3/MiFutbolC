@@ -415,57 +415,6 @@ void asociar_equipos_torneo(int torneo_id)
     }
 }
 
-void crear_equipo_fijo_torneo(int torneo_id)
-{
-    crear_equipo();
-
-    sqlite3_stmt *stmt;
-    const char *sql = "SELECT last_insert_rowid();";
-
-    int equipo_id = -1;
-    if (preparar_stmt(sql, &stmt))
-    {
-        if (sqlite3_step(stmt) == SQLITE_ROW)
-        {
-            equipo_id = sqlite3_column_int(stmt, 0);
-        }
-        sqlite3_finalize(stmt);
-    }
-
-    if (equipo_id == -1)
-    {
-        ui_error("No se pudo obtener el ID del equipo creado.\n");
-        pause_console();
-        return;
-    }
-
-    if (torneo_id != -1)
-    {
-        const char *sql_insert = "INSERT INTO equipo_torneo (torneo_id, equipo_id) VALUES (?, ?);";
-        if (preparar_stmt(sql_insert, &stmt))
-        {
-            sqlite3_bind_int(stmt, 1, torneo_id);
-            sqlite3_bind_int(stmt, 2, equipo_id);
-
-            if (sqlite3_step(stmt) == SQLITE_DONE)
-            {
-                ui_exito("Equipo fijo creado y asociado al torneo exitosamente.\n");
-            }
-            else
-            {
-                ui_error("Error al asociar equipo al torneo: %s\n", sqlite3_errmsg(db));
-            }
-            sqlite3_finalize(stmt);
-        }
-    }
-    else
-    {
-        ui_exito("Equipo fijo creado exitosamente. ID: %d\n", equipo_id);
-    }
-
-    pause_console();
-}
-
 /**
  * Solicita al usuario los datos basicos del torneo (nombre, equipo fijo).
  * Maneja la creacion de equipo fijo si es necesario.
@@ -491,7 +440,7 @@ static int input_torneo_data(Torneo *torneo)
 
         if (equipo_id == 0)
         {
-            crear_equipo_fijo_torneo(-1);
+            crear_equipo();
             return 0;
         }
         else if (existe_id("equipo", equipo_id))

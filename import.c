@@ -1884,6 +1884,65 @@ void importar_estadisticas_csv(void)
 
 /* ===================== IMPORTACIoN DESDE HTML ===================== */
 
+/* Deshace en el lugar lo que escribe html_escape_a. */
+static void html_desescapar(char *texto)
+{
+    static const struct
+    {
+        const char *entidad;
+        size_t largo;
+        char caracter;
+    } ENTIDADES[] = {{"&amp;", 5, '&'}, {"&lt;", 4, '<'}, {"&gt;", 4, '>'},
+        {"&quot;", 6, '"'}, {"&#39;", 5, '\''}
+    };
+    char *destino = texto;
+
+    while (*texto != '\0')
+    {
+        size_t largo = 1;
+        char caracter = *texto;
+        for (size_t i = 0; i < sizeof(ENTIDADES) / sizeof(ENTIDADES[0]); i++)
+        {
+            if (strncmp(texto, ENTIDADES[i].entidad, ENTIDADES[i].largo) == 0)
+            {
+                largo = ENTIDADES[i].largo;
+                caracter = ENTIDADES[i].caracter;
+                break;
+            }
+        }
+        *destino++ = caracter;
+        texto += largo;
+    }
+    *destino = '\0';
+}
+
+static int extraer_siguiente_td_html(char **ptr, char **td_value)
+{
+    if (!ptr || !*ptr || !td_value)
+    {
+        return 0;
+    }
+
+    char *td = strstr(*ptr, "<td>");
+    if (!td)
+    {
+        return 0;
+    }
+    td += 4;
+
+    char *end = strstr(td, "</td>");
+    if (!end)
+    {
+        return 0;
+    }
+
+    *end = '\0';
+    html_desescapar(td);
+    *td_value = td;
+    *ptr = end + 5;
+    return 1;
+}
+
 void importar_camisetas_html(void)
 {
     char filename[1024];
@@ -1899,57 +1958,34 @@ void importar_camisetas_html(void)
 
     printf("Importando camisetas desde HTML...\n");
     int count = 0;
-    char const *ptr = content;
+    char *ptr = content;
+    char *celda = NULL;
 
-    // Buscar <td> tags
-    int continue_parsing = 1;
-    while (continue_parsing)
+    // Solo las dos primeras celdas: las demas son estadisticas que se recalculan
+    while ((ptr = strstr(ptr, "<tr>")) != NULL)
     {
-        ptr = strstr(ptr, "<td>");
-        if (ptr == NULL)
+        ptr += 4; // Saltar <tr>
+        if (!extraer_siguiente_td_html(&ptr, &celda))
         {
-            continue_parsing = 0;
             continue;
         }
-        ptr += 4; // Saltar <td>
-        char *end = strstr(ptr, "</td>");
-        if (!end)
-        {
-            continue_parsing = 0;
-            continue;
-        }
-
-        *end = '\0';
-        int id = texto_a_int(ptr, 0);
-
-        // Siguiente <td> para nombre
-        ptr = strstr(end + 5, "<td>");
-        if (!ptr)
-        {
-            continue_parsing = 0;
-            continue;
-        }
-        ptr += 4;
-        end = strstr(ptr, "</td>");
-        if (!end)
-        {
-            continue_parsing = 0;
-            continue;
-        }
-        *end = '\0';
+        int id = texto_a_int(celda, 0);
         char nombre[256];
-        strcpy_s(nombre, sizeof(nombre), ptr);
+
+        if (!extraer_siguiente_td_html(&ptr, &celda))
+        {
+            continue;
+        }
+        strcpy_s(nombre, sizeof(nombre), celda);
 
         if (!insertar_camiseta(id, nombre))
         {
             ui_aviso("Camiseta ID %d ya existe, omitiendo...\n", id);
-            ptr = end + 5;
             continue;
         }
 
         ui_exito("Camiseta '%s' importada correctamente\n", nombre);
         count++;
-        ptr = end + 5;
     }
 
     free(content);
@@ -1973,32 +2009,6 @@ typedef struct
     int h_cansancio;
     int h_animo;
 } PartidoHtmlRowData;
-
-static int extraer_siguiente_td_html(char **ptr, char **td_value)
-{
-    if (!ptr || !*ptr || !td_value)
-    {
-        return 0;
-    }
-
-    char *td = strstr(*ptr, "<td>");
-    if (!td)
-    {
-        return 0;
-    }
-    td += 4;
-
-    char *end = strstr(td, "</td>");
-    if (!end)
-    {
-        return 0;
-    }
-
-    *end = '\0';
-    *td_value = td;
-    *ptr = end + 5;
-    return 1;
-}
 
 static void asignar_celda_partido_html(PartidoHtmlRowData *data, int idx, const char *value)
 {
@@ -2118,7 +2128,7 @@ void importar_lesiones_html(void)
 
     printf("Importando lesiones desde HTML...\n");
     int count = 0;
-    char const *ptr = content;
+    char *ptr = content;
 
     // Buscar filas de tabla
     while ((ptr = strstr(ptr, "<tr>")) != NULL)
@@ -2130,81 +2140,33 @@ void importar_lesiones_html(void)
         char descripcion[512];
         char fecha_str[256];
 
-        // Extraer celdas
-        char const *td = strstr(ptr, "<td>");
-        if (!td)
-        {
-            continue;
-        }
-        td += 4;
-        char *end = strstr(td, "</td>");
-        if (!end)
-        {
-            continue;
-        }
-        *end = '\0';
-        id = texto_a_int(td, 0);
-        ptr = end + 5;
+        char *celda = NULL;
 
-        td = strstr(ptr, "<td>");
-        if (!td)
+        if (!extraer_siguiente_td_html(&ptr, &celda))
         {
             continue;
         }
-        td += 4;
-        end = strstr(td, "</td>");
-        if (!end)
+        id = texto_a_int(celda, 0);
+        if (!extraer_siguiente_td_html(&ptr, &celda))
         {
             continue;
         }
-        *end = '\0';
-        strcpy_s(jugador, sizeof(jugador), td);
-        ptr = end + 5;
-
-        td = strstr(ptr, "<td>");
-        if (!td)
+        strcpy_s(jugador, sizeof(jugador), celda);
+        if (!extraer_siguiente_td_html(&ptr, &celda))
         {
             continue;
         }
-        td += 4;
-        end = strstr(td, "</td>");
-        if (!end)
+        strcpy_s(tipo, sizeof(tipo), celda);
+        if (!extraer_siguiente_td_html(&ptr, &celda))
         {
             continue;
         }
-        *end = '\0';
-        strcpy_s(tipo, sizeof(tipo), td);
-        ptr = end + 5;
-
-        td = strstr(ptr, "<td>");
-        if (!td)
+        strcpy_s(descripcion, sizeof(descripcion), celda);
+        if (!extraer_siguiente_td_html(&ptr, &celda))
         {
             continue;
         }
-        td += 4;
-        end = strstr(td, "</td>");
-        if (!end)
-        {
-            continue;
-        }
-        *end = '\0';
-        strcpy_s(descripcion, sizeof(descripcion), td);
-        ptr = end + 5;
-
-        td = strstr(ptr, "<td>");
-        if (!td)
-        {
-            continue;
-        }
-        td += 4;
-        end = strstr(td, "</td>");
-        if (!end)
-        {
-            continue;
-        }
-        *end = '\0';
-        strcpy_s(fecha_str, sizeof(fecha_str), td);
-        ptr = end + 5;
+        strcpy_s(fecha_str, sizeof(fecha_str), celda);
 
         if (!insertar_lesion(id, jugador, tipo, descripcion, fecha_str))
         {
@@ -2258,18 +2220,11 @@ static bool extraer_datos_estadisticas_html(char **ptr, EstadisticasData *data)
     // Extraer celdas
     for (int i = 0; i < 7; i++)
     {
-        char const *td = strstr(*ptr, "<td>");
-        if (!td)
+        char *td = NULL;
+        if (!extraer_siguiente_td_html(ptr, &td))
         {
             return false;
         }
-        td += 4;
-        char *end = strstr(td, "</td>");
-        if (!end)
-        {
-            return false;
-        }
-        *end = '\0';
 
         if (i == 0)
         {
@@ -2299,7 +2254,6 @@ static bool extraer_datos_estadisticas_html(char **ptr, EstadisticasData *data)
         {
             data->derrotas = texto_a_int(td, 0);
         }
-        *ptr = end + 5;
     }
     return true;
 }

@@ -11,7 +11,9 @@
 #include "equipo.h"
 #include "export.h"
 #include "export_all.h"
+#include "export_camisetas.h"
 #include "export_estadisticas_generales.h"
+#include "export_lesiones.h"
 #include "export_ods.h"
 #include "export_partidos.h"
 #include "export_recordatorios.h"
@@ -414,15 +416,37 @@ static void test_importar_camisetas_con_espacios_en_el_nombre(void)
 }
 
 /* Recorre las partes de un ZIP sin comprimir y devuelve sus nombres. */
+static unsigned crc32_de(const char *datos, size_t largo)
+{
+    unsigned crc = 0xFFFFFFFFu;
+    for (size_t i = 0; i < largo; i++)
+    {
+        crc ^= (unsigned char)datos[i];
+        for (int bit = 0; bit < 8; bit++)
+        {
+            crc = (crc >> 1) ^ (0xEDB88320u & (0u - (crc & 1u)));
+        }
+    }
+    return ~crc;
+}
+
+/* Nombres de las partes. Comprueba lo que revisa quien abre el archivo: el CRC
+ * de cada parte y que el directorio central las apunte a todas. */
 static const char *partes_zip(const char *datos, size_t largo)
 {
+    size_t inicios[10];
+    int partes = 0;
     static char nombres[600];
     size_t pos = 0;
     nombres[0] = '\0';
     while (pos + 30 < largo && memcmp(datos + pos, "PK\3\4", 4) == 0)
     {
+        unsigned crc;
         unsigned tam;
         unsigned short nombre;
+        TEST_ASSERT_TRUE(partes < 10);
+        inicios[partes++] = pos;
+        memcpy(&crc, datos + pos + 14, sizeof(crc));
         memcpy(&tam, datos + pos + 18, sizeof(tam));
         memcpy(&nombre, datos + pos + 26, sizeof(nombre));
         size_t usado = strlen(nombres);
@@ -431,8 +455,31 @@ static const char *partes_zip(const char *datos, size_t largo)
         TEST_ASSERT_TRUE(pos + tam <= largo);
         /* Un largo mal contado dejaba ceros en medio del XML. */
         TEST_ASSERT_NULL_MESSAGE(memchr(datos + pos, 0, tam), nombres);
+        TEST_ASSERT_TRUE_MESSAGE(crc32_de(datos + pos, tam) == crc, nombres);
         pos += tam;
     }
+    size_t directorio = pos;
+    for (int i = 0; i < partes; i++)
+    {
+        unsigned inicio;
+        unsigned short nombre;
+        TEST_ASSERT_TRUE(pos + 46 <= largo && memcmp(datos + pos, "PK\1\2", 4) == 0);
+        /* Version, metodo, hora, CRC y largos iguales a los de la parte. */
+        TEST_ASSERT_EQUAL_INT(0, memcmp(datos + pos + 6, datos + inicios[i] + 4, 22));
+        memcpy(&nombre, datos + pos + 28, sizeof(nombre));
+        memcpy(&inicio, datos + pos + 42, sizeof(inicio));
+        TEST_ASSERT_TRUE(inicio == inicios[i]);
+        pos += 46u + nombre;
+    }
+    unsigned tam_directorio;
+    unsigned pos_directorio;
+    unsigned short total;
+    TEST_ASSERT_TRUE(pos + 22 == largo && memcmp(datos + pos, "PK\5\6", 4) == 0);
+    memcpy(&total, datos + pos + 10, sizeof(total));
+    memcpy(&tam_directorio, datos + pos + 12, sizeof(tam_directorio));
+    memcpy(&pos_directorio, datos + pos + 16, sizeof(pos_directorio));
+    TEST_ASSERT_EQUAL_INT(partes, total);
+    TEST_ASSERT_TRUE(tam_directorio == pos - directorio && pos_directorio == directorio);
     return nombres;
 }
 
@@ -452,6 +499,19 @@ static char *leer_planilla(const char *extension, size_t *largo)
     return NULL;
 }
 
+static int contiene_bytes(const char *datos, size_t largo, const char *texto)
+{
+    size_t n = strlen(texto);
+    for (size_t i = 0; i + n <= largo; i++)
+    {
+        if (memcmp(datos + i, texto, n) == 0)
+        {
+            return 1;
+        }
+    }
+    return 0;
+}
+
 static void test_planillas_con_todas_sus_partes(void)
 {
     size_t largo = 0;
@@ -461,6 +521,10 @@ static void test_planillas_con_todas_sus_partes(void)
     TEST_ASSERT_EQUAL_STRING("[Content_Types].xml|_rels/.rels|xl/workbook.xml|"
                              "xl/_rels/workbook.xml.rels|xl/worksheets/sheet1.xml|",
                              partes_zip(datos, largo));
+    /* Los goles van como numero y los nombres como texto. */
+    TEST_ASSERT_TRUE(contiene_bytes(datos, largo, "<c><v>4</v></c>"));
+    TEST_ASSERT_TRUE(contiene_bytes(datos, largo, "Norte"));
+    TEST_ASSERT_FALSE(contiene_bytes(datos, largo, "<v>Norte"));
     free(datos);
     mono_guion(menu_exportar_ods, "1\n\n0\n");
     datos = leer_planilla("ods", &largo);
@@ -522,6 +586,78 @@ static void test_eliminar_temporada_avisa_si_no_pudo(void)
     TEST_ASSERT_EQUAL_INT(1, entorno_entero("SELECT COUNT(*) FROM temporada"));
 }
 
+static void test_equipo_nuevo_desde_un_torneo(void)
+{
+    /* Con "Volver" no se crea nada: antes igual decia "creado exitosamente". */
+    mono_guion(crear_torneo, "Copa\ns\n\n0\n0\n\n");
+    TEST_ASSERT_EQUAL_INT(0, entorno_entero("SELECT COUNT(*) FROM equipo"));
+    TEST_ASSERT_NULL(strstr(mono_salida(), "creado exitosamente"));
+}
+
+static void test_html_de_partidos_de_ida_y_vuelta(void)
+{
+    entorno_sql("INSERT INTO cancha(id, nombre) VALUES(1, 'Norte & \"Sur\"')");
+    entorno_sql("INSERT INTO camiseta(id, nombre) VALUES(1, 'Roja')");
+    entorno_sql("INSERT INTO partido(id, cancha_id, fecha_hora, goles, asistencias, camiseta_id, "
+                "resultado, clima, dia, rendimiento_general, cansancio, estado_animo, "
+                "comentario_personal) VALUES(1, 1, '2025-03-04 20:00', 2, 1, 1, 1, 1, 3, 8, 5, 7, "
+                "'2 < 3 & gol''azo')");
+    exportar_partidos_html();
+    char *texto = leer(get_export_dir(), "partidos.html");
+    entorno_sql("DELETE FROM partido");
+    escribir(get_import_dir(), "partidos.html", texto);
+    free(texto);
+    importar_partidos_html();
+    TEST_ASSERT_EQUAL_STRING("Norte & \"Sur\"|2|1|8|5|7|2 < 3 & gol'azo", entorno_texto(
+        "SELECT c.nombre || '|' || goles || '|' || asistencias || '|' || rendimiento_general || '|' "
+        "|| cansancio || '|' || estado_animo || '|' || comentario_personal FROM partido p "
+        "JOIN cancha c ON c.id = p.cancha_id"));
+    TEST_ASSERT_EQUAL_INT(1, entorno_entero("SELECT COUNT(*) FROM cancha"));
+}
+
+static void reimportar(const char *archivo, const char *borrar, void (*importar)(void))
+{
+    char *texto = leer(get_export_dir(), archivo);
+    entorno_sql(borrar);
+    escribir(get_import_dir(), archivo, texto);
+    free(texto);
+    importar();
+}
+
+static void test_camisetas_y_lesiones_de_ida_y_vuelta(void)
+{
+    static const struct
+    {
+        const char *camisetas;
+        const char *lesiones;
+        void (*importar_camisetas)(void);
+        void (*importar_lesiones)(void);
+    } FORMATOS[] = {
+        {"camisetas.html", "lesiones.html", importar_camisetas_html, importar_lesiones_html},
+        {"camisetas.csv", "lesiones.csv", importar_camisetas_csv, importar_lesiones_csv},
+        {"camisetas.json", "lesiones.json", importar_camisetas_json, importar_lesiones_json}
+    };
+    entorno_sql("INSERT INTO camiseta(id, nombre) VALUES(1, 'Roja & \"blanca\"'), (2, 'Azul')");
+    entorno_sql("INSERT INTO cancha(id, nombre) VALUES(1, 'Norte')");
+    entorno_sql("INSERT INTO partido(id, cancha_id, fecha_hora, goles, asistencias, camiseta_id, "
+                "resultado) VALUES(1, 1, '2025-03-04 20:00', 7, 5, 1, 1)");
+    entorno_sql("INSERT INTO lesion(id, jugador, tipo, descripcion, fecha, camiseta_id) "
+                "VALUES(3, 'Ana <10>', 'Desgarro', 'dolor & reposo', '2025-03-05', 1)");
+    exportar_camisetas_all();
+    exportar_lesiones_all();
+    for (int i = 0; i < 3; i++)
+    {
+        reimportar(FORMATOS[i].camisetas, "DELETE FROM camiseta", FORMATOS[i].importar_camisetas);
+        reimportar(FORMATOS[i].lesiones, "DELETE FROM lesion", FORMATOS[i].importar_lesiones);
+        TEST_ASSERT_EQUAL_STRING_MESSAGE("1:Roja & \"blanca\"|2:Azul", entorno_texto(
+            "SELECT group_concat(id || ':' || nombre, '|') FROM "
+            "(SELECT * FROM camiseta ORDER BY id)"), FORMATOS[i].camisetas);
+        TEST_ASSERT_EQUAL_STRING_MESSAGE("3|Ana <10>|Desgarro|dolor & reposo", entorno_texto(
+            "SELECT group_concat(id || '|' || jugador || '|' || tipo || '|' || descripcion) "
+            "FROM lesion"), FORMATOS[i].lesiones);
+    }
+}
+
 int main(void)
 {
     if (!entorno_abrir("regresiones"))
@@ -558,6 +694,9 @@ int main(void)
     RUN_TEST(test_informe_con_la_fecha_de_hoy);
     RUN_TEST(test_cerrar_con_una_consulta_abierta);
     RUN_TEST(test_muchos_recordatorios_que_se_repiten);
+    RUN_TEST(test_equipo_nuevo_desde_un_torneo);
+    RUN_TEST(test_html_de_partidos_de_ida_y_vuelta);
+    RUN_TEST(test_camisetas_y_lesiones_de_ida_y_vuelta);
     entorno_cerrar();
     return UNITY_END();
 }
