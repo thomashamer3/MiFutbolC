@@ -212,6 +212,7 @@ def main():
             libres.append(carpeta)
         if estado == "sobrevive" and mutante["clave"] in equivalentes:
             estado = "equivalente"
+        print(f"  {estado:12}{mutante['clave'][:110]}  {quien[:60]}", flush=True)
         return {k: mutante[k] for k in ("modulo", "linea", "clave")} | {"estado": estado, "test": quien}
 
     with ThreadPoolExecutor(a.j) as grupo:

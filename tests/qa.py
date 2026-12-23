@@ -37,6 +37,10 @@ PERFILES = {
 }
 
 
+SUITES_COBERTURA = ("unit", "integration", "system", "regression", "database", "error_handling", "memory",
+                    "security", "concurrency", "portability", "fuzz")
+
+
 class Omitido(Exception):
     pass
 
@@ -199,15 +203,24 @@ class Corrida:
         gcovr = exigir("gcovr")
         build = RAIZ / "build" / "cobertura"
         self.configurar(build, "-DCMAKE_C_FLAGS=--coverage -O0 -g", tipo="None")
-        for f in build.rglob("*.gcda"):
-            f.unlink()
-        self.ctest(build, "-LE", "^(stress|performance)$")
-        self.correr([gcovr, "-r", ".", "--object-directory", build, "--gcov-executable", exigir("gcov"),
-                     "-j", self.args.j, "-e", "sqlite3.*", "-e", "cJSON.c", "-e", "pdfgen.c", "-e", "tests/",
-                     "-e", "build/", "--merge-mode-functions", "merge-use-line-0", "--json",
-                     QA / "cobertura.json", "--json-summary", QA / "cobertura-resumen.json",
+        comunes = [gcovr, "-r", ".", "-e", "sqlite3.*", "-e", "cJSON.c", "-e", "pdfgen.c", "-e", "tests/",
+                   "-e", "build/", "--merge-mode-functions", "merge-use-line-0",
+                   # gcov desborda el contador de rotr() con las vueltas de PBKDF2 (GCC bug 68080).
+                   "--gcov-ignore-parse-errors", "negative_hits.warn_once_per_file"]
+        por_suite = {}
+        for suite in SUITES_COBERTURA:
+            for f in build.rglob("*.gcda"):
+                f.unlink()
+            self.ctest(build, "-L", f"^{suite}$")
+            por_suite[suite] = self.carpeta("cobertura-suites") / f"{suite}.json"
+            self.correr([*comunes, "--object-directory", build, "--gcov-executable", Path(exigir("gcov")).as_posix(),
+                         "-j", self.args.j, "--json", por_suite[suite]])
+        self.detalle = []
+        self.correr([*comunes, *[x for r in por_suite.values() for x in ("-a", r)],
+                     "--json", QA / "cobertura.json", "--json-summary", QA / "cobertura-resumen.json",
                      "--html-details", self.carpeta("cobertura-html") / "index.html",
                      "--cobertura", QA / "cobertura.xml"])
+        matriz(por_suite)
         d = json.loads((QA / "cobertura-resumen.json").read_text(encoding="utf-8"))
         self.detalle.append(f"lineas {d['line_percent']} %, funciones {d['function_percent']} %, "
                             f"ramas {d['branch_percent']} %")
@@ -295,6 +308,58 @@ class Corrida:
                 f.write(f"| {paso} | {estado} | {segundos} s | {junto} |\n")
         print(f"Reporte: {QA / 'reporte.md'}")
         return 1 if any(estado == "FALLA" for _, estado, *_ in filas) else 0
+
+
+def matriz(por_suite):
+    """Que suites ejecutan cada funcion, segun la cobertura medida."""
+    total = {f["file"]: f for f in json.loads((QA / "cobertura.json").read_text(encoding="utf-8"))["files"]}
+    resumen = {f["filename"]: f for f in
+               json.loads((QA / "cobertura-resumen.json").read_text(encoding="utf-8"))["files"]}
+    corre = {}
+    for suite, ruta in por_suite.items():
+        for f in json.loads(ruta.read_text(encoding="utf-8"))["files"]:
+            for fn in f["functions"]:
+                if fn["execution_count"]:
+                    corre.setdefault((f["file"], fn["lineno"]), set()).add(suite)
+    incluyen = {}
+    for t in sorted((RAIZ / "tests").glob("**/*.c")):
+        for cabecera in re.findall(r'#include "([\w]+)\.h"', t.read_text(encoding="utf-8")):
+            incluyen.setdefault(cabecera + ".c", []).append(t.stem)
+    with (QA / "TEST_COVERAGE_MATRIX.md").open("w", encoding="utf-8", newline="\n") as s:
+        d = json.loads((QA / "cobertura-resumen.json").read_text(encoding="utf-8"))
+        funciones = [(f, fn) for f in sorted(total) for fn in total[f]["functions"]]
+        sin_test = [x for x in funciones if (x[0], x[1]["lineno"]) not in corre]
+        s.write(f"""# Matriz de cobertura
+
+Generada por `python tests/qa.py --pasos cobertura` el {time.strftime('%Y-%m-%d')} en {sys.platform},
+commit {commit()}. No se edita a mano: copiar `build/qa/TEST_COVERAGE_MATRIX.md`.
+
+Total: líneas {d['line_percent']} % ({d['line_covered']} de {d['line_total']}), ramas {d['branch_percent']} %
+({d['branch_covered']} de {d['branch_total']}), funciones {d['function_percent']} %
+({len(funciones) - len(sin_test)} de {len(funciones)}).
+
+Una X significa que la suite **ejecuta** la función, no que compruebe todo su resultado: para eso están las
+pruebas de mutación. Las suites `stress` y `performance` recorren las mismas pantallas y no se miden acá.
+
+## Módulos
+
+| Módulo | Líneas % | Ramas % | Funciones | Sin ejecutar | Tests que lo incluyen |
+|---|---|---|---|---|---|
+""")
+        for f in sorted(total):
+            fns = total[f]["functions"]
+            n = sum((f, fn["lineno"]) not in corre for fn in fns)
+            s.write(f"| [{f}](#{re.sub(r'[^a-z0-9_-]', '', f.lower())}) | {resumen[f]['line_percent']} | "
+                    f"{resumen[f]['branch_percent']} | {len(fns)} | {n} | "
+                    f"{', '.join(incluyen.get(f, [])) or 'por los menús (system)'} |\n")
+        s.write("\n## Funciones\n")
+        for f in sorted(total):
+            s.write(f"\n### {f}\n\n| Función | {' | '.join(por_suite)} |\n|---|{'---|' * len(por_suite)}\n")
+            for fn in sorted(total[f]["functions"], key=lambda x: x["lineno"]):
+                en = corre.get((f, fn["lineno"]), set())
+                nombre = fn.get("name") or fn.get("demangled_name")
+                s.write(f"| {'' if en else '**sin test** '}`{nombre}` | "
+                        f"{' | '.join('X' if x in en else '' for x in por_suite)} |\n")
 
 
 def commit():

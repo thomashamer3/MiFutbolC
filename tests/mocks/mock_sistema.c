@@ -96,6 +96,7 @@ WINBOOL WINAPI mock_CreateProcessA(LPCSTR, LPSTR, LPSECURITY_ATTRIBUTES, LPSECUR
                                    LPPROCESS_INFORMATION) __asm__("CreateProcessA");
 HMODULE WINAPI mock_LoadLibraryA(LPCSTR) __asm__("LoadLibraryA");
 void WINAPI mock_Sleep(DWORD) __asm__("Sleep");
+WINBOOL WINAPI mock_FlushFileBuffers(HANDLE) __asm__("FlushFileBuffers");
 
 WINBOOL WINAPI mock_CreateProcessA(LPCSTR app, LPSTR linea, LPSECURITY_ATTRIBUTES sp,
                               LPSECURITY_ATTRIBUTES sh, WINBOOL heredar, DWORD flags, LPVOID entorno,
@@ -146,6 +147,14 @@ void WINAPI mock_Sleep(DWORD ms)
 }
 void *__imp_Sleep = (void *)mock_Sleep;
 
+/* SQLite espera la escritura fisica en cada COMMIT. Eso protege de un corte de
+ * luz, que ningun test simula, y en un disco mecanico multiplica los tiempos. */
+WINBOOL WINAPI mock_FlushFileBuffers([[maybe_unused]] HANDLE archivo)
+{
+    return TRUE;
+}
+void *__imp_FlushFileBuffers = (void *)mock_FlushFileBuffers;
+
 #else
 #include <errno.h>
 #include <spawn.h>
@@ -187,6 +196,16 @@ unsigned int __wrap_sleep(unsigned int segundos)
 }
 
 int __real_usleep(useconds_t us);
+
+int __wrap_fsync([[maybe_unused]] int fd) /* ver mock_FlushFileBuffers */
+{
+    return 0;
+}
+
+int __wrap_fdatasync([[maybe_unused]] int fd)
+{
+    return 0;
+}
 
 int __wrap_usleep(useconds_t us)
 {

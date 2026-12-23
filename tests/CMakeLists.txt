@@ -26,7 +26,7 @@ target_link_libraries(mifutbolc_test_soporte PUBLIC mifutbolc_vendor)
 # Funciones que los mocks interceptan en todo el ejecutable.
 set(WRAP malloc calloc realloc free fgets getchar exit ejecutar_menu)
 if(NOT WIN32)
-    list(APPEND WRAP getc __fgets_chk tcgetattr posix_spawnp sleep usleep)
+    list(APPEND WRAP getc __fgets_chk tcgetattr posix_spawnp sleep usleep fsync fdatasync)
 endif()
 list(TRANSFORM WRAP PREPEND "-Wl,--wrap=")
 
@@ -44,6 +44,7 @@ set(SUITES unit integration system regression database error_handling memory
 # Las suites largas tienen su propio limite; el resto, 5 minutos.
 set(LIMITE_system 1500)
 set(LIMITE_memory 1500)
+set(LIMITE_error_handling 1500)
 set(LIMITE_stress 1500)
 set(LIMITE_performance 900)
 
