@@ -6,6 +6,9 @@ La última versión publicada es la 4.8.0.
 
 ## [Sin publicar]
 
+### Desarrollo
+- **Videos de presentación y tutorial actualizados a la 4.8.** Muestran la versión, los datos del proyecto y las opciones nuevas, como comparar dos años.
+
 ## [4.8.0] - 2026-12-23
 
 ### Agregado
