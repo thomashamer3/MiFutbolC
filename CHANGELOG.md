@@ -7,7 +7,7 @@ La última versión publicada es la 4.8.0.
 ## [Sin publicar]
 
 ### Desarrollo
-- **Videos de presentación y tutorial actualizados a la 4.8.** Muestran la versión, los datos del proyecto y las opciones nuevas, como comparar dos años.
+- **Videos de presentación y tutorial actualizados a la 4.8.** Muestran la versión, los datos del proyecto y las opciones nuevas, como comparar dos años. `VIDEOS.md` enlaza solo los archivos de la carpeta `videos/`: se quitaron las copias incrustadas, que eran viejas.
 
 ## [4.8.0] - 2026-12-23
 
