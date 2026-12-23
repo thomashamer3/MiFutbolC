@@ -459,6 +459,56 @@ static void test_exportar_resumen_temporada(void)
     free(buf);
 }
 
+static void test_eliminar_temporada_borra_todo_lo_suyo(void)
+{
+    static const char *const TABLAS[] = {"torneo_temporada", "temporada_fase",
+                                         "equipo_temporada_fatiga", "jugador_temporada_fatiga",
+                                         "equipo_temporada_evolucion", "temporada_resumen"};
+    char sql[200];
+    TEST_ASSERT_TRUE(entorno_sembrar(3));
+    int con_filas = 0;
+    for (int i = 0; i < 6; i++)
+    {
+        snprintf(sql, sizeof(sql), "UPDATE OR IGNORE %s SET temporada_id = 1", TABLAS[i]);
+        entorno_sql(sql);
+        snprintf(sql, sizeof(sql), "SELECT COUNT(*) > 0 FROM %s WHERE temporada_id = 1", TABLAS[i]);
+        con_filas += (int)entorno_entero(sql);
+    }
+    TEST_ASSERT_EQUAL_INT(6, con_filas);
+    long long otras = entorno_entero("SELECT COUNT(*) FROM temporada WHERE id <> 1");
+    mono_guion(eliminar_temporada, "\n1\ns\n\n\n");
+    for (int i = 0; i < 6; i++)
+    {
+        snprintf(sql, sizeof(sql), "SELECT COUNT(*) FROM %s WHERE temporada_id = 1", TABLAS[i]);
+        TEST_ASSERT_EQUAL_INT_MESSAGE(0, entorno_entero(sql), TABLAS[i]);
+    }
+    TEST_ASSERT_EQUAL_INT(0, entorno_entero("SELECT COUNT(*) FROM temporada WHERE id = 1"));
+    TEST_ASSERT_EQUAL_INT(otras, entorno_entero("SELECT COUNT(*) FROM temporada"));
+}
+
+static void test_estado_de_la_temporada_segun_sus_fechas(void)
+{
+    static const struct
+    {
+        const char *fechas;
+        const char *estado;
+    } CASOS[] = {{"01/01/2020\n31/12/2020\n", "Finalizada"},
+        {"01/01/2090\n31/12/2090\n", "Planificada"},
+        {"01/01/2020\n31/12/2090\n", "Activa"},
+        {"\n\n", "Activa"}, /* hoy y hoy */
+        {"02/01/2020\n01/01/2020\n02/01/2020\n", "Finalizada"} /* fin anterior: se pide otra */
+    };
+    for (int i = 0; i < 5; i++)
+    {
+        char guion[120];
+        TEST_ASSERT_TRUE(entorno_base_limpia());
+        snprintf(guion, sizeof(guion), "T\n2026\n%s\n\n\n", CASOS[i].fechas);
+        mono_guion(crear_temporada, guion);
+        TEST_ASSERT_EQUAL_STRING(CASOS[i].estado, entorno_texto("SELECT estado FROM temporada"));
+        TEST_ASSERT_EQUAL_INT(1, entorno_entero("SELECT fecha_fin >= fecha_inicio FROM temporada"));
+    }
+}
+
 int main(void)
 {
     if (!entorno_abrir("temporada_flujos"))
@@ -491,6 +541,8 @@ int main(void)
     RUN_TEST(test_modificar_temporada_estado_invalido);
     RUN_TEST(test_eliminar_temporada_cancelado);
     RUN_TEST(test_exportar_resumen_temporada);
+    RUN_TEST(test_eliminar_temporada_borra_todo_lo_suyo);
+    RUN_TEST(test_estado_de_la_temporada_segun_sus_fechas);
     int fallos = UNITY_END();
     entorno_cerrar();
     return fallos;

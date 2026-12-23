@@ -527,6 +527,59 @@ void tearDown(void)
 {
 }
 
+/* No estan en equipo.h: las usan los menus de equipos momentaneos. */
+void eliminar_jugador_momentaneo(Equipo *equipo);
+int manejar_gol_local(const Equipo *equipo_local, int minuto_actual, int *goles_local,
+                      int goles_jugadores_local[], int asistencias_jugadores_local[]);
+int manejar_gol_visitante(const Equipo *equipo_visitante, int minuto_actual, int *goles_visitante,
+                          int goles_jugadores_visitante[], int asistencias_jugadores_visitante[]);
+
+static Equipo g_momentaneo;
+
+static void eliminar_del_momentaneo(void)
+{
+    eliminar_jugador_momentaneo(&g_momentaneo);
+}
+
+static void test_eliminar_jugador_momentaneo_corre_los_demas(void)
+{
+    g_momentaneo = (Equipo){.nombre = "M", .num_jugadores = 3,
+                            .jugadores = {{.nombre = "Uno"}, {.nombre = "Dos"}, {.nombre = "Tres"}}};
+    mono_guion(eliminar_del_momentaneo, "0\n\n");
+    mono_guion(eliminar_del_momentaneo, "4\n\n");
+    TEST_ASSERT_EQUAL_INT(3, g_momentaneo.num_jugadores);
+    mono_guion(eliminar_del_momentaneo, "1\ns\n\n");
+    TEST_ASSERT_EQUAL_INT(2, g_momentaneo.num_jugadores);
+    TEST_ASSERT_EQUAL_STRING("Dos", g_momentaneo.jugadores[0].nombre);
+    TEST_ASSERT_EQUAL_STRING("Tres", g_momentaneo.jugadores[1].nombre);
+}
+
+static void test_gol_simulado_suma_gol_y_asistencia_de_otro(void)
+{
+    const Equipo dos = {.nombre = "D", .num_jugadores = 2, .jugadores = {{.nombre = "A"}, {.nombre = "B"}}};
+    const Equipo solo = {.nombre = "S", .num_jugadores = 1, .jugadores = {{.nombre = "A"}}};
+    for (int lado = 0; lado < 2; lado++)
+    {
+        int (*gol)(const Equipo *, int, int *, int[], int[]) =
+            lado ? manejar_gol_visitante : manejar_gol_local;
+        int total = 0;
+        int goles[11] = {0};
+        int asistencias[11] = {0};
+        for (int i = 0; i < 30; i++)
+        {
+            gol(&dos, i, &total, goles, asistencias);
+            /* Con dos jugadores, el que asiste es siempre el otro. */
+            TEST_ASSERT_EQUAL_INT(goles[0], asistencias[1]);
+            TEST_ASSERT_EQUAL_INT(goles[1], asistencias[0]);
+        }
+        TEST_ASSERT_EQUAL_INT(30, total);
+        TEST_ASSERT_EQUAL_INT(30, goles[0] + goles[1]);
+        gol(&solo, 90, &total, goles, asistencias);
+        TEST_ASSERT_EQUAL_INT(31, total);
+        TEST_ASSERT_EQUAL_INT(30, asistencias[0] + asistencias[1]);
+    }
+}
+
 int main(void)
 {
     if (!entorno_abrir("equipo_gestion"))
@@ -568,6 +621,8 @@ int main(void)
     RUN_TEST(test_imprimir_alineacion_equipo);
     RUN_TEST(test_imprimir_alineacion_titulo_nulo);
     RUN_TEST(test_nombres_de_posicion_y_tipo);
+    RUN_TEST(test_eliminar_jugador_momentaneo_corre_los_demas);
+    RUN_TEST(test_gol_simulado_suma_gol_y_asistencia_de_otro);
     int fallos = UNITY_END();
 
     entorno_cerrar();

@@ -373,6 +373,27 @@ static void test_exportar_genera_csv_con_resumen(void)
     TEST_ASSERT_TRUE(found);
 }
 
+static void test_listar_muestra_el_balance_y_el_item(void)
+{
+    insert_fin(1, "2024-05-10", 0, 2, "Cuota", 5000);
+    insert_fin(2, "2024-05-11", 1, 0, "Viaje", 7000);
+    entorno_sql("UPDATE financiamiento SET item_especifico = 'Colectivo 60' WHERE id = 2");
+    mono_guion(listar_transacciones, "\n\n");
+    TEST_ASSERT_NOT_NULL_MESSAGE(strstr(mono_salida(), "-2.000"), mono_salida());
+    TEST_ASSERT_NOT_NULL(strstr(mono_salida(), "Item Especifico: Colectivo 60"));
+    const char *primero = strstr(mono_salida(), "Item Especifico:");
+    TEST_ASSERT_NULL(strstr(primero + 1, "Item Especifico:")); /* la otra no tiene */
+}
+
+static void test_modificar_descripcion_solo_cambia_ese_campo(void)
+{
+    insert_fin(1, "2024-05-10", 0, 2, "Vieja", 5000);
+    mono_guion(modificar_transaccion, "\n1\n4\nNueva\n\n\n");
+    TEST_ASSERT_EQUAL_STRING("Nueva|5000.0|0|2|2024-05-10", entorno_texto(
+        "SELECT descripcion || '|' || monto || '|' || tipo || '|' || categoria || '|' || "
+        "substr(fecha, 1, 10) FROM financiamiento"));
+}
+
 int main(void)
 {
     if (!entorno_abrir("financiamiento_flujos")) return 1;
@@ -408,6 +429,8 @@ int main(void)
     RUN_TEST(test_mostrar_resumen_financiero_con_datos);
     RUN_TEST(test_ver_balance_gastos_con_gastos);
     RUN_TEST(test_exportar_genera_csv_con_resumen);
+    RUN_TEST(test_listar_muestra_el_balance_y_el_item);
+    RUN_TEST(test_modificar_descripcion_solo_cambia_ese_campo);
     int fallos = UNITY_END();
     entorno_cerrar();
     return fallos;
