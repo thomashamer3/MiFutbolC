@@ -232,7 +232,7 @@ static void test_json_entradas_malformadas(void)
     TEST_ASSERT_TRUE(sqlite3_get_autocommit(db));
 }
 
-/* Fija el parseo de camisetas: el nombre es la primera palabra, como con %s. */
+/* El nombre llega entero: antes se cortaba en el primer espacio. */
 static void test_parse_camiseta_txt_y_csv(void)
 {
     int id = 0;
@@ -244,7 +244,7 @@ static void test_parse_camiseta_txt_y_csv(void)
 
     TEST_ASSERT_EQUAL_INT(1, import_test_parse_camiseta("3 - Azul Titular", 0, &id, nombre, (int)sizeof(nombre)));
     TEST_ASSERT_EQUAL_INT(3, id);
-    TEST_ASSERT_EQUAL_STRING("Azul", nombre);
+    TEST_ASSERT_EQUAL_STRING("Azul Titular", nombre);
 
     TEST_ASSERT_EQUAL_INT(1, import_test_parse_camiseta("12,River\r\n", 1, &id, nombre, (int)sizeof(nombre)));
     TEST_ASSERT_EQUAL_INT(12, id);

@@ -13,7 +13,7 @@ static void escribir_fila_coleccion_csv(FILE *file, sqlite3_stmt *stmt)
                            sizeof(nombre_limpio));
     sanitizar_ascii_basico((const char *)sqlite3_column_text(stmt, 2), desc_limpio,
                            sizeof(desc_limpio));
-    fprintf(file, "%d,%s,%s\n", sqlite3_column_int(stmt, 0), nombre_limpio, desc_limpio);
+    fprintf(file, "%d,%s,%s\n", sqlite3_column_int(stmt, 0), csv_texto(nombre_limpio), csv_texto(desc_limpio));
 }
 
 static void escribir_fila_coleccion_txt(FILE *file, sqlite3_stmt *stmt)
@@ -42,7 +42,7 @@ static void escribir_fila_item_csv(FILE *file, sqlite3_stmt *stmt)
     char nombre_limpio[256];
     sanitizar_ascii_basico((const char *)sqlite3_column_text(stmt, 1), nombre_limpio,
                            sizeof(nombre_limpio));
-    fprintf(file, "%d,%s,%d,%d,%d\n", sqlite3_column_int(stmt, 0), nombre_limpio,
+    fprintf(file, "%d,%s,%d,%d,%d\n", sqlite3_column_int(stmt, 0), csv_texto(nombre_limpio),
             sqlite3_column_int(stmt, 3), sqlite3_column_int(stmt, 2), sqlite3_column_int(stmt, 4));
 }
 

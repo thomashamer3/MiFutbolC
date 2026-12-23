@@ -39,10 +39,10 @@ static void write_csv_row(FILE *file, sqlite3_stmt *stmt, [[maybe_unused]] void 
     sanitizar_ascii_basico((const char *)sqlite3_column_text(stmt, 1), nombre_limpio,
                            sizeof(nombre_limpio));
 
-    fprintf(file, "%d,%s,%d,%d,%s,%s\n", sqlite3_column_int(stmt, 0), nombre_limpio,
+    fprintf(file, "%d,%s,%d,%d,%s,%s\n", sqlite3_column_int(stmt, 0), csv_texto(nombre_limpio),
             sqlite3_column_int(stmt, 2), sqlite3_column_int(stmt, 4),
-            get_nombre_tipo_torneo((TipoTorneos)tipo),
-            get_nombre_formato_torneo((FormatoTorneos)formato));
+            csv_texto(get_nombre_tipo_torneo((TipoTorneos)tipo)),
+            csv_texto(get_nombre_formato_torneo((FormatoTorneos)formato)));
 }
 
 static void write_txt_header(FILE *file, [[maybe_unused]] void *context)

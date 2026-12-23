@@ -42,9 +42,9 @@ static void write_lesiones_csv(FILE *file)
     while (sqlite3_step(stmt) == SQLITE_ROW)
     {
         fprintf(file, "%d,%s,%s,%s,%s,%s,%d,%d,%.2f,%.2f,%.2f\n", sqlite3_column_int(stmt, 0),
-                sqlite3_column_text(stmt, 1), sqlite3_column_text(stmt, 2),
-                sqlite3_column_text(stmt, 3), sqlite3_column_text(stmt, 4),
-                sqlite3_column_text(stmt, 5), sqlite3_column_int(stmt, 6),
+                csv_texto((const char *)sqlite3_column_text(stmt, 1)), csv_texto((const char *)sqlite3_column_text(stmt, 2)),
+                csv_texto((const char *)sqlite3_column_text(stmt, 3)), csv_texto((const char *)sqlite3_column_text(stmt, 4)),
+                csv_texto((const char *)sqlite3_column_text(stmt, 5)), sqlite3_column_int(stmt, 6),
                 sqlite3_column_int(stmt, 7), sqlite3_column_double(stmt, 8),
                 sqlite3_column_double(stmt, 9), sqlite3_column_double(stmt, 10));
     }

@@ -3366,6 +3366,58 @@ const char *html_texto(const char *texto)
     return slots[slot];
 }
 
+const char *json_texto(const char *texto)
+{
+    static char slots[HTML_ESCAPE_SLOTS][HTML_ESCAPE_LEN];
+    static unsigned siguiente = 0;
+    char *dest = slots[siguiente];
+    siguiente = (siguiente + 1) % HTML_ESCAPE_SLOTS;
+
+    size_t n = 0;
+    for (const char *p = texto ? texto : ""; *p && n + 3 < HTML_ESCAPE_LEN; p++)
+    {
+        if (*p == '"' || *p == '\\')
+        {
+            dest[n++] = '\\';
+        }
+        dest[n++] = (unsigned char)*p < 0x20 ? ' ' : *p;
+    }
+    dest[n] = '\0';
+    return dest;
+}
+
+const char *csv_texto(const char *texto)
+{
+    static char slots[HTML_ESCAPE_SLOTS][2048];
+    static unsigned siguiente = 0;
+    if (!texto)
+    {
+        return "";
+    }
+    if (!strpbrk(texto, ",\"\r\n"))
+    {
+        return texto;
+    }
+
+    char *dest = slots[siguiente];
+    siguiente = (siguiente + 1) % HTML_ESCAPE_SLOTS;
+    size_t n = 0;
+    dest[n++] = '"';
+    /* Lugar para un caracter doble, la comilla final y el cero. */
+    for (const char *p = texto; *p && n < sizeof(slots[0]) - 4; p++)
+    {
+        if (*p == '"')
+        {
+            dest[n++] = '"';
+        }
+        /* El importador lee un registro por linea. */
+        dest[n++] = *p == '\r' || *p == '\n' ? ' ' : *p;
+    }
+    dest[n++] = '"';
+    dest[n] = '\0';
+    return dest;
+}
+
 /**
  * Convierte un valor de resultado a texto
  *
@@ -3756,7 +3808,16 @@ void listar_entidades(const char *tabla, const char *titulo, const char *mensaje
 
     sqlite3_stmt *stmt;
     char sql[256];
-    snprintf(sql, sizeof(sql), "SELECT id, nombre FROM %s ORDER BY id", tabla);
+    const char *nombre = "nombre";
+    if (strcmp(tabla, "media") == 0)
+    {
+        nombre = "titulo";
+    }
+    else if (strcmp(tabla, "equipamiento_historial") == 0)
+    {
+        nombre = "TRIM(marca || ' ' || modelo)";
+    }
+    snprintf(sql, sizeof(sql), "SELECT id, %s FROM %s ORDER BY id", nombre, tabla);
     if (!db_prepare_stmt(&stmt, sql))
     {
         pause_console();
@@ -3990,22 +4051,22 @@ void write_partido_csv_row(FILE *f, sqlite3_stmt *stmt)
     if (sqlite3_column_type(stmt, 12) == SQLITE_NULL || atajaste_raw == 0)
     {
         fprintf(
-            f, "%s,%s,%d,%d,%s,%s,%s,%s,%d,%d,%d,%s,%s\n", cancha_trimmed,
-            sqlite3_column_text(stmt, 1), sqlite3_column_int(stmt, 2), sqlite3_column_int(stmt, 3),
-            sqlite3_column_text(stmt, 4), resultado_to_text(sqlite3_column_int(stmt, 5)),
-            clima_to_text(sqlite3_column_int(stmt, 6)), dia_to_text(sqlite3_column_int(stmt, 7)),
+            f, "%s,%s,%d,%d,%s,%s,%s,%s,%d,%d,%d,%s,%s\n", csv_texto(cancha_trimmed),
+            csv_texto((const char *)sqlite3_column_text(stmt, 1)), sqlite3_column_int(stmt, 2), sqlite3_column_int(stmt, 3),
+            csv_texto((const char *)sqlite3_column_text(stmt, 4)), csv_texto(resultado_to_text(sqlite3_column_int(stmt, 5))),
+            csv_texto(clima_to_text(sqlite3_column_int(stmt, 6))), csv_texto(dia_to_text(sqlite3_column_int(stmt, 7))),
             sqlite3_column_int(stmt, 8), sqlite3_column_int(stmt, 9), sqlite3_column_int(stmt, 10),
-            sqlite3_column_text(stmt, 11), "-");
+            csv_texto((const char *)sqlite3_column_text(stmt, 11)), csv_texto("-"));
     }
     else
     {
         fprintf(
-            f, "%s,%s,%d,%d,%s,%s,%s,%s,%d,%d,%d,%s,%d\n", cancha_trimmed,
-            sqlite3_column_text(stmt, 1), sqlite3_column_int(stmt, 2), sqlite3_column_int(stmt, 3),
-            sqlite3_column_text(stmt, 4), resultado_to_text(sqlite3_column_int(stmt, 5)),
-            clima_to_text(sqlite3_column_int(stmt, 6)), dia_to_text(sqlite3_column_int(stmt, 7)),
+            f, "%s,%s,%d,%d,%s,%s,%s,%s,%d,%d,%d,%s,%d\n", csv_texto(cancha_trimmed),
+            csv_texto((const char *)sqlite3_column_text(stmt, 1)), sqlite3_column_int(stmt, 2), sqlite3_column_int(stmt, 3),
+            csv_texto((const char *)sqlite3_column_text(stmt, 4)), csv_texto(resultado_to_text(sqlite3_column_int(stmt, 5))),
+            csv_texto(clima_to_text(sqlite3_column_int(stmt, 6))), csv_texto(dia_to_text(sqlite3_column_int(stmt, 7))),
             sqlite3_column_int(stmt, 8), sqlite3_column_int(stmt, 9), sqlite3_column_int(stmt, 10),
-            sqlite3_column_text(stmt, 11), atajaste_raw);
+            csv_texto((const char *)sqlite3_column_text(stmt, 11)), atajaste_raw);
     }
     free(cancha_trimmed);
 }
@@ -4241,8 +4302,8 @@ void exportar_record_simple_csv(const char *titulo, const char *sql, const char 
     sqlite3_stmt *stmt = execute_query(sql);
     if (stmt && sqlite3_step(stmt) == SQLITE_ROW)
     {
-        fprintf(file, "%d,%s,%s\n", sqlite3_column_int(stmt, 0), sqlite3_column_text(stmt, 1),
-                sqlite3_column_text(stmt, 2));
+        fprintf(file, "%d,%s,%s\n", sqlite3_column_int(stmt, 0), csv_texto((const char *)sqlite3_column_text(stmt, 1)),
+                csv_texto((const char *)sqlite3_column_text(stmt, 2)));
     }
 
     if (stmt)
@@ -4265,7 +4326,7 @@ void exportar_partido_especifico_csv(const char *order_by, const char *filename)
         return;
     }
     write_csv_header(f, "Cancha,Fecha,Goles,Asistencias,Camiseta,Resultado,Clima,Dia,"
-                     "Rendimiento_General,Cansancio,Estado_Animo,Comentario_Personal");
+                     "Rendimiento_General,Cansancio,Estado_Animo,Comentario_Personal,Atajaste");
     sqlite3_stmt *stmt = prepare_partido_query(order_by);
     if (stmt)
     {
@@ -4527,12 +4588,9 @@ void trim_whitespace(char *str)
     size_t len = (size_t)(end - start);
     if (start != str)
     {
-        memmove(str, start, len + 1);
+        memmove(str, start, len);
     }
-    else
-    {
-        str[len] = '\0';
-    }
+    str[len] = '\0';
 }
 
 void extraer_estadistica_anio(sqlite3_stmt *stmt, EstadisticaAnio *stats)

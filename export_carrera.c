@@ -11,8 +11,8 @@ static void escribir_fila_identidad_csv(FILE *file, sqlite3_stmt *stmt)
     char nombre_limpio[256];
     sanitizar_ascii_basico((const char *)sqlite3_column_text(stmt, 1), nombre_limpio,
                            sizeof(nombre_limpio));
-    fprintf(file, "%d,%s,%s,%s\n", sqlite3_column_int(stmt, 0), nombre_limpio,
-            sqlite3_column_text(stmt, 2), sqlite3_column_text(stmt, 3));
+    fprintf(file, "%d,%s,%s,%s\n", sqlite3_column_int(stmt, 0), csv_texto(nombre_limpio),
+            csv_texto((const char *)sqlite3_column_text(stmt, 2)), csv_texto((const char *)sqlite3_column_text(stmt, 3)));
 }
 
 static void escribir_fila_identidad_txt(FILE *file, sqlite3_stmt *stmt)
@@ -44,8 +44,8 @@ static void escribir_fila_hito_csv(FILE *file, sqlite3_stmt *stmt)
     char desc_limpio[256];
     sanitizar_ascii_basico((const char *)sqlite3_column_text(stmt, 2), desc_limpio,
                            sizeof(desc_limpio));
-    fprintf(file, "%d,%s,%s\n", sqlite3_column_int(stmt, 0), sqlite3_column_text(stmt, 1),
-            desc_limpio);
+    fprintf(file, "%d,%s,%s\n", sqlite3_column_int(stmt, 0), csv_texto((const char *)sqlite3_column_text(stmt, 1)),
+            csv_texto(desc_limpio));
 }
 
 static void escribir_fila_hito_txt(FILE *file, sqlite3_stmt *stmt)
@@ -73,8 +73,8 @@ static void escribir_fila_resumen_csv(FILE *file, sqlite3_stmt *stmt)
     char res_limpio[512];
     sanitizar_ascii_basico((const char *)sqlite3_column_text(stmt, 2), res_limpio,
                            sizeof(res_limpio));
-    fprintf(file, "%d,%s,%s\n", sqlite3_column_int(stmt, 0), sqlite3_column_text(stmt, 1),
-            res_limpio);
+    fprintf(file, "%d,%s,%s\n", sqlite3_column_int(stmt, 0), csv_texto((const char *)sqlite3_column_text(stmt, 1)),
+            csv_texto(res_limpio));
 }
 
 static void escribir_fila_resumen_txt(FILE *file, sqlite3_stmt *stmt)

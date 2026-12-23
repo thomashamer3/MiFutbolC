@@ -109,9 +109,9 @@ static void write_csv_header(FILE *file, [[maybe_unused]] void *context)
 
 static void write_csv_row(FILE *file, sqlite3_stmt *stmt, [[maybe_unused]] void *context)
 {
-    fprintf(file, "%d,%s,%d,%d,%d,%s\n", sqlite3_column_int(stmt, 0), sqlite3_column_text(stmt, 1),
+    fprintf(file, "%d,%s,%d,%d,%d,%s\n", sqlite3_column_int(stmt, 0), csv_texto((const char *)sqlite3_column_text(stmt, 1)),
             sqlite3_column_int(stmt, 2), sqlite3_column_int(stmt, 3), sqlite3_column_int(stmt, 5),
-            sqlite3_column_text(stmt, 6));
+            csv_texto((const char *)sqlite3_column_text(stmt, 6)));
 }
 
 static void write_txt_header(FILE *file, [[maybe_unused]] void *context)

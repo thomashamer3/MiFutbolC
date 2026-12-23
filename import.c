@@ -372,8 +372,9 @@ static int insertar_lesion(int id, const char *jugador, const char *tipo, const 
                            const char *fecha)
 {
     sqlite3_stmt *stmt;
-    if (!preparar_stmt("INSERT OR IGNORE INTO lesion(id, jugador, tipo, descripcion, fecha) "
-                       "VALUES(?, ?, ?, ?, ?)",
+    if (!preparar_stmt(/* El archivo no trae la camiseta: 0 es "sin camiseta". */
+                       "INSERT OR IGNORE INTO lesion(id, jugador, tipo, descripcion, fecha, "
+                       "camiseta_id) VALUES(?, ?, ?, ?, ?, 0)",
                        &stmt))
     {
         return 0;
@@ -515,8 +516,48 @@ static int parse_camiseta_data(int id, char *nombre, CamisetaData *out)
     return 1;
 }
 
-/* Formatos literales para que el ancho de cada lectura se pueda verificar.
- * %255[^ \t\n\v\f\r] equivale a %255s: el espacio previo salta los blancos. */
+/* Una coma dentro de comillas viaja como este byte hasta separar los campos. */
+#define COMA_PROTEGIDA '\x1F'
+
+/* Copia la linea sin las comillas que agrega csv_texto(). */
+static const char *csv_sin_comillas(const char *linea, char *dest, size_t tam)
+{
+    size_t n = 0;
+    int adentro = 0;
+    int inicio_de_campo = 1;
+    for (const char *p = linea; *p && n + 1 < tam; p++)
+    {
+        if (*p == '"' && adentro && p[1] == '"')
+        {
+            p++;
+            dest[n++] = '"';
+        }
+        else if (*p == '"' && (adentro || inicio_de_campo))
+        {
+            adentro = !adentro;
+        }
+        else
+        {
+            dest[n++] = adentro && *p == ',' ? COMA_PROTEGIDA : *p;
+        }
+        inicio_de_campo = *p == ',' && !adentro;
+    }
+    dest[n] = '\0';
+    return dest;
+}
+
+static void csv_restaurar_comas(char *campo)
+{
+    for (; *campo; campo++)
+    {
+        if (*campo == COMA_PROTEGIDA)
+        {
+            *campo = ',';
+        }
+    }
+}
+
+/* Formatos literales para que el ancho de cada lectura se pueda verificar. */
 static int parse_camiseta_line(const char *line, int es_csv, CamisetaData *out)
 {
     int id = 0;
@@ -528,13 +569,13 @@ static int parse_camiseta_line(const char *line, int es_csv, CamisetaData *out)
         return 0;
     }
 #if defined(_WIN32) && defined(_MSC_VER)
-    leidos = es_csv ? sscanf_s(line, "%d, %255[^ \t\n\v\f\r]", &id, nombre,
+    leidos = es_csv ? sscanf_s(line, "%d, %255[^,\r\n]", &id, nombre,
                                (unsigned)_countof(nombre))
-             : sscanf_s(line, "%d - %255[^ \t\n\v\f\r]", &id, nombre,
+             : sscanf_s(line, "%d - %255[^\r\n]", &id, nombre,
                         (unsigned)_countof(nombre));
 #else
-    leidos = es_csv ? sscanf(line, "%d, %255[^ \t\n\v\f\r]", &id, nombre)
-             : sscanf(line, "%d - %255[^ \t\n\v\f\r]", &id, nombre);
+    leidos = es_csv ? sscanf(line, "%d, %255[^,\r\n]", &id, nombre)
+             : sscanf(line, "%d - %255[^\r\n]", &id, nombre);
 #endif
     if (leidos != 2)
     {
@@ -550,7 +591,13 @@ static int parse_camiseta_txt_line(const char *line, CamisetaData *out)
 
 static int parse_camiseta_csv_line(const char *line, CamisetaData *out)
 {
-    return parse_camiseta_line(line, 1, out);
+    char limpia[1024];
+    int ok = line && parse_camiseta_line(csv_sin_comillas(line, limpia, sizeof(limpia)), 1, out);
+    if (ok)
+    {
+        csv_restaurar_comas(out->nombre);
+    }
+    return ok;
 }
 
 static void importar_camisetas_desde_archivo(const char *filename, const char *formato,
@@ -774,7 +821,16 @@ static int parse_lesion_txt_line(const char *line, LesionData *out)
 
 static int parse_lesion_csv_line(const char *line, LesionData *out)
 {
-    return parse_lesion_line(line, out, scan_lesion_csv_fields);
+    char limpia[1024];
+    int ok = line &&
+             parse_lesion_line(csv_sin_comillas(line, limpia, sizeof(limpia)), out, scan_lesion_csv_fields);
+    if (ok)
+    {
+        csv_restaurar_comas(out->jugador);
+        csv_restaurar_comas(out->tipo);
+        csv_restaurar_comas(out->descripcion);
+    }
+    return ok;
 }
 
 static void importar_lesiones_desde_archivo(const char *filename, const char *formato,
@@ -875,6 +931,7 @@ static int parse_estadistica_line(const char *line, int es_csv, EstadisticaData 
     {
         return 0;
     }
+    trim_whitespace(p.camiseta);
 
     return parse_estadistica_data(&p, out);
 }
@@ -886,7 +943,13 @@ static int parse_estadistica_txt_line(const char *line, EstadisticaData *out)
 
 static int parse_estadistica_csv_line(const char *line, EstadisticaData *out)
 {
-    return parse_estadistica_line(line, 1, out);
+    char limpia[1024];
+    int ok = line && parse_estadistica_line(csv_sin_comillas(line, limpia, sizeof(limpia)), 1, out);
+    if (ok)
+    {
+        csv_restaurar_comas(out->camiseta);
+    }
+    return ok;
 }
 
 static void importar_estadisticas_desde_archivo(const char *filename, const char *formato,
@@ -1743,8 +1806,21 @@ void importar_camisetas_csv(void)
     importar_camisetas_desde_archivo("camisetas.csv", "CSV", parse_camiseta_csv_line);
 }
 
-static int procesar_partido_csv_line(const char *line)
+/* La exportacion agrega al final la columna "atajaste" ("-", 0 o 1). */
+static void quitar_columna_atajaste(char *comentario)
 {
+    comentario[strcspn(comentario, "\r\n")] = '\0';
+    char *coma = strrchr(comentario, ',');
+    if (coma && coma[1] != '\0' && coma[2] == '\0' && strchr("-01", coma[1]))
+    {
+        *coma = '\0';
+    }
+}
+
+static int procesar_partido_csv_line(const char *linea)
+{
+    char line[2048];
+    csv_sin_comillas(linea, line, sizeof(line));
     char csv_cancha[256];
     char csv_fecha[256];
     char csv_camiseta[256];
@@ -1777,6 +1853,11 @@ static int procesar_partido_csv_line(const char *line)
 #endif
         return 0;
     }
+
+    quitar_columna_atajaste(csv_comentario);
+    csv_restaurar_comas(csv_cancha);
+    csv_restaurar_comas(csv_camiseta);
+    csv_restaurar_comas(csv_comentario);
 
     PartidoRawInput raw = {csv_cancha,   csv_fecha,   goles,   asistencias,         csv_camiseta,
                            resultado_str, clima_str, dia_str, csv_rendimiento, csv_cansancio,

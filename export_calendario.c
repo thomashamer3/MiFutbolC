@@ -2,11 +2,11 @@
 #include "db.h"
 #include "export.h"
 #include "utils.h"
+#include "recordatorios.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
-#define RECORDATORIOS_PATH "Importaciones/recordatorios.json"
 #define MAX_EVENTOS 2000
 
 typedef struct
@@ -87,7 +87,7 @@ static cJSON *cargar_json_array_calendario(const char *path)
 
 static int cargar_recordatorios(EventoCalendario *eventos, int offset, int max)
 {
-    cJSON *root = cargar_json_array_calendario(RECORDATORIOS_PATH);
+    cJSON *root = cargar_json_array_calendario(recordatorios_ruta());
     if (!root)
     {
         return 0;
@@ -214,7 +214,7 @@ static void write_csv(FILE *file, const EventoCalendario *eventos, int total)
         sanitizar_ascii_basico(eventos[i].tipo, tipo_limpio, sizeof(tipo_limpio));
         sanitizar_ascii_basico(eventos[i].titulo, titulo_limpio, sizeof(titulo_limpio));
         sanitizar_ascii_basico(eventos[i].detalle, detalle_limpio, sizeof(detalle_limpio));
-        fprintf(file, "%s,%s,%s,%s\n", fecha_limpio, tipo_limpio, titulo_limpio, detalle_limpio);
+        fprintf(file, "%s,%s,%s,%s\n", csv_texto(fecha_limpio), csv_texto(tipo_limpio), csv_texto(titulo_limpio), csv_texto(detalle_limpio));
     }
 }
 

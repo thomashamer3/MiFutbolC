@@ -25,9 +25,9 @@ static void write_lesiones_csv(FILE *file)
 
     while (sqlite3_step(stmt) == SQLITE_ROW)
     {
-        fprintf(file, "%d,%s,%s,%s,%s\n", sqlite3_column_int(stmt, 0), sqlite3_column_text(stmt, 1),
-                sqlite3_column_text(stmt, 2), sqlite3_column_text(stmt, 3),
-                sqlite3_column_text(stmt, 4));
+        fprintf(file, "%d,%s,%s,%s,%s\n", sqlite3_column_int(stmt, 0), csv_texto((const char *)sqlite3_column_text(stmt, 1)),
+                csv_texto((const char *)sqlite3_column_text(stmt, 2)), csv_texto((const char *)sqlite3_column_text(stmt, 3)),
+                csv_texto((const char *)sqlite3_column_text(stmt, 4)));
     }
 
     sqlite3_finalize(stmt);
@@ -105,9 +105,9 @@ static void write_lesiones_csv_rows(FILE *file, sqlite3_stmt *stmt)
 {
     while (sqlite3_step(stmt) == SQLITE_ROW)
     {
-        fprintf(file, "%d,%s,%s,%s,%s\n", sqlite3_column_int(stmt, 0), sqlite3_column_text(stmt, 1),
-                sqlite3_column_text(stmt, 2), sqlite3_column_text(stmt, 3),
-                sqlite3_column_text(stmt, 4));
+        fprintf(file, "%d,%s,%s,%s,%s\n", sqlite3_column_int(stmt, 0), csv_texto((const char *)sqlite3_column_text(stmt, 1)),
+                csv_texto((const char *)sqlite3_column_text(stmt, 2)), csv_texto((const char *)sqlite3_column_text(stmt, 3)),
+                csv_texto((const char *)sqlite3_column_text(stmt, 4)));
     }
 }
 

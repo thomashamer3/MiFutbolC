@@ -645,6 +645,18 @@ void html_escape_a(char *dest, size_t tam, const char *src);
 const char *html_texto(const char *texto);
 
 /**
+ * @brief Texto listo para un campo CSV
+ *
+ * Agrega comillas solo si el texto tiene comas, comillas o saltos de linea; si
+ * no, devuelve el mismo texto. Con NULL devuelve "". Usa memoria estatica que
+ * rota, igual que html_texto().
+ */
+const char *csv_texto(const char *texto);
+
+/** @brief Texto listo para ir entre comillas en un JSON escrito a mano; misma memoria rotativa. */
+const char *json_texto(const char *texto);
+
+/**
  * @brief Cuenta los registros activos de una tabla
  *
  * Cuenta las filas con IFNULL(activa, 1) = 1. Reemplaza contadores locales

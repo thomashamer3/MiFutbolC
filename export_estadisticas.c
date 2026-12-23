@@ -50,7 +50,7 @@ static void write_stats_csv(FILE *file)
 
     while (sqlite3_step(stmt) == SQLITE_ROW)
     {
-        fprintf(file, "%s,%d,%d,%d,%d,%d,%d\n", sqlite3_column_text(stmt, 0),
+        fprintf(file, "%s,%d,%d,%d,%d,%d,%d\n", csv_texto((const char *)sqlite3_column_text(stmt, 0)),
                 sqlite3_column_int(stmt, 1), sqlite3_column_int(stmt, 2),
                 sqlite3_column_int(stmt, 3), sqlite3_column_int(stmt, 4),
                 sqlite3_column_int(stmt, 5), sqlite3_column_int(stmt, 6));
@@ -183,8 +183,8 @@ static void write_stats_anio_csv(FILE *file)
 
     while (sqlite3_step(stmt) == SQLITE_ROW)
     {
-        fprintf(file, "%s,%s,%d,%d,%d,%.2f,%.2f\n", sqlite3_column_text(stmt, 0),
-                sqlite3_column_text(stmt, 1), sqlite3_column_int(stmt, 2),
+        fprintf(file, "%s,%s,%d,%d,%d,%.2f,%.2f\n", csv_texto((const char *)sqlite3_column_text(stmt, 0)),
+                csv_texto((const char *)sqlite3_column_text(stmt, 1)), sqlite3_column_int(stmt, 2),
                 sqlite3_column_int(stmt, 3), sqlite3_column_int(stmt, 4),
                 sqlite3_column_double(stmt, 5), sqlite3_column_double(stmt, 6));
     }
@@ -484,7 +484,7 @@ static void stats_camiseta_csv_rows(FILE *file, sqlite3_stmt *stmt)
     fprintf(file, "Camiseta,Goles,Asistencias,Partidos,Victorias,Empates,Derrotas\n");
     while (sqlite3_step(stmt) == SQLITE_ROW)
     {
-        fprintf(file, "%s,%d,%d,%d,%d,%d,%d\n", sqlite3_column_text(stmt, 0),
+        fprintf(file, "%s,%d,%d,%d,%d,%d,%d\n", csv_texto((const char *)sqlite3_column_text(stmt, 0)),
                 sqlite3_column_int(stmt, 1), sqlite3_column_int(stmt, 2),
                 sqlite3_column_int(stmt, 3), sqlite3_column_int(stmt, 4),
                 sqlite3_column_int(stmt, 5), sqlite3_column_int(stmt, 6));
@@ -582,8 +582,8 @@ static void stats_anio_csv_rows(FILE *file, sqlite3_stmt *stmt)
     fprintf(file, "Anio,Camiseta,Partidos,Goles,Asistencias,Promedio Goles,Promedio Asistencias\n");
     while (sqlite3_step(stmt) == SQLITE_ROW)
     {
-        fprintf(file, "%s,%s,%d,%d,%d,%.2f,%.2f\n", sqlite3_column_text(stmt, 0),
-                sqlite3_column_text(stmt, 1), sqlite3_column_int(stmt, 2),
+        fprintf(file, "%s,%s,%d,%d,%d,%.2f,%.2f\n", csv_texto((const char *)sqlite3_column_text(stmt, 0)),
+                csv_texto((const char *)sqlite3_column_text(stmt, 1)), sqlite3_column_int(stmt, 2),
                 sqlite3_column_int(stmt, 3), sqlite3_column_int(stmt, 4),
                 sqlite3_column_double(stmt, 5), sqlite3_column_double(stmt, 6));
     }

@@ -24,8 +24,8 @@ static void write_record_json(FILE *file, const char *key, const char *sql)
     fprintf(file, "    \"%s\": ", key);
     if (stmt && get_record_data(stmt, &valor, &camiseta, &fecha))
     {
-        fprintf(file, "{\"valor\": %d, \"camiseta\": \"%s\", \"fecha\": \"%s\"}", valor, camiseta,
-                fecha);
+        fprintf(file, "{\"valor\": %d, \"camiseta\": \"%s\", \"fecha\": \"%s\"}", valor,
+                json_texto(camiseta), json_texto(fecha));
     }
     else
     {
@@ -51,7 +51,7 @@ static void write_combinacion_json(FILE *file, const char *key, const char *sql)
         fprintf(file,
                 "{\"cancha\": \"%s\", \"camiseta\": \"%s\", \"rendimiento_promedio\": %.2f, "
                 "\"partidos\": %d}",
-                cancha, camiseta, rendimiento, partidos);
+                json_texto(cancha), json_texto(camiseta), rendimiento, partidos);
     }
     else
     {
@@ -73,8 +73,8 @@ static void write_temporada_json(FILE *file, const char *key, const char *sql)
     fprintf(file, "    \"%s\": ", key);
     if (stmt && get_temporada_data(stmt, &anio, &rendimiento, &partidos))
     {
-        fprintf(file, "{\"anio\": \"%s\", \"rendimiento_promedio\": %.2f, \"partidos\": %d}", anio,
-                rendimiento, partidos);
+        fprintf(file, "{\"anio\": \"%s\", \"rendimiento_promedio\": %.2f, \"partidos\": %d}",
+                json_texto(anio), rendimiento, partidos);
     }
     else
     {
@@ -99,7 +99,7 @@ static void write_record_section_html(FILE *file, const char *title, const char 
         fprintf(file,
                 "<div class=\"stat-value\">%d</div>"
                 "<div class=\"stat-meta\">Camiseta: <span class=\"stat-label\">%s</span> &middot; Fecha: %s</div>\n",
-                valor, camiseta, fecha);
+                valor, html_texto(camiseta), html_texto(fecha));
     }
     else
     {
@@ -127,7 +127,7 @@ static void write_combinacion_section_html(FILE *file, const char *title, const 
                 "<div class=\"stat-value\">%.2f</div>"
                 "<div class=\"stat-meta\">Cancha: <span class=\"stat-label\">%s</span> &middot; "
                 "Camiseta: <span class=\"stat-label\">%s</span> &middot; Partidos: %d</div>\n",
-                rendimiento, cancha, camiseta, partidos);
+                rendimiento, html_texto(cancha), html_texto(camiseta), partidos);
     }
     else
     {
@@ -152,7 +152,7 @@ static void write_temporada_section_html(FILE *file, const char *title, const ch
         fprintf(file,
                 "<div class=\"stat-value\">%.2f</div>"
                 "<div class=\"stat-meta\">Anio: <span class=\"stat-label\">%s</span> &middot; Partidos: %d</div>\n",
-                rendimiento, anio, partidos);
+                rendimiento, html_texto(anio), partidos);
     }
     else
     {
@@ -207,7 +207,7 @@ static void exportar_combinacion_csv(const char *titulo, const char *sql, const 
     stmt = execute_records_query(sql);
     if (stmt && sqlite3_step(stmt) == SQLITE_ROW)
     {
-        fprintf(file, "%s,%s,%.2f,%d\n", sqlite3_column_text(stmt, 0), sqlite3_column_text(stmt, 1),
+        fprintf(file, "%s,%s,%.2f,%d\n", csv_texto((const char *)sqlite3_column_text(stmt, 0)), csv_texto((const char *)sqlite3_column_text(stmt, 1)),
                 sqlite3_column_double(stmt, 2), sqlite3_column_int(stmt, 3));
     }
 

@@ -1427,13 +1427,13 @@ static void procesar_transaccion_exportacion(sqlite3_stmt *stmt, ExportParams *p
     // CSV
     if (params->csv_file)
     {
-        fprintf(params->csv_file, "%d,%s,%s,%s,\"%s\",%d", id, fecha,
-                get_nombre_tipo_transaccion(tipo), get_nombre_categoria(categoria), descripcion,
-                monto);
+        fprintf(params->csv_file, "%d,%s,%s,%s,%s,%d", id, csv_texto(fecha),
+                get_nombre_tipo_transaccion(tipo), get_nombre_categoria(categoria),
+                csv_texto(descripcion), monto);
 
         if (item && safe_strnlen(item, 65536) > 0)
         {
-            fprintf(params->csv_file, ",\"%s\"", item);
+            fprintf(params->csv_file, ",%s", csv_texto(item));
         }
         else
         {
