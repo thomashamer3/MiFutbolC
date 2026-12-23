@@ -7,9 +7,9 @@ BUILD_TYPE ?= Release
 ENABLE_NATIVE ?= 0
 
 ifeq ($(BUILD_TYPE),Debug)
-  CFLAGS ?= -Wall -g -O0 -std=c11
+  CFLAGS ?= -Wall -g -O0 -std=c23
 else
-  CFLAGS ?= -Wall -O2 -std=c11
+  CFLAGS ?= -Wall -O2 -std=c23
   ifeq ($(ENABLE_NATIVE),1)
     CFLAGS += -march=native
   endif
@@ -21,15 +21,15 @@ CFLAGS += -Wno-unused-parameter
 
 # Platform-specific LDFLAGS
 ifeq ($(OS),Windows_NT)
-  LDFLAGS ?= -lhpdf -lz -lpng -lm -lbcrypt -lcomdlg32 -lshell32 -lucrt -Wl,--allow-multiple-definition
+  LDFLAGS ?= -lm -lbcrypt -lcomdlg32 -lshell32
 else
-  LDFLAGS ?= -lhpdf -lz -lpng -lm
+  LDFLAGS ?= -lm -lpthread -ldl
 endif
 
 # Auto-discover all .c files in the project root so new files are picked up
 # automatically (e.g. export_common.c, undo.c, backup.c, filtros.c, etc.).
-# Files under tests/, sqlite/, and unity/ are excluded explicitly below.
-SRC = $(filter-out $(wildcard tests/*.c) $(wildcard sqlite/*.c) tests/unity/unity.c, $(wildcard *.c))
+# sqlite3_exports.c is only for CMake: linked here it would define sqlite3_version twice.
+SRC = $(filter-out sqlite3_exports.c, $(wildcard *.c))
 
 OUT = MiFutbolC
 

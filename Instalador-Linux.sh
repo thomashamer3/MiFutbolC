@@ -113,9 +113,9 @@ EOF
 done
 
 if [[ "${BUILD_TYPE}" = "Debug" ]]; then
-  CFLAGS="${CFLAGS:--Wall -g -O0 -std=c11}"
+  CFLAGS="${CFLAGS:--Wall -g -O0 -std=c23}"
 else
-  CFLAGS="${CFLAGS:--Wall -O2 -std=c11}"
+  CFLAGS="${CFLAGS:--Wall -O2 -std=c23}"
 fi
 
 # Ensure local compatibility headers are found and injected first on non-Windows builds.
@@ -128,63 +128,63 @@ if [[ "${BUILD_TYPE}" = "Release" ]] && [[ "${ENABLE_NATIVE}" = "1" ]]; then
   CFLAGS+=" -march=native"
 fi
 
-# Dependency installation (Debian/Ubuntu)
-# This script attempts to ensure the minimal build dependencies are available.
+# The project is C23 and needs GCC 14 or later. On distros whose default gcc is
+# older (Ubuntu 24.04), a versioned compiler is used instead.
+supports_c23() {
+  local compiler="$1"
+  printf '#include <stdckdint.h>\nconstexpr int x = 0;\n' | "$compiler" -std=c23 -fsyntax-only -x c - >/dev/null 2>&1
+  return $?
+}
+
+select_compiler() {
+  local candidate
+  for candidate in "$CC" gcc-14 gcc-15 gcc-16; do
+    if supports_c23 "$candidate"; then
+      CC="$candidate"
+      return 0
+    fi
+  done
+  return 1
+}
+
+# The only build dependency is the compiler: SQLite, cJSON and pdfgen are bundled.
 check_deps() {
-  local missing=()
-
-  command -v "$CC" >/dev/null 2>&1 || missing+=("$CC")
-  command -v pkg-config >/dev/null 2>&1 || missing+=(pkg-config)
-  pkg-config --exists libharu 2>/dev/null || pkg-config --exists libhpdf 2>/dev/null || missing+=(libhpdf-dev)
-  pkg-config --exists zlib 2>/dev/null || missing+=(zlib1g-dev)
-  pkg-config --exists libpng 2>/dev/null || missing+=(libpng-dev)
-
-  if [[ "${#missing[@]}" -eq 0 ]]; then
+  if select_compiler; then
     return 0
   fi
 
-  printf "\nMissing build dependencies: %s\n" "${missing[*]}"
+  printf "\nMissing build dependency: a C23 compiler (GCC 14 or later)\n"
 
-  # Try installing dependencies with the current distro's package manager
+  # Try installing it with the current distro's package manager
   if [[ "${OS_NAME}" = "${OS_DARWIN}" ]] && command -v brew >/dev/null 2>&1; then
-    echo "Attempting to install dependencies via Homebrew..."
-    brew update
-    brew install libharu zlib libpng pkg-config
-    return
-  fi
-
-  if command -v apt-get >/dev/null 2>&1; then
-    echo "Attempting to install dependencies via apt-get..."
+    echo "Attempting to install GCC via Homebrew..."
+    brew install gcc
+  elif command -v apt-get >/dev/null 2>&1; then
+    echo "Attempting to install GCC via apt-get..."
     sudo apt-get update
-    sudo apt-get install -y build-essential libhpdf-dev zlib1g-dev libpng-dev
-    return
-  fi
-
-  if command -v dnf >/dev/null 2>&1; then
-    echo "Attempting to install dependencies via dnf..."
-    sudo dnf install -y gcc gcc-c++ make pkgconfig libharu-devel zlib-devel libpng-devel
-    return
-  fi
-
-  if command -v zypper >/dev/null 2>&1; then
-    echo "Attempting to install dependencies via zypper..."
+    sudo apt-get install -y build-essential gcc-14
+  elif command -v dnf >/dev/null 2>&1; then
+    echo "Attempting to install GCC via dnf..."
+    sudo dnf install -y gcc
+  elif command -v zypper >/dev/null 2>&1; then
+    echo "Attempting to install GCC via zypper..."
     sudo zypper refresh
-    sudo zypper install -y gcc gcc-c++ make pkg-config libharu-devel zlib-devel libpng-devel
-    return
+    sudo zypper install -y gcc14
+  elif command -v pacman >/dev/null 2>&1; then
+    echo "Attempting to install GCC via pacman..."
+    sudo pacman -Sy --noconfirm base-devel
   fi
 
-  if command -v pacman >/dev/null 2>&1; then
-    echo "Attempting to install dependencies via pacman..."
-    sudo pacman -Sy --noconfirm base-devel pkgconf libharu zlib libpng
-    return
+  if select_compiler; then
+    return 0
   fi
 
-  printf "\nPlease install the missing packages manually and re-run this script.\n"
-  echo "Debian/Ubuntu: sudo apt-get install build-essential libhpdf-dev zlib1g-dev libpng-dev"
-  echo "Fedora: sudo dnf install gcc gcc-c++ make pkgconfig libharu-devel zlib-devel libpng-devel"
-  echo "openSUSE: sudo zypper install -y gcc gcc-c++ make pkg-config libharu-devel zlib-devel libpng-devel"
-  echo "Arch: sudo pacman -Sy --noconfirm base-devel pkgconf libharu zlib libpng"
-  echo "macOS (Homebrew): brew install libharu zlib libpng pkg-config"
+  printf "\nPlease install GCC 14 or later and re-run this script (or set CC=<compiler>).\n"
+  echo "Debian/Ubuntu: sudo apt-get install build-essential gcc-14"
+  echo "Fedora: sudo dnf install gcc"
+  echo "openSUSE: sudo zypper install gcc14"
+  echo "Arch: sudo pacman -S base-devel"
+  echo "macOS (Homebrew): brew install gcc"
   exit 1
 }
 
@@ -426,48 +426,25 @@ warn_sqlite_windows_macros
 step_progress "Preparando herramientas opcionales de imagen"
 install_optional_image_tools
 
-# Source files (auto-discover all .c files, excluding tests/)
+# Source files (auto-discover all .c files, excluding tests/).
+# sqlite3_exports.c is only for CMake: linked here it would define sqlite3_version twice.
 SRC=()
 for f in *.c; do
   case "$f" in
-    test_*) ;;
+    test_*|sqlite3_exports.c) ;;
     *) SRC+=("$f") ;;
   esac
 done
 
 OUT="MiFutbolC"
 
-# Resolve compiler/linker flags from pkg-config when available
 step_progress "Resolviendo flags de compilacion"
-if command -v pkg-config >/dev/null 2>&1; then
-  PKG_CFLAGS="$(pkg-config --cflags libharu 2>/dev/null || pkg-config --cflags libhpdf 2>/dev/null || true) $(pkg-config --cflags zlib libpng 2>/dev/null || true)"
-  PKG_LIBS="$(pkg-config --libs libharu 2>/dev/null || pkg-config --libs libhpdf 2>/dev/null || true) $(pkg-config --libs zlib libpng 2>/dev/null || true)"
-  if [[ -n "${PKG_CFLAGS}" ]]; then
-    CFLAGS+=" ${PKG_CFLAGS}"
-  fi
-  if [[ -n "${PKG_LIBS}" ]]; then
-    LDFLAGS+=" ${PKG_LIBS}"
-  fi
-fi
+LDFLAGS+=" -lm -lpthread -ldl"
 
-# Fallback linker flags in case pkg-config did not return all required libs
-if [[ -z "${LDFLAGS// }" ]]; then
-  LDFLAGS="-lhpdf -lz -lpng -lm"
-fi
-
-# Always link libm explicitly (required on Linux even when pkg-config provides other libs)
-LDFLAGS+=" -lm"
-# sqlite3 amalgamation defines SQLITE_AMALGAMATION internally, which skips the
-# sqlite3_version[] definition guarded by #ifndef SQLITE_AMALGAMATION.
-# sqlite3_exports.c provides the symbol; --allow-multiple-definition tolerates
-# the rare case where the embedded header also emits a definition.
-if [[ "${OS_NAME}" != "${OS_DARWIN}" ]]; then
-  LDFLAGS+=" -Wl,--allow-multiple-definition"
-fi
 # Build
 # -----
 # This script is intended for Unix-like environments (Linux/macOS).
-# It compiles the project with gcc/clang and links against libharu, zlib and libm.
+# It compiles the project with a C23 compiler.
 
 step_progress "Compilando proyecto"
 echo "Building (BUILD_TYPE=${BUILD_TYPE}) with $CC..."

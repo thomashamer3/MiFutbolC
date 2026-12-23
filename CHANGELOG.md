@@ -2,9 +2,11 @@
 
 Todos los cambios importantes de MiFutbolC se anotan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
-La última versión publicada es la 4.7.0.
+La última versión publicada es la 4.8.0.
 
 ## [Sin publicar]
+
+## [4.8.0] - 2026-12-23
 
 ### Agregado
 - **Comparar años.** En Estadísticas > Generales > Por Anio, "Comparar dos años" pone lado a lado partidos, goles, asistencias, victorias, empates, derrotas, efectividad, rendimiento y partidos con cada camiseta, con la diferencia. Con Enter compara el año en curso con el anterior, y avisa que el año en curso todavía no terminó.
@@ -18,6 +20,7 @@ La última versión publicada es la 4.7.0.
 - **Subir datos nuevos al sincronizar es unas 5 veces más rápido.** Un partido, camiseta, cancha o botín que todavía no se subió nunca se envía en una sola petición al servidor en lugar de dos: ya no se pregunta antes si existe, y esa pregunta era la petición lenta. Con 100 partidos nuevos y un servidor local, la sincronización pasa de 27 segundos a 6. Si ya estaba en el servidor (por ejemplo, porque se cortó la conexión justo después de subirlo), el servidor lo rechaza sin pisar nada y se concilia como antes, con la misma detección de conflictos.
 
 ### Corregido
+- **El resumen general muestra la versión correcta.** El pie del HTML y del Markdown decía siempre "v4.3".
 - **Las estadísticas por fecha agrupan bien los partidos.** "Por Mes", mejor y peor temporada, y las estadísticas por día de la semana leían mal la fecha: mostraban meses y años sin sentido o dejaban todos los días en 0. También se corrigieron las exportaciones por mes, por año y de récords. La exportación por mes ahora muestra el mes como `2026-10`, ordenado del más nuevo al más viejo. "Peor día de la semana" ya no elige un día en el que nunca se jugó.
 - **El Entrenador IA vuelve a usar las fechas.** "Evaluar decision pasada" compara los partidos y las lesiones de los 14 días anteriores y posteriores, y se muestran las alertas por día de la semana y por tendencia negativa, que nunca aparecían.
 - **El Entrenador IA cuenta las derrotas.** Buscaba un código de resultado equivocado y siempre mostraba 0. Ahora "Evaluar decision pasada" las muestra, y la racha de derrotas influye en los consejos, el riesgo de lesión y la probabilidad de victoria.
@@ -42,6 +45,8 @@ La última versión publicada es la 4.7.0.
 - **"Obtener Clima Historico" dice qué partidos quedaron sin clima.** Por cada partido que no se pudo actualizar muestra su ID y el motivo (la cancha no tiene coordenadas, la fecha no es válida, falló la conexión o no se pudo guardar), y al final la lista de IDs que faltan. Antes solo decía "0/1 partidos actualizados" y, si no se actualizaba ninguno, culpaba siempre a la conexión.
 
 ### Desarrollo
+- **`Makefile` e `Instalador-Linux.sh` vuelven a compilar.** Seguían en C11 y pedían libharu, zlib y libpng, que el proyecto ya no usa. Ahora usan C23, solo necesitan GCC 14 o más y el CI los prueba en Linux. `Instalador-Linux.sh` busca `gcc-14` o posterior si el `gcc` del sistema es más viejo. En Code::Blocks, el perfil Release también pasa a C23.
+- **Compilación manual documentada de nuevo.** Los comandos de `gcc` del README y del manual no incluían 50 archivos y no compilaban. Ahora toman todos los `.c` de la raíz, con C23.
 - **Validación de texto en un solo lugar.** `input_string` e `input_string_extended` usan `texto_permitido` en vez de repetir el mismo bucle (S886), y hay pruebas de los signos que acepta cada una. La prueba de "Evaluar decision pasada" ya no depende de la zona horaria del equipo.
 - **Release con protección contra desbordes de buffer.** El core, las bibliotecas incluidas y el ejecutable se compilan con `-fstack-protector-strong` y `_FORTIFY_SOURCE=3`: si algo escribe fuera de un buffer, el programa se corta en lugar de seguir con la memoria dañada. El target Release de Code::Blocks lleva las mismas opciones.
 - **Cumpleaños de jugadores:** el texto "En N dias" se arma con el número (antes habría salido `En %d dias`) y una fecha sin día ya no usa un valor sin inicializar. La opción sigue sin mostrar jugadores, porque la app todavía no guarda la fecha de nacimiento.

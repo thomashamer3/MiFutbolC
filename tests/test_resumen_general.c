@@ -13,6 +13,7 @@
 
 #include "test_db_fixture.h"
 #include "resumen_compartible.h"
+#include "settings.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -268,6 +269,7 @@ static void test_html_escapa_textos_del_usuario(void)
     TEST_ASSERT_NOT_NULL(strstr(html, "class=\"donut\""));
     TEST_ASSERT_NOT_NULL(strstr(html, "class=\"spark\""));
     TEST_ASSERT_NOT_NULL(strstr(html, "</html>"));
+    TEST_ASSERT_NOT_NULL(strstr(html, "MiFutbolC v" APP_VERSION));
     free(html);
 }
 
@@ -280,6 +282,7 @@ static void test_markdown_escapa_barras_y_no_usa_html(void)
     char *md = escribir_a_texto(&r, 1);
     TEST_ASSERT_NOT_NULL(strstr(md, "Roja <b>&\"x\"\\|"));
     TEST_ASSERT_NOT_NULL(strstr(md, "## Resultados"));
+    TEST_ASSERT_NOT_NULL(strstr(md, "v" APP_VERSION));
     TEST_ASSERT_NOT_NULL(strstr(md, "| Victorias | **4** |"));
     TEST_ASSERT_NULL(strstr(md, "<div"));
     TEST_ASSERT_NULL(strstr(md, "&#"));

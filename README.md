@@ -10,7 +10,7 @@
 
 <div align="center">
 
-![Version](https://img.shields.io/badge/version-4.7-blue.svg)
+![Version](https://img.shields.io/badge/version-4.8-blue.svg)
 ![Language](https://img.shields.io/badge/language-C-orange.svg)
 ![Database](https://img.shields.io/badge/database-SQLite3-green.svg)
 ![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS-lightgrey.svg)
@@ -53,6 +53,20 @@
 - 📥 **Importación de datos** (restauración desde JSON/TXT/CSV/HTML)
 
 El sistema utiliza **SQLite3** como base de datos para almacenamiento persistente y eficiente, **cJSON** para manejo de datos JSON, y ofrece una interfaz de consola intuitiva con menús jerárquicos y arte ASCII.
+
+## 🆕 Últimos Cambios (v4.8)
+
+- **Ver y comparar años** (**Estadísticas → Generales → Por Anio**): tabla con partidos, goles, asistencias, goles por partido, efectividad y rendimiento de cada año. **1. Ver un año** muestra cuántos partidos se jugaron ese año sobre el total y cuántos con cada camiseta; **2. Comparar dos años** los pone lado a lado con la diferencia (Enter compara el año en curso con el anterior). La tabla que estaba en Resumen de Carrera pasó a esta pantalla.
+- **Se puede escribir con ñ y tildes** en el comentario personal del partido y en el resto de los textos y nombres.
+- **Fechas bien leídas en todas las estadísticas**: Por Mes, mejor y peor temporada, estadísticas por día de la semana, lesiones, Entrenador IA, informe mensual en PDF y exportaciones por mes, por año y de récords. La exportación por mes muestra ahora el mes como `2026-10`, del más nuevo al más viejo.
+- **Entrenador IA corregido**: cuenta las derrotas (siempre mostraba 0), "Evaluar decision pasada" compara los 14 días anteriores y posteriores, y aparecen las alertas por día de la semana y por tendencia negativa.
+- **Clima histórico más claro**: "Obtener Clima Historico" muestra el ID y el motivo de cada partido que quedó sin clima.
+- **Importar partidos** convierte las fechas `dd/mm/aaaa` a `aaaa-mm-dd` y no duplica un partido guardado en el otro formato. **Importar una base externa** valida el archivo y ya no puede corromper la base actual.
+- **Contraseñas más seguras**: se guardan con PBKDF2-HMAC-SHA256 (600.000 iteraciones) y se borran de la memoria después de usarlas. Cada perfil se actualiza solo en el próximo inicio de sesión; después, una versión anterior ya no reconoce esa contraseña.
+- **Sincronización más segura y rápida**: la sesión ya no va en la línea de comandos de `curl`, y subir registros nuevos es unas 5 veces más rápido. En Windows, la sincronización, el clima y las actualizaciones usan siempre el `curl.exe` del sistema, que requiere **Windows 10 (versión 1803) o posterior**.
+- **Actualizaciones verificadas**: el instalador descargado se compara con el SHA-256 que publica GitHub y no se ejecuta si no coincide.
+- **Sin pérdida de datos al fallar una escritura**: backups, recordatorios, deshacer e imágenes se escriben primero en un archivo temporal, y las exportaciones avisan si un archivo no se pudo escribir en lugar de informar éxito.
+- **Desarrollo**: el proyecto compila con **C23** (GCC 14 o más), Release lleva protección contra desbordes de buffer (`-fstack-protector-strong`, `_FORTIFY_SOURCE=3`) y la suite de `ctest` pasa de 25 a **30** pruebas. El detalle completo está en [CHANGELOG.md](CHANGELOG.md).
 
 ## 🆕 Últimos Cambios (v4.7)
 
@@ -418,19 +432,8 @@ Para usuarios avanzados que prefieren control total sobre la compilación:
 cd /ruta/al/proyecto/MiFutbolC
 
 # 2. Compilar todos los archivos fuente
-gcc -o MiFutbolC \
-    main.c db.c menu.c camiseta.c partido.c equipo.c torneo.c \
-    estadisticas.c estadisticas_generales.c estadisticas_anio.c \
-    estadisticas_mes.c estadisticas_meta.c estadisticas_lesiones.c \
-    estadisticas_canchas.c \
-    analisis.c cancha.c logros.c lesion.c temporada.c \
-    financiamiento.c settings.c entrenador_ia.c \
-    records_rankings.c export.c export_all.c export_all_mejorado.c \
-    export_camisetas.c export_camisetas_mejorado.c \
-    export_lesiones.c export_lesiones_mejorado.c \
-    export_partidos.c export_estadisticas.c \
-    export_estadisticas_generales.c export_records_rankings.c \
-    import.c utils.c sqlite3.c cJSON.c \
+gcc -std=c23 -D_GNU_SOURCE -o MiFutbolC \
+    $(ls *.c | grep -v sqlite3_exports.c) \
     -I. -lm -lpthread -ldl
 
 # 3. Ejecutar el programa
@@ -440,17 +443,17 @@ gcc -o MiFutbolC \
 #### Windows (con MinGW)
 
 ```bash
-# 1. Abrir terminal (PowerShell o CMD)
-cd D:\ANIME\Libros\Lenguaje C\Proyectos\MiFutbolC
+# 1. Abrir Git Bash o la terminal de MSYS2 en la carpeta del proyecto
+cd /ruta/al/proyecto/MiFutbolC
 
-# 2. Definir librerias de Windows (MinGW/Git Bash)
+# 2. Definir librerias de Windows
 WIN_LIBS="-lcomdlg32 -lshell32 -lbcrypt"
 
 # 3. Compilar
-gcc -o MiFutbolC.exe main.c db.c menu.c camiseta.c partido.c equipo.c torneo.c estadisticas.c estadisticas_generales.c estadisticas_anio.c estadisticas_mes.c estadisticas_meta.c estadisticas_lesiones.c estadisticas_canchas.c analisis.c cancha.c logros.c lesion.c temporada.c financiamiento.c settings.c entrenador_ia.c records_rankings.c export.c export_all.c export_all_mejorado.c export_camisetas.c export_camisetas_mejorado.c export_lesiones.c export_lesiones_mejorado.c export_partidos.c export_estadisticas.c export_estadisticas_generales.c export_records_rankings.c import.c utils.c sqlite3.c cJSON.c -I. $WIN_LIBS
+gcc -std=c23 -D_GNU_SOURCE -o MiFutbolC.exe $(ls *.c | grep -v sqlite3_exports.c) -I. $WIN_LIBS
 
 # 4. Ejecutar
-.\MiFutbolC.exe
+./MiFutbolC.exe
 ```
 
 ### Método 4: Script del Proyecto para Linux/macOS
@@ -1634,7 +1637,7 @@ Proyecto desarrollado como ejemplo educativo y de uso personal de programación 
 
 - La interfaz es solo de consola (no hay GUI gráfica)
 - Multiusuario local orientado a un mismo equipo/dispositivo (no multiusuario concurrente en red)
-- Base de datos local (no hay sincronización en la nube)
+- Base de datos local; la sincronización es opcional y necesita un servidor MiFutbolServidor propio
 
 ## 🔗 Enlaces Útiles
 
@@ -1650,8 +1653,8 @@ Proyecto desarrollado como ejemplo educativo y de uso personal de programación 
 
 Referencial y sujeto a cambios:
 
-- **Archivos**: 81 módulos `.c` en la raíz con sus cabeceras (los `.c` de `tests/` se cuentan aparte: 19 archivos de prueba más el runner `unity.c`).
-- **Esquema**: `DB_VERSION_CURRENT = 17` y 50 índices `CREATE INDEX` en `db.c`.
+- **Archivos**: 88 archivos `.c` en la raíz, incluidas las bibliotecas SQLite, cJSON y pdfgen (los de `tests/` se cuentan aparte: 30 archivos de prueba más el runner `unity.c`).
+- **Esquema**: `DB_VERSION_CURRENT = 17` y 51 índices `CREATE INDEX` en `db.c`.
 - **Duplicación**: alrededor del 2% de las líneas, según `duplications.json`.
 - **Calidad**: sin incidencias abiertas de fiabilidad ni de seguridad (`reliability-open.json`, `security-open.json`).
 - **Tablas de BD**: esquema y migraciones definidos en `db.c`.

@@ -75,7 +75,7 @@
 			<Add option="-O2" />
 			<Add option="-Wextra" />
 			<Add option="-Wall" />
-			<Add option="-std=gnu11" />
+			<Add option="-std=c23" />
 			<Add option="-Wno-unused-parameter" />
 			<Add option="-include" />
 			<Add option="compat_port.h" />

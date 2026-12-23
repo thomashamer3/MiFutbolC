@@ -47,6 +47,19 @@ MiFutbolC es una herramienta integral diseñada para:
 - **Gestión de imágenes optimizada**: mejoras en selección, resolución y actualización de rutas de imágenes de camisetas.
 - **Mejor feedback en herramientas opcionales**: mensajes de éxito/advertencia más claros al configurar utilidades de imagen.
 
+### Novedades recientes (v4.8)
+
+- **Ver y comparar años**: en **Estadísticas → Generales → Por Anio** ves una tabla con todos tus años. Con **1. Ver un año** sabes cuántos partidos jugaste ese año y cuántos con cada camiseta; con **2. Comparar dos años** los ves lado a lado con la diferencia. La tabla de años que estaba en Resumen de Carrera ahora está aquí.
+- **Ñ y tildes**: ya puedes escribirlas en el comentario personal del partido y en el resto de los textos y nombres.
+- **Estadísticas por fecha corregidas**: Por Mes, mejor y peor temporada, días de la semana, lesiones, informe mensual en PDF y exportaciones daban datos equivocados o vacíos. En la exportación por mes, el mes se ve ahora como `2026-10`.
+- **Entrenador IA corregido**: cuenta las derrotas, compara bien los días anteriores y posteriores a un consejo y muestra las alertas por día de la semana y por tendencia negativa.
+- **Clima histórico**: "Obtener Clima Historico" te dice el ID y el motivo de cada partido que quedó sin clima.
+- **Importar**: las fechas `dd/mm/aaaa` se convierten solas, no se duplican partidos ya cargados e importar una base externa ya no puede dañar la tuya.
+- **Contraseñas más seguras**: no tienes que hacer nada; la de cada perfil se actualiza la próxima vez que inicias sesión, que tarda alrededor de medio segundo más. Después, una versión anterior de MiFutbolC ya no reconoce esa contraseña.
+- **Sincronización más rápida y segura**: subir datos nuevos es unas 5 veces más rápido y la sesión queda menos expuesta.
+- **Actualizaciones verificadas**: el instalador descargado se comprueba antes de ejecutarse.
+- **Avisos reales al guardar**: si una exportación o un backup no se pudo escribir, el programa lo avisa y conserva el archivo anterior de tus backups, recordatorios e imágenes.
+
 ### Novedades recientes (v4.7)
 
 - **Colores en toda la app**: el título va en un marco, los números de opción resaltados y los mensajes en verde (éxito), rojo (error) o amarillo (aviso), con un símbolo. Los resultados de los partidos, los gráficos, las finanzas, el estado de las lesiones y los tres primeros puestos de los rankings también llevan color. El color nunca reemplaza al texto; puedes apagarlo en **Ajustes → Accesibilidad → Colores**.
@@ -97,8 +110,8 @@ MiFutbolC es una herramienta integral diseñada para:
 
 ## Requisitos del Sistema
 
-- **Sistema Operativo**: Windows, Linux o macOS
-- **Compilador C**: GCC o MinGW
+- **Sistema Operativo**: Windows, Linux o macOS. En Windows, la sincronización, el clima y las actualizaciones necesitan Windows 10 (versión 1803) o posterior
+- **Compilador C** (solo para compilar): GCC 14 o más (MinGW en Windows)
 - **Herramientas Adicionales**:
     - CodeBlocks (recomendado para desarrollo)
     - Pandoc (opcional, para generar este manual en PDF)
@@ -127,29 +140,19 @@ MiFutbolC es una herramienta integral diseñada para:
 
 ```bash
 # Compilar todos los archivos fuente
-gcc -o MiFutbolC \
-    main.c db.c menu.c camiseta.c partido.c equipo.c torneo.c \
-    estadisticas.c estadisticas_generales.c estadisticas_anio.c \
-    estadisticas_mes.c estadisticas_meta.c estadisticas_lesiones.c \
-    analisis.c cancha.c logros.c lesion.c temporada.c \
-    financiamiento.c settings.c entrenador_ia.c \
-    records_rankings.c export.c export_all.c export_all_mejorado.c \
-    export_camisetas.c export_camisetas_mejorado.c \
-    export_lesiones.c export_lesiones_mejorado.c \
-    export_partidos.c export_estadisticas.c \
-    export_estadisticas_generales.c export_records_rankings.c \
-    import.c utils.c sqlite3.c cJSON.c \
+gcc -std=c23 -D_GNU_SOURCE -o MiFutbolC \
+    $(ls *.c | grep -v sqlite3_exports.c) \
     -I. -lm -lpthread -ldl
 
 # Ejecutar el programa
 ./MiFutbolC
 ```
 
-#### Windows (con MinGW)
+#### Windows (con MinGW, desde Git Bash o MSYS2)
 
 ```bash
 WIN_LIBS="-lcomdlg32 -lshell32 -lbcrypt"
-gcc -o MiFutbolC.exe main.c db.c menu.c camiseta.c partido.c equipo.c torneo.c estadisticas.c estadisticas_generales.c estadisticas_anio.c estadisticas_mes.c estadisticas_meta.c estadisticas_lesiones.c analisis.c cancha.c logros.c lesion.c temporada.c financiamiento.c settings.c entrenador_ia.c records_rankings.c export.c export_all.c export_all_mejorado.c export_camisetas.c export_camisetas_mejorado.c export_lesiones.c export_lesiones_mejorado.c export_partidos.c export_estadisticas.c export_estadisticas_generales.c export_records_rankings.c import.c utils.c sqlite3.c cJSON.c -I. $WIN_LIBS
+gcc -std=c23 -D_GNU_SOURCE -o MiFutbolC.exe $(ls *.c | grep -v sqlite3_exports.c) -I. $WIN_LIBS
 ```
 
 ### Opción 4: Usando scripts del proyecto
@@ -1987,8 +1990,8 @@ MiFutbolC es una herramienta completa y profesional para el seguimiento y análi
 ---
 
 **Desarrollado por**: Thomas Hamer
-**Versión**: 4.7
-**Última actualización**: 09/12/2026
+**Versión**: 4.8
+**Última actualización**: 23/12/2026
 **Licencia**: Open Source
 
 _Manual generado para MiFutbolC - Sistema Integral de Gestión de Fútbol_

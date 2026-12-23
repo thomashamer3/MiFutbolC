@@ -27,7 +27,7 @@
                         >
                     </p>
                     <div class="meta">
-                        <span>Versión: 4.7</span>
+                        <span>Versión: 4.8</span>
                         <span>Diciembre 2026</span>
                         <span>Autor: Thomas Hamer</span>
                         <span
@@ -37,7 +37,7 @@
                         >
                     </div>
                     <p>
-                        <img src="https://img.shields.io/badge/version-4.7-blue.svg" alt="Version" />
+                        <img src="https://img.shields.io/badge/version-4.8-blue.svg" alt="Version" />
                         <img src="https://img.shields.io/badge/language-C-orange.svg" alt="Language" />
                         <img src="https://img.shields.io/badge/database-SQLite3-green.svg" alt="Database" />
                         <img
@@ -81,7 +81,7 @@
                         <div class="card-label">Formatos Exportación</div>
                     </div>
                     <div class="card card-warning">
-                        <div class="card-value">v4.7</div>
+                        <div class="card-value">v4.8</div>
                         <div class="card-label">Versión</div>
                     </div>
                 </div>
@@ -90,6 +90,7 @@
                     <h2>Tabla de Contenidos</h2>
                     <ul>
                         <li><a href="#descripción">📋 Descripción</a></li>
+                        <li><a href="#últimos-cambios-v4.8">🆕 Últimos Cambios (v4.8)</a></li>
                         <li><a href="#últimos-cambios-v4.7">🆕 Últimos Cambios (v4.7)</a></li>
                         <li><a href="#últimos-cambios-v4.6">🆕 Últimos Cambios (v4.6)</a></li>
                         <li><a href="#últimos-cambios-v4.5">🆕 Últimos Cambios (v4.5)</a></li>
@@ -176,6 +177,23 @@
                             persistente y eficiente, <strong>cJSON</strong> para manejo de datos JSON, y ofrece una
                             interfaz de consola intuitiva con menús jerárquicos y arte ASCII.
                         </p>
+                    </section>
+
+                    <section id="últimos-cambios-v4.8">
+                        <h2>🆕 Últimos Cambios (v4.8) <span class="badge badge-info">v4.8</span></h2>
+                        <ul>
+                            <li><strong>Ver y comparar años</strong> (<strong>Estadísticas → Generales → Por Anio</strong>): tabla con partidos, goles, asistencias, goles por partido, efectividad y rendimiento de cada año. <strong>1. Ver un año</strong> muestra cuántos partidos se jugaron ese año sobre el total y cuántos con cada camiseta; <strong>2. Comparar dos años</strong> los pone lado a lado con la diferencia (Enter compara el año en curso con el anterior). La tabla que estaba en Resumen de Carrera pasó a esta pantalla.</li>
+                            <li><strong>Se puede escribir con ñ y tildes</strong> en el comentario personal del partido y en el resto de los textos y nombres.</li>
+                            <li><strong>Fechas bien leídas en todas las estadísticas</strong>: Por Mes, mejor y peor temporada, estadísticas por día de la semana, lesiones, Entrenador IA, informe mensual en PDF y exportaciones por mes, por año y de récords. La exportación por mes muestra ahora el mes como <code>2026-10</code>, del más nuevo al más viejo.</li>
+                            <li><strong>Entrenador IA corregido</strong>: cuenta las derrotas (siempre mostraba 0), "Evaluar decision pasada" compara los 14 días anteriores y posteriores, y aparecen las alertas por día de la semana y por tendencia negativa.</li>
+                            <li><strong>Clima histórico más claro</strong>: "Obtener Clima Historico" muestra el ID y el motivo de cada partido que quedó sin clima.</li>
+                            <li><strong>Importar partidos</strong> convierte las fechas <code>dd/mm/aaaa</code> a <code>aaaa-mm-dd</code> y no duplica un partido guardado en el otro formato. <strong>Importar una base externa</strong> valida el archivo y ya no puede corromper la base actual.</li>
+                            <li><strong>Contraseñas más seguras</strong>: se guardan con PBKDF2-HMAC-SHA256 (600.000 iteraciones) y se borran de la memoria después de usarlas. Cada perfil se actualiza solo en el próximo inicio de sesión; después, una versión anterior ya no reconoce esa contraseña.</li>
+                            <li><strong>Sincronización más segura y rápida</strong>: la sesión ya no va en la línea de comandos de <code>curl</code>, y subir registros nuevos es unas 5 veces más rápido. En Windows, la sincronización, el clima y las actualizaciones usan siempre el <code>curl.exe</code> del sistema, que requiere <strong>Windows 10 (versión 1803) o posterior</strong>.</li>
+                            <li><strong>Actualizaciones verificadas</strong>: el instalador descargado se compara con el SHA-256 que publica GitHub y no se ejecuta si no coincide.</li>
+                            <li><strong>Sin pérdida de datos al fallar una escritura</strong>: backups, recordatorios, deshacer e imágenes se escriben primero en un archivo temporal, y las exportaciones avisan si un archivo no se pudo escribir en lugar de informar éxito.</li>
+                            <li><strong>Desarrollo</strong>: el proyecto compila con <strong>C23</strong> (GCC 14 o más), Release lleva protección contra desbordes de buffer (<code>-fstack-protector-strong</code>, <code>_FORTIFY_SOURCE=3</code>) y la suite de <code>ctest</code> pasa de 25 a <strong>30</strong> pruebas. El detalle completo está en <a href="CHANGELOG.md">CHANGELOG.md</a>.</li>
+                        </ul>
                     </section>
 
                     <section id="últimos-cambios-v4.7">
@@ -945,8 +963,8 @@
                         <h3 id="lenguaje-y-estándares">Lenguaje y Estándares</h3>
                         <ul>
                             <li><strong>Lenguaje C</strong>: Desarrollo completo en C estándar</li>
-                            <li><strong>Estándar</strong>: Compatible con C99/C11</li>
-                            <li><strong>Compiladores</strong>: GCC, MinGW, Clang</li>
+                            <li><strong>Estándar</strong>: C23 (GCC 14 o más)</li>
+                            <li><strong>Compiladores</strong>: GCC 14 o más (MinGW en Windows); Clang 18 o más debería funcionar, pero el CI no lo prueba</li>
                         </ul>
                         <h3 id="bibliotecas-y-dependencias">Bibliotecas y Dependencias</h3>
                         <h4 id="sqlite3-incluida">SQLite3 (Incluida)</h4>
@@ -1064,38 +1082,28 @@
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1">&nbsp;</a><span class="bu">cd</span> /ruta/al/proyecto/MiFutbolC</span>
 <span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1">&nbsp;</a></span>
 <span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1">&nbsp;</a><span class="co"># 2. Compilar todos los archivos fuente</span></span>
-<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1">&nbsp;</a><span class="fu">gcc</span> <span class="at">-o</span> MiFutbolC <span class="dt">\</span></span>
-<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1">&nbsp;</a>    main.c db.c menu.c camiseta.c partido.c equipo.c torneo.c <span class="dt">\</span></span>
-<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1">&nbsp;</a>    estadisticas.c estadisticas_generales.c estadisticas_anio.c <span class="dt">\</span></span>
-<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1">&nbsp;</a>    estadisticas_mes.c estadisticas_meta.c estadisticas_lesiones.c <span class="dt">\</span></span>
-<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1">&nbsp;</a>    analisis.c cancha.c logros.c lesion.c temporada.c <span class="dt">\</span></span>
-<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1">&nbsp;</a>    financiamiento.c settings.c entrenador_ia.c <span class="dt">\</span></span>
-<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1">&nbsp;</a>    records_rankings.c export.c export_all.c export_all_mejorado.c <span class="dt">\</span></span>
-<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1">&nbsp;</a>    export_camisetas.c export_camisetas_mejorado.c <span class="dt">\</span></span>
-<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1">&nbsp;</a>    export_lesiones.c export_lesiones_mejorado.c <span class="dt">\</span></span>
-<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1">&nbsp;</a>    export_partidos.c export_estadisticas.c <span class="dt">\</span></span>
-<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1">&nbsp;</a>    export_estadisticas_generales.c export_records_rankings.c <span class="dt">\</span></span>
-<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1">&nbsp;</a>    import.c utils.c sqlite3.c cJSON.c <span class="dt">\</span></span>
-<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1">&nbsp;</a>    <span class="at">-I.</span> <span class="at">-lm</span> <span class="at">-lpthread</span> <span class="at">-ldl</span></span>
-<span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1">&nbsp;</a></span>
-<span id="cb1-19"><a href="#cb1-19" aria-hidden="true" tabindex="-1">&nbsp;</a><span class="co"># 3. Ejecutar el programa</span></span>
-<span id="cb1-20"><a href="#cb1-20" aria-hidden="true" tabindex="-1">&nbsp;</a><span class="ex">./MiFutbolC</span></span></code></pre>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1">&nbsp;</a><span class="fu">gcc</span> <span class="at">-std=c23</span> <span class="at">-D_GNU_SOURCE</span> <span class="at">-o</span> MiFutbolC <span class="dt">\</span></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1">&nbsp;</a>    <span class="va">$(</span><span class="fu">ls</span> *.c <span class="kw">|</span> <span class="fu">grep</span> <span class="at">-v</span> sqlite3_exports.c<span class="va">)</span> <span class="dt">\</span></span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1">&nbsp;</a>    <span class="at">-I.</span> <span class="at">-lm</span> <span class="at">-lpthread</span> <span class="at">-ldl</span></span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1">&nbsp;</a></span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1">&nbsp;</a><span class="co"># 3. Ejecutar el programa</span></span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1">&nbsp;</a><span class="ex">./MiFutbolC</span></span></code></pre>
                         </div>
                         <h4 id="windows-con-mingw">Windows (con MinGW)</h4>
                         <div class="sourceCode" id="cb2">
                             <pre
                                 class="sourceCode bash"
-                            ><code class="sourceCode bash"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1">&nbsp;</a><span class="co"># 1. Abrir terminal (PowerShell o CMD)</span></span>
-<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1">&nbsp;</a><span class="bu">cd</span> D:<span class="dt">\A</span>NIME<span class="dt">\L</span>ibros<span class="dt">\L</span>enguaje C<span class="dt">\P</span>royectos<span class="dt">\M</span>iFutbolC</span>
+                            ><code class="sourceCode bash"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1">&nbsp;</a><span class="co"># 1. Abrir Git Bash o la terminal de MSYS2 en la carpeta del proyecto</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1">&nbsp;</a><span class="bu">cd</span> /ruta/al/proyecto/MiFutbolC</span>
 <span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1">&nbsp;</a></span>
-<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1">&nbsp;</a><span class="co"># 2. Definir librerias de Windows (MinGW/Git Bash)</span></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1">&nbsp;</a><span class="co"># 2. Definir librerias de Windows</span></span>
 <span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1">&nbsp;</a><span class="va">WIN_LIBS</span><span class="op">=</span><span class="st">"-lcomdlg32 -lshell32 -lbcrypt"</span></span>
 <span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1">&nbsp;</a></span>
 <span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1">&nbsp;</a><span class="co"># 3. Compilar</span></span>
-<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1">&nbsp;</a><span class="fu">gcc</span> <span class="at">-o</span> MiFutbolC.exe main.c db.c menu.c camiseta.c partido.c equipo.c torneo.c estadisticas.c estadisticas_generales.c estadisticas_anio.c estadisticas_mes.c estadisticas_meta.c estadisticas_lesiones.c analisis.c cancha.c logros.c lesion.c temporada.c financiamiento.c settings.c entrenador_ia.c records_rankings.c export.c export_all.c export_all_mejorado.c export_camisetas.c export_camisetas_mejorado.c export_lesiones.c export_lesiones_mejorado.c export_partidos.c export_estadisticas.c export_estadisticas_generales.c export_records_rankings.c import.c utils.c sqlite3.c cJSON.c <span class="at">-I.</span> <span class="va">$WIN_LIBS</span></span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1">&nbsp;</a><span class="fu">gcc</span> <span class="at">-std=c23</span> <span class="at">-D_GNU_SOURCE</span> <span class="at">-o</span> MiFutbolC.exe <span class="va">$(</span><span class="fu">ls</span> *.c <span class="kw">|</span> <span class="fu">grep</span> <span class="at">-v</span> sqlite3_exports.c<span class="va">)</span> <span class="at">-I.</span> <span class="va">$WIN_LIBS</span></span>
 <span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1">&nbsp;</a></span>
 <span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1">&nbsp;</a><span class="co"># 4. Ejecutar</span></span>
-<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1">&nbsp;</a><span class="bu">.</span><span class="dt">\M</span>iFutbolC.exe</span></code></pre>
+<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1">&nbsp;</a><span class="ex">./MiFutbolC.exe</span></span></code></pre>
                         </div>
                         <h3 id="método-4-script-del-proyecto-para-linuxmacos">
                             Método 4: Script del Proyecto para Linux/macOS
@@ -2923,7 +2931,7 @@ Menú Principal → Bienestar (15)
                         <h3 id="convenciones-de-código">Convenciones de Código</h3>
                         <h4 id="estilo-de-código">Estilo de Código</h4>
                         <ul>
-                            <li><strong>Estándar C</strong>: C99/C11 compatible</li>
+                            <li><strong>Estándar C</strong>: C23</li>
                             <li><strong>Indentación</strong>: 4 espacios (no tabs)</li>
                             <li>
                                 <strong>Nombres de Variables</strong>: <code>snake_case</code> para variables y
@@ -3175,7 +3183,7 @@ ctest --test-dir build/debug --output-on-failure</code></pre>
                                 Multiusuario local orientado a un mismo equipo/dispositivo (no multiusuario concurrente
                                 en red)
                             </li>
-                            <li>Base de datos local (no hay sincronización en la nube)</li>
+                            <li>Base de datos local; la sincronización es opcional y necesita un servidor MiFutbolServidor propio</li>
                         </ul>
                     </section>
 
@@ -3205,12 +3213,12 @@ ctest --test-dir build/debug --output-on-failure</code></pre>
                         <p>Referencial y sujeto a cambios:</p>
                         <ul>
                             <li>
-                                <strong>Archivos</strong>: 81 módulos <code>.c</code> en la raíz con sus cabeceras (los
-                                <code>.c</code> de <code>tests/</code> se cuentan aparte: 19 archivos de prueba más el
-                                runner <code>unity.c</code>).
+                                <strong>Archivos</strong>: 88 archivos <code>.c</code> en la raíz, incluidas las bibliotecas
+                                SQLite, cJSON y pdfgen (los de <code>tests/</code> se cuentan aparte: 30 archivos de
+                                prueba más el runner <code>unity.c</code>).
                             </li>
                             <li>
-                                <strong>Esquema</strong>: <code>DB_VERSION_CURRENT = 17</code> y 50 índices
+                                <strong>Esquema</strong>: <code>DB_VERSION_CURRENT = 17</code> y 51 índices
                                 <code>CREATE INDEX</code> en <code>db.c</code>.
                             </li>
                             <li>
