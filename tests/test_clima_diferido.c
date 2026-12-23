@@ -11,8 +11,11 @@
  */
 
 #include "test_db_fixture.h"
+#include "test_guion.h"
 #include "clima_diferido.h"
 #include "openmeteo_client.h"
+#include "partido.h"
+#include "settings.h"
 #include <stdio.h>
 #include <string.h>
 #include <time.h>
@@ -292,9 +295,30 @@ static void test_aplicar_respuesta_partido_cambiado_o_fallida(void)
     TEST_ASSERT_EQUAL_INT(1, consultar_int("SELECT temperatura_c IS NULL FROM partido WHERE id = 1;"));
 }
 
+/* "Obtener Clima Historico" dice que partidos quedaron sin clima y por que.
+ * Ninguno llega a consultar la red: falta la ubicacion o la fecha. */
+static void test_historico_informa_partidos_faltantes(void)
+{
+    crear_canchas();
+    insertar_partido(41, 2, FECHA_VIEJA);
+    insertar_partido(57, 1, "sin fecha");
+
+    settings_set_mode(MODE_ADVANCED);
+    char *salida = correr_con_guion(obtener_clima_partidos_historicos, "\n");
+    settings_set_mode(MODE_SIMPLE);
+
+    TEST_ASSERT_NOT_NULL(strstr(salida, "Partido ID 41: la cancha no tiene coordenadas"));
+    TEST_ASSERT_NOT_NULL(strstr(salida, "Partido ID 57: la fecha no es valida"));
+    TEST_ASSERT_NOT_NULL(strstr(salida, "0/2 partidos actualizados con clima"));
+    TEST_ASSERT_NOT_NULL(strstr(salida, "Partidos sin clima (ID): 41, 57"));
+    TEST_ASSERT_NULL(strstr(salida, "Internet"));
+    free(salida);
+}
+
 int main(void)
 {
-    if (!fixture_iniciar(PERFIL_TEST, g_json_path, sizeof(g_json_path), "_respuesta.json"))
+    if (!guion_iniciar(PERFIL_TEST) ||
+            !fixture_iniciar(PERFIL_TEST, g_json_path, sizeof(g_json_path), "_respuesta.json"))
     {
         return 1;
     }
@@ -308,6 +332,7 @@ int main(void)
     RUN_TEST(test_desmarcar_intentado_swap_remove);
     RUN_TEST(test_aplicar_respuesta_guarda_clima);
     RUN_TEST(test_aplicar_respuesta_partido_cambiado_o_fallida);
+    RUN_TEST(test_historico_informa_partidos_faltantes);
 
     return fixture_terminar();
 }

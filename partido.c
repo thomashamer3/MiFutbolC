@@ -2143,6 +2143,7 @@ static int procesar_clima_partido_historico(long long partido_id, int cancha_id,
     }
     if (lat == 0.0 && lon == 0.0)
     {
+        ui_error("Partido ID %lld: la cancha no tiene coordenadas.\n", partido_id);
         return 0;
     }
 
@@ -2151,6 +2152,7 @@ static int procesar_clima_partido_historico(long long partido_id, int cancha_id,
     int dia = 0;
     if (!parsear_solo_fecha(fecha_hora, &anio, &mes, &dia))
     {
+        ui_error("Partido ID %lld: la fecha no es valida.\n", partido_id);
         return 0;
     }
 
@@ -2170,7 +2172,7 @@ static int procesar_clima_partido_historico(long long partido_id, int cancha_id,
     memset(&res, 0, sizeof(res));
     if (!openmeteo_fetch(&omp, &res))
     {
-        ui_error("ERROR (sin conexion?)\n");
+        ui_error("ERROR: sin conexion a Internet o el servicio Open-Meteo no esta disponible.\n");
         return 0;
     }
 
@@ -2179,6 +2181,7 @@ static int procesar_clima_partido_historico(long long partido_id, int cancha_id,
                          "apparent_temp_c=?, precip_mm=?, wind_kmh=?, "
                          "weather_code=?, clima_json=? WHERE id=?"))
     {
+        ui_error("ERROR: no se pudo guardar: %s\n", sqlite3_errmsg(db));
         openmeteo_result_free(&res);
         return 0;
     }
@@ -2190,11 +2193,37 @@ static int procesar_clima_partido_historico(long long partido_id, int cancha_id,
     sqlite3_bind_int(u, 5, res.weather_code);
     sqlite3_bind_text(u, 6, res.clima_json, -1, DB_TRANSIENT);
     sqlite3_bind_int64(u, 7, partido_id);
-    sqlite3_step(u);
+    int ok = sqlite3_step(u) == SQLITE_DONE;
+    if (ok)
+    {
+        printf("OK (%.1f C)\n", res.temp_c);
+    }
+    else
+    {
+        ui_error("ERROR: no se pudo guardar: %s\n", sqlite3_errmsg(db));
+    }
     db_stmt_release(u);
-    printf("OK (%.1f C)\n", res.temp_c);
     openmeteo_result_free(&res);
-    return 1;
+    return ok;
+}
+
+static void mostrar_ids_partidos_sin_clima(void)
+{
+    sqlite3_stmt *stmt = NULL;
+    if (!db_prepare_stmt(&stmt, "SELECT id FROM partido WHERE temperatura_c IS NULL ORDER BY id"))
+    {
+        ui_error("Error al buscar partidos sin clima: %s\n", sqlite3_errmsg(db));
+        return;
+    }
+
+    const char *separador = "Partidos sin clima (ID): ";
+    while (sqlite3_step(stmt) == SQLITE_ROW)
+    {
+        printf("%s%lld", separador, (long long)sqlite3_column_int64(stmt, 0));
+        separador = ", ";
+    }
+    printf("\n");
+    db_stmt_release(stmt);
 }
 
 void obtener_clima_partidos_historicos(void)
@@ -2235,10 +2264,9 @@ void obtener_clima_partidos_historicos(void)
     else
     {
         printf("\nProceso completado: %d/%d partidos actualizados con clima.\n", exitoso, total);
-        if (exitoso == 0)
+        if (exitoso < total)
         {
-            ui_aviso("\nATENCION: No se pudo obtener datos climaticos. Sin conexion a Internet"
-                     " o el servicio Open-Meteo no esta disponible.\n");
+            mostrar_ids_partidos_sin_clima();
         }
     }
     pause_console();
