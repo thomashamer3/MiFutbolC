@@ -1,0 +1,374 @@
+#include "entorno.h"
+
+#include "compat_port.h"
+#include "lang.h"
+#include "settings.h"
+#include "sync.h"
+#include <ctype.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#ifdef _WIN32
+#include <io.h>
+#include <unistd.h>
+#define crear_dir(p) mkdir(p)
+#define cambiar_dir(p) chdir(p)
+#define fd_dup _dup
+#define fd_close _close
+#define SEP "\\"
+#else
+#include <sys/stat.h>
+#include <unistd.h>
+#define crear_dir(p) mkdir(p, 0700)
+#define cambiar_dir(p) chdir(p)
+#define fd_dup dup
+#define fd_close close
+#define SEP "/"
+#endif
+
+static char g_ruta[1200];
+static char g_ruta_backup[1200];
+static char g_ruta_log[1200];
+static int g_fd_libre = -1;
+
+/* Descriptor que daria el proximo archivo: si sube, alguien dejo uno abierto. */
+static int proximo_fd(void)
+{
+    int fd = fd_dup(0);
+    if (fd >= 0)
+    {
+        fd_close(fd);
+    }
+    return fd;
+}
+
+static void borrar_con_sufijos(const char *ruta)
+{
+    static const char *const sufijos[] = {"", "-wal", "-shm", "-journal"};
+    char aux[1300];
+    for (size_t i = 0; i < sizeof(sufijos) / sizeof(sufijos[0]); i++)
+    {
+        snprintf(aux, sizeof(aux), "%s%s", ruta, sufijos[i]);
+        remove(aux);
+    }
+}
+
+static int abrir_base(void)
+{
+    if (!db_init() || !sync_init_db())
+    {
+        return 0;
+    }
+    lang_init();
+    /* Con la fila de ajustes ya creada no pregunta el modo; sin colores, para
+     * que las pantallas se lean como texto. */
+    if (sqlite3_exec(db, "INSERT OR IGNORE INTO settings(id, mode, colores) VALUES(1, 1, 0)", NULL,
+                     NULL, NULL) != SQLITE_OK)
+    {
+        return 0;
+    }
+    settings_init();
+    return 1;
+}
+
+int entorno_abrir(const char *nombre)
+{
+    char dir[900];
+    mock_sistema_reiniciar();
+    mock_sistema.bloquear = 1;
+    snprintf(dir, sizeof(dir), "%s" SEP "%s", mock_sandbox(), nombre);
+    crear_dir(dir);
+    if (cambiar_dir(dir) != 0 || !db_set_active_user(nombre) || !db_init())
+    {
+        return 0;
+    }
+    snprintf(g_ruta, sizeof(g_ruta), "%s" SEP "mifutbol_%s.db", get_data_dir(), nombre);
+    snprintf(g_ruta_log, sizeof(g_ruta_log), "%s" SEP "mifutbol_%s.log", get_data_dir(), nombre);
+    snprintf(g_ruta_backup, sizeof(g_ruta_backup), "%s" SEP "mifutbol_%s.db", get_backups_dir(),
+             nombre);
+    return entorno_base_limpia();
+}
+
+int entorno_base_limpia(void)
+{
+    db_close();
+    borrar_con_sufijos(g_ruta);
+    borrar_con_sufijos(g_ruta_backup);
+    int ok = abrir_base();
+    g_fd_libre = proximo_fd();
+    return ok;
+}
+
+void entorno_cerrar(void)
+{
+    db_close();
+    borrar_con_sufijos(g_ruta);
+    borrar_con_sufijos(g_ruta_backup);
+    remove(g_ruta_log);
+}
+
+const char *entorno_ruta_db(void)
+{
+    return g_ruta;
+}
+
+void entorno_sql(const char *sql)
+{
+    char *error = NULL;
+    if (sqlite3_exec(db, sql, NULL, NULL, &error) != SQLITE_OK)
+    {
+        static char mensaje[512];
+        snprintf(mensaje, sizeof(mensaje), "%s: %s", error ? error : "?", sql);
+        sqlite3_free(error);
+        TEST_FAIL_MESSAGE(mensaje);
+    }
+}
+
+const char *entorno_texto(const char *sql)
+{
+    static char valor[4096];
+    sqlite3_stmt *stmt = NULL;
+    valor[0] = '\0';
+    if (sqlite3_prepare_v2(db, sql, -1, &stmt, NULL) != SQLITE_OK)
+    {
+        TEST_FAIL_MESSAGE(sqlite3_errmsg(db));
+    }
+    if (sqlite3_step(stmt) == SQLITE_ROW && sqlite3_column_text(stmt, 0))
+    {
+        snprintf(valor, sizeof(valor), "%s", (const char *)sqlite3_column_text(stmt, 0));
+    }
+    sqlite3_finalize(stmt);
+    return valor;
+}
+
+long long entorno_entero(const char *sql)
+{
+    const char *texto = entorno_texto(sql);
+    return texto[0] ? strtoll(texto, NULL, 10) : -1;
+}
+
+static int contiene(const char *nombre, const char *parte)
+{
+    return strstr(nombre, parte) != NULL;
+}
+
+/* Valor creible para la columna, en SQL. @p i arranca en 1. */
+static void valor_columna(const char *tabla, const char *col, const char *tipo, int i, char *out,
+                          size_t tam)
+{
+    int es_texto = _strnicmp(tipo, "TEXT", 4) == 0;
+    int n = i % 3 + 1;
+
+    if (es_texto && (contiene(col, "mes_anio")))
+    {
+        snprintf(out, tam, "'2025-%02d'", i % 12 + 1);
+    }
+    else if (es_texto && (contiene(col, "fecha") || contiene(col, "_en") || contiene(col, "_at") ||
+                          contiene(col, "periodo") || contiene(col, "proximo")))
+    {
+        /* Fechas repartidas en tres anios, como un historial real. */
+        snprintf(out, tam, "'%d-%02d-%02d %02d:30'", 2023 + i % 3, i % 12 + 1, i % 28 + 1,
+                 10 + i % 12);
+    }
+    else if (es_texto && contiene(col, "uuid"))
+    {
+        snprintf(out, tam, "'%s-%08d'", tabla, i);
+    }
+    else if (es_texto && (contiene(col, "sync_") || contiene(col, "remoto_") || contiene(col, "ruta")))
+    {
+        snprintf(out, tam, "''");
+    }
+    else if (es_texto)
+    {
+        snprintf(out, tam, "'%s %d'", col, i);
+    }
+    else if (strcmp(col, "id") == 0 || contiene(col, "numero") || contiene(col, "orden"))
+    {
+        snprintf(out, tam, "%d", i);
+    }
+    else if (contiene(col, "_id"))
+    {
+        snprintf(out, tam, "%d", (i - 1) % 5 + 1);
+    }
+    else if (contiene(col, "anio"))
+    {
+        snprintf(out, tam, "%d", 2023 + i % 3);
+    }
+    else if (contiene(col, "monto") || contiene(col, "precio") || contiene(col, "costo") ||
+             contiene(col, "presupuesto") || contiene(col, "limite"))
+    {
+        snprintf(out, tam, "%d", 100 * i);
+    }
+    else if (contiene(col, "rendimiento") || contiene(col, "cansancio") || contiene(col, "animo") ||
+             contiene(col, "rating"))
+    {
+        snprintf(out, tam, "%d", i * 7 % 10 + 1);
+    }
+    else if (contiene(col, "minutos") || contiene(col, "duracion"))
+    {
+        snprintf(out, tam, "%d", 30 + i % 60);
+    }
+    else if (contiene(col, "activa") || contiene(col, "activo") || contiene(col, "habilitad"))
+    {
+        snprintf(out, tam, "1");
+    }
+    else if (contiene(col, "sorteada") || contiene(col, "borrado") || contiene(col, "eliminado"))
+    {
+        snprintf(out, tam, "0");
+    }
+    else
+    {
+        snprintf(out, tam, "%d", n);
+    }
+}
+
+static int sembrar_tabla(const char *tabla, int filas)
+{
+    char sql[8192];
+    char columnas[4096] = "";
+    char nombres[80][64];
+    char tipos[80][32];
+    int total = 0;
+    sqlite3_stmt *stmt = NULL;
+
+    snprintf(sql, sizeof(sql), "PRAGMA table_info(%s)", tabla);
+    if (sqlite3_prepare_v2(db, sql, -1, &stmt, NULL) != SQLITE_OK)
+    {
+        return 0;
+    }
+    while (total < 80 && sqlite3_step(stmt) == SQLITE_ROW)
+    {
+        snprintf(nombres[total], 64, "%s", (const char *)sqlite3_column_text(stmt, 1));
+        snprintf(tipos[total], 32, "%s", (const char *)sqlite3_column_text(stmt, 2));
+        strcat_s(columnas, sizeof(columnas), total ? "," : "");
+        strcat_s(columnas, sizeof(columnas), nombres[total]);
+        total++;
+    }
+    sqlite3_finalize(stmt);
+
+    for (int i = 1; i <= filas; i++)
+    {
+        /* OR IGNORE: hay tablas de una sola fila (CHECK id = 1) y con UNIQUE. */
+        int n = snprintf(sql, sizeof(sql), "INSERT OR IGNORE INTO %s(%s) VALUES(", tabla, columnas);
+        for (int c = 0; c < total && n > 0 && (size_t)n < sizeof(sql) - 200; c++)
+        {
+            char valor[160];
+            valor_columna(tabla, nombres[c], tipos[c], i, valor, sizeof(valor));
+            n += snprintf(sql + n, sizeof(sql) - (size_t)n, "%s%s", c ? "," : "", valor);
+        }
+        strcat_s(sql, sizeof(sql), ")");
+        if (sqlite3_exec(db, sql, NULL, NULL, NULL) != SQLITE_OK)
+        {
+            fprintf(stderr, "sembrar %s: %s\n", tabla, sqlite3_errmsg(db));
+            return 0;
+        }
+    }
+    return 1;
+}
+
+int entorno_sembrar(int filas)
+{
+    /* Quedan afuera las tablas que guardan estado del programa, no datos. */
+    static const char *const sql =
+        "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND "
+        "name NOT LIKE 'sync_%' AND name NOT IN ('settings','usuario','custom_menus',"
+        "'partido_id_secuencia','backup_config','entrenador_config') ORDER BY rowid";
+    char tablas[100][64];
+    int total = 0;
+    int ok = 1;
+    sqlite3_stmt *stmt = NULL;
+
+    if (sqlite3_prepare_v2(db, sql, -1, &stmt, NULL) != SQLITE_OK)
+    {
+        return 0;
+    }
+    while (total < 100 && sqlite3_step(stmt) == SQLITE_ROW)
+    {
+        snprintf(tablas[total++], 64, "%s", (const char *)sqlite3_column_text(stmt, 0));
+    }
+    sqlite3_finalize(stmt);
+
+    sqlite3_exec(db, "BEGIN", NULL, NULL, NULL);
+    for (int i = 0; i < total; i++)
+    {
+        ok = sembrar_tabla(tablas[i], filas) && ok;
+    }
+    sqlite3_exec(db, "COMMIT", NULL, NULL, NULL);
+    return ok;
+}
+
+void entorno_fijar_descriptores(void)
+{
+    g_fd_libre = proximo_fd();
+}
+
+int entorno_invariantes(char *motivo, size_t tam)
+{
+    motivo[0] = '\0';
+    int fd = proximo_fd();
+    if (g_fd_libre >= 0 && fd > g_fd_libre)
+    {
+        snprintf(motivo, tam, "archivo sin cerrar (descriptor libre %d, antes %d)", fd, g_fd_libre);
+        g_fd_libre = fd;
+        return 0;
+    }
+    if (!db)
+    {
+        return 1;
+    }
+    sqlite3_stmt *stmt = sqlite3_next_stmt(db, NULL);
+    if (stmt)
+    {
+        snprintf(motivo, tam, "sentencia sin finalizar: %.300s", sqlite3_sql(stmt));
+        while ((stmt = sqlite3_next_stmt(db, NULL)) != NULL)
+        {
+            sqlite3_finalize(stmt);
+        }
+        return 0;
+    }
+    if (!sqlite3_get_autocommit(db))
+    {
+        snprintf(motivo, tam, "transaccion sin cerrar");
+        sqlite3_exec(db, "ROLLBACK", NULL, NULL, NULL);
+        return 0;
+    }
+    return 1;
+}
+
+int entorno_base_integra(void)
+{
+    return strcmp(entorno_texto("PRAGMA integrity_check"), "ok") == 0;
+}
+
+void entorno_escribir(const char *ruta, const void *datos, size_t largo)
+{
+    FILE *f = NULL;
+    TEST_ASSERT_EQUAL_INT_MESSAGE(0, fopen_s(&f, ruta, "wb"), ruta);
+    TEST_ASSERT_EQUAL_size_t(largo, fwrite(datos, 1, largo, f));
+    fclose(f);
+}
+
+char *entorno_leer(const char *ruta, size_t *largo)
+{
+    FILE *f = NULL;
+    if (fopen_s(&f, ruta, "rb") != 0 || !f)
+    {
+        return NULL;
+    }
+    fseek(f, 0, SEEK_END);
+    long total = ftell(f);
+    fseek(f, 0, SEEK_SET);
+    char *datos = malloc((size_t)total + 1);
+    if (datos)
+    {
+        size_t leidos = fread(datos, 1, (size_t)total, f);
+        datos[leidos] = '\0';
+        if (largo)
+        {
+            *largo = leidos;
+        }
+    }
+    fclose(f);
+    return datos;
+}

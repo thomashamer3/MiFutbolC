@@ -46,6 +46,20 @@ typedef struct sqlite3_stmt sqlite3_stmt;
 int input_int(const char *msg);
 
 /**
+ * @brief Lee una linea del teclado (con su salto de linea, como fgets).
+ *
+ * Usarla en lugar de fgets(..., stdin): en EOF deja el texto vacio y, si se
+ * insiste muchas veces con la entrada cerrada, cierra el programa en vez de
+ * repetir la pregunta para siempre.
+ *
+ * @return 1 si leyo algo, 0 en EOF.
+ */
+int app_leer_linea(char *buffer, int size);
+
+/** @brief Igual que app_leer_linea, pero un solo caracter (EOF si no hay). */
+int app_leer_caracter(void);
+
+/**
  * @brief Solicita al usuario un número de punto flotante.
  *
  * Muestra el mensaje proporcionado y lee un double desde la entrada estándar.
@@ -113,6 +127,8 @@ void secure_zero(void *ptr, size_t size);
 #ifdef UNIT_TEST
 /* Activa @p username como lo hace el login; devuelve lo mismo que el login. */
 int auth_test_activar_usuario(const char *username);
+/* Olvida las lecturas en EOF ya contadas. */
+void app_test_reiniciar_eof(void);
 #endif
 
 /**

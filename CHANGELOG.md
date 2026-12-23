@@ -6,6 +6,15 @@ La última versión publicada es la 4.8.1.
 
 ## [Sin publicar]
 
+### Corregido
+- **El programa ya no queda trabado si se cierra la entrada.** En 43 pantallas (crear partido, registrar comida, comparar camisetas, cambiar la contraseña y otras), si la entrada se cerraba mientras pedían un dato, la pregunta se repetía sin fin. Ahora el programa se cierra solo y no guarda registros a medio cargar.
+- **Al cambiar el idioma, el menú Ajustes muestra bien sus opciones.** Después de pasar a inglés, "Usuario" aparecía como "Tournaments" y otras opciones también cambiaban de nombre hasta volver a entrar.
+- **Exportar las estadísticas por mes a JSON y HTML libera la consulta.** Quedaba abierta hasta cerrar el programa.
+
+### Desarrollo
+- **Suites de prueba separadas.** `tests/` se organiza por tipo de prueba y cada suite se corre sola con `ctest -L <suite>` o con el objetivo `test-<suite>`. Los tests ya no escriben en AppData ni en Documentos: trabajan en `sandbox/` dentro de la carpeta de compilación.
+- **Recorrido automático de todos los menús.** `test_recorrido_menus` ejecuta más de 500 opciones con entradas válidas, inválidas y cerradas, y comprueba que ninguna deje la base dañada, consultas o archivos abiertos, ni se quede esperando para siempre.
+
 ## [4.8.1] - 2026-12-23
 
 ### Corregido

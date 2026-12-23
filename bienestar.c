@@ -480,7 +480,7 @@ static void pedir_fecha(const char *prompt, char *buffer, int size)
     {
         char entrada[32];
         ui_printf("%s", prompt);
-        if (!fgets(entrada, sizeof(entrada), stdin))
+        if (!app_leer_linea(entrada, sizeof(entrada)))
         {
             continue;
         }
@@ -1831,7 +1831,7 @@ static void pedir_mes_anio(char *salida, int size)
     {
         char entrada[16];
         ui_printf("Mes y anio (MM/AAAA, ej: 03/2026, Enter=actual): ");
-        if (!fgets(entrada, sizeof(entrada), stdin))
+        if (!app_leer_linea(entrada, sizeof(entrada)))
         {
             continue;
         }

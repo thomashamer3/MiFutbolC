@@ -23,6 +23,27 @@ static LangPair s_pairs[LANG_MAX_KEYS];
 static int s_count = 0;
 static char s_current[LANG_CODE_SIZE] = "en";
 
+/* Un menu abierto guarda punteros a estos textos: al cambiar de idioma cada
+ * clave tiene que quedarse en su lugar, o el menu muestra el texto de otra. */
+static void guardar_texto(const char *clave, const char *texto)
+{
+    int i = 0;
+    while (i < s_count && strcmp(s_pairs[i].key, clave) != 0)
+    {
+        i++;
+    }
+    if (i == LANG_MAX_KEYS)
+    {
+        return;
+    }
+    if (i == s_count)
+    {
+        strncpy_s(s_pairs[i].key, sizeof(s_pairs[i].key), clave, _TRUNCATE);
+        s_count++;
+    }
+    strncpy_s(s_pairs[i].val, sizeof(s_pairs[i].val), texto, _TRUNCATE);
+}
+
 static int load_file(const char *path)
 {
     FILE *file = NULL;
@@ -76,20 +97,12 @@ static int load_file(const char *path)
         return 0;
     }
 
-    s_count = 0;
     cJSON *item = NULL;
     cJSON_ArrayForEach(item, strings)
     {
-        if (s_count >= LANG_MAX_KEYS)
-        {
-            break;
-        }
         if (cJSON_IsString(item) && item->valuestring && item->string)
         {
-            strncpy_s(s_pairs[s_count].key, sizeof(s_pairs[s_count].key), item->string, _TRUNCATE);
-            strncpy_s(s_pairs[s_count].val, sizeof(s_pairs[s_count].val), item->valuestring,
-                      _TRUNCATE);
-            s_count++;
+            guardar_texto(item->string, item->valuestring);
         }
     }
 
@@ -259,29 +272,12 @@ void lang_set(const char *lang_code)
         return;
     }
 
-    /* El respaldo va al heap: LANG_MAX_KEYS claves ocupan ~1.25 MB y no caben
-     * de forma segura en la pila por defecto de Windows. Si no hay memoria se
-     * conserva el idioma actual sin dejarlo a medias. */
-    size_t backup_bytes = (size_t)s_count * sizeof(LangPair);
-    LangPair *backup = (LangPair *)malloc(backup_bytes > 0 ? backup_bytes : 1);
-    if (!backup)
-    {
-        return;
-    }
-
-    int backup_count = s_count;
-    memcpy(backup, s_pairs, backup_bytes);
-
-    s_count = 0;
+    /* load_file no toca nada si el archivo no existe o no se entiende. */
     if (!try_load(lang_code))
     {
-        memcpy(s_pairs, backup, backup_bytes);
-        s_count = backup_count;
-        free(backup);
         return;
     }
 
-    free(backup);
     strncpy_s(s_current, sizeof(s_current), lang_code, _TRUNCATE);
 }
 

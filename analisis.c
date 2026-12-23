@@ -568,10 +568,10 @@ static void crear_estadistica_quimica_jugador(void)
         sqlite3_finalize(stmt);
 
         printf("\nAgregar otro companero? (S/N): ");
-        respuesta = getchar();
-        while (getchar() != '\n')
+        respuesta = app_leer_caracter();
+        for (int c = respuesta; c != '\n' && c != EOF; c = app_leer_caracter())
         {
-            /* flush input buffer */
+            /* descarta el resto de la linea */
         }
 
     }

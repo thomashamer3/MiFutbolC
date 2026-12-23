@@ -182,7 +182,7 @@ int solicitar_fecha_hora_partido(char *fecha, size_t fecha_size)
 
         printf("\nFecha y Hora del partido (dd/mm/yyyy hh:mm):\n");
         printf("(Presione Enter para usar fecha/hora actual): ");
-        if (!fgets(fecha, (int)fecha_size, stdin))
+        if (!app_leer_linea(fecha, (int)fecha_size))
         {
             fecha[0] = '\0';
             return 0;

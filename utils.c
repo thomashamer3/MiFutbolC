@@ -1155,23 +1155,60 @@ int listado_paginado_config(const ListadoConfig *cfg)
     return filas_ultima_pagina;
 }
 
-static int ui_readline(char *buffer, int size)
+/* Lecturas seguidas con la entrada cerrada que se toleran. Alcanza para volver
+ * por todos los menus abiertos, que salen solos en EOF. */
+#define MAX_LECTURAS_EOF 50
+static int g_lecturas_eof = 0;
+
+/* Con la entrada cerrada nadie puede contestar: una pantalla que insiste hasta
+ * tener un dato valido no terminaria nunca. En vez de guardar un registro
+ * vacio, se cierra el programa; lo que no se confirmo se descarta. */
+static void registrar_lectura(int leyo)
+{
+    if (leyo)
+    {
+        g_lecturas_eof = 0;
+        return;
+    }
+    if (++g_lecturas_eof < MAX_LECTURAS_EOF)
+    {
+        return;
+    }
+    g_lecturas_eof = 0;
+    app_log_event("APP", "Entrada cerrada (EOF): se cierra el programa");
+    db_close();
+    exit(0);
+}
+
+#ifdef UNIT_TEST
+void app_test_reiniciar_eof(void)
+{
+    g_lecturas_eof = 0;
+}
+#endif
+
+int app_leer_linea(char *buffer, int size)
 {
     if (!buffer || size <= 0)
     {
         return 0;
     }
 
-    return fgets(buffer, size, stdin) != NULL;
-}
-
-/* fgets no toca el buffer en EOF: sin esto el llamador veria el texto anterior. */
-static void vaciar_buffer_entrada(char *buffer, int size)
-{
-    if (buffer && size > 0)
+    int leyo = fgets(buffer, size, stdin) != NULL;
+    if (!leyo)
     {
+        /* fgets no toca el buffer en EOF: el llamador veria el texto anterior. */
         buffer[0] = '\0';
     }
+    registrar_lectura(leyo);
+    return leyo;
+}
+
+int app_leer_caracter(void)
+{
+    int c = getchar();
+    registrar_lectura(c != EOF);
+    return c;
 }
 
 /**
@@ -1189,7 +1226,7 @@ int input_int(const char *msg)
     {
         ui_printf("%s", msg);
 
-        if (!ui_readline(buffer, sizeof(buffer)))
+        if (!app_leer_linea(buffer, sizeof(buffer)))
         {
             eof_count++;
             if (eof_count >= 2)
@@ -1377,7 +1414,7 @@ double input_double(const char *msg)
     {
         ui_printf("%s", msg);
 
-        if (!ui_readline(buffer, sizeof(buffer)))
+        if (!app_leer_linea(buffer, sizeof(buffer)))
         {
             return -1.0;
         }
@@ -1439,9 +1476,8 @@ void input_string(const char *msg, char *buffer, int size)
     {
         ui_printf("%s", msg);
 
-        if (!ui_readline(buffer, size))
+        if (!app_leer_linea(buffer, size))
         {
-            vaciar_buffer_entrada(buffer, size);
             return;
         }
         buffer[strcspn(buffer, "\n")] = 0;
@@ -1461,9 +1497,8 @@ void input_string_extended(const char *msg, char *buffer, int size)
     {
         ui_printf("%s", msg);
 
-        if (!ui_readline(buffer, size))
+        if (!app_leer_linea(buffer, size))
         {
-            vaciar_buffer_entrada(buffer, size);
             return;
         }
         buffer[strcspn(buffer, "\n")] = 0;
@@ -1479,9 +1514,8 @@ void input_string_extended(const char *msg, char *buffer, int size)
 void input_texto_libre(const char *msg, char *buffer, int size)
 {
     ui_printf("%s", msg);
-    if (!ui_readline(buffer, size))
+    if (!app_leer_linea(buffer, size))
     {
-        vaciar_buffer_entrada(buffer, size);
         return;
     }
     buffer[strcspn(buffer, "\r\n")] = 0;
@@ -1616,9 +1650,8 @@ void input_date(const char *msg, char *buffer, int size)
     {
         ui_printf("%s", msg);
 
-        if (!ui_readline(buffer, size))
+        if (!app_leer_linea(buffer, size))
         {
-            vaciar_buffer_entrada(buffer, size);
             return;
         }
         buffer[strcspn(buffer, "\n")] = 0;
@@ -1919,7 +1952,7 @@ void print_header(const char *titulo)
 void pause_console(void)
 {
     ui_printf("\nPresione ENTER para continuar...");
-    getchar();
+    app_leer_caracter();
 }
 
 /**
@@ -1951,13 +1984,13 @@ static void leer_nombre_no_vacio(const char *prompt, const char *prompt_vacio, c
 {
     ui_printf("%s", prompt);
 
-    ui_readline(nombre, size);
+    app_leer_linea(nombre, size);
     nombre[strcspn(nombre, "\n")] = 0;
 
     while (safe_strnlen(nombre, (size_t)size) == 0)
     {
         ui_printf("%s", prompt_vacio);
-        ui_readline(nombre, size);
+        app_leer_linea(nombre, size);
         nombre[strcspn(nombre, "\n")] = 0;
     }
 }
@@ -2031,6 +2064,7 @@ int leer_contrasena_no_vacia(const char *prompt, char *buffer, int size)
         {
 #ifdef _WIN32
             int ch = _getch();
+            registrar_lectura(ch != EOF);
 #else
             struct termios oldt;
             struct termios newt;
@@ -2043,7 +2077,7 @@ int leer_contrasena_no_vacia(const char *prompt, char *buffer, int size)
             newt = oldt;
             newt.c_lflag &= (unsigned int)~(ECHO | ICANON);
             tcsetattr(STDIN_FILENO, TCSANOW, &newt);
-            ch = getchar();
+            ch = app_leer_caracter();
             tcsetattr(STDIN_FILENO, TCSANOW, &oldt);
 #endif
 

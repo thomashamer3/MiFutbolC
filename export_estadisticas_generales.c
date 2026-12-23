@@ -391,6 +391,7 @@ void exportar_estadisticas_por_mes_json(void)
     }
 
     stats_mes_json_rows(file, stmt);
+    sqlite3_finalize(stmt);
     app_cerrar_exportacion(file, get_export_path("estadisticas_por_mes.json"), "Exportado: ");
 }
 
@@ -416,6 +417,7 @@ void exportar_estadisticas_por_mes_html(void)
     }
 
     stats_mes_html_rows(file, stmt);
+    sqlite3_finalize(stmt);
     app_cerrar_exportacion(file, get_export_path("estadisticas_por_mes.html"), "Exportado: ");
 }
 

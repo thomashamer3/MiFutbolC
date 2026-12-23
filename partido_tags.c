@@ -227,9 +227,7 @@ static int partido_prompt_tag_input(const char *prompt, char *out, size_t size)
         return 0;
     }
     ui_printf("%s", prompt);
-    /* fgets expects an int for size; cast explicitly to avoid implicit
-       conversion warnings when passing size_t (e.g. sizeof buffers). */
-    if (!fgets(out, (int)size, stdin))
+    if (!app_leer_linea(out, (int)size))
     {
         return 0;
     }
