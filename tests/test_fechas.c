@@ -225,7 +225,9 @@ static void test_alertas_del_entrenador(void)
     comprobar(mostrar_alertas_rendimiento, "\n", "Tendencia negativa en ultimos 5 partidos (2.0/10)");
 }
 
-/* Consejo 1 (04/05/2019): 14 dias antes la lesion "20/04/2019", despues el partido "15/05/2019".
+/* La app usa la hora local: ninguna fecha cae en el borde de los 14 dias, para que la zona
+ * horaria no cambie el resultado.
+ * Consejo 1 (02/05/2019): 14 dias antes la lesion "20/04/2019", despues el partido "15/05/2019".
  * Consejo 2 (20/03/2019): 14 dias antes el partido "2019-03-10", despues la lesion "2019-03-30". */
 static void test_evaluar_decision_pasada(void)
 {
@@ -235,8 +237,8 @@ static void test_evaluar_decision_pasada(void)
             "VALUES(3, 'Yo', 'Golpe', 'x', '2019-03-30 21:00', 1);");
     init_ia_tables();
     exec_ok("INSERT INTO consejos_historial(id, fecha, consejo, seguido) VALUES"
-            "(1, CAST(strftime('%s', '2019-05-04 15:00') AS INTEGER), 'Descansar', 1), "
-            "(2, CAST(strftime('%s', '2019-03-20 15:00') AS INTEGER), 'Descansar', 1);");
+            "(1, CAST(strftime('%s', '2019-05-02 12:00') AS INTEGER), 'Descansar', 1), "
+            "(2, CAST(strftime('%s', '2019-03-20 12:00') AS INTEGER), 'Descansar', 1);");
     char *salida = correr(evaluar_decision_pasada, "1\n\n");
     ASSERT_CONTIENE(salida, "Rendimiento promedio     | 0.0      | 6.0      | +6.0");
     ASSERT_CONTIENE(salida, "Lesiones                 | 1        | 0        | -1");
