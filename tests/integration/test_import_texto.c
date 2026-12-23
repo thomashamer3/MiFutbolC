@@ -267,7 +267,9 @@ static void test_partidos_html_importa_y_omite_duplicado(void)
 static void test_camisetas_html_importa_y_omite_duplicado(void)
 {
     escribir_import("camisetas.html",
-                    "<tr><td>10</td><td>Celeste</td><td>10</td><td>Otra</td><td>11</td><td>Blanca</td></tr>\n");
+                    "<tr><td>10</td><td>Celeste</td><td>3</td><td>1</td></tr>\n"
+                    "<tr><td>10</td><td>Otra</td><td>0</td><td>0</td></tr>\n"
+                    "<tr><td>11</td><td>Blanca</td><td>0</td><td>0</td></tr>\n");
     importar_camisetas_html();
 
     TEST_ASSERT_TRUE(entorno_entero("SELECT COUNT(*) FROM camiseta") == 2);
