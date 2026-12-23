@@ -214,8 +214,13 @@ if(MIFUTBOLC_BUILD_TESTS AND TEST_SOURCES)
 
     enable_testing()
 
-    # Rebuild mifutbolc_core with UNIT_TEST for test-only code paths
-    target_compile_definitions(mifutbolc_core PRIVATE UNIT_TEST)
+    # Core aparte con UNIT_TEST: si lo compartiera con MiFutbolC, la app saldria
+    # con pantallas desactivadas (paso en el instalador de la 4.8.0).
+    add_library(mifutbolc_core_test STATIC ${CORE_SOURCES})
+    target_link_libraries(mifutbolc_core_test PUBLIC mifutbolc_vendor)
+    target_compile_options(mifutbolc_core_test PRIVATE
+        $<TARGET_PROPERTY:mifutbolc_core,COMPILE_OPTIONS>)
+    target_compile_definitions(mifutbolc_core_test PRIVATE UNIT_TEST)
 
     # Build each test file as a separate executable
     foreach(_test_file ${TEST_SOURCES})
@@ -226,7 +231,7 @@ if(MIFUTBOLC_BUILD_TESTS AND TEST_SOURCES)
         )
         target_compile_definitions(${_test_name} PRIVATE UNIT_TEST)
         target_link_libraries(${_test_name} PRIVATE
-            mifutbolc_core
+            mifutbolc_core_test
         )
         if(WIN32)
             target_link_libraries(${_test_name} PRIVATE bcrypt)
