@@ -17,10 +17,6 @@ Recorrido general por el sistema: qué hace MiFutbolC, cómo se ve la interfaz d
 - 🎬 **Video**: [videos/presentacion.mp4](videos/presentacion.mp4)
 - 📝 **Contenido**: visión general, menú principal, gestión de recursos y análisis.
 
-https://github.com/user-attachments/assets/79d4bdab-9dca-4e04-a864-53a610d36566
-
-> Si tu visor no reproduce el video incrustado, usa el enlace **videos/presentacion.mp4** de arriba para abrirlo o descargarlo.
-
 ---
 
 ## 📚 Tutorial
@@ -29,10 +25,6 @@ Guía paso a paso para empezar a usar MiFutbolC: crear camisetas y canchas, regi
 
 - 🎬 **Video**: [videos/tutorial.mp4](videos/tutorial.mp4)
 - 📝 **Contenido**: flujo de trabajo típico de principio a fin.
-
-https://github.com/user-attachments/assets/4d77e4d7-f6f9-47f8-8d9c-c5966849127f
-
-> Si tu visor no reproduce el video incrustado, usa el enlace **videos/tutorial.mp4** de arriba para abrirlo o descargarlo.
 
 ---
 
