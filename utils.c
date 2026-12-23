@@ -1406,6 +1406,28 @@ static int es_letra_acentuada_utf8(const char *s)
     return (unsigned char)s[0] == 0xC3 && ((unsigned char)s[1] & 0xC0) == 0x80;
 }
 
+/* 1 si el texto solo tiene letras, numeros, espacios y los signos indicados. */
+static int texto_permitido(const char *s, const char *signos)
+{
+    while (*s != '\0')
+    {
+        unsigned char c = (unsigned char)*s;
+        if (es_letra_acentuada_utf8(s))
+        {
+            s += 2;
+        }
+        else if (isalnum(c) || isspace(c) || strchr(signos, c))
+        {
+            s++;
+        }
+        else
+        {
+            return 0;
+        }
+    }
+    return 1;
+}
+
 /**
  * Valida la entrada de texto para asegurar la integridad de los datos y
  * prevenir errores en el procesamiento posterior, aceptando caracteres
@@ -1424,24 +1446,7 @@ void input_string(const char *msg, char *buffer, int size)
         }
         buffer[strcspn(buffer, "\n")] = 0;
 
-        int valid = 1;
-        for (int i = 0; buffer[i] != '\0'; i++)
-        {
-            if (es_letra_acentuada_utf8(&buffer[i]))
-            {
-                i++;
-                continue;
-            }
-            if (!isalpha((unsigned char)buffer[i]) && !isspace((unsigned char)buffer[i]) &&
-                    !isdigit((unsigned char)buffer[i]) && buffer[i] != '-' && buffer[i] != '.' &&
-                    buffer[i] != '(' && buffer[i] != ')')
-            {
-                valid = 0;
-                break;
-            }
-        }
-
-        if (valid)
+        if (texto_permitido(buffer, "-.()"))
         {
             return;
         }
@@ -1463,24 +1468,7 @@ void input_string_extended(const char *msg, char *buffer, int size)
         }
         buffer[strcspn(buffer, "\n")] = 0;
 
-        int valid = 1;
-        for (int i = 0; buffer[i] != '\0'; i++)
-        {
-            if (es_letra_acentuada_utf8(&buffer[i]))
-            {
-                i++;
-                continue;
-            }
-            unsigned char c = (unsigned char)buffer[i];
-            if (!isalnum(c) && !isspace(c) && c != '+' && c != '-' && c != '.' && c != ',' &&
-                    c != '(' && c != ')' && c != ':')
-            {
-                valid = 0;
-                break;
-            }
-        }
-
-        if (valid)
+        if (texto_permitido(buffer, "+-.,():"))
         {
             return;
         }
