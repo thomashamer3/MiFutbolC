@@ -301,6 +301,27 @@ static void test_input_texto_entrada_normal(void)
     TEST_ASSERT_EQUAL_STRING("2025-12-31 23:59", buffer);
 }
 
+/* La enie y las vocales con tilde llegan como dos bytes UTF-8. */
+static void test_input_texto_acepta_enie_y_tildes(void)
+{
+    LectorTexto lectores[] = {input_string, input_string_extended};
+    const char *texto = "Mejor Partido del A\xC3\xB1o ataj\xC3\xA9 todo \xC3\x91";
+    char linea[96];
+    char buffer[96];
+
+    snprintf(linea, sizeof(linea), "%s\n", texto);
+    for (size_t i = 0; i < sizeof(lectores) / sizeof(lectores[0]); i++)
+    {
+        leer_con_guion(lectores[i], linea, buffer, (int)sizeof(buffer));
+        TEST_ASSERT_EQUAL_STRING(texto, buffer);
+
+        /* Un caracter a medias o un emoji se siguen rechazando. */
+        leer_con_guion(lectores[i], "A\xC3o\n\xB1\n\xF0\x9F\x98\x80\nok\n", buffer,
+                       (int)sizeof(buffer));
+        TEST_ASSERT_EQUAL_STRING("ok", buffer);
+    }
+}
+
 /* La sincronizacion pide correos y URLs: '@', ':' y '/' tienen que pasar. */
 static void test_input_texto_libre(void)
 {
@@ -558,6 +579,7 @@ int main(void)
     RUN_TEST(test_menu_custom_menus_smoke);
     RUN_TEST(test_input_texto_vuelve_con_eof);
     RUN_TEST(test_input_texto_entrada_normal);
+    RUN_TEST(test_input_texto_acepta_enie_y_tildes);
     RUN_TEST(test_input_texto_libre);
     RUN_TEST(test_input_double_eof_y_normal);
     RUN_TEST(test_formato_monto);

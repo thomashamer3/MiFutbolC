@@ -28,6 +28,7 @@ La última versión publicada es la 4.7.0.
 - **El inicio de sesión no entra a otro perfil si falla.** Si el nombre del usuario no se pudo usar como perfil, antes se entraba igual con el perfil anterior (al arrancar, la base compartida `mifutbol.db`). Ahora se muestra un error y no se entra.
 - **Iniciar sesión en la sincronización con otra cuenta no saltea registros.** Si no se pueden reiniciar los cursores de la cuenta anterior, la sesión nueva no se guarda y se muestra un error; antes la primera bajada de la cuenta nueva podía saltearse registros.
 - **Números fuera de rango al importar o sincronizar.** Un archivo importado o una respuesta del servidor con un número enorme (por ejemplo `99999999999` goles) ya no produce un valor impredecible: se toma como 0 al importar, o como dato faltante al sincronizar.
+- **Se puede escribir con ñ y tildes.** El comentario personal del partido y el resto de los textos y nombres que se cargan por teclado (canchas, equipos, notas, etc.) aceptan `ñ`, `Ñ` y vocales con tilde o diéresis. Antes, "Mejor Partido del Año" se rechazaba con "Caracteres no permitidos".
 
 ### Desarrollo
 - **Release con protección contra desbordes de buffer.** El core, las bibliotecas incluidas y el ejecutable se compilan con `-fstack-protector-strong` y `_FORTIFY_SOURCE=3`: si algo escribe fuera de un buffer, el programa se corta en lugar de seguir con la memoria dañada. El target Release de Code::Blocks lleva las mismas opciones.

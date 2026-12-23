@@ -1399,10 +1399,17 @@ double input_double(const char *msg)
     }
 }
 
+/* Enie y vocales con tilde o dieresis: en UTF-8 son 0xC3 y un byte 0x80-0xBF.
+ * El resto (emojis, bytes sueltos) no entra: el PDF no los puede escribir. */
+static int es_letra_acentuada_utf8(const char *s)
+{
+    return (unsigned char)s[0] == 0xC3 && ((unsigned char)s[1] & 0xC0) == 0x80;
+}
+
 /**
  * Valida la entrada de texto para asegurar la integridad de los datos y
  * prevenir errores en el procesamiento posterior, aceptando caracteres
- * alfanumericos, espacios, guiones, puntos y parentesis.
+ * alfanumericos (con enie y tildes), espacios, guiones, puntos y parentesis.
  */
 void input_string(const char *msg, char *buffer, int size)
 {
@@ -1420,6 +1427,11 @@ void input_string(const char *msg, char *buffer, int size)
         int valid = 1;
         for (int i = 0; buffer[i] != '\0'; i++)
         {
+            if (es_letra_acentuada_utf8(&buffer[i]))
+            {
+                i++;
+                continue;
+            }
             if (!isalpha((unsigned char)buffer[i]) && !isspace((unsigned char)buffer[i]) &&
                     !isdigit((unsigned char)buffer[i]) && buffer[i] != '-' && buffer[i] != '.' &&
                     buffer[i] != '(' && buffer[i] != ')')
@@ -1454,6 +1466,11 @@ void input_string_extended(const char *msg, char *buffer, int size)
         int valid = 1;
         for (int i = 0; buffer[i] != '\0'; i++)
         {
+            if (es_letra_acentuada_utf8(&buffer[i]))
+            {
+                i++;
+                continue;
+            }
             unsigned char c = (unsigned char)buffer[i];
             if (!isalnum(c) && !isspace(c) && c != '+' && c != '-' && c != '.' && c != ',' &&
                     c != '(' && c != ')' && c != ':')
