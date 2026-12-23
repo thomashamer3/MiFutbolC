@@ -761,56 +761,21 @@ void eliminar_lesion(void)
     mostrar_alerta_operacion("Lesión", "Eliminada", NULL);
 }
 
-static int calcular_diferencia_dias(const char *fecha1, const char *fecha2)
-{
-    // Para simplificar, usaremos una conversion basica
-    // En un sistema real, se deberia usar una libreria de fechas mas robusta
-
-    int dia1;
-    int mes1;
-    int ano1;
-    int hora1;
-    int min1;
-    int dia2;
-    int mes2;
-    int ano2;
-    int hora2;
-    int min2;
-
-    // Parsear fecha1 (formato esperado: "DD/MM/YYYY HH:MM" o similar)
-#if defined(_WIN32) && defined(_MSC_VER)
-    sscanf_s(fecha1, "%d/%d/%d %d:%d", &dia1, &mes1, &ano1, &hora1, &min1);
-#else
-    sscanf(fecha1, "%d/%d/%d %d:%d", &dia1, &mes1, &ano1, &hora1, &min1);
-#endif
-
-    // Parsear fecha2
-#if defined(_WIN32) && defined(_MSC_VER)
-    sscanf_s(fecha2, "%d/%d/%d %d:%d", &dia2, &mes2, &ano2, &hora2, &min2);
-#else
-    sscanf(fecha2, "%d/%d/%d %d:%d", &dia2, &mes2, &ano2, &hora2, &min2);
-#endif
-
-    // Convertir a dias desde una fecha base (simplificacion)
-    int dias1 = (ano1 * 365) + (mes1 * 30) + dia1;
-    int dias2 = (ano2 * 365) + (mes2 * 30) + dia2;
-
-    return dias2 - dias1;
-}
-
 void mostrar_diferencias_lesiones(void)
 {
     clear_screen();
     print_header("DIFERENCIAS ENTRE LESIONES");
 
     sqlite3_stmt *stmt;
-    if (!preparar_stmt("SELECT id, fecha, tipo FROM lesion ORDER BY fecha ASC", &stmt))
+    if (!preparar_stmt("SELECT id, julianday(" SQL_FECHA_ORD("fecha") "), tipo FROM lesion "
+                       "ORDER BY " SQL_FECHA_HORA_ORD("fecha"),
+                       &stmt))
     {
         pause_console();
         return;
     }
 
-    char fecha_anterior[50] = "";
+    double dia_anterior = 0;
     int primera_lesion = 1;
 
     printf("Diferencias de dias entre lesiones consecutivas:\n\n");
@@ -818,13 +783,12 @@ void mostrar_diferencias_lesiones(void)
     while (sqlite3_step(stmt) == SQLITE_ROW)
     {
         int id = sqlite3_column_int(stmt, 0);
-        const char *fecha_actual = (const char *)sqlite3_column_text(stmt, 1);
+        double dia_actual = sqlite3_column_double(stmt, 1);
         const char *tipo = (const char *)sqlite3_column_text(stmt, 2);
 
         if (!primera_lesion)
         {
-            int dias_diferencia = calcular_diferencia_dias(fecha_anterior, fecha_actual);
-            printf("Lesion ID %d (%s) - %d dias despues\n", id, tipo, dias_diferencia);
+            printf("Lesion ID %d (%s) - %.0f dias despues\n", id, tipo, dia_actual - dia_anterior);
         }
         else
         {
@@ -832,7 +796,7 @@ void mostrar_diferencias_lesiones(void)
             primera_lesion = 0;
         }
 
-        strcpy_s(fecha_anterior, sizeof(fecha_anterior), fecha_actual);
+        dia_anterior = dia_actual;
     }
 
     sqlite3_finalize(stmt);

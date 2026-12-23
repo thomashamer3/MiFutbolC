@@ -19,7 +19,7 @@ static const char *SQL_STATS_BY_CAMISETA =
     "GROUP BY c.id";
 
 static const char *SQL_STATS_BY_ANIO =
-    "SELECT substr(fecha_hora, 7, 4) AS anio, c.nombre, COUNT(*) AS partidos, SUM(goles) AS "
+    "SELECT " SQL_FECHA_ANIO("fecha_hora") " AS anio, c.nombre, COUNT(*) AS partidos, SUM(goles) AS "
     "total_goles, SUM(asistencias) AS total_asistencias, ROUND(AVG(goles), 2) AS avg_goles, "
     "ROUND(AVG(asistencias), 2) AS avg_asistencias "
     "FROM partido p "

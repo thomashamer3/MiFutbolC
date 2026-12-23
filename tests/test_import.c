@@ -182,6 +182,33 @@ static void test_json_importa_items_validos(void)
     TEST_ASSERT_TRUE(sqlite3_get_autocommit(db));
 }
 
+/* "dd/mm/aaaa" se guarda como "aaaa-mm-dd" y no duplica un partido ya cargado en
+ * cualquiera de los dos formatos. Otros textos se guardan como vienen. */
+static void test_fecha_dd_mm_se_guarda_en_iso(void)
+{
+    const char *fila = "Club Norte,10/03/2025 20:00,2,1,Titular,VICTORIA,Despejado,Noche,8,4,7,x\n";
+    char contenido[1024];
+    snprintf(contenido, sizeof(contenido), "%s%s", CSV_ENCABEZADO, fila);
+    escribir_archivo(contenido);
+
+    TEST_ASSERT_EQUAL_INT(1, import_test_partidos_csv_desde_ruta(g_archivo_path));
+    TEST_ASSERT_EQUAL_INT(1, consultar_int("SELECT COUNT(*) FROM partido WHERE "
+                                           "fecha_hora = '2025-03-10 20:00' AND mes_anio = '2025-03';"));
+    TEST_ASSERT_EQUAL_INT(0, import_test_partidos_csv_desde_ruta(g_archivo_path));
+
+    exec_ok("UPDATE partido SET fecha_hora = '10/03/2025 20:00';");
+    TEST_ASSERT_EQUAL_INT(0, import_test_partidos_csv_desde_ruta(g_archivo_path));
+    escribir_archivo(CSV_ENCABEZADO CSV_FILA_1);
+    TEST_ASSERT_EQUAL_INT(0, import_test_partidos_csv_desde_ruta(g_archivo_path));
+    TEST_ASSERT_EQUAL_INT(1, contar_partidos());
+
+    escribir_archivo(CSV_ENCABEZADO
+                     "Club Norte,1/3/2025 20:00,2,1,Titular,VICTORIA,Despejado,Noche,8,4,7,x\n");
+    TEST_ASSERT_EQUAL_INT(1, import_test_partidos_csv_desde_ruta(g_archivo_path));
+    TEST_ASSERT_EQUAL_INT(1, consultar_int("SELECT COUNT(*) FROM partido WHERE "
+                                           "fecha_hora = '1/3/2025 20:00';"));
+}
+
 /* JSON malformado, vacio, que no es array o ruta invalida: -1 sin tocar la base. */
 static void test_json_entradas_malformadas(void)
 {
@@ -247,6 +274,7 @@ int main(void)
     RUN_TEST(test_ids_nuevos_no_reusan_borrados);
     RUN_TEST(test_txt_importa_y_omite_lineas_invalidas);
     RUN_TEST(test_json_importa_items_validos);
+    RUN_TEST(test_fecha_dd_mm_se_guarda_en_iso);
     RUN_TEST(test_json_entradas_malformadas);
     RUN_TEST(test_parse_camiseta_txt_y_csv);
 

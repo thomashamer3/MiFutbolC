@@ -2381,8 +2381,23 @@ static const DirCfg DIR_CFG_IMAGES = {NULL,       NULL,       "./Imagenes", NULL
                                       "Imagenes", "Imagenes", IMAGES_DIR,   sizeof(IMAGES_DIR)
                                      };
 
+#ifdef UNIT_TEST
+static const char *g_test_export_dir = NULL;
+
+void db_test_fijar_export_dir(const char *dir)
+{
+    g_test_export_dir = dir;
+}
+#endif
+
 const char *get_export_dir(void)
 {
+#ifdef UNIT_TEST
+    if (g_test_export_dir)
+    {
+        return g_test_export_dir;
+    }
+#endif
     return resolver_directorio_config(&DIR_CFG_EXPORT);
 }
 

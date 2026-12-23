@@ -1118,6 +1118,12 @@ void format_double_es(double val, char *buf, size_t size, int precision);
     "  ELSE " col " "                                                                              \
     "END"
 
+/* Año ("aaaa"), mes ("aaaa-mm") y fecha con hora, para agrupar o comparar sin
+ * depender del formato en que se guardo la fecha. */
+#define SQL_FECHA_ANIO(col) "substr(" SQL_FECHA_ORD(col) ", 1, 4)"
+#define SQL_FECHA_MES(col) "substr(" SQL_FECHA_ORD(col) ", 1, 7)"
+#define SQL_FECHA_HORA_ORD(col) "(" SQL_FECHA_ORD(col) " || substr(" col ", 11))"
+
 /* Orden cronologico de partidos: los IDs son estables y no siguen la fecha,
  * asi que se ordena por fecha normalizada, luego por fecha_hora (hora) y se
  * desempata por id. */

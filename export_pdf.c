@@ -286,7 +286,7 @@ static void escribir_resumen_partidos(PdfCtx *ctx, const char *mes_yyyy_mm)
 
     const char *sql_partidos = "SELECT COUNT(*), AVG(goles), AVG(asistencias), "
                                "AVG(rendimiento_general), AVG(cansancio), AVG(estado_animo) "
-                               "FROM partido WHERE substr(fecha, 1, 7) = ?";
+                               "FROM partido WHERE " SQL_FECHA_MES("fecha_hora") " = ?";
 
     ejecutar_consulta_una_fila(ctx, sql_partidos, mes_yyyy_mm, 1, manejar_fila_resumen_partidos);
 }

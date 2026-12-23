@@ -285,4 +285,9 @@ void exportar_base_datos(void);
  */
 void importar_base_datos(void);
 
+#ifdef UNIT_TEST
+/** Manda las exportaciones a @p dir (que debe seguir vivo) para no tocar las del usuario. */
+void db_test_fijar_export_dir(const char *dir);
+#endif
+
 #endif

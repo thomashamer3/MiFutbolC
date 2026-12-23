@@ -313,18 +313,27 @@ static int procesar_e_insertar_partido(const PartidoInput *input)
         return 0;
     }
 
+    // Las fechas dd/mm/aaaa se guardan como el resto de los partidos: aaaa-mm-dd
+    const char *fecha = input->fecha;
+    char fecha_iso[64];
+    if (strnlen_s(fecha, sizeof(fecha_iso) - 1) >= 10 && fecha[2] == '/' && fecha[5] == '/')
+    {
+        convert_display_date_to_storage(fecha, fecha_iso, sizeof(fecha_iso));
+        fecha = fecha_iso;
+    }
+
     // Verificar si ya existe un partido con los mismos datos
-    if (partido_existe(cancha_id, input->fecha, camiseta_id))
+    if (partido_existe(cancha_id, fecha, camiseta_id))
     {
         ui_aviso("Partido ya existe, omitiendo...\n");
         return 0;
     }
 
     char mes_anio[8] = {0};
-    obtener_mes_anio_desde_fecha(input->fecha, mes_anio, sizeof(mes_anio));
+    obtener_mes_anio_desde_fecha(fecha, mes_anio, sizeof(mes_anio));
 
     // Insertar partido
-    PartidoData partido_data = {cancha_id,          input->fecha,
+    PartidoData partido_data = {cancha_id,          fecha,
                                 mes_anio,           input->goles,
                                 input->asistencias, camiseta_id,
                                 input->resultado,   input->clima,
@@ -1034,14 +1043,18 @@ static int partido_existe(sqlite3_int64 cancha_id, const char *fecha, int camise
 {
     sqlite3_stmt *dup_stmt;
     if (!preparar_stmt("SELECT COUNT(*) FROM partido WHERE cancha_id = ? AND "
-                       "fecha_hora = ? AND camiseta_id = ?",
+                       "fecha_hora IN (?, ?) AND camiseta_id = ?",
                        &dup_stmt))
     {
         return 0;
     }
+    // Un partido viejo puede estar guardado como dd/mm/aaaa
+    char fecha_vieja[64];
+    format_date_for_display(fecha, fecha_vieja, sizeof(fecha_vieja));
     sqlite3_bind_int64(dup_stmt, 1, cancha_id);
     sqlite3_bind_text(dup_stmt, 2, fecha, -1, DB_TRANSIENT);
-    sqlite3_bind_int(dup_stmt, 3, camiseta_id);
+    sqlite3_bind_text(dup_stmt, 3, fecha_vieja, -1, DB_TRANSIENT);
+    sqlite3_bind_int(dup_stmt, 4, camiseta_id);
     sqlite3_step(dup_stmt);
     int exists = sqlite3_column_int(dup_stmt, 0);
     sqlite3_finalize(dup_stmt);

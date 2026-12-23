@@ -2,10 +2,10 @@
 
 Este directorio contiene un *runner* de pruebas unitarias estilo Unity y un conjunto de pruebas de
 humo por módulo: `utils`, `camiseta`, `cancha`, `lesion`, `partido`, `temporada`, `torneo`, `equipo`,
-`botin`, `estadisticas_canchas`, `resumen_compartible` y `openmeteo`, más ocho pruebas sobre una base
+`botin`, `estadisticas_canchas`, `resumen_compartible` y `openmeteo`, más pruebas sobre una base
 SQLite real: `db_integridad` (backup, restauración y `user_version`), `clima_diferido` (cola de clima
 pendiente, tope de intentos y aplicación de una respuesta ya descargada), `import` (partidos desde
-CSV/TXT/JSON), `sync` (contrato de sincronización v2 sin red: migración desde una base v1, triggers de la cola, ida y vuelta de los fixtures del contrato en `tests/fixtures/sync_v2/`, LWW, conflictos, lápidas, relaciones por uuid y cursor de la bajada) y
+CSV/TXT/JSON), `fechas` (pantallas y exportaciones que agrupan por fecha, con los formatos `aaaa-mm-dd` y `dd/mm/aaaa` mezclados), `sync` (contrato de sincronización v2 sin red: migración desde una base v1, triggers de la cola, ida y vuelta de los fixtures del contrato en `tests/fixtures/sync_v2/`, LWW, conflictos, lápidas, relaciones por uuid y cursor de la bajada) y
 `estadisticas_clima` (rendimiento por lluvia, viento y cielo reales de Open-Meteo, más la opción 21 del
 menú de rendimiento), `resumen_general` (datos del resumen compartible: efectividad, rachas, récords,
 forma reciente en orden por fecha, top 3, años y escape de HTML/Markdown) y `resumen_anio` (Resumen

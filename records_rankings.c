@@ -142,10 +142,7 @@ void mostrar_mejor_temporada(void)
     print_header("MEJOR TEMPORADA");
 
     mostrar_temporada("Mejor Temporada",
-                      "SELECT substr(p.fecha_hora, instr(p.fecha_hora, '/') + 4, 4), "
-                      "ROUND(AVG(p.rendimiento_general), 2), COUNT(*) FROM partido p WHERE "
-                      "p.fecha_hora IS NOT NULL GROUP BY substr(p.fecha_hora, instr(p.fecha_hora, "
-                      "'/') + 4, 4) ORDER BY AVG(p.rendimiento_general) DESC LIMIT 1");
+                      SQL_TEMPORADA_POR_RENDIMIENTO("DESC"));
 
     pause_console();
 }
@@ -156,10 +153,7 @@ void mostrar_peor_temporada(void)
     print_header("PEOR TEMPORADA");
 
     mostrar_temporada("Peor Temporada",
-                      "SELECT substr(p.fecha_hora, instr(p.fecha_hora, '/') + 4, 4), "
-                      "ROUND(AVG(p.rendimiento_general), 2), COUNT(*) FROM partido p WHERE "
-                      "p.fecha_hora IS NOT NULL GROUP BY substr(p.fecha_hora, instr(p.fecha_hora, "
-                      "'/') + 4, 4) ORDER BY AVG(p.rendimiento_general) ASC LIMIT 1");
+                      SQL_TEMPORADA_POR_RENDIMIENTO("ASC"));
 
     pause_console();
 }

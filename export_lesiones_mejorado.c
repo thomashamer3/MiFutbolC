@@ -10,27 +10,22 @@
  * CONSULTAS SQL ESTaTICAS - Centralizadas para mantenimiento
  * ============================================================================ */
 
+/* Partidos con la camiseta de la lesion, antes ("<") o despues (">") de ella. */
+#define SQL_PARTIDOS_LESION(comparador)                                                            \
+    "FROM partido p WHERE p.camiseta_id = l.camiseta_id AND "                                      \
+    SQL_FECHA_HORA_ORD("p.fecha_hora") " " comparador " " SQL_FECHA_HORA_ORD("l.fecha")
+
 static const char *SQL_LESIONES_AVANZADO =
+    "SELECT *, CASE WHEN rendimiento_antes > 0 "
+    "THEN (rendimiento_despues - rendimiento_antes) * 100.0 / rendimiento_antes "
+    "ELSE 0 END as impacto_rendimiento FROM ("
     "SELECT l.id, l.jugador, l.tipo, l.descripcion, l.fecha, c.nombre as camiseta_nombre, "
-    "(SELECT COUNT(*) FROM partido p WHERE p.camiseta_id = l.camiseta_id AND p.fecha_hora < "
-    "l.fecha) as partidos_antes_lesion, "
-    "(SELECT COUNT(*) FROM partido p WHERE p.camiseta_id = l.camiseta_id AND p.fecha_hora > "
-    "l.fecha) as partidos_despues_lesion, "
-    "(SELECT AVG(p.rendimiento_general) FROM partido p WHERE p.camiseta_id = l.camiseta_id AND "
-    "p.fecha_hora < l.fecha) as rendimiento_antes, "
-    "(SELECT AVG(p.rendimiento_general) FROM partido p WHERE p.camiseta_id = l.camiseta_id AND "
-    "p.fecha_hora > l.fecha) as rendimiento_despues, "
-    "CASE WHEN (SELECT AVG(p.rendimiento_general) FROM partido p WHERE p.camiseta_id = "
-    "l.camiseta_id AND p.fecha_hora < l.fecha) > 0 "
-    "THEN ((SELECT AVG(p.rendimiento_general) FROM partido p WHERE p.camiseta_id = l.camiseta_id "
-    "AND p.fecha_hora > l.fecha) - "
-    "(SELECT AVG(p.rendimiento_general) FROM partido p WHERE p.camiseta_id = l.camiseta_id AND "
-    "p.fecha_hora < l.fecha)) * 100.0 / "
-    "(SELECT AVG(p.rendimiento_general) FROM partido p WHERE p.camiseta_id = l.camiseta_id AND "
-    "p.fecha_hora < l.fecha) "
-    "ELSE 0 END as impacto_rendimiento "
+    "(SELECT COUNT(*) " SQL_PARTIDOS_LESION("<") ") as partidos_antes_lesion, "
+    "(SELECT COUNT(*) " SQL_PARTIDOS_LESION(">") ") as partidos_despues_lesion, "
+    "(SELECT AVG(p.rendimiento_general) " SQL_PARTIDOS_LESION("<") ") as rendimiento_antes, "
+    "(SELECT AVG(p.rendimiento_general) " SQL_PARTIDOS_LESION(">") ") as rendimiento_despues "
     "FROM lesion l "
-    "LEFT JOIN camiseta c ON l.camiseta_id = c.id";
+    "LEFT JOIN camiseta c ON l.camiseta_id = c.id)";
 
 /* ============================================================================
  * HELPER ESTaTICOS
