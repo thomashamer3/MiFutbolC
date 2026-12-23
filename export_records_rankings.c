@@ -2,6 +2,7 @@
 #include "export_records_rankings.h"
 #include "db.h"
 #include "export.h"
+#include "records_rankings.h"
 #include "utils.h"
 #include <stdio.h>
 
@@ -409,11 +410,7 @@ void exportar_mejor_temporada_csv(void)
 {
     exportar_temporada_csv(
         "Mejor Temporada",
-        "SELECT substr(p.fecha_hora, 7, 4), ROUND(AVG(p.rendimiento_general), 2), COUNT(*) "
-        "FROM partido p "
-        "WHERE p.fecha_hora IS NOT NULL AND p.fecha_hora != '' "
-        "GROUP BY substr(p.fecha_hora, 7, 4) "
-        "ORDER BY AVG(p.rendimiento_general) DESC LIMIT 1",
+        SQL_TEMPORADA_POR_RENDIMIENTO("DESC"),
         "mejor_temporada.csv");
 }
 
@@ -421,11 +418,7 @@ void exportar_peor_temporada_csv(void)
 {
     exportar_temporada_csv(
         "Peor Temporada",
-        "SELECT substr(p.fecha_hora, 7, 4), ROUND(AVG(p.rendimiento_general), 2), COUNT(*) "
-        "FROM partido p "
-        "WHERE p.fecha_hora IS NOT NULL AND p.fecha_hora != '' "
-        "GROUP BY substr(p.fecha_hora, 7, 4) "
-        "ORDER BY AVG(p.rendimiento_general) ASC LIMIT 1",
+        SQL_TEMPORADA_POR_RENDIMIENTO("ASC"),
         "peor_temporada.csv");
 }
 
@@ -462,14 +455,10 @@ void exportar_records_rankings_txt(void)
         "p.cancha_id, p.camiseta_id ORDER BY AVG(p.rendimiento_general) ASC LIMIT 1");
     write_temporada_txt(
         file, "Mejor Temporada",
-        "SELECT substr(p.fecha_hora, 7, 4), ROUND(AVG(p.rendimiento_general), 2), COUNT(*) FROM "
-        "partido p WHERE p.fecha_hora IS NOT NULL AND p.fecha_hora != '' GROUP BY "
-        "substr(p.fecha_hora, 7, 4) ORDER BY AVG(p.rendimiento_general) DESC LIMIT 1");
+        SQL_TEMPORADA_POR_RENDIMIENTO("DESC"));
     write_temporada_txt(
         file, "Peor Temporada",
-        "SELECT substr(p.fecha_hora, 7, 4), ROUND(AVG(p.rendimiento_general), 2), COUNT(*) FROM "
-        "partido p WHERE p.fecha_hora IS NOT NULL AND p.fecha_hora != '' GROUP BY "
-        "substr(p.fecha_hora, 7, 4) ORDER BY AVG(p.rendimiento_general) ASC LIMIT 1");
+        SQL_TEMPORADA_POR_RENDIMIENTO("ASC"));
 
     app_cerrar_exportacion(file, get_export_path("records_rankings.txt"), "Exportado a ");
 }
@@ -512,15 +501,11 @@ void exportar_records_rankings_json(void)
     fprintf(file, ",\n");
     write_temporada_json(
         file, "mejor_temporada",
-        "SELECT substr(p.fecha_hora, 7, 4), ROUND(AVG(p.rendimiento_general), 2), COUNT(*) FROM "
-        "partido p WHERE p.fecha_hora IS NOT NULL AND p.fecha_hora != '' GROUP BY "
-        "substr(p.fecha_hora, 7, 4) ORDER BY AVG(p.rendimiento_general) DESC LIMIT 1");
+        SQL_TEMPORADA_POR_RENDIMIENTO("DESC"));
     fprintf(file, ",\n");
     write_temporada_json(
         file, "peor_temporada",
-        "SELECT substr(p.fecha_hora, 7, 4), ROUND(AVG(p.rendimiento_general), 2), COUNT(*) FROM "
-        "partido p WHERE p.fecha_hora IS NOT NULL AND p.fecha_hora != '' GROUP BY "
-        "substr(p.fecha_hora, 7, 4) ORDER BY AVG(p.rendimiento_general) ASC LIMIT 1");
+        SQL_TEMPORADA_POR_RENDIMIENTO("ASC"));
 
     fprintf(file, "\n  }\n");
     fprintf(file, "}\n");
@@ -562,14 +547,10 @@ void exportar_records_rankings_html(void)
         "p.cancha_id, p.camiseta_id ORDER BY AVG(p.rendimiento_general) ASC LIMIT 1");
     write_temporada_section_html(
         file, "Mejor Temporada",
-        "SELECT substr(p.fecha_hora, 7, 4), ROUND(AVG(p.rendimiento_general), 2), COUNT(*) FROM "
-        "partido p WHERE p.fecha_hora IS NOT NULL AND p.fecha_hora != '' GROUP BY "
-        "substr(p.fecha_hora, 7, 4) ORDER BY AVG(p.rendimiento_general) DESC LIMIT 1");
+        SQL_TEMPORADA_POR_RENDIMIENTO("DESC"));
     write_temporada_section_html(
         file, "Peor Temporada",
-        "SELECT substr(p.fecha_hora, 7, 4), ROUND(AVG(p.rendimiento_general), 2), COUNT(*) FROM "
-        "partido p WHERE p.fecha_hora IS NOT NULL AND p.fecha_hora != '' GROUP BY "
-        "substr(p.fecha_hora, 7, 4) ORDER BY AVG(p.rendimiento_general) ASC LIMIT 1");
+        SQL_TEMPORADA_POR_RENDIMIENTO("ASC"));
     fprintf(file, "</div>\n");
 
     export_write_html_footer(file, NULL);

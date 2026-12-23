@@ -237,10 +237,11 @@ void mostrar_dependencia_contexto(void)
 
     // Rendimiento por dia de semana
     query("Rendimiento por Dia de Semana",
-          "SELECT CASE strftime('%w', fecha_hora) WHEN '0' THEN 'Domingo' WHEN '1' THEN 'Lunes' "
+          "SELECT CASE strftime('%w', " SQL_FECHA_ORD("fecha_hora") ") "
+          "WHEN '0' THEN 'Domingo' WHEN '1' THEN 'Lunes' "
           "WHEN '2' THEN 'Martes' WHEN '3' THEN 'Miercoles' WHEN '4' THEN 'Jueves' WHEN '5' THEN "
-          "'Viernes' WHEN '6' THEN 'Sabado' ELSE 'Desconocido' END AS dia, "
-          "ROUND(AVG(rendimiento_general), 2), COUNT(*) FROM partido GROUP BY dia ORDER BY "
+          "'Viernes' WHEN '6' THEN 'Sabado' ELSE 'Desconocido' END AS dia_semana, "
+          "ROUND(AVG(rendimiento_general), 2), COUNT(*) FROM partido GROUP BY dia_semana ORDER BY "
           "AVG(rendimiento_general) DESC");
 
     // Rendimiento por resultado

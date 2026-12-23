@@ -2414,7 +2414,7 @@ static void mostrar_mejor_temporada_fallback(void)
     ui_printf("\n=== MEJOR TEMPORADA POR RENDIMIENTO ===\n\n");
 
     if (!preparar_stmt(
-                "SELECT substr(p.fecha_hora, instr(p.fecha_hora, '/') + 4, 4) as anio, "
+                "SELECT " SQL_FECHA_ANIO("p.fecha_hora") " as anio, "
                 "ROUND(AVG(p.rendimiento_general), 2) as rendimiento, "
                 "COUNT(*) as partidos, "
                 "SUM(p.goles) as goles, "
@@ -2460,7 +2460,7 @@ static void mostrar_mejor_temporada_victorias(void)
                 "COUNT(CASE WHEN p.resultado = 1 THEN 1 END) as victorias, "
                 "COUNT(*) as total "
                 "FROM partido p "
-                "JOIN temporada t ON substr(p.fecha_hora, instr(p.fecha_hora, '/') + 4, 4) = t.nombre "
+                "JOIN temporada t ON " SQL_FECHA_ANIO("p.fecha_hora") " = t.nombre "
                 "WHERE p.fecha_hora IS NOT NULL "
                 "GROUP BY t.nombre "
                 "ORDER BY victorias DESC LIMIT 1;",

@@ -1528,7 +1528,7 @@ void generar_resumen_mensual(int temporada_id, const char *mes_anio)
     float promedio_goles = total_partidos > 0 ? (float)total_goles / (float)total_partidos : 0.0f;
 
     // Contar lesiones del mes
-    const char *sql_lesiones = "SELECT COUNT(*) FROM lesion WHERE strftime('%Y-%m', fecha) = ?;";
+    const char *sql_lesiones = "SELECT COUNT(*) FROM lesion WHERE " SQL_FECHA_MES("fecha") " = ?;";
     int total_lesiones = 0;
     if (preparar_stmt(sql_lesiones, &stmt))
     {

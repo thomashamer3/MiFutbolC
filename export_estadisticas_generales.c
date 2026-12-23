@@ -12,11 +12,11 @@
  * ============================================================================ */
 
 static const char *SQL_STATS_MONTH =
-    "SELECT substr(fecha_hora, 4, 7), c.nombre, COUNT(*), SUM(goles), SUM(asistencias), "
+    "SELECT " SQL_FECHA_MES("fecha_hora") " AS mes, c.nombre, COUNT(*), SUM(goles), SUM(asistencias), "
     "ROUND(AVG(goles), 2), ROUND(AVG(asistencias), 2) "
     "FROM partido p JOIN camiseta c ON p.camiseta_id = c.id "
-    "GROUP BY substr(fecha_hora, 4, 7), c.id "
-    "ORDER BY substr(fecha_hora, 4, 7) DESC, SUM(goles) DESC";
+    "GROUP BY mes, c.id "
+    "ORDER BY mes DESC, SUM(goles) DESC";
 
 typedef struct
 {

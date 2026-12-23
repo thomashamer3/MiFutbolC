@@ -525,7 +525,7 @@ static void obtener_estadisticas_periodo(time_t fecha_inicio, time_t fecha_fin, 
     const char *sql =
         "SELECT rendimiento_general, cansancio, resultado "
         "FROM partido "
-        "WHERE (substr(fecha_hora,7,4)||'-'||substr(fecha_hora,4,2)||'-'||substr(fecha_hora,1,2)) "
+        "WHERE " SQL_FECHA_ORD("fecha_hora") " "
         "BETWEEN ? AND ? "
         "ORDER BY fecha_hora DESC;";
 
@@ -568,8 +568,7 @@ static void obtener_estadisticas_periodo(time_t fecha_inicio, time_t fecha_fin, 
     // Contar lesiones en el periodo
     const char *sql_lesiones =
         "SELECT COUNT(*) FROM lesion "
-        "WHERE (substr(fecha,7,4)||'-'||substr(fecha,4,2)||'-'||substr(fecha,1,2)) BETWEEN ? AND "
-        "?;";
+        "WHERE " SQL_FECHA_ORD("fecha") " BETWEEN ? AND ?;";
 
     if (preparar_stmt(&stmt, sql_lesiones))
     {
@@ -1434,8 +1433,9 @@ void mostrar_alertas_rendimiento(void)
 
     // Alerta 1: Rendimiento bajo en días específicos
     const char *sql_dias =
-        "SELECT strftime('%w', fecha) as dia, AVG(rendimiento_general) as promedio "
-        "FROM partido GROUP BY dia HAVING promedio < 4.0;";
+        "SELECT strftime('%w', " SQL_FECHA_ORD("fecha_hora") ") as dia_semana, "
+        "AVG(rendimiento_general) as promedio FROM partido "
+        "GROUP BY dia_semana HAVING dia_semana IS NOT NULL AND promedio < 4.0;";
 
     if (preparar_stmt(&stmt, sql_dias))
     {
@@ -1475,11 +1475,12 @@ void mostrar_alertas_rendimiento(void)
 
     // Alerta 3: Tendencia negativa reciente
     const char *sql_tendencia = "SELECT AVG(rendimiento_general) FROM (SELECT rendimiento_general "
-                                "FROM partido ORDER BY fecha DESC, hora DESC LIMIT 5);";
+                                "FROM partido ORDER BY " SQL_PARTIDO_CRONO("", "DESC") " LIMIT 5);";
 
     if (preparar_stmt(&stmt, sql_tendencia))
     {
-        if (sqlite3_step(stmt) == SQLITE_ROW)
+        /* Sin partidos el promedio es NULL: no es una tendencia negativa. */
+        if (sqlite3_step(stmt) == SQLITE_ROW && sqlite3_column_type(stmt, 0) != SQLITE_NULL)
         {
             float promedio_reciente = (float)sqlite3_column_double(stmt, 0);
             if (promedio_reciente < 4.5F)

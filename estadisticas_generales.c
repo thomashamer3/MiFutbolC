@@ -50,8 +50,10 @@ static void mostrar_por_dia_semana(const char *titulo, const char *columna, cons
     printf("----------------------------------------\n");
 
     sqlite3_stmt *stmt;
-    char sql[1024];
+    char sql[2048];
     const char *limit_clause = (limit > 0) ? " LIMIT 1" : "";
+    /* El mejor o peor dia sale solo de los dias jugados; el listado los muestra todos. */
+    const char *join = (limit > 0) ? "JOIN" : "LEFT JOIN";
 
     int order_by_columna = (strcmp(order_by, "DESC") != 0 && strcmp(order_by, "ASC") != 0);
 
@@ -68,13 +70,12 @@ static void mostrar_por_dia_semana(const char *titulo, const char *columna, cons
              "SELECT ds.dia_nombre, "
              "ROUND(COALESCE(AVG(p.%s), 0), 2) AS promedio "
              "FROM dias_semana ds "
-             "LEFT JOIN partido p ON CAST(strftime('%%w', substr(p.fecha_hora, "
-             "7, 4) || '-' || substr(p.fecha_hora, 4, 2) || '-' || "
-             "substr(p.fecha_hora, 1, 2)) AS INTEGER) = ds.dia_num "
+             "%s partido p ON CAST(strftime('%%w', %s) AS INTEGER) = ds.dia_num "
              "AND p.fecha_hora IS NOT NULL AND p.fecha_hora != '' "
              "GROUP BY ds.dia_num, ds.dia_nombre "
              "ORDER BY %s%s%s",
-             columna, order_by_columna ? "" : "promedio ", order_by, limit_clause);
+             columna, join, SQL_FECHA_ORD("p.fecha_hora"), order_by_columna ? "" : "promedio ",
+             order_by, limit_clause);
 
     if (!preparar_stmt_export(&stmt, sql))
     {
@@ -83,12 +84,18 @@ static void mostrar_por_dia_semana(const char *titulo, const char *columna, cons
         return;
     }
 
+    int hay = 0;
     while (sqlite3_step(stmt) == SQLITE_ROW)
     {
         const char *dia = (const char *)sqlite3_column_text(stmt, 0);
         double promedio = sqlite3_column_double(stmt, 1);
 
         printf("%-30s : %.2f\n", remover_tildes(dia), promedio);
+        hay = 1;
+    }
+    if (!hay)
+    {
+        mostrar_no_hay_registros("partidos");
     }
 
     sqlite3_finalize(stmt);

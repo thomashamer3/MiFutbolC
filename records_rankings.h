@@ -26,6 +26,14 @@
 #ifndef RECORDS_RANKINGS_H
 #define RECORDS_RANKINGS_H
 
+#include "utils.h"
+
+/** Año, rendimiento promedio y partidos del mejor ("DESC") o peor ("ASC") año. */
+#define SQL_TEMPORADA_POR_RENDIMIENTO(sentido)                                                     \
+    "SELECT " SQL_FECHA_ANIO("p.fecha_hora") " AS anio, ROUND(AVG(p.rendimiento_general), 2), "    \
+    "COUNT(*) FROM partido p WHERE p.fecha_hora IS NOT NULL AND p.fecha_hora != '' "              \
+    "GROUP BY anio ORDER BY AVG(p.rendimiento_general) " sentido " LIMIT 1"
+
 /**
  * @brief Interfaz menú principal para visualización de récords y rankings
  *

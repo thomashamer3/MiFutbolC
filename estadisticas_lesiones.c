@@ -21,25 +21,6 @@ static const char *mes_a_nombre(const char *mes_str)
     return "Desconocido";
 }
 
-static double calcular_julianday(const char *fecha)
-{
-    sqlite3_stmt *stmt_jd;
-    double jd = 0;
-
-    if (!preparar_stmt_export(&stmt_jd, "SELECT julianday(?)"))
-    {
-        return 0;
-    }
-
-    sqlite3_bind_text(stmt_jd, 1, fecha, -1, DB_TRANSIENT);
-    if (sqlite3_step(stmt_jd) == SQLITE_ROW)
-    {
-        jd = sqlite3_column_double(stmt_jd, 0);
-    }
-    sqlite3_finalize(stmt_jd);
-    return jd;
-}
-
 static double calcular_promedio_rendimiento(const char *sql)
 {
     sqlite3_stmt *stmt;
@@ -107,7 +88,7 @@ static void mostrar_lesiones_por_camiseta(void)
 static void mostrar_lesiones_por_mes(void)
 {
     sqlite3_stmt *stmt;
-    if (!preparar_stmt_export(&stmt, "SELECT strftime('%m', substr(fecha,7,4)||'-'||substr(fecha,4,2)||'-'||substr(fecha,1,2)) as mes, COUNT(*) FROM lesion GROUP BY mes ORDER BY COUNT(*) DESC"))
+    if (!preparar_stmt_export(&stmt, "SELECT strftime('%m', " SQL_FECHA_ORD("fecha") ") as mes, COUNT(*) FROM lesion GROUP BY mes ORDER BY COUNT(*) DESC"))
     {
         return;
     }
@@ -123,7 +104,7 @@ static void mostrar_lesiones_por_mes(void)
 static void mostrar_mes_con_mas_lesiones(void)
 {
     sqlite3_stmt *stmt;
-    if (!preparar_stmt_export(&stmt, "SELECT strftime('%m', substr(fecha,7,4)||'-'||substr(fecha,4,2)||'-'||substr(fecha,1,2)) as mes, COUNT(*) FROM lesion GROUP BY mes ORDER BY COUNT(*) DESC LIMIT 1"))
+    if (!preparar_stmt_export(&stmt, "SELECT strftime('%m', " SQL_FECHA_ORD("fecha") ") as mes, COUNT(*) FROM lesion GROUP BY mes ORDER BY COUNT(*) DESC LIMIT 1"))
     {
         return;
     }
@@ -144,7 +125,7 @@ static void mostrar_tiempo_promedio_entre_lesiones(void)
 {
     // Obtener todas las fechas de lesiones ordenadas por camiseta y fecha
     sqlite3_stmt *stmt;
-    if (!preparar_stmt_export(&stmt, "SELECT camiseta_id, fecha FROM lesion ORDER BY camiseta_id, fecha"))
+    if (!preparar_stmt_export(&stmt, "SELECT camiseta_id, julianday(" SQL_FECHA_HORA_ORD("fecha") ") FROM lesion ORDER BY 1, 2"))
     {
         return;
     }
@@ -157,8 +138,7 @@ static void mostrar_tiempo_promedio_entre_lesiones(void)
     while (sqlite3_step(stmt) == SQLITE_ROW)
     {
         int camiseta = sqlite3_column_int(stmt, 0);
-        const char* fecha = (const char*)sqlite3_column_text(stmt, 1);
-        double jd = calcular_julianday(fecha);
+        double jd = sqlite3_column_double(stmt, 1);
 
         if (camiseta == prev_camiseta && prev_jd > 0)
         {
@@ -183,13 +163,13 @@ static void mostrar_tiempo_promedio_entre_lesiones(void)
 static double calcular_rendimiento_promedio_antes(void)
 {
     return calcular_promedio_rendimiento(
-               "SELECT AVG(p.goles + p.asistencias) FROM partido p JOIN lesion l ON p.camiseta_id = l.camiseta_id WHERE p.fecha < l.fecha");
+               "SELECT AVG(p.goles + p.asistencias) FROM partido p JOIN lesion l ON p.camiseta_id = l.camiseta_id WHERE " SQL_FECHA_HORA_ORD("p.fecha_hora") " < " SQL_FECHA_HORA_ORD("l.fecha"));
 }
 
 static double calcular_rendimiento_promedio_despues(void)
 {
     return calcular_promedio_rendimiento(
-               "SELECT AVG(p.goles + p.asistencias) FROM partido p JOIN lesion l ON p.camiseta_id = l.camiseta_id WHERE p.fecha > l.fecha");
+               "SELECT AVG(p.goles + p.asistencias) FROM partido p JOIN lesion l ON p.camiseta_id = l.camiseta_id WHERE " SQL_FECHA_HORA_ORD("p.fecha_hora") " > " SQL_FECHA_HORA_ORD("l.fecha"));
 }
 
 static void mostrar_rendimiento_promedio(void)
