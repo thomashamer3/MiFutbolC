@@ -2,9 +2,15 @@
 
 Todos los cambios importantes de MiFutbolC se anotan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
-La última versión publicada es la 4.8.0.
+La última versión publicada es la 4.8.1.
 
 ## [Sin publicar]
+
+## [4.8.1] - 2026-12-23
+
+### Corregido
+- **El modo Personalizado funciona.** Al cambiar de modo, elegir qué menús mostrar o cambiar el idioma, el menú principal se actualiza al volver: antes había que cerrar y abrir el programa. Torneos ya se puede mostrar (se marcaba pero nunca aparecía). Volver a elegir el modo Personalizado conserva los menús que se habían ocultado, en lugar de habilitarlos otra vez. Ajustes ya no figura en la lista, porque siempre está visible.
+- **El instalador de Windows trae todas las pantallas.** El primer instalador de la 4.8.0 se había compilado en modo de prueba: no abrían la lista de menús del modo Personalizado ni "Ajustes > Actualizar", y no se ofrecía restaurar la copia de seguridad al iniciar. Si tienes esa versión, el aviso de versión nueva aparece pero no se puede actualizar desde el programa: descarga `MiFutbolC_Setup.exe` desde la página de releases e instálalo encima. Los datos se conservan.
 
 ### Desarrollo
 - **CMake compila los tests con su propia copia del código.** Con `MIFUTBOLC_BUILD_TESTS=ON`, `MiFutbolC` ya no se compila con `UNIT_TEST`.
@@ -24,8 +30,6 @@ La última versión publicada es la 4.8.0.
 - **Subir datos nuevos al sincronizar es unas 5 veces más rápido.** Un partido, camiseta, cancha o botín que todavía no se subió nunca se envía en una sola petición al servidor en lugar de dos: ya no se pregunta antes si existe, y esa pregunta era la petición lenta. Con 100 partidos nuevos y un servidor local, la sincronización pasa de 27 segundos a 6. Si ya estaba en el servidor (por ejemplo, porque se cortó la conexión justo después de subirlo), el servidor lo rechaza sin pisar nada y se concilia como antes, con la misma detección de conflictos.
 
 ### Corregido
-- **El modo Personalizado funciona.** Al cambiar de modo, elegir qué menús mostrar o cambiar el idioma, el menú principal se actualiza al volver: antes había que cerrar y abrir el programa. Torneos ya se puede mostrar (se marcaba pero nunca aparecía). Volver a elegir el modo Personalizado conserva los menús que se habían ocultado, en lugar de habilitarlos otra vez. Ajustes ya no figura en la lista, porque siempre está visible.
-- **El instalador de Windows trae todas las pantallas.** El primer instalador de la 4.8.0 se había compilado en modo de prueba: no abrían la lista de menús del modo Personalizado ni la búsqueda de actualizaciones, y no se ofrecía restaurar la copia de seguridad al iniciar. Se reemplazó el mismo 23/12/2026: quien lo haya descargado antes tiene que volver a bajarlo e instalarlo.
 - **El resumen general muestra la versión correcta.** El pie del HTML y del Markdown decía siempre "v4.3".
 - **Las estadísticas por fecha agrupan bien los partidos.** "Por Mes", mejor y peor temporada, y las estadísticas por día de la semana leían mal la fecha: mostraban meses y años sin sentido o dejaban todos los días en 0. También se corrigieron las exportaciones por mes, por año y de récords. La exportación por mes ahora muestra el mes como `2026-10`, ordenado del más nuevo al más viejo. "Peor día de la semana" ya no elige un día en el que nunca se jugó.
 - **El Entrenador IA vuelve a usar las fechas.** "Evaluar decision pasada" compara los partidos y las lesiones de los 14 días anteriores y posteriores, y se muestran las alertas por día de la semana y por tendencia negativa, que nunca aparecían.
