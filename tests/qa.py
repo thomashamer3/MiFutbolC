@@ -15,6 +15,7 @@ import argparse
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -204,16 +205,16 @@ class Corrida:
         build = RAIZ / "build" / "cobertura"
         self.configurar(build, "-DCMAKE_C_FLAGS=--coverage -O0 -g", tipo="None")
         comunes = [gcovr, "-r", ".", "-e", "sqlite3.*", "-e", "cJSON.c", "-e", "pdfgen.c", "-e", "tests/",
-                   "-e", "build/", "--merge-mode-functions", "merge-use-line-0",
-                   # gcov desborda el contador de rotr() con las vueltas de PBKDF2 (GCC bug 68080).
-                   "--gcov-ignore-parse-errors", "negative_hits.warn_once_per_file"]
+                   "-e", "build/", "--merge-mode-functions", "merge-use-line-0"]
+        gcov = shlex.join([Path(sys.executable).as_posix(), (RAIZ / "tests" / "gcov_32bits.py").as_posix(),
+                           Path(exigir("gcov")).as_posix()])
         por_suite = {}
         for suite in SUITES_COBERTURA:
             for f in build.rglob("*.gcda"):
                 f.unlink()
             self.ctest(build, "-L", f"^{suite}$")
             por_suite[suite] = self.carpeta("cobertura-suites") / f"{suite}.json"
-            self.correr([*comunes, "--object-directory", build, "--gcov-executable", Path(exigir("gcov")).as_posix(),
+            self.correr([*comunes, "--object-directory", build, "--gcov-executable", gcov,
                          "-j", self.args.j, "--json", por_suite[suite]])
         self.detalle = []
         self.correr([*comunes, *[x for r in por_suite.values() for x in ("-a", r)],

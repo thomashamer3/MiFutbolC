@@ -16,6 +16,7 @@ import shlex
 import shutil
 import subprocess
 import sys
+import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -110,6 +111,8 @@ class Preparacion:
                 f.stem for f in sorted((RAIZ / "tests").glob("**/test_*.c"))
                 if (f.parent.name in SUITES or f.parent.name == "tests")
                 and f.stem != "test_recorrido_menus" and cabecera in f.read_text(encoding="utf-8")]
+            # Primero los que llevan el nombre del modulo: suelen detectarlo antes.
+            self.tests[m].sort(key=lambda t: Path(m).stem not in t)
         for m in modulos:
             for orden in ninja(build, f"tests/CMakeFiles/mifutbolc_core_test.dir/__/{m}.obj"
                                if os.name == "nt" else f"tests/CMakeFiles/mifutbolc_core_test.dir/__/{m}.o"):
@@ -183,10 +186,14 @@ def main():
         if not (RAIZ / m).exists():
             p.error(f"no existe {m}")
     prep = Preparacion(build, a.modulos)
-    libres = [destino / f"obrero{i}" for i in range(a.j)]
+    # En la carpeta temporal: suele estar en el disco mas rapido, y cada mutante
+    # enlaza de nuevo todos sus tests.
+    temporal = tempfile.TemporaryDirectory(prefix="mifutbolc-mutacion-", ignore_cleanup_errors=True)
+    libres = [Path(temporal.name) / f"obrero{i}" for i in range(a.j)]
     for c in libres:
         # test_utils supone que corre en la carpeta de compilacion.
         (c / "CMakeFiles").mkdir(parents=True, exist_ok=True)
+        shutil.copytree(RAIZ / "langs", c / "langs")
 
     azar = random.Random(a.semilla)
     trabajos = []

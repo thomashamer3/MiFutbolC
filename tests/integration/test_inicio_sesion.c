@@ -1,0 +1,170 @@
+/* Pantalla de entrada: primer usuario, contrasena, varios usuarios e
+ * importacion del usuario de las versiones sin inicio de sesion. */
+#include "helpers/entorno.h"
+#include "helpers/mono.h"
+#include "sqlite3.h"
+#include "utils.h"
+
+#include <stdio.h>
+#include <string.h>
+
+#define PERFIL "inicio_sesion"
+
+static int g_entro;
+
+static void entrar(void)
+{
+    g_entro = iniciar_sesion_multiusuario_local();
+}
+
+static const char *ruta_datos(const char *archivo)
+{
+    static char ruta[1200];
+#ifdef _WIN32
+    char base[900];
+    utils_get_env_var_copy("LOCALAPPDATA", base, sizeof(base));
+    snprintf(ruta, sizeof(ruta), "%s\\MiFutbolC\\data\\%s", base, archivo);
+#else
+    snprintf(ruta, sizeof(ruta), "./data/%s", archivo);
+#endif
+    return ruta;
+}
+
+static void sql_en(const char *archivo, const char *sql)
+{
+    sqlite3 *otra = NULL;
+    TEST_ASSERT_EQUAL_INT(SQLITE_OK, sqlite3_open(ruta_datos(archivo), &otra));
+    TEST_ASSERT_EQUAL_INT_MESSAGE(SQLITE_OK, sqlite3_exec(otra, sql, NULL, NULL, NULL),
+                                  sqlite3_errmsg(otra));
+    sqlite3_close(otra);
+}
+
+static const char *texto_de_usuarios(const char *sql)
+{
+    static char valor[256];
+    sqlite3 *otra = NULL;
+    sqlite3_stmt *stmt = NULL;
+    valor[0] = '\0';
+    TEST_ASSERT_EQUAL_INT(SQLITE_OK, sqlite3_open(ruta_datos("users.db"), &otra));
+    TEST_ASSERT_EQUAL_INT(SQLITE_OK, sqlite3_prepare_v2(otra, sql, -1, &stmt, NULL));
+    if (sqlite3_step(stmt) == SQLITE_ROW && sqlite3_column_text(stmt, 0))
+    {
+        snprintf(valor, sizeof(valor), "%s", (const char *)sqlite3_column_text(stmt, 0));
+    }
+    sqlite3_finalize(stmt);
+    sqlite3_close(otra);
+    return valor;
+}
+
+void setUp(void)
+{
+    TEST_ASSERT_TRUE(entorno_base_limpia());
+    /* No se borra el archivo: un intento denegado sale con exit() y lo deja abierto. */
+    sql_en("users.db", "DROP TABLE IF EXISTS local_users");
+    remove(ruta_datos("mifutbol.db"));
+    g_entro = -1;
+}
+
+void tearDown(void)
+{
+    TEST_ASSERT_TRUE(db_set_active_user(PERFIL));
+}
+
+static void test_primer_usuario_sin_contrasena(void)
+{
+    TEST_ASSERT_EQUAL_INT(MONO_OK, mono_guion(entrar, "Ana\nn\n1\n"));
+    TEST_ASSERT_EQUAL_INT(1, g_entro);
+    TEST_ASSERT_EQUAL_STRING("Ana", db_get_active_user());
+    TEST_ASSERT_EQUAL_STRING("", texto_de_usuarios("SELECT password_hash FROM local_users"));
+}
+
+static void test_usuario_invalido_o_claves_distintas_no_crean_nada(void)
+{
+    /* Corto, con simbolos, clave debil, claves distintas; despues, uno valido. */
+    TEST_ASSERT_EQUAL_INT(MONO_OK, mono_guion(entrar,
+                          "ab\nana maria!\nAna\ns\ndebil\nAna\ns\nClave123\nClave124\nLuis\nn\n1\n"));
+    TEST_ASSERT_EQUAL_STRING("Luis", db_get_active_user());
+    TEST_ASSERT_EQUAL_STRING("1", texto_de_usuarios("SELECT COUNT(*) FROM local_users"));
+}
+
+static void test_contrasena_correcta_despues_de_un_error(void)
+{
+    mono_guion(entrar, "Ana\ns\nClave123\nClave123\n1\n");
+    TEST_ASSERT_EQUAL_INT(1, g_entro);
+    TEST_ASSERT_NOT_NULL(strstr(texto_de_usuarios("SELECT password_hash FROM local_users"),
+                                "pbkdf2-sha256$600000$"));
+    TEST_ASSERT_TRUE(db_set_active_user("nadie"));
+    TEST_ASSERT_EQUAL_INT(MONO_OK, mono_guion(entrar, "Mala1234\nClave123\n"));
+    TEST_ASSERT_EQUAL_INT(1, g_entro);
+    TEST_ASSERT_EQUAL_STRING("Ana", db_get_active_user());
+    TEST_ASSERT_NOT_NULL(strstr(mono_salida(), "Intentos restantes: 2"));
+}
+
+static void test_sin_la_contrasena_no_se_entra(void)
+{
+    mono_guion(entrar, "Ana\ns\nClave123\nClave123\n1\n");
+    TEST_ASSERT_TRUE(db_set_active_user("nadie"));
+    g_entro = -1;
+    /* Tres errores y la entrada cerrada: la app termina sin activar el perfil. */
+    MonoFin fin = mono_guion(entrar, "Mala1234\nMala1234\nMala1234\n");
+    TEST_ASSERT_NOT_EQUAL(MONO_ATASCADO, fin);
+    TEST_ASSERT_NOT_EQUAL(1, g_entro);
+    TEST_ASSERT_EQUAL_STRING("nadie", db_get_active_user());
+    TEST_ASSERT_NOT_NULL(strstr(mono_salida(), "Acceso denegado"));
+}
+
+static void test_elegir_entre_varios_usuarios(void)
+{
+    mono_guion(entrar, "Ana\nn\n1\n");
+    sql_en("users.db", "INSERT INTO local_users(username) VALUES('Luis')");
+    /* Opcion inexistente, alta repetida, alta valida, volver, y entra Luis. */
+    TEST_ASSERT_EQUAL_INT(MONO_OK,
+                          mono_guion(entrar, "9\n2\nAna\n2\nMara\nn\n1\n0\n1\n2\n"));
+    TEST_ASSERT_EQUAL_INT(1, g_entro);
+    TEST_ASSERT_EQUAL_STRING("Luis", db_get_active_user());
+    TEST_ASSERT_NOT_NULL(strstr(mono_salida(), "Ese usuario ya existe."));
+    TEST_ASSERT_EQUAL_STRING("3", texto_de_usuarios("SELECT COUNT(*) FROM local_users"));
+    mono_guion(entrar, "0\n");
+    TEST_ASSERT_EQUAL_INT(0, g_entro);
+}
+
+static void test_importa_el_usuario_antiguo_con_su_contrasena(void)
+{
+    char hash[128];
+    char sql[400];
+    auth_build_password_hash("Clave123", "0123456789abcdef0123456789abcdef", hash, sizeof(hash));
+    snprintf(sql, sizeof(sql), "CREATE TABLE usuario(id INTEGER PRIMARY KEY, nombre TEXT, "
+             "password_salt TEXT, password_hash TEXT); INSERT INTO usuario VALUES(1, 'Juan Perez', "
+             "'0123456789abcdef0123456789abcdef', '%s')", hash);
+    sql_en("mifutbol.db", sql);
+    TEST_ASSERT_EQUAL_INT(MONO_OK, mono_guion(entrar, "Clave123\n"));
+    TEST_ASSERT_EQUAL_INT(1, g_entro);
+    TEST_ASSERT_EQUAL_STRING("Juan_Perez", db_get_active_user());
+}
+
+static void test_importa_el_usuario_antiguo_sin_contrasena(void)
+{
+    sql_en("mifutbol.db", "CREATE TABLE usuario(id INTEGER PRIMARY KEY, nombre TEXT); "
+                          "INSERT INTO usuario VALUES(7, 'Yo')");
+    TEST_ASSERT_EQUAL_INT(MONO_OK, mono_guion(entrar, ""));
+    TEST_ASSERT_EQUAL_INT(1, g_entro);
+    TEST_ASSERT_EQUAL_STRING("usuario", db_get_active_user()); /* menos de 3 letras */
+}
+
+int main(void)
+{
+    if (!entorno_abrir(PERFIL))
+    {
+        return 1;
+    }
+    UNITY_BEGIN();
+    RUN_TEST(test_primer_usuario_sin_contrasena);
+    RUN_TEST(test_usuario_invalido_o_claves_distintas_no_crean_nada);
+    RUN_TEST(test_contrasena_correcta_despues_de_un_error);
+    RUN_TEST(test_sin_la_contrasena_no_se_entra);
+    RUN_TEST(test_elegir_entre_varios_usuarios);
+    RUN_TEST(test_importa_el_usuario_antiguo_con_su_contrasena);
+    RUN_TEST(test_importa_el_usuario_antiguo_sin_contrasena);
+    entorno_cerrar();
+    return UNITY_END();
+}
