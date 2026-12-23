@@ -786,7 +786,7 @@ Análisis completo del rendimiento de camisetas:
 
 ### Estadísticas por Año y Mes
 
-- **Estadísticas por Año**: Análisis histórico agrupado por año, mostrando partidos jugados, goles, asistencias y promedios por camiseta
+- **Estadísticas por Año**: tabla con todos los años (partidos, goles, asistencias, goles por partido, efectividad y rendimiento). **1. Ver un año** muestra cuántos partidos jugaste ese año y cuántos con cada camiseta. **2. Comparar dos años** los pone lado a lado con la diferencia; con Enter compara el año en curso con el anterior
 - **Estadísticas por Mes**: Análisis histórico agrupado por mes, mostrando estadísticas detalladas por camiseta
 
 ### Estadísticas Avanzadas y Meta-Análisis
@@ -1243,7 +1243,7 @@ Selecciona "15" en el menú principal para acceder al módulo de carrera futbol�
 ### Qué puedes hacer en Carrera Futbolística
 
 - **1. Resumen de Carrera**: totales (partidos, victorias/empates/derrotas, goles, asistencias),
-  inicio y años jugando, promedios por año, mejor año y desglose anual.
+  inicio y años jugando, promedios por año y mejor año (la tabla de todos los años está en Estadísticas → Generales → Por Anio).
 - **2. Ficha de Identidad del Jugador**: crear/editar perfil personal.
 - **3. Perfil Dinámico de Jugador**: analizar estilo de juego automáticamente.
 - **4. Partidos que Marcaron**: marcar y gestionar hitos.

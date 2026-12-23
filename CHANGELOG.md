@@ -6,7 +6,11 @@ La última versión publicada es la 4.7.0.
 
 ## [Sin publicar]
 
+### Agregado
+- **Comparar años.** En Estadísticas > Generales > Por Anio, "Comparar dos años" pone lado a lado partidos, goles, asistencias, victorias, empates, derrotas, efectividad, rendimiento y partidos con cada camiseta, con la diferencia. Con Enter compara el año en curso con el anterior, y avisa que el año en curso todavía no terminó.
+
 ### Cambiado
+- **"Por Anio" muestra todos los años en una tabla.** Cada año tiene sus partidos, goles, asistencias, goles por partido, efectividad y rendimiento. "Ver un año" muestra cuántos partidos se jugaron ese año, sobre el total, y cuántos con cada camiseta. La tabla de años que estaba en Carrera Futbolística > Resumen de Carrera pasó a esta pantalla, para no tener lo mismo en dos lugares. También se corrigió el año, que se leía mal y aparecía como "0-01".
 - **La contraseña y la sesión de sincronización quedan menos expuestas.** Al sincronizar, la sesión ya no va en la línea de comandos de `curl`, que otros programas del equipo podían leer: se pasa en un archivo temporal que se borra al terminar. En Linux, ese archivo y el que lleva la contraseña al iniciar sesión solo los puede leer el propio usuario; antes el de la contraseña lo podía leer cualquier usuario del equipo.
 - **Contraseñas guardadas de forma mucho más segura.** Se guardan con PBKDF2-HMAC-SHA256 (600.000 iteraciones) en lugar del cálculo rápido anterior, que se podía adivinar por fuerza bruta si alguien copiaba la base. No hace falta hacer nada: la contraseña de cada perfil se actualiza sola la próxima vez que se inicia sesión. Iniciar sesión tarda alrededor de medio segundo más. Después de ese primer inicio de sesión, una versión anterior de MiFutbolC ya no reconoce la contraseña de ese perfil.
 - **Las contraseñas no quedan en memoria.** Después de iniciar sesión, crear un usuario, cambiar o quitar la contraseña, o entrar a la sincronización, la contraseña escrita se borra de la memoria del programa.

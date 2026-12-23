@@ -206,7 +206,8 @@ static void imprimir_racha_actual(const RachaActual *racha)
 /* ========================================================
  * 1. RESUMEN DE CARRERA
  * Totales (partidos, V/E/D, goles, asistencias), inicio y anios
- * jugando, promedios por anio, mejor anio y desglose anual.
+ * jugando, promedios por anio y mejor anio. La tabla de todos los anios
+ * esta en estadisticas_anio.c.
  * ======================================================== */
 static void mostrar_resumen_carrera(void)
 {
@@ -308,36 +309,7 @@ static void mostrar_resumen_carrera(void)
         imprimir_racha_actual(&racha);
     }
 
-    /* --- Desglose por anio --- */
-    sqlite3_stmt *stmt_anios;
-    const char *sql_anios = "SELECT "
-                            "  " SQL_EXPR_ANIO_FECHA_FLEX " AS anio, "
-                            "  COUNT(*) AS partidos, "
-                            "  SUM(goles) AS goles, "
-                            "  SUM(asistencias) AS asistencias, "
-                            "  ROUND(AVG(rendimiento_general), 1) AS rend_prom "
-                            "FROM partido "
-                            "GROUP BY anio "
-                            "ORDER BY anio ASC";
-
-    if (preparar_stmt(&stmt_anios, sql_anios))
-    {
-        printf("\n  ---- Desglose por anio ----\n");
-        printf("  %-6s  %8s  %6s  %6s  %6s\n", "Anio", "Partidos", "Goles", "Asist", "Rend");
-        printf("  %-6s  %8s  %6s  %6s  %6s\n", "------", "--------", "------", "------", "------");
-
-        while (sqlite3_step(stmt_anios) == SQLITE_ROW)
-        {
-            int anio = sqlite3_column_int(stmt_anios, 0);
-            int partidos_anio = sqlite3_column_int(stmt_anios, 1);
-            int goles_anio = sqlite3_column_int(stmt_anios, 2);
-            int asistencias_anio = sqlite3_column_int(stmt_anios, 3);
-            double rendimiento = sqlite3_column_double(stmt_anios, 4);
-            printf("  %-6d  %8d  %6d  %6d  %6.1f\n", anio, partidos_anio, goles_anio,
-                   asistencias_anio, rendimiento);
-        }
-        sqlite3_finalize(stmt_anios);
-    }
+    printf("\n  Todos tus anios: Estadisticas > Generales > Por Anio\n");
 
     pause_console();
 }

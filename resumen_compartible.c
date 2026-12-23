@@ -2596,7 +2596,7 @@ static int resumen_anio_desde_fecha(const char *fecha)
     return -1;
 }
 
-static int resumen_anio_anio_actual(void)
+int resumen_anio_anio_actual(void)
 {
     time_t ahora = time(NULL);
     struct tm tm_ahora;
@@ -5784,21 +5784,19 @@ static void resumen_anio_mostrar_resumen(const ResumenAnio *r)
               r->camiseta.usadas, r->lesiones, r->cancha.usadas);
 }
 
-/* Pide el año del resumen; Enter deja el año en curso. */
-static int resumen_anio_pedir_anio(void)
+int resumen_anio_pedir_anio(const char *msg, int defecto)
 {
-    char defecto[16];
+    char texto_defecto[16];
     char texto[16];
-    int actual = resumen_anio_anio_actual();
     int anio;
 
-    snprintf(defecto, sizeof(defecto), "%d", actual);
-    input_string_default("Año del resumen", defecto, texto, (int)sizeof(texto));
+    snprintf(texto_defecto, sizeof(texto_defecto), "%d", defecto);
+    input_string_default(msg, texto_defecto, texto, (int)sizeof(texto));
     anio = texto_a_int(texto, 0);
     if (anio < 1900 || anio > 9999)
     {
-        printf("Año no valido, se usa %d.\n", actual);
-        anio = actual;
+        printf("Año no valido, se usa %d.\n", defecto);
+        anio = defecto;
     }
     return anio;
 }
@@ -5815,7 +5813,7 @@ static void generar_resumen_anio_formato(int modo)
 
     clear_screen();
     print_header("RESUMEN ANUAL");
-    anio = resumen_anio_pedir_anio();
+    anio = resumen_anio_pedir_anio("Año del resumen", resumen_anio_anio_actual());
 
     /* El struct pesa varias decenas de KB: va al heap. */
     r = malloc(sizeof(*r));

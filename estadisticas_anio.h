@@ -11,11 +11,11 @@
 #define ESTADISTICAS_ANIO_H
 
 /**
- * @brief Ejecuta consulta de estadísticas agrupadas por año
+ * @brief Pantalla para ver y comparar años
  *
- * Realiza agregación SQL con funciones SUM, COUNT y AVG sobre tabla partido,
- * unida con camiseta para presentación ordenada por año descendente y
- * goles totales descendentes dentro de cada año.
+ * Muestra una tabla con los totales de cada año (el más nuevo primero) y
+ * permite ver los partidos por camiseta de un año o comparar dos años con el
+ * mismo cálculo del Resumen Anual (resumen_general_calcular_anio()).
  */
 void mostrar_estadisticas_por_anio(void);
 

@@ -235,7 +235,7 @@ El sistema utiliza **SQLite3** como base de datos para almacenamiento persistent
 
 ### 📈 Carrera Futbolística Avanzada
 
-- **Resumen de Carrera**: totales (partidos, V/E/D, goles, asistencias), inicio y años jugando, promedios por año, mejor año y desglose anual
+- **Resumen de Carrera**: totales (partidos, V/E/D, goles, asistencias), inicio y años jugando, promedios por año y mejor año (la tabla de todos los años está en Estadísticas → Generales → Por Anio)
 - **Ficha de Identidad del Jugador**: perfil personal editable para contextualizar tu evolución
 - **Perfil Dinámico**: clasificación automática del estilo de juego según datos reales
 - **Partidos que Marcaron**: marcado y gestión de hitos relevantes por partido
@@ -1359,9 +1359,9 @@ El módulo de referencias multimedia (`media.c / media.h`) permite almacenar enl
 
 El módulo de estadísticas por año (`estadisticas_anio.c / estadisticas_anio.h`) proporciona análisis longitudinal del rendimiento futbolístico agrupado por año:
 
-- **Agregación Anual**: Estadísticas totales y promedios por camiseta para cada año.
-- **Tendencias Temporales**: Seguimiento de la evolución del rendimiento a lo largo del tiempo.
-- **Comparación Interanual**: Análisis comparativo entre diferentes años para identificar mejoras o declives.
+- **Tabla de años**: partidos, goles, asistencias, goles por partido, efectividad y rendimiento de cada año.
+- **Ver un año**: partidos de ese año sobre el total, y cuántos con cada camiseta.
+- **Comparar dos años**: totales y promedios lado a lado con la diferencia, con el mismo cálculo del Resumen Anual.
 
 Este módulo es fundamental para el análisis de largo plazo y la planificación estratégica del equipo.
 
