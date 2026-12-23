@@ -63,10 +63,12 @@ static unsigned azar(unsigned tope)
 /* Lo ultimo que se mostro, en minusculas. */
 static void leer_pregunta(char *out, size_t tam)
 {
-    FILE *f = NULL;
     out[0] = '\0';
     fflush(stdout);
-    if (fopen_s(&f, SALIDA, "rb") != 0 || !f)
+    /* fopen y no fopen_s: en Windows fopen_s abre en exclusiva y stdout todavia
+     * tiene el archivo abierto. */
+    FILE *f = fopen(SALIDA, "rb"); // NOSONAR
+    if (!f)
     {
         return;
     }
@@ -185,6 +187,16 @@ static const char *proxima_respuesta(void)
             size_t largo = strcspn(g.guion, "\n");
             snprintf(out, sizeof(out), "%.*s", (int)largo, g.guion);
             g.guion += largo + (g.guion[largo] == '\n');
+            if (getenv("MONO_TRAZA"))
+            {
+                char pregunta[80];
+                leer_pregunta(pregunta, sizeof(pregunta));
+                for (char *p = pregunta; *p; p++)
+                {
+                    *p = (char)(*p == '\n' || *p == '\r' ? '/' : *p);
+                }
+                fprintf(stderr, "    %s => \"%s\"\n", pregunta, out);
+            }
             return out;
         }
     }

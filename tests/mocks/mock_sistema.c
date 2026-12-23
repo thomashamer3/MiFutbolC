@@ -7,6 +7,11 @@ MockSistema mock_sistema;
 
 static char g_sandbox[600];
 
+void mock_sandbox_fijar(const char *dir)
+{
+    snprintf(g_sandbox, sizeof(g_sandbox), "%s", dir);
+}
+
 void mock_sistema_reiniciar(void)
 {
     memset(&mock_sistema, 0, sizeof(mock_sistema));
@@ -107,6 +112,15 @@ WINBOOL WINAPI mock_CreateProcessA(LPCSTR app, LPSTR linea, LPSECURITY_ATTRIBUTE
     return fn(app, linea, sp, sh, heredar, flags, entorno, dir, si, pi);
 }
 void *__imp_CreateProcessA = (void *)mock_CreateProcessA;
+
+/* El curl de la sincronizacion pasa por el CRT, no por CreateProcessA. */
+intptr_t __cdecl mock__spawnvp(int modo, const char *programa, const char *const *argv)
+{
+    mock_sistema.procesos++;
+    anotar(programa);
+    return mock_sistema.bloquear ? -1 : _spawnvpe(modo, programa, argv, NULL);
+}
+void *__imp__spawnvp = (void *)mock__spawnvp;
 
 typedef HMODULE(WINAPI *LoadLibraryAFn)(LPCSTR);
 

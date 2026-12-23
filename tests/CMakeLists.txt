@@ -65,7 +65,7 @@ function(agregar_test archivo suite)
     endif()
     # Los ejecutables quedan donde estaban, en la raiz del build.
     set_target_properties(${nombre} PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
-    add_test(NAME ${nombre} COMMAND ${nombre} WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
+    add_test(NAME ${nombre} COMMAND ${nombre} ${ARGN} WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
     if(DEFINED LIMITE_${suite})
         set(limite ${LIMITE_${suite}})
     else()
@@ -93,6 +93,18 @@ foreach(_suite ${SUITES})
     foreach(_f ${_archivos})
         agregar_test(${_f} ${_suite})
     endforeach()
+endforeach()
+
+# Fuzzing: el corpus del repositorio mas mutaciones con semilla fija, en
+# cualquier compilador. La exploracion con libFuzzer o AFL++ usa los mismos .c.
+set(MIFUTBOLC_FUZZ_MUTACIONES 300 CACHE STRING "Mutaciones por objetivo de fuzzing en CTest")
+file(GLOB _objetivos CONFIGURE_DEPENDS fuzz/fuzz_*.c)
+list(FILTER _objetivos EXCLUDE REGEX "/fuzz_(comun|main)\\.c$")
+foreach(_f ${_objetivos})
+    get_filename_component(_n ${_f} NAME_WE)
+    agregar_test(${_f} fuzz -azar=${MIFUTBOLC_FUZZ_MUTACIONES}
+        ${CMAKE_CURRENT_SOURCE_DIR}/fuzz/corpus/${_n})
+    target_sources(${_n} PRIVATE fuzz/fuzz_comun.c fuzz/fuzz_main.c)
 endforeach()
 
 # Medir tiempos con otros tests al lado da numeros sin sentido.

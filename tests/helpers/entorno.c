@@ -1,5 +1,6 @@
 #include "entorno.h"
 
+#include "clima_diferido.h"
 #include "compat_port.h"
 #include "lang.h"
 #include "settings.h"
@@ -27,10 +28,39 @@
 #define SEP "/"
 #endif
 
+/* La app la llama al entrar al Entrenador IA, salvo en UNIT_TEST. */
+void init_ia_tables(void);
+
 static char g_ruta[1200];
 static char g_ruta_backup[1200];
 static char g_ruta_log[1200];
 static int g_fd_libre = -1;
+static unsigned char *g_plantilla;
+static size_t g_plantilla_largo;
+static char g_sql_invalido[400];
+
+/* SQLite avisa aca de cada consulta que no compila (columna o tabla que no
+ * existe): la pantalla puede disimularlo, pero esa consulta nunca funciono. */
+static void registro_sqlite([[maybe_unused]] void *nada, int codigo, const char *mensaje)
+{
+    /* Las migraciones prueban agregar la columna y siguen si ya estaba. Las
+     * otras dos pantallas piden datos que la app no guarda (fecha de nacimiento
+     * del jugador, fin del torneo): ver TESTING_AUDIT.md. */
+    static const char *const conocidos[] = {"duplicate column name", "no such column: fecha_nacimiento",
+                                            "no such column: fecha_fin in \"SELECT nombre, fecha_fin FROM torneo"
+                                           };
+    for (size_t i = 0; i < sizeof(conocidos) / sizeof(conocidos[0]); i++)
+    {
+        if (strstr(mensaje, conocidos[i]))
+        {
+            return;
+        }
+    }
+    if (codigo == SQLITE_ERROR && !g_sql_invalido[0])
+    {
+        snprintf(g_sql_invalido, sizeof(g_sql_invalido), "%s", mensaje);
+    }
+}
 
 /* Descriptor que daria el proximo archivo: si sube, alguien dejo uno abierto. */
 static int proximo_fd(void)
@@ -56,7 +86,7 @@ static void borrar_con_sufijos(const char *ruta)
 
 static int abrir_base(void)
 {
-    if (!db_init() || !sync_init_db())
+    if (!db_init() || !sync_init_db() || !clima_diferido_init())
     {
         return 0;
     }
@@ -69,7 +99,14 @@ static int abrir_base(void)
         return 0;
     }
     settings_init();
+    init_ia_tables();
     return 1;
+}
+
+int entorno_reabrir(void)
+{
+    db_close();
+    return abrir_base();
 }
 
 int entorno_abrir(const char *nombre)
@@ -77,8 +114,22 @@ int entorno_abrir(const char *nombre)
     char dir[900];
     mock_sistema_reiniciar();
     mock_sistema.bloquear = 1;
+    /* Una pantalla llamada sin mono no puede quedarse esperando el teclado. */
+#ifdef _WIN32
+    FILE const *nulo = freopen("NUL", "r", stdin);
+#else
+    FILE const *nulo = freopen("/dev/null", "r", stdin);
+#endif
+    if (!nulo)
+    {
+        return 0;
+    }
     snprintf(dir, sizeof(dir), "%s" SEP "%s", mock_sandbox(), nombre);
     crear_dir(dir);
+    mock_sandbox_fijar(dir);
+    /* Solo se puede configurar con SQLite apagado; mock_memoria la conserva. */
+    sqlite3_shutdown();
+    sqlite3_config(SQLITE_CONFIG_LOG, registro_sqlite, NULL);
     if (cambiar_dir(dir) != 0 || !db_set_active_user(nombre) || !db_init())
     {
         return 0;
@@ -95,8 +146,34 @@ int entorno_base_limpia(void)
     db_close();
     borrar_con_sufijos(g_ruta);
     borrar_con_sufijos(g_ruta_backup);
+    /* Datos que la app guarda fuera de la base. */
+    char aux[1300];
+    snprintf(aux, sizeof(aux), "%s" SEP "recordatorios.json", get_data_dir());
+    remove(aux);
+    snprintf(aux, sizeof(aux), "%s" SEP "undo_history.json", get_export_dir());
+    remove(aux);
+    /* Crear el esquema lleva medio segundo: se hace una vez y despues se
+     * vuelve a escribir la base recien creada. */
+    if (g_plantilla)
+    {
+        FILE *f = NULL;
+        if (fopen_s(&f, g_ruta, "wb") != 0 || !f ||
+                fwrite(g_plantilla, 1, g_plantilla_largo, f) != g_plantilla_largo)
+        {
+            return 0;
+        }
+        fclose(f);
+    }
     int ok = abrir_base();
+    if (ok && !g_plantilla)
+    {
+        sqlite3_int64 largo = 0;
+        sqlite3_exec(db, "PRAGMA wal_checkpoint(TRUNCATE)", NULL, NULL, NULL);
+        g_plantilla = sqlite3_serialize(db, "main", &largo, 0);
+        g_plantilla_largo = (size_t)largo;
+    }
     g_fd_libre = proximo_fd();
+    g_sql_invalido[0] = '\0';
     return ok;
 }
 
@@ -106,6 +183,8 @@ void entorno_cerrar(void)
     borrar_con_sufijos(g_ruta);
     borrar_con_sufijos(g_ruta_backup);
     remove(g_ruta_log);
+    sqlite3_free(g_plantilla);
+    g_plantilla = NULL;
 }
 
 const char *entorno_ruta_db(void)
@@ -306,6 +385,12 @@ void entorno_fijar_descriptores(void)
 int entorno_invariantes(char *motivo, size_t tam)
 {
     motivo[0] = '\0';
+    if (g_sql_invalido[0])
+    {
+        snprintf(motivo, tam, "consulta que no compila: %s", g_sql_invalido);
+        g_sql_invalido[0] = '\0';
+        return 0;
+    }
     int fd = proximo_fd();
     if (g_fd_libre >= 0 && fd > g_fd_libre)
     {
@@ -364,6 +449,21 @@ char *entorno_leer(const char *ruta, size_t *largo)
     {
         size_t leidos = fread(datos, 1, (size_t)total, f);
         datos[leidos] = '\0';
+        /* Los exportadores escriben en modo texto: en Windows sale CRLF. Se
+         * devuelve LF para que los tests comparen igual en todos lados. */
+        if (!memchr(datos, 0, leidos))
+        {
+            size_t n = 0;
+            for (size_t i = 0; i < leidos; i++)
+            {
+                if (datos[i] != '\r' || datos[i + 1] != '\n')
+                {
+                    datos[n++] = datos[i];
+                }
+            }
+            datos[n] = '\0';
+            leidos = n;
+        }
         if (largo)
         {
             *largo = leidos;

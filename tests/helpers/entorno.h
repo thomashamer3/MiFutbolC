@@ -19,6 +19,9 @@ int entorno_base_limpia(void);
 /* Cierra y borra la base, los -wal/-shm, el log y la copia de inicio. */
 void entorno_cerrar(void);
 
+/* Cierra y vuelve a abrir la base que este en el disco, con sus migraciones. */
+int entorno_reabrir(void);
+
 /* Ruta de la base del test. */
 const char *entorno_ruta_db(void);
 

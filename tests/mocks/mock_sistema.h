@@ -27,4 +27,8 @@ void mock_sistema_reiniciar(void);
 /* Carpeta de trabajo del test: "<directorio actual>/sandbox". */
 const char *mock_sandbox(void);
 
+/* Cambia el sandbox a @p dir (ya creada): cada test usa el suyo y pueden correr
+ * en paralelo. */
+void mock_sandbox_fijar(const char *dir);
+
 #endif

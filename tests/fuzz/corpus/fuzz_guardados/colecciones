@@ -1,0 +1,1 @@
+{"colecciones": [{"id": 1, "nombre": "Retro", "descripcion": "x", "fecha_creacion": "2024-02-02"}], "inventario": [{"id": 1, "tipo": 1, "nombre": "Botines", "estado": 1, "valor": 10.5, "fecha_compra": "2024-02-02", "camiseta_id": 1}], "relaciones": [{"coleccion_id": 1, "inventario_id": 1}]}
