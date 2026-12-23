@@ -68,9 +68,9 @@ static void construir_hash_pbkdf2(const char *plain, const char *salt, unsigned 
                                   char *out, size_t out_size)
 {
     unsigned char derivada[SHA256_DIGEST_LEN];
-    pbkdf2_hmac_sha256((const unsigned char *)plain, strlen(plain),
-                       (const unsigned char *)salt, strlen(salt), iters, derivada,
-                       sizeof(derivada));
+    TEST_ASSERT_EQUAL_INT(1, pbkdf2_hmac_sha256((const unsigned char *)plain, strlen(plain),
+                          (const unsigned char *)salt, strlen(salt), iters, derivada,
+                          sizeof(derivada)));
     int n = snprintf(out, out_size, "pbkdf2-sha256$%lu$", iters);
     for (int i = 0; i < SHA256_DIGEST_LEN; i++)
     {

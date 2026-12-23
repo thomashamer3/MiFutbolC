@@ -1260,7 +1260,9 @@ void exportar_resumen_temporada(int temporada_id)
     }
 
     fprintf(file, "RESUMEN DE TEMPORADA: %s\n", nombre_temporada);
-    fprintf(file, "Generado: %s\n\n", __DATE__);
+    char ahora[64];
+    get_datetime(ahora, sizeof(ahora));
+    fprintf(file, "Generado: %s\n\n", ahora);
 
     // Copiar contenido del dashboard al archivo
     const char *sql_resumen =
@@ -1840,7 +1842,9 @@ void exportar_resumen_mensual(int temporada_id, const char *mes_anio)
     }
 
     fprintf(file, "RESUMEN MENSUAL: %s - %s\n", nombre_temporada, mes_anio);
-    fprintf(file, "Generado: %s\n\n", __DATE__);
+    char ahora[64];
+    get_datetime(ahora, sizeof(ahora));
+    fprintf(file, "Generado: %s\n\n", ahora);
 
     // Copiar contenido del resumen mensual al archivo
     const char *sql = "SELECT * FROM mensual_resumen WHERE temporada_id = ? AND mes_anio = ?;";

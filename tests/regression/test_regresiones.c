@@ -10,6 +10,7 @@
 #include "cancha.h"
 #include "equipo.h"
 #include "export.h"
+#include "export_all.h"
 #include "export_estadisticas_generales.h"
 #include "export_ods.h"
 #include "export_partidos.h"
@@ -471,6 +472,19 @@ static void test_muchos_recordatorios_que_se_repiten(void)
     free(texto);
 }
 
+static void test_informe_con_la_fecha_de_hoy(void)
+{
+    char hoy[64];
+    char esperado[100];
+    sembrar_partidos();
+    mono_guion(menu_exportar, "21\n\n\n0\n");
+    char *texto = leer(get_export_dir(), "exportacion_completa.md");
+    get_datetime(hoy, sizeof(hoy));
+    snprintf(esperado, sizeof(esperado), "*Generado el %.10s", hoy); /* sin la hora */
+    TEST_ASSERT_NOT_NULL_MESSAGE(strstr(texto, esperado), esperado);
+    free(texto);
+}
+
 static void test_cerrar_con_una_consulta_abierta(void)
 {
     sqlite3_stmt *stmt = NULL;
@@ -525,6 +539,7 @@ int main(void)
     RUN_TEST(test_importar_camisetas_con_espacios_en_el_nombre);
     RUN_TEST(test_eliminar_temporada_avisa_si_no_pudo);
     RUN_TEST(test_planillas_con_todas_sus_partes);
+    RUN_TEST(test_informe_con_la_fecha_de_hoy);
     RUN_TEST(test_cerrar_con_una_consulta_abierta);
     RUN_TEST(test_muchos_recordatorios_que_se_repiten);
     entorno_cerrar();

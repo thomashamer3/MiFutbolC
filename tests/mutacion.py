@@ -13,6 +13,7 @@ import os
 import random
 import re
 import shlex
+import shutil
 import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
@@ -22,7 +23,7 @@ RAIZ = Path(__file__).resolve().parent.parent
 EQUIVALENTES = RAIZ / "tests" / "mutantes_equivalentes.txt"
 SUITES = ("unit", "integration", "regression", "database", "security", "portability")
 MODULOS = ("utils.c", "db.c", "import.c", "undo.c", "recordatorios.c", "clima_diferido.c", "torneo.c",
-           "temporada.c", "financiamiento.c", "partido.c", "auth.c", "export_ods.c")
+           "temporada.c", "financiamiento.c", "partido.c", "equipo.c", "export_ods.c")
 
 REGLAS = (
     (r"==", ("!=",)), (r"!=", ("==",)), (r"<=", ("<", ">")), (r">=", (">", "<")),
@@ -172,15 +173,20 @@ def main():
 
     build = (RAIZ / a.build).resolve()
     destino = build / "mutacion"
-    destino.mkdir(exist_ok=True)
+    shutil.rmtree(destino, ignore_errors=True)
+    destino.mkdir()
     equivalentes = set()
     if EQUIVALENTES.exists():
         equivalentes = {l.split("  # ")[0].rstrip() for l in EQUIVALENTES.read_text(encoding="utf-8").splitlines()
                         if l.strip() and not l.startswith("#")}
+    for m in a.modulos:
+        if not (RAIZ / m).exists():
+            p.error(f"no existe {m}")
     prep = Preparacion(build, a.modulos)
     libres = [destino / f"obrero{i}" for i in range(a.j)]
     for c in libres:
-        c.mkdir(exist_ok=True)
+        # test_utils supone que corre en la carpeta de compilacion.
+        (c / "CMakeFiles").mkdir(parents=True, exist_ok=True)
 
     azar = random.Random(a.semilla)
     trabajos = []

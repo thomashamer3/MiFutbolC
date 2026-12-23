@@ -336,7 +336,9 @@ static void exportar_todo_md(void)
     }
 
     fprintf(file, "# Exportacion Completa - MiFutbolC\n\n");
-    fprintf(file, "*Generado el %s*\n\n", __DATE__);
+    char ahora[64];
+    get_datetime(ahora, sizeof(ahora));
+    fprintf(file, "*Generado el %s*\n\n", ahora);
 
     md_exportar_tabla(
         file, "Partidos",

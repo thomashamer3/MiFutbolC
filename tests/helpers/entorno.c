@@ -236,7 +236,7 @@ static int contiene(const char *nombre, const char *parte)
 static void valor_columna(const char *tabla, const char *col, const char *tipo, int i, char *out,
                           size_t tam)
 {
-    int es_texto = _strnicmp(tipo, "TEXT", 4) == 0;
+    int es_texto = strncmp(tipo, "TEXT", 4) == 0;
     int n = i % 3 + 1;
 
     if (es_texto && (contiene(col, "mes_anio")))

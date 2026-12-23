@@ -9,6 +9,7 @@ La última versión publicada es la 4.8.1.
 ### Corregido
 - **Las bases de la versión 2.x vuelven a abrirse.** Faltaba agregar dos datos a la tabla de lesiones y el programa se cerraba con error al iniciar. Tus partidos, camisetas y lesiones se conservan.
 - **Las planillas ODS y XLSX se pueden abrir.** Los archivos salían incompletos y ni Excel ni LibreOffice los reconocían. Ahora llevan todas sus partes, y los números quedan como números.
+- **"Generado" muestra la fecha de hoy** en los resúmenes de temporada y en la exportación completa a Markdown; antes mostraba la fecha en que se compiló el programa.
 - **CSV con comas y comillas.** Un nombre o una nota con comas corría las columnas del archivo. Ahora esos textos van entre comillas, y al importar vuelven iguales. Los archivos del partido con más o menos goles y asistencias incluyen el título de la columna "Atajaste".
 - **Importar camisetas conserva el nombre completo.** Desde CSV y TXT se cortaba en el primer espacio: "Roja manga larga" quedaba como "Roja".
 - **Récords en HTML y JSON** muestran bien los nombres con comillas, `<` o `&`.
@@ -40,6 +41,8 @@ La última versión publicada es la 4.8.1.
 - **Suites de prueba separadas.** `tests/` se organiza por tipo de prueba y cada suite se corre sola con `ctest -L <suite>` o con el objetivo `test-<suite>`. Los tests ya no escriben en AppData ni en Documentos: trabajan en `sandbox/` dentro de la carpeta de compilación.
 - **Recorrido automático de todos los menús.** `test_recorrido_menus` ejecuta más de 500 opciones con entradas válidas, inválidas y cerradas, y comprueba que ninguna deje la base dañada, consultas o archivos abiertos, ni se quede esperando para siempre.
 - **Pruebas por módulo, regresiones y fuzzing.** Cada defecto de esta versión tiene su prueba en `tests/regression/`. Los importadores, la sincronización, el clima y los archivos guardados se prueban además con archivos dañados al azar (`tests/fuzz/`).
+- **Un solo comando para las pruebas.** `python tests/qa.py quick|standard|full|nightly` compila, prueba, analiza y deja el reporte en `build/qa/reporte.md`. Suma análisis estático, sanitizers, cobertura, libFuzzer, rendimiento con línea de base y pruebas de mutación. `tests/instalar_herramientas` trae lo que falta. La guía está en `docs/testing/`.
+- **Revisión semanal en GitHub** (`calidad.yml`): suites largas, sanitizers, Valgrind, cobertura y AFL++ en Linux. Cada PR sigue corriendo solo las suites rápidas.
 - **Pruebas de fallas.** Suites nuevas de base dañada o bloqueada, disco lleno, falta de memoria, fugas, varios procesos a la vez, textos maliciosos, mucha carga y diferencias entre sistemas.
 
 ## [4.8.1] - 2026-12-23
