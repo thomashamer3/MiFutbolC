@@ -11,6 +11,7 @@
 #include "equipo.h"
 #include "export.h"
 #include "export_estadisticas_generales.h"
+#include "export_ods.h"
 #include "export_partidos.h"
 #include "export_recordatorios.h"
 #include "export_temporada.h"
@@ -396,6 +397,91 @@ static void test_importar_camisetas_con_espacios_en_el_nombre(void)
                                             "'Azul, 2024'"));
 }
 
+/* Recorre las partes de un ZIP sin comprimir y devuelve sus nombres. */
+static const char *partes_zip(const char *datos, size_t largo)
+{
+    static char nombres[600];
+    size_t pos = 0;
+    nombres[0] = '\0';
+    while (pos + 30 < largo && memcmp(datos + pos, "PK\3\4", 4) == 0)
+    {
+        unsigned tam;
+        unsigned short nombre;
+        memcpy(&tam, datos + pos + 18, sizeof(tam));
+        memcpy(&nombre, datos + pos + 26, sizeof(nombre));
+        size_t usado = strlen(nombres);
+        snprintf(nombres + usado, sizeof(nombres) - usado, "%.*s|", (int)nombre, datos + pos + 30);
+        pos += 30u + nombre;
+        TEST_ASSERT_TRUE(pos + tam <= largo);
+        /* Un largo mal contado dejaba ceros en medio del XML. */
+        TEST_ASSERT_NULL_MESSAGE(memchr(datos + pos, 0, tam), nombres);
+        pos += tam;
+    }
+    return nombres;
+}
+
+static char *leer_planilla(const char *extension, size_t *largo)
+{
+    char ruta[1300];
+    for (long t = (long)time(NULL); t > (long)time(NULL) - 60; t--)
+    {
+        snprintf(ruta, sizeof(ruta), "%s/Partidos_%ld.%s", get_export_dir(), t, extension);
+        char *datos = entorno_leer(ruta, largo);
+        if (datos)
+        {
+            return datos;
+        }
+    }
+    TEST_FAIL_MESSAGE("no se genero la planilla");
+    return NULL;
+}
+
+static void test_planillas_con_todas_sus_partes(void)
+{
+    size_t largo = 0;
+    sembrar_partidos();
+    mono_guion(menu_exportar_xlsx, "1\n\n0\n");
+    char *datos = leer_planilla("xlsx", &largo);
+    TEST_ASSERT_EQUAL_STRING("[Content_Types].xml|_rels/.rels|xl/workbook.xml|"
+                             "xl/_rels/workbook.xml.rels|xl/worksheets/sheet1.xml|",
+                             partes_zip(datos, largo));
+    free(datos);
+    mono_guion(menu_exportar_ods, "1\n\n0\n");
+    datos = leer_planilla("ods", &largo);
+    TEST_ASSERT_EQUAL_STRING("mimetype|META-INF/manifest.xml|content.xml|", partes_zip(datos, largo));
+    free(datos);
+}
+
+/* Al pasar de 16 repeticiones el arreglo se muda de lugar en memoria. */
+static void test_muchos_recordatorios_que_se_repiten(void)
+{
+    char json[12000] = "[";
+    for (int i = 1; i <= 40; i++)
+    {
+        size_t n = strlen(json);
+        snprintf(json + n, sizeof(json) - n, "%s{\"id\":%d,\"tematica\":\"Tema %d\","
+                 "\"fecha\":\"2020-01-01 10:00\",\"nota\":\"Nota %d\",\"periodicidad\":1}", i > 1 ? "," : "", i, i, i);
+    }
+    strcat_s(json, sizeof(json), "]");
+    escribir(get_data_dir(), "recordatorios.json", json);
+    mono_guion(menu_recordatorios, "9\n\n\n0\n");
+    char *texto = leer(get_data_dir(), "recordatorios.json");
+    TEST_ASSERT_EQUAL_INT(2, contar(texto, "\"Tema 40\""));
+    TEST_ASSERT_EQUAL_INT(2, contar(texto, "\"Nota 1\""));
+    free(texto);
+}
+
+static void test_cerrar_con_una_consulta_abierta(void)
+{
+    sqlite3_stmt *stmt = NULL;
+    sembrar_partidos();
+    TEST_ASSERT_EQUAL_INT(SQLITE_OK, sqlite3_prepare_v2(db, "SELECT * FROM partido", -1, &stmt, NULL));
+    TEST_ASSERT_EQUAL_INT(SQLITE_ROW, sqlite3_step(stmt));
+    db_close();
+    TEST_ASSERT_EQUAL_INT_MESSAGE(0, remove(entorno_ruta_db()), "el archivo quedo tomado");
+    TEST_ASSERT_TRUE(entorno_base_limpia());
+}
+
 static void test_eliminar_temporada_avisa_si_no_pudo(void)
 {
     entorno_sql("INSERT INTO temporada(id, nombre, anio, fecha_inicio, fecha_fin) "
@@ -438,6 +524,9 @@ int main(void)
     RUN_TEST(test_csv_de_partidos_de_ida_y_vuelta);
     RUN_TEST(test_importar_camisetas_con_espacios_en_el_nombre);
     RUN_TEST(test_eliminar_temporada_avisa_si_no_pudo);
+    RUN_TEST(test_planillas_con_todas_sus_partes);
+    RUN_TEST(test_cerrar_con_una_consulta_abierta);
+    RUN_TEST(test_muchos_recordatorios_que_se_repiten);
     entorno_cerrar();
     return UNITY_END();
 }

@@ -52,6 +52,7 @@ static void despues_de_accion(const char *camino, MonoFin fin)
     {
         if (!entorno_base_limpia())
         {
+            fprintf(stderr, "%s: no se pudo recrear la base: %s\n", camino ? camino : "inicio", db ? sqlite3_errmsg(db) : "sin conexion");
             abort();
         }
         sembrar_partidos(PARTIDOS);

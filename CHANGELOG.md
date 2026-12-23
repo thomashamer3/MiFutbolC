@@ -8,9 +8,12 @@ La última versión publicada es la 4.8.1.
 
 ### Corregido
 - **Las bases de la versión 2.x vuelven a abrirse.** Faltaba agregar dos datos a la tabla de lesiones y el programa se cerraba con error al iniciar. Tus partidos, camisetas y lesiones se conservan.
+- **Las planillas ODS y XLSX se pueden abrir.** Los archivos salían incompletos y ni Excel ni LibreOffice los reconocían. Ahora llevan todas sus partes, y los números quedan como números.
 - **CSV con comas y comillas.** Un nombre o una nota con comas corría las columnas del archivo. Ahora esos textos van entre comillas, y al importar vuelven iguales. Los archivos del partido con más o menos goles y asistencias incluyen el título de la columna "Atajaste".
 - **Importar camisetas conserva el nombre completo.** Desde CSV y TXT se cortaba en el primer espacio: "Roja manga larga" quedaba como "Roja".
 - **Récords en HTML y JSON** muestran bien los nombres con comillas, `<` o `&`.
+- **Muchos recordatorios repetidos a la vez** (más de 16) ya no pueden copiar datos equivocados al generar el siguiente.
+- **Borrar la cuenta borra sus archivos** aunque hubiera una consulta en curso al cerrar.
 - **Eliminar una temporada o crear un partido avisa si no se pudo guardar.** Con la base ocupada o el disco lleno decía que había salido bien.
 - **Se quitó el filtro por formación** de los filtros avanzados: los partidos no guardan la formación y la búsqueda siempre daba error.
 - **El programa ya no queda trabado si se cierra la entrada.** En 43 pantallas (crear partido, registrar comida, comparar camisetas, cambiar la contraseña y otras), si la entrada se cerraba mientras pedían un dato, la pregunta se repetía sin fin. Ahora el programa se cierra solo y no guarda registros a medio cargar.

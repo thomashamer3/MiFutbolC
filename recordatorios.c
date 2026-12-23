@@ -1032,7 +1032,7 @@ static void verificar_recordatorios_recurrentes(void)
             break;
         }
 
-        Reminder dup = crear_dup_reminder(r, nueva_fecha, obtener_siguiente_id_local(expandido, actual));
+        Reminder dup = crear_dup_reminder(&expandido[i], nueva_fecha, obtener_siguiente_id_local(expandido, actual));
         expandido[actual++] = dup;
         /* La repeticion sigue en el nuevo; si no, los dos la generarian. expandido
          * pudo moverse: no usar r. */

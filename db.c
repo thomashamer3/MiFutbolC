@@ -2189,6 +2189,12 @@ void db_close(void)
     if (db)
     {
         app_log_write("INFO", "DB", "Cerrando conexion SQLite");
+        /* Si se cierra en medio de una pantalla puede quedar una consulta: con
+         * ella abierta sqlite3_close no cierra nada y el archivo queda tomado. */
+        for (sqlite3_stmt *stmt; (stmt = sqlite3_next_stmt(db, NULL)) != NULL;)
+        {
+            sqlite3_finalize(stmt);
+        }
         sqlite3_close(db);
         db = NULL;
         app_log_write("INFO", "DB", "Conexion SQLite cerrada");
