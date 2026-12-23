@@ -458,6 +458,14 @@ typedef struct
  */
 int resumen_anio_calcular(ResumenAnio *r, int anio);
 
+/** Anio calendario en curso (hora local). */
+int resumen_anio_anio_actual(void);
+
+/**
+ * @brief Pide un anio por teclado; Enter o un valor no valido dejan @p defecto
+ */
+int resumen_anio_pedir_anio(const char *msg, int defecto);
+
 /**
  * @brief Escribe el resumen anual como texto plano UTF-8 con barras ASCII
  */

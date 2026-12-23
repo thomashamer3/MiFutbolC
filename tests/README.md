@@ -2,7 +2,7 @@
 
 Este directorio contiene un *runner* de pruebas unitarias estilo Unity y un conjunto de pruebas de
 humo por módulo: `utils`, `camiseta`, `cancha`, `lesion`, `partido`, `temporada`, `torneo`, `equipo`,
-`botin`, `estadisticas_canchas`, `resumen_compartible` y `openmeteo`, más ocho pruebas sobre una base
+`botin`, `estadisticas_canchas`, `resumen_compartible` y `openmeteo`, más pruebas sobre una base
 SQLite real: `db_integridad` (backup, restauración y `user_version`), `clima_diferido` (cola de clima
 pendiente, tope de intentos y aplicación de una respuesta ya descargada), `import` (partidos desde
 CSV/TXT/JSON), `sync` (contrato de sincronización v2 sin red: migración desde una base v1, triggers de la cola, ida y vuelta de los fixtures del contrato en `tests/fixtures/sync_v2/`, LWW, conflictos, lápidas, relaciones por uuid y cursor de la bajada) y
@@ -14,7 +14,9 @@ anterior con y sin datos, lesiones, clima real por año y los escritores TXT, HT
 `partido_modificar` (Modificar Partido: signo de la diferencia de gol, UPDATE con chequeo, reajuste al
 cambiar el resultado, sincronización de la transacción de Finanzas, reencolado del clima real, borrado
 del partido con su gasto, EOF al pedir enteros y el flujo interactivo de `modificar_partido()` con
-`stdin`/`stdout` redirigidos a archivos y un guion de entradas con las pausas exactas).
+`stdin`/`stdout` redirigidos a archivos y un guion de entradas con las pausas exactas) y
+`estadisticas_anio` (Por Anio: tabla de años con fechas mezcladas, partidos por camiseta de un año y
+comparación de dos años).
 
 ## Ejecutar en Windows (CMake + Ninja)
 
