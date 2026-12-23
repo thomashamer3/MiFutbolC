@@ -7,6 +7,10 @@ La última versión publicada es la 4.8.1.
 ## [Sin publicar]
 
 ### Corregido
+- **El resumen mensual de temporada ya no intercambia ingresos y gastos.** Para corregir un resumen guardado, hay que generarlo de nuevo.
+- **Los resúmenes de temporada cuentan solo los partidos jugados.** Los pendientes sumaban como empates 0 a 0, y un empate daba un punto también a los equipos que no habían jugado.
+- **Logros no falla con camisetas de nombre muy largo.** Podía cerrarse el programa si el nombre venía de una importación.
+- **Importar un texto demasiado largo lo recorta.** Antes quedaba vacío.
 - **Importar camisetas desde HTML ya no crea camisetas de más.** Las estadísticas de cada fila se tomaban como si fueran otras camisetas.
 - **Importar desde HTML respeta los nombres con `&`, comillas o `<`.** Antes "Norte & Sur" volvía como "Norte &amp;amp; Sur" y se creaba una cancha nueva. Los nombres que ya quedaron mal guardados hay que corregirlos a mano.
 - **Crear un equipo desde un torneo y elegir "Volver" ya no dice "creado exitosamente".** Tampoco muestra un número de equipo equivocado al crearlo.

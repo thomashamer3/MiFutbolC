@@ -293,12 +293,12 @@ void crear_fases_temporada_defecto(int temporada_id)
             const char *text0 = (const char *)sqlite3_column_text(stmt, 0);
             if (text0)
             {
-                strcpy_s(fecha_inicio, sizeof(fecha_inicio), text0);
+                strncpy_s(fecha_inicio, sizeof(fecha_inicio), text0, sizeof(fecha_inicio) - 1);
             }
             const char *text1 = (const char *)sqlite3_column_text(stmt, 1);
             if (text1)
             {
-                strcpy_s(fecha_fin, sizeof(fecha_fin), text1);
+                strncpy_s(fecha_fin, sizeof(fecha_fin), text1, sizeof(fecha_fin) - 1);
             }
             anio = sqlite3_column_int(stmt, 2);
         }
@@ -885,7 +885,7 @@ void generar_resumen_temporada(int temporada_id)
         "(SELECT COUNT(*) FROM lesion l JOIN temporada t ON t.id = ?1 WHERE "
         "" SQL_FECHA_ORD("l.fecha") " BETWEEN " SQL_FECHA_ORD("t.fecha_inicio") " AND "
         "" SQL_FECHA_ORD("t.fecha_fin") ") "
-        "FROM partido_torneo WHERE torneo_id IN "
+        "FROM partido_torneo WHERE estado = 'Jugado' AND torneo_id IN "
         "(SELECT torneo_id FROM torneo_temporada WHERE temporada_id = ?1);";
 
     int total_partidos = 0;
@@ -987,8 +987,8 @@ void comparar_temporadas(int temporada1_id, int temporada2_id)
 
     char nombre1[100] = "";
     char nombre2[100] = "";
-    char campeon1[50] = "";
-    char campeon2[50] = "";
+    char campeon1[128] = "";
+    char campeon2[128] = "";
     int partidos1 = 0;
     int partidos2 = 0;
     int goles1 = 0;
@@ -1005,13 +1005,13 @@ void comparar_temporadas(int temporada1_id, int temporada2_id)
 
         if (sqlite3_step(stmt) == SQLITE_ROW)
         {
-            strcpy_s(nombre1, sizeof(nombre1), (const char *)sqlite3_column_text(stmt, 0));
+            strncpy_s(nombre1, sizeof(nombre1), (const char *)sqlite3_column_text(stmt, 0), sizeof(nombre1) - 1);
             partidos1 = sqlite3_column_int(stmt, 1);
             goles1 = sqlite3_column_int(stmt, 2);
             promedio1 = (float)sqlite3_column_double(stmt, 3);
             lesiones1 = sqlite3_column_int(stmt, 4);
             const char *campeon = (const char *)sqlite3_column_text(stmt, 5);
-            strcpy_s(campeon1, sizeof(campeon1), campeon ? campeon : "N/A");
+            strncpy_s(campeon1, sizeof(campeon1), campeon ? campeon : "N/A", sizeof(campeon1) - 1);
         }
         sqlite3_finalize(stmt);
     }
@@ -1023,13 +1023,13 @@ void comparar_temporadas(int temporada1_id, int temporada2_id)
 
         if (sqlite3_step(stmt) == SQLITE_ROW)
         {
-            strcpy_s(nombre2, sizeof(nombre2), (const char *)sqlite3_column_text(stmt, 0));
+            strncpy_s(nombre2, sizeof(nombre2), (const char *)sqlite3_column_text(stmt, 0), sizeof(nombre2) - 1);
             partidos2 = sqlite3_column_int(stmt, 1);
             goles2 = sqlite3_column_int(stmt, 2);
             promedio2 = (float)sqlite3_column_double(stmt, 3);
             lesiones2 = sqlite3_column_int(stmt, 4);
             const char *campeon = (const char *)sqlite3_column_text(stmt, 5);
-            strcpy_s(campeon2, sizeof(campeon2), campeon ? campeon : "N/A");
+            strncpy_s(campeon2, sizeof(campeon2), campeon ? campeon : "N/A", sizeof(campeon2) - 1);
         }
         sqlite3_finalize(stmt);
     }
@@ -1069,11 +1069,11 @@ void mostrar_dashboard_temporada(int temporada_id)
 
         if (sqlite3_step(stmt) == SQLITE_ROW)
         {
-            strcpy_s(nombre, sizeof(nombre), (const char *)sqlite3_column_text(stmt, 0));
-            strcpy_s(estado, sizeof(estado), (const char *)sqlite3_column_text(stmt, 1));
-            strcpy_s(fecha_inicio, sizeof(fecha_inicio),
-                     (const char *)sqlite3_column_text(stmt, 2));
-            strcpy_s(fecha_fin, sizeof(fecha_fin), (const char *)sqlite3_column_text(stmt, 3));
+            strncpy_s(nombre, sizeof(nombre), (const char *)sqlite3_column_text(stmt, 0), sizeof(nombre) - 1);
+            strncpy_s(estado, sizeof(estado), (const char *)sqlite3_column_text(stmt, 1), sizeof(estado) - 1);
+            strncpy_s(fecha_inicio, sizeof(fecha_inicio),
+                     (const char *)sqlite3_column_text(stmt, 2), sizeof(fecha_inicio) - 1);
+            strncpy_s(fecha_fin, sizeof(fecha_fin), (const char *)sqlite3_column_text(stmt, 3), sizeof(fecha_fin) - 1);
         }
         sqlite3_finalize(stmt);
     }
@@ -1232,8 +1232,8 @@ void exportar_resumen_temporada(int temporada_id)
 
         if (sqlite3_step(stmt) == SQLITE_ROW)
         {
-            strcpy_s(nombre_temporada, sizeof(nombre_temporada),
-                     (const char *)sqlite3_column_text(stmt, 0));
+            strncpy_s(nombre_temporada, sizeof(nombre_temporada),
+                     (const char *)sqlite3_column_text(stmt, 0), sizeof(nombre_temporada) - 1);
         }
         sqlite3_finalize(stmt);
     }
@@ -1517,7 +1517,7 @@ void generar_resumen_mensual(int temporada_id, const char *mes_anio)
         "COUNT(CASE WHEN pt.goles_equipo1 < pt.goles_equipo2 THEN 1 END) as partidos_perdidos "
         "FROM partido_torneo pt "
         "JOIN torneo_temporada tt ON pt.torneo_id = tt.torneo_id "
-        "WHERE tt.temporada_id = ? AND strftime('%Y-%m', pt.fecha) = ?;";
+        "WHERE tt.temporada_id = ? AND pt.estado = 'Jugado' AND strftime('%Y-%m', pt.fecha) = ?;";
 
     int total_partidos = 0;
     int total_goles = 0;
@@ -1558,8 +1558,8 @@ void generar_resumen_mensual(int temporada_id, const char *mes_anio)
 
     // Calcular gastos e ingresos del mes
     const char *sql_finanzas = "SELECT "
-                               "SUM(CASE WHEN tipo = 0 THEN monto ELSE 0 END) as gastos, "
-                               "SUM(CASE WHEN tipo = 1 THEN monto ELSE 0 END) as ingresos "
+                               "SUM(CASE WHEN tipo = 1 THEN monto ELSE 0 END) as gastos, "
+                               "SUM(CASE WHEN tipo = 0 THEN monto ELSE 0 END) as ingresos "
                                "FROM financiamiento WHERE strftime('%Y-%m', fecha) = ?;";
 
     float total_gastos = 0.0f;
@@ -1589,7 +1589,8 @@ void generar_resumen_mensual(int temporada_id, const char *mes_anio)
         "JOIN equipo_torneo et ON e.id = et.equipo_id "
         "JOIN partido_torneo pt ON et.torneo_id = pt.torneo_id "
         "JOIN torneo_temporada tt ON pt.torneo_id = tt.torneo_id "
-        "WHERE tt.temporada_id = ? AND strftime('%Y-%m', pt.fecha) = ? "
+        "WHERE tt.temporada_id = ? AND pt.estado = 'Jugado' AND strftime('%Y-%m', pt.fecha) = ? "
+        "AND et.equipo_id IN (pt.equipo1_id, pt.equipo2_id) "
         "GROUP BY e.id ORDER BY puntos DESC LIMIT 1;";
 
     if (preparar_stmt(sql_equipos, &stmt))
@@ -1615,7 +1616,8 @@ void generar_resumen_mensual(int temporada_id, const char *mes_anio)
         "JOIN equipo_torneo et ON e.id = et.equipo_id "
         "JOIN partido_torneo pt ON et.torneo_id = pt.torneo_id "
         "JOIN torneo_temporada tt ON pt.torneo_id = tt.torneo_id "
-        "WHERE tt.temporada_id = ? AND strftime('%Y-%m', pt.fecha) = ? "
+        "WHERE tt.temporada_id = ? AND pt.estado = 'Jugado' AND strftime('%Y-%m', pt.fecha) = ? "
+        "AND et.equipo_id IN (pt.equipo1_id, pt.equipo2_id) "
         "GROUP BY e.id ORDER BY puntos ASC LIMIT 1;";
 
     if (preparar_stmt(sql_peor, &stmt))
@@ -1755,8 +1757,8 @@ void listar_resumenes_mensuales(int temporada_id)
 
         if (sqlite3_step(stmt) == SQLITE_ROW)
         {
-            strcpy_s(nombre_temporada, sizeof(nombre_temporada),
-                     (const char *)sqlite3_column_text(stmt, 0));
+            strncpy_s(nombre_temporada, sizeof(nombre_temporada),
+                     (const char *)sqlite3_column_text(stmt, 0), sizeof(nombre_temporada) - 1);
         }
         sqlite3_finalize(stmt);
     }
@@ -1814,8 +1816,8 @@ void exportar_resumen_mensual(int temporada_id, const char *mes_anio)
 
         if (sqlite3_step(stmt) == SQLITE_ROW)
         {
-            strcpy_s(nombre_temporada, sizeof(nombre_temporada),
-                     (const char *)sqlite3_column_text(stmt, 0));
+            strncpy_s(nombre_temporada, sizeof(nombre_temporada),
+                     (const char *)sqlite3_column_text(stmt, 0), sizeof(nombre_temporada) - 1);
         }
         sqlite3_finalize(stmt);
     }

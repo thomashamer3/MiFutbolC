@@ -512,7 +512,7 @@ static int parse_camiseta_data(int id, char *nombre, CamisetaData *out)
 
     trim_trailing_spaces(nombre);
     out->id = id;
-    strcpy_s(out->nombre, sizeof(out->nombre), nombre);
+    strncpy_s(out->nombre, sizeof(out->nombre), nombre, sizeof(out->nombre) - 1);
     return 1;
 }
 
@@ -651,10 +651,10 @@ static int parse_lesion_data(int id, const char *jugador, const char *tipo, cons
     }
 
     out->id = id;
-    strcpy_s(out->jugador, sizeof(out->jugador), jugador);
-    strcpy_s(out->tipo, sizeof(out->tipo), tipo);
-    strcpy_s(out->descripcion, sizeof(out->descripcion), descripcion);
-    strcpy_s(out->fecha, sizeof(out->fecha), fecha);
+    strncpy_s(out->jugador, sizeof(out->jugador), jugador, sizeof(out->jugador) - 1);
+    strncpy_s(out->tipo, sizeof(out->tipo), tipo, sizeof(out->tipo) - 1);
+    strncpy_s(out->descripcion, sizeof(out->descripcion), descripcion, sizeof(out->descripcion) - 1);
+    strncpy_s(out->fecha, sizeof(out->fecha), fecha, sizeof(out->fecha) - 1);
     return 1;
 }
 
@@ -892,7 +892,7 @@ static int parse_estadistica_data(const EstadisticaData *parsed, EstadisticaData
         return 0;
     }
 
-    strcpy_s(out->camiseta, sizeof(out->camiseta), parsed->camiseta);
+    strncpy_s(out->camiseta, sizeof(out->camiseta), parsed->camiseta, sizeof(out->camiseta) - 1);
     out->goles = parsed->goles;
     out->asistencias = parsed->asistencias;
     out->partidos = parsed->partidos;
@@ -1976,7 +1976,7 @@ void importar_camisetas_html(void)
         {
             continue;
         }
-        strcpy_s(nombre, sizeof(nombre), celda);
+        strncpy_s(nombre, sizeof(nombre), celda, sizeof(nombre) - 1);
 
         if (!insertar_camiseta(id, nombre))
         {
@@ -2015,10 +2015,10 @@ static void asignar_celda_partido_html(PartidoHtmlRowData *data, int idx, const 
     switch (idx)
     {
     case 0:
-        strcpy_s(data->h_cancha, sizeof(data->h_cancha), value);
+        strncpy_s(data->h_cancha, sizeof(data->h_cancha), value, sizeof(data->h_cancha) - 1);
         break;
     case 1:
-        strcpy_s(data->h_fecha, sizeof(data->h_fecha), value);
+        strncpy_s(data->h_fecha, sizeof(data->h_fecha), value, sizeof(data->h_fecha) - 1);
         break;
     case 2:
         data->goles = texto_a_int(value, 0);
@@ -2027,16 +2027,16 @@ static void asignar_celda_partido_html(PartidoHtmlRowData *data, int idx, const 
         data->asistencias = texto_a_int(value, 0);
         break;
     case 4:
-        strcpy_s(data->h_camiseta, sizeof(data->h_camiseta), value);
+        strncpy_s(data->h_camiseta, sizeof(data->h_camiseta), value, sizeof(data->h_camiseta) - 1);
         break;
     case 5:
-        strcpy_s(data->resultado_str, sizeof(data->resultado_str), value);
+        strncpy_s(data->resultado_str, sizeof(data->resultado_str), value, sizeof(data->resultado_str) - 1);
         break;
     case 6:
-        strcpy_s(data->clima_str, sizeof(data->clima_str), value);
+        strncpy_s(data->clima_str, sizeof(data->clima_str), value, sizeof(data->clima_str) - 1);
         break;
     case 7:
-        strcpy_s(data->dia_str, sizeof(data->dia_str), value);
+        strncpy_s(data->dia_str, sizeof(data->dia_str), value, sizeof(data->dia_str) - 1);
         break;
     case 8:
         data->h_rendimiento = texto_a_int(value, 0);
@@ -2048,7 +2048,7 @@ static void asignar_celda_partido_html(PartidoHtmlRowData *data, int idx, const 
         data->h_animo = texto_a_int(value, 0);
         break;
     case 11:
-        strcpy_s(data->h_comentario, sizeof(data->h_comentario), value);
+        strncpy_s(data->h_comentario, sizeof(data->h_comentario), value, sizeof(data->h_comentario) - 1);
         break;
     default:
         break;
@@ -2151,22 +2151,22 @@ void importar_lesiones_html(void)
         {
             continue;
         }
-        strcpy_s(jugador, sizeof(jugador), celda);
+        strncpy_s(jugador, sizeof(jugador), celda, sizeof(jugador) - 1);
         if (!extraer_siguiente_td_html(&ptr, &celda))
         {
             continue;
         }
-        strcpy_s(tipo, sizeof(tipo), celda);
+        strncpy_s(tipo, sizeof(tipo), celda, sizeof(tipo) - 1);
         if (!extraer_siguiente_td_html(&ptr, &celda))
         {
             continue;
         }
-        strcpy_s(descripcion, sizeof(descripcion), celda);
+        strncpy_s(descripcion, sizeof(descripcion), celda, sizeof(descripcion) - 1);
         if (!extraer_siguiente_td_html(&ptr, &celda))
         {
             continue;
         }
-        strcpy_s(fecha_str, sizeof(fecha_str), celda);
+        strncpy_s(fecha_str, sizeof(fecha_str), celda, sizeof(fecha_str) - 1);
 
         if (!insertar_lesion(id, jugador, tipo, descripcion, fecha_str))
         {
@@ -2228,7 +2228,8 @@ static bool extraer_datos_estadisticas_html(char **ptr, EstadisticasData *data)
 
         if (i == 0)
         {
-            strcpy_s(data->nombre_camiseta, 256, td);
+            strncpy_s(data->nombre_camiseta, sizeof(data->nombre_camiseta), td,
+                      sizeof(data->nombre_camiseta) - 1);
         }
         else if (i == 1)
         {

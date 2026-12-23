@@ -21,6 +21,7 @@
 #include "filtros.h"
 #include "import.h"
 #include "lang.h"
+#include "logros.h"
 #include "partido.h"
 #include "recordatorios.h"
 #include "settings.h"
@@ -658,6 +659,63 @@ static void test_camisetas_y_lesiones_de_ida_y_vuelta(void)
     }
 }
 
+static void test_resumen_mensual_ingresos_gastos_y_equipos(void)
+{
+    entorno_sql("INSERT INTO temporada(id, nombre, anio, fecha_inicio, fecha_fin) "
+                "VALUES(1, 'T', 2024, '2024-01-01', '2024-12-31')");
+    entorno_sql("INSERT INTO torneo(id, nombre, tiene_equipo_fijo, cantidad_equipos, tipo_torneo, "
+                "formato_torneo) VALUES(1, 'Copa', 0, 3, 0, 0)");
+    entorno_sql("INSERT INTO torneo_temporada(torneo_id, temporada_id) VALUES(1, 1)");
+    entorno_sql("INSERT INTO equipo(id, nombre, tipo, tipo_futbol, num_jugadores) VALUES"
+                "(1, 'Ausente', 0, 1, 5), (2, 'Verde', 0, 1, 5), (3, 'Azul', 0, 1, 5)");
+    entorno_sql("INSERT INTO equipo_torneo(torneo_id, equipo_id) VALUES(1, 1), (1, 2), (1, 3)");
+    entorno_sql("INSERT INTO partido_torneo(torneo_id, equipo1_id, equipo2_id, fecha, "
+                "goles_equipo1, goles_equipo2, estado) VALUES(1, 2, 3, '2024-05-15', 1, 1, 'Jugado'), "
+                "(1, 1, 2, '2024-05-20', 0, 0, NULL)");
+    entorno_sql("INSERT INTO financiamiento(fecha, tipo, categoria, descripcion, monto) VALUES"
+                "('2024-05-02', 0, 2, 'Cuota', 5000), ('2024-05-03', 1, 0, 'Viaje', 1200)");
+    generar_resumen_mensual(1, "2024-05");
+    TEST_ASSERT_EQUAL_INT(5000, entorno_entero("SELECT total_ingresos FROM mensual_resumen"));
+    TEST_ASSERT_EQUAL_INT(1200, entorno_entero("SELECT total_gastos FROM mensual_resumen"));
+    /* El partido pendiente no cuenta, y el empate suma solo a los dos que jugaron. */
+    TEST_ASSERT_EQUAL_INT(1, entorno_entero("SELECT total_partidos FROM mensual_resumen"));
+    TEST_ASSERT_TRUE(entorno_entero("SELECT mejor_equipo_mes FROM mensual_resumen") != 1);
+    TEST_ASSERT_TRUE(entorno_entero("SELECT peor_equipo_mes FROM mensual_resumen") != 1);
+    generar_resumen_temporada(1);
+    TEST_ASSERT_EQUAL_INT(1, entorno_entero("SELECT total_partidos FROM temporada_resumen"));
+}
+
+static void test_comparar_temporadas_con_un_campeon_de_nombre_largo(void)
+{
+    entorno_sql("INSERT INTO temporada(id, nombre, anio, fecha_inicio, fecha_fin) "
+                "VALUES(1, 'Uno', 2023, '2023-01-01', '2023-12-31'), "
+                "(2, 'Dos', 2024, '2024-01-01', '2024-12-31')");
+    entorno_sql("INSERT INTO equipo(id, nombre, tipo, tipo_futbol, num_jugadores) VALUES"
+                "(1, 'Club Social y Deportivo Defensores Unidos de la Cuadra del Sur', 0, 1, 5)");
+    entorno_sql("INSERT INTO temporada_resumen(temporada_id, total_partidos, total_goles, "
+                "equipo_campeon_id, fecha_generacion) VALUES(1, 4, 9, 1, '2024-01-01'), "
+                "(2, 6, 7, 1, '2024-01-01')");
+    TEST_ASSERT_EQUAL_INT(MONO_OK, mono_guion(seleccionar_comparar_temporadas, "\n1\n2\n\n"));
+    TEST_ASSERT_NOT_NULL_MESSAGE(strstr(mono_salida(), "Partidos jugados: 4 vs 6 (+2)"), mono_salida());
+    TEST_ASSERT_NOT_NULL(strstr(mono_salida(), "Goles totales: 9 vs 7 (-2)"));
+    TEST_ASSERT_NOT_NULL(strstr(mono_salida(), "Cuadra del Sur vs Club Social"));
+}
+
+static void test_importar_nombres_largos_los_recorta(void)
+{
+    char html[900];
+    char muchas[301];
+    memset(muchas, 'L', 300);
+    muchas[300] = '\0';
+    snprintf(html, sizeof(html), "<table><tr><td>1</td><td>%s</td></tr></table>", muchas);
+    escribir(get_import_dir(), "camisetas.html", html);
+    importar_camisetas_html();
+    TEST_ASSERT_EQUAL_INT(255, entorno_entero("SELECT length(nombre) FROM camiseta"));
+    /* Logros reserva menos lugar para el nombre: escribia fuera de el. */
+    mono_guion(mostrar_todos_logros, "\n1\n\n");
+    TEST_ASSERT_NOT_NULL(strstr(mono_salida(), "LLLLL"));
+}
+
 int main(void)
 {
     if (!entorno_abrir("regresiones"))
@@ -697,6 +755,9 @@ int main(void)
     RUN_TEST(test_equipo_nuevo_desde_un_torneo);
     RUN_TEST(test_html_de_partidos_de_ida_y_vuelta);
     RUN_TEST(test_camisetas_y_lesiones_de_ida_y_vuelta);
+    RUN_TEST(test_resumen_mensual_ingresos_gastos_y_equipos);
+    RUN_TEST(test_comparar_temporadas_con_un_campeon_de_nombre_largo);
+    RUN_TEST(test_importar_nombres_largos_los_recorta);
     entorno_cerrar();
     return UNITY_END();
 }

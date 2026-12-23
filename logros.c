@@ -453,9 +453,9 @@ static int obtener_estado_logro(int camiseta_id, const Logro *logro, int *progre
     return calcular_estado_logro(*progreso, logro->objetivo);
 }
 
-static void obtener_nombre_camiseta(int camiseta_id, char *nombre)
+static void obtener_nombre_camiseta(int camiseta_id, char *nombre, size_t tam)
 {
-    obtener_nombre_entidad("camiseta", camiseta_id, nombre, 256);
+    obtener_nombre_entidad("camiseta", camiseta_id, nombre, tam);
 }
 
 static void mostrar_logro_individual(const Logro *logro, int estado, int progreso)
@@ -488,8 +488,8 @@ static void mostrar_logro_individual(const Logro *logro, int estado, int progres
 
 static void mostrar_logros_camiseta(int camiseta_id, int filtro)
 {
-    char nombre_camiseta[100];
-    obtener_nombre_camiseta(camiseta_id, nombre_camiseta);
+    char nombre_camiseta[100] = "";
+    obtener_nombre_camiseta(camiseta_id, nombre_camiseta, sizeof(nombre_camiseta));
 
     if (safe_strnlen(nombre_camiseta, sizeof(nombre_camiseta)) == 0)
     {

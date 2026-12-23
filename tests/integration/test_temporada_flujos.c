@@ -322,7 +322,8 @@ static void test_generar_resumen_mensual(void)
     entorno_sql("INSERT INTO torneo_temporada (torneo_id, temporada_id) VALUES (1, 1);");
     entorno_sql("INSERT INTO equipo_torneo (torneo_id, equipo_id) VALUES (1, 1), (1, 2);");
     entorno_sql("INSERT INTO partido_torneo (torneo_id, equipo1_id, equipo2_id, fecha, "
-                "goles_equipo1, goles_equipo2) VALUES (1, 1, 2, '2024-05-15', 3, 1);");
+                "goles_equipo1, goles_equipo2, estado) "
+                "VALUES (1, 1, 2, '2024-05-15', 3, 1, 'Jugado');");
     generar_resumen_mensual(1, "2024-05");
     TEST_ASSERT_EQUAL_INT(1, (int)entorno_entero(
         "SELECT COUNT(*) FROM mensual_resumen "

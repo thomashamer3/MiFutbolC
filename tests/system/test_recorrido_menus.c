@@ -19,14 +19,55 @@
 
 static int g_problemas;
 static int g_filas;
+static int g_textos_largos;
 static const char *g_corrida = "";
+
+static void alargar_textos(void)
+{
+    static char sentencias[120][200];
+    int total = 0;
+    sqlite3_stmt *s = NULL;
+    TEST_ASSERT_EQUAL_INT(SQLITE_OK, sqlite3_prepare_v2(db,
+        "SELECT m.name, c.name FROM sqlite_master m, pragma_table_info(m.name) c "
+        "WHERE m.type = 'table' AND (c.name LIKE '%nombre%' OR c.name IN ('jugador', 'tipo', "
+        "'titulo', 'descripcion', 'marca', 'modelo', 'color_principal', 'color_secundario', "
+        "'direccion', 'telefono', 'item_especifico', 'comentario_personal', 'notas', 'categoria', "
+        "'objetivo', 'equipo', 'rival', 'posicion')) AND c.type LIKE 'TEXT%'", -1, &s, NULL));
+    while (sqlite3_step(s) == SQLITE_ROW)
+    {
+        TEST_ASSERT_LESS_THAN_INT(120, total);
+        snprintf(sentencias[total++], sizeof(sentencias[0]),
+                 "UPDATE OR IGNORE \"%s\" SET \"%s\" = printf('%%.300c', 'W') || rowid",
+                 (const char *)sqlite3_column_text(s, 0), (const char *)sqlite3_column_text(s, 1));
+    }
+    sqlite3_finalize(s);
+    TEST_ASSERT_GREATER_THAN_INT(20, total);
+    for (int i = 0; i < total; i++)
+    {
+        /* Una columna con lista cerrada de valores (CHECK) se queda como estaba. */
+        sqlite3_exec(db, sentencias[i], NULL, NULL, NULL);
+    }
+}
+
+static int sembrar(void)
+{
+    if (g_filas && !entorno_sembrar(g_filas))
+    {
+        return 0;
+    }
+    if (g_textos_largos)
+    {
+        alargar_textos();
+    }
+    return 1;
+}
 
 static void preparar_datos(void)
 {
     if (!db)
     {
         /* La accion anterior borro la cuenta o cerro la base. */
-        if (!entorno_base_limpia() || (g_filas && !entorno_sembrar(g_filas)))
+        if (!entorno_base_limpia() || !sembrar())
         {
             fprintf(stderr, "no se pudo recrear la base\n");
             abort();
@@ -67,10 +108,7 @@ static void recorrer(const char *corrida, MonoModo modo, unsigned semilla, int f
     g_problemas = 0;
     g_filas = filas;
     TEST_ASSERT_TRUE(entorno_base_limpia());
-    if (filas)
-    {
-        TEST_ASSERT_TRUE(entorno_sembrar(filas));
-    }
+    TEST_ASSERT_TRUE(sembrar());
     mono_olvidar_visitados();
     MonoFin fin = mono_correr("Principal", menu_principal, modo, semilla, 60, despues_de_accion);
 
@@ -88,6 +126,7 @@ void setUp(void)
 void tearDown(void)
 {
     mock_sistema.abrir_ok = 0;
+    g_textos_largos = 0;
 }
 
 static void test_entrada_valida(void)
@@ -120,6 +159,15 @@ static void test_base_vacia(void)
     recorrer("vacia-eof", MONO_EOF, 3, 0);
 }
 
+/* Una importacion o una sincronizacion pueden traer textos mas largos que los
+ * que deja escribir la app: ninguna pantalla puede cerrarse por eso. */
+static void test_textos_largos(void)
+{
+    g_textos_largos = 1;
+    recorrer("largos", MONO_VALIDO, 5, 4);
+    recorrer("largos-2", MONO_MIXTO, 50, 4);
+}
+
 int main(void)
 {
     if (!entorno_abrir("recorrido_menus"))
@@ -132,6 +180,7 @@ int main(void)
     RUN_TEST(test_entrada_valida);
     RUN_TEST(test_entrada_mixta);
     RUN_TEST(test_entrada_hostil);
+    RUN_TEST(test_textos_largos);
     entorno_cerrar();
     return UNITY_END();
 }

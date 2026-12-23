@@ -79,7 +79,8 @@ static int get_top_camiseta(const char *metric, const char *orderDir, char *nomb
     {
         if (sqlite3_step(stmt) == SQLITE_ROW)
         {
-            strcpy_s(nombre, nombre_size, (const char *)sqlite3_column_text(stmt, 0));
+            strncpy_s(nombre, nombre_size, (const char *)sqlite3_column_text(stmt, 0),
+                      nombre_size - 1);
             *valor = sqlite3_column_double(stmt, 1);
             result = 1;
         }
