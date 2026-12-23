@@ -301,6 +301,31 @@ static void test_input_texto_entrada_normal(void)
     TEST_ASSERT_EQUAL_STRING("2025-12-31 23:59", buffer);
 }
 
+/* "+", "," y ":" valen solo en el texto extendido; "-", "." y "()" en los dos. */
+static void test_input_texto_signos_de_cada_variante(void)
+{
+    LectorTexto lectores[] = {input_string, input_string_extended};
+    const char *invalidas[] = {"a+b\n", "a,b\n", "a:b\n"};
+    char buffer[32];
+
+    for (size_t i = 0; i < sizeof(lectores) / sizeof(lectores[0]); i++)
+    {
+        leer_con_guion(lectores[i], "St. Peter-7 (B)\n", buffer, (int)sizeof(buffer));
+        TEST_ASSERT_EQUAL_STRING("St. Peter-7 (B)", buffer);
+
+        /* Media letra UTF-8 al final no es valida. */
+        leer_con_guion(lectores[i], "a\xC3\n", buffer, (int)sizeof(buffer));
+        TEST_ASSERT_EQUAL_STRING("", buffer);
+    }
+    for (size_t i = 0; i < sizeof(invalidas) / sizeof(invalidas[0]); i++)
+    {
+        leer_con_guion(input_string, invalidas[i], buffer, (int)sizeof(buffer));
+        TEST_ASSERT_EQUAL_STRING("", buffer);
+    }
+    leer_con_guion(input_string_extended, "a+b, c:d\n", buffer, (int)sizeof(buffer));
+    TEST_ASSERT_EQUAL_STRING("a+b, c:d", buffer);
+}
+
 /* La enie y las vocales con tilde llegan como dos bytes UTF-8. */
 static void test_input_texto_acepta_enie_y_tildes(void)
 {
@@ -580,6 +605,7 @@ int main(void)
     RUN_TEST(test_input_texto_vuelve_con_eof);
     RUN_TEST(test_input_texto_entrada_normal);
     RUN_TEST(test_input_texto_acepta_enie_y_tildes);
+    RUN_TEST(test_input_texto_signos_de_cada_variante);
     RUN_TEST(test_input_texto_libre);
     RUN_TEST(test_input_double_eof_y_normal);
     RUN_TEST(test_formato_monto);
