@@ -80,7 +80,6 @@
 			<Add option="-fdata-sections" />
 			<Add option="-mtune=native" />
 			<Add directory="." />
-			<Add directory="C:/libs/curl/include" />
 		</Compiler>
 		<Linker>
 			<Add option="-s" />
@@ -92,8 +91,6 @@
 			<Add library="bcrypt" />
 			<Add library="comdlg32" />
 			<Add library="shell32" />
-			<Add library="libcurl.dll.a" />
-			<Add directory="C:/libs/curl/lib" />
 		</Linker>
 		<Unit filename="ShlObj.h" />
 		<Unit filename="analisis.c">
