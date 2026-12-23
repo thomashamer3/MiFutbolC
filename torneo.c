@@ -474,6 +474,13 @@ void crear_equipo_fijo_torneo(int torneo_id)
 static int input_torneo_data(Torneo *torneo)
 {
     input_string("Ingrese el nombre del torneo: ", torneo->nombre, sizeof(torneo->nombre));
+    trim_whitespace(torneo->nombre);
+    if (torneo->nombre[0] == '\0')
+    {
+        ui_error("El torneo necesita un nombre.\n");
+        pause_console();
+        return 0;
+    }
 
     torneo->tiene_equipo_fijo = confirmar("El torneo tiene equipo fijo?");
 
@@ -991,8 +998,12 @@ static void listar_equipos_asociados(int torneo_id)
 
 const char *get_equipo_nombre(int equipo_id)
 {
-    static char nombre[50];
-    strcpy_s(nombre, sizeof(nombre), "Desconocido");
+    /* Rotan: varias lineas imprimen los dos equipos con un solo printf. */
+    static char nombres[4][50];
+    static int turno = 0;
+    char *nombre = nombres[turno];
+    turno = (turno + 1) % 4;
+    strcpy_s(nombre, sizeof(nombres[0]), "Desconocido");
 
     sqlite3_stmt *stmt;
     const char *sql = "SELECT nombre FROM equipo WHERE id = ?;";
@@ -1006,7 +1017,7 @@ const char *get_equipo_nombre(int equipo_id)
         const unsigned char *text = sqlite3_column_text(stmt, 0);
         if (text)
         {
-            strncpy_s(nombre, sizeof(nombre), (const char *)text, sizeof(nombre) - 1);
+            strncpy_s(nombre, sizeof(nombres[0]), (const char *)text, sizeof(nombres[0]) - 1);
         }
     }
     sqlite3_finalize(stmt);
@@ -1329,7 +1340,8 @@ static int obtener_equipos_partido_db(int partido_id, int torneo_id, int *eq1, i
 {
     sqlite3_stmt *stmt;
     const char *sql_get =
-        "SELECT equipo1_id, equipo2_id FROM partido_torneo WHERE id = ? AND torneo_id = ?;";
+        "SELECT equipo1_id, equipo2_id FROM partido_torneo WHERE id = ? AND torneo_id = ? "
+        "AND (estado IS NULL OR estado != 'Jugado');";
     if (!preparar_stmt(sql_get, &stmt))
     {
         return 0;
@@ -1367,7 +1379,13 @@ void ingresar_resultado(int torneo_id)
     int equipo2_id = 0;
     if (!obtener_equipos_partido_db(partido_id, torneo_id, &equipo1_id, &equipo2_id))
     {
-        ui_error("Partido no encontrado.\n");
+        ui_error("Partido no encontrado o ya jugado.\n");
+        pause_console();
+        return;
+    }
+    if (goles1 < 0 || goles2 < 0)
+    {
+        ui_error("Los goles no pueden ser negativos.\n");
         pause_console();
         return;
     }

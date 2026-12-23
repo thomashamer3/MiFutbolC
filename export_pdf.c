@@ -421,12 +421,12 @@ static void escribir_resumen_mental(PdfCtx *ctx, const char *mes_yyyy_mm)
 
     const char *sql_tendencia = "SELECT "
                                 "(SELECT AVG(p.rendimiento_general) FROM partido p "
-                                " WHERE substr(p.fecha, 1, 7) = ? AND p.fecha IN "
-                                " (SELECT DISTINCT fecha FROM bienestar_sesion_mental WHERE "
+                                " WHERE substr(" SQL_FECHA_ORD("p.fecha_hora") ", 1, 7) = ? AND " SQL_FECHA_ORD("p.fecha_hora") " IN "
+                                " (SELECT DISTINCT " SQL_FECHA_ORD("fecha") " FROM bienestar_sesion_mental WHERE "
                                 "confianza >= 8 AND substr(fecha, 1, 7) = ?)) AS avg_alta, "
                                 "(SELECT AVG(p.rendimiento_general) FROM partido p "
-                                " WHERE substr(p.fecha, 1, 7) = ? AND p.fecha IN "
-                                " (SELECT DISTINCT fecha FROM bienestar_sesion_mental WHERE "
+                                " WHERE substr(" SQL_FECHA_ORD("p.fecha_hora") ", 1, 7) = ? AND " SQL_FECHA_ORD("p.fecha_hora") " IN "
+                                " (SELECT DISTINCT " SQL_FECHA_ORD("fecha") " FROM bienestar_sesion_mental WHERE "
                                 "confianza <= 4 AND substr(fecha, 1, 7) = ?)) AS avg_baja";
 
     ejecutar_consulta_una_fila(ctx, sql_tendencia, mes_yyyy_mm, 4, manejar_fila_resumen_tendencia);

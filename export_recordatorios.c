@@ -2,11 +2,11 @@
 #include "db.h"
 #include "export.h"
 #include "utils.h"
+#include "recordatorios.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
-#define RECORDATORIOS_PATH "Importaciones/recordatorios.json"
 
 typedef struct
 {
@@ -19,7 +19,7 @@ typedef struct
 static cJSON *leer_json_recordatorios(void)
 {
     long len = 0;
-    char *buf = utils_file_read_to_buffer(RECORDATORIOS_PATH, &len);
+    char *buf = utils_file_read_to_buffer(recordatorios_ruta(), &len);
     if (!buf)
     {
         return NULL;
@@ -37,6 +37,7 @@ static cJSON *leer_json_recordatorios(void)
     return root;
 }
 
+/* @p r llega en cero (calloc): lo que falte en el JSON queda vacio. */
 static void extraer_datos_reminder(const cJSON *it, Reminder *r, int idx)
 {
     cJSON const *jid = cJSON_GetObjectItemCaseSensitive(it, "id");
@@ -57,30 +58,16 @@ static void extraer_datos_reminder(const cJSON *it, Reminder *r, int idx)
     {
         strncpy_s(r->fecha, sizeof(r->fecha), jfecha->valuestring, sizeof(r->fecha) - 1);
     }
-    else
+    if (jnota && cJSON_IsString(jnota))
     {
-        r->fecha[0] = '\0';
-
-        if (jnota && cJSON_IsString(jnota))
-        {
-            strncpy_s(r->nota, sizeof(r->nota), jnota->valuestring, sizeof(r->nota) - 1);
-        }
-        else
-        {
-            r->nota[0] = '\0';
-        }
-
-        if (jtema && cJSON_IsString(jtema))
-        {
-            strncpy_s(r->tematica, sizeof(r->tematica), jtema->valuestring,
-                      sizeof(r->tematica) - 1);
-        }
-        else
-        {
-            r->tematica[0] = '\0';
-        }
+        strncpy_s(r->nota, sizeof(r->nota), jnota->valuestring, sizeof(r->nota) - 1);
+    }
+    if (jtema && cJSON_IsString(jtema))
+    {
+        strncpy_s(r->tematica, sizeof(r->tematica), jtema->valuestring, sizeof(r->tematica) - 1);
     }
 }
+
 static int cargar_recordatorios(Reminder **out_arr, int *out_count)
 {
     *out_arr = NULL;

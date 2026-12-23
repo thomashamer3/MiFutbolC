@@ -11,7 +11,9 @@
 #include <string.h>
 #include <time.h>
 
-#define STORAGE_PATH "Importaciones/recordatorios.json"
+/* Ubicacion anterior, relativa a la carpeta desde donde se abre la app: solo
+ * funcionaba si "Importaciones" ya existia ahi. Quien la tenga la sigue usando. */
+#define RUTA_ANTERIOR "Importaciones/recordatorios.json"
 #define MAX_NOTA 512
 #define MAX_TEMATICA 64
 #define MAX_FECHA 64
@@ -30,6 +32,17 @@ typedef struct
     int periodicidad;
     char fecha_fin[MAX_FECHA];
 } Reminder;
+
+const char *recordatorios_ruta(void)
+{
+    static char ruta[1200];
+    if (app_validate_file_exists(RUTA_ANTERIOR))
+    {
+        return RUTA_ANTERIOR;
+    }
+    app_build_path(ruta, sizeof(ruta), get_data_dir(), "recordatorios.json");
+    return ruta;
+}
 
 static const char *periodicidad_str(int p)
 {
@@ -198,7 +211,7 @@ static Reminder *load_reminders_from_path(const char *path, int *out_count)
 
 static Reminder *load_reminders(int *out_count)
 {
-    return load_reminders_from_path(STORAGE_PATH, out_count);
+    return load_reminders_from_path(recordatorios_ruta(), out_count);
 }
 
 static int write_reminders_to_file(const Reminder *arr, int count, const char *path)
@@ -262,7 +275,7 @@ static int write_reminders_to_file(const Reminder *arr, int count, const char *p
 
 static int save_reminders(const Reminder *arr, int count)
 {
-    return write_reminders_to_file(arr, count, STORAGE_PATH);
+    return write_reminders_to_file(arr, count, recordatorios_ruta());
 }
 
 static Reminder *load_reminders_from_file(const char *path, int *out_count)
@@ -620,10 +633,12 @@ static void export_recordatorios(void)
         return;
     }
 
-    char path[260];
-    strncpy_s(path, sizeof(path), "Exportaciones/recordatorios.json", sizeof(path) - 1);
-    path[sizeof(path) - 1] = '\0';
-    input_string("Ruta de exportación (enter para usar el valor por defecto):", path, sizeof(path));
+    char path[1200];
+    input_texto_libre("Archivo de destino (Enter: recordatorios.json en Exportaciones): ", path, sizeof(path));
+    if (path[0] == '\0')
+    {
+        app_build_path(path, sizeof(path), get_export_dir(), "recordatorios.json");
+    }
 
     if (write_reminders_to_file(arr, count, path))
     {
@@ -693,10 +708,12 @@ static int merge_and_save_reminders(Reminder *newarr, int new_count)
 
 static void import_recordatorios(void)
 {
-    char path[260];
-    strncpy_s(path, sizeof(path), "Importaciones/recordatorios.json", sizeof(path) - 1);
-    path[sizeof(path) - 1] = '\0';
-    input_string("Ruta de importación (enter para usar Importaciones/recordatorios.json):", path, sizeof(path));
+    char path[1200];
+    input_texto_libre("Archivo a importar (Enter: recordatorios.json en Importaciones): ", path, sizeof(path));
+    if (path[0] == '\0')
+    {
+        app_build_path(path, sizeof(path), get_import_dir(), "recordatorios.json");
+    }
 
     int new_count = 0;
     Reminder *newarr = load_reminders_from_file(path, &new_count);
@@ -719,6 +736,8 @@ static void import_recordatorios(void)
         {
             ui_puts("Importación completada (reemplazado).");
         }
+        free(newarr);
+        return;
     }
 
     if (!merge_and_save_reminders(newarr, new_count))
@@ -785,18 +804,31 @@ static int agregar_dias_a_fecha(const char *fecha_orig, int dias, char *out, int
     return 1;
 }
 
-static int agregar_mes_a_fecha(const char *fecha_orig, char *out, int size)
+/* Del 31 pasa al ultimo dia si el mes siguiente es mas corto. */
+static int agregar_meses_a_fecha(const char *fecha_orig, int meses, char *out, int size)
 {
     struct tm tm;
     if (!parse_storage_datetime_to_tm(fecha_orig, &tm))
     {
         return 0;
     }
-    tm.tm_mon++;
-    if (tm.tm_mon > 11)
+    int dia = tm.tm_mday;
+    tm.tm_mday = 1;
+    tm.tm_mon += meses;
+    if (mktime(&tm) == (time_t)-1)
     {
-        tm.tm_mon = 0;
-        tm.tm_year++;
+        return 0;
+    }
+    int mes = tm.tm_mon;
+    tm.tm_mday = dia;
+    if (mktime(&tm) == (time_t)-1)
+    {
+        return 0;
+    }
+    if (tm.tm_mon != mes)
+    {
+        tm.tm_mday = 0; /* mktime lo lleva al ultimo dia del mes anterior */
+        (void)mktime(&tm);
     }
     snprintf(out, (size_t)size, "%04d-%02d-%02d %02d:%02d",
              tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday,
@@ -864,47 +896,29 @@ static int reminder_expirado(const Reminder *r)
     return mktime(&tm_fecha) > mktime(&tm_fin);
 }
 
-static int compute_next_date(const Reminder *r, int avanzar, int intento, char *temp, int temp_size)
+/* Busca si alguna repeticion de @p r cae hoy. Siempre cuenta desde la fecha
+ * original, que no se toca. */
+static int repeticion_de_hoy(const Reminder *r, int cada_dias, char *nueva_fecha, int size)
 {
-    if (r->periodicidad == PERIODICIDAD_MENSUAL)
+    for (int n = 1;; n++)
     {
-        return agregar_mes_a_fecha(r->fecha, temp, temp_size);
-    }
-    return agregar_dias_a_fecha(r->fecha, avanzar * (intento + 1), temp, temp_size);
-}
-
-static int avanzar_recurrencia(Reminder *r, int avanzar, char *nueva_fecha, int size)
-{
-    for (int intento = 0; intento < 31; intento++)
-    {
-        char temp[MAX_FECHA];
-        if (!compute_next_date(r, avanzar, intento, temp, MAX_FECHA))
+        int ok = r->periodicidad == PERIODICIDAD_MENSUAL
+                 ? agregar_meses_a_fecha(r->fecha, n, nueva_fecha, size)
+                 : agregar_dias_a_fecha(r->fecha, n * cada_dias, nueva_fecha, size);
+        struct tm tm;
+        if (!ok || !parse_storage_datetime_to_tm(nueva_fecha, &tm))
         {
             return 0;
         }
-
-        struct tm tm_temp;
-        if (!parse_storage_datetime_to_tm(temp, &tm_temp))
+        if (fecha_coincide_con_hoy(&tm))
         {
-            return 0;
-        }
-
-        if (fecha_coincide_con_hoy(&tm_temp))
-        {
-            strncpy_s(nueva_fecha, (size_t)size, temp, (size_t)size - 1);
-            nueva_fecha[size - 1] = '\0';
             return 1;
         }
-
-        if (!fecha_previo_o_hoy(&tm_temp))
+        if (!fecha_previo_o_hoy(&tm))
         {
-            break;
+            return 0;
         }
-
-        strncpy_s(r->fecha, MAX_FECHA, temp, MAX_FECHA - 1);
-        r->fecha[MAX_FECHA - 1] = '\0';
     }
-    return 0;
 }
 
 static Reminder crear_dup_reminder(const Reminder *r, const char *nueva_fecha, long long id)
@@ -1008,7 +1022,7 @@ static void verificar_recordatorios_recurrentes(void)
         }
 
         char nueva_fecha[MAX_FECHA];
-        if (!avanzar_recurrencia(r, avanzar, nueva_fecha, MAX_FECHA))
+        if (!repeticion_de_hoy(r, avanzar, nueva_fecha, MAX_FECHA))
         {
             continue;
         }
@@ -1020,6 +1034,9 @@ static void verificar_recordatorios_recurrentes(void)
 
         Reminder dup = crear_dup_reminder(r, nueva_fecha, obtener_siguiente_id_local(expandido, actual));
         expandido[actual++] = dup;
+        /* La repeticion sigue en el nuevo; si no, los dos la generarian. expandido
+         * pudo moverse: no usar r. */
+        expandido[i].periodicidad = PERIODICIDAD_UNA_VEZ;
         nuevos++;
     }
 

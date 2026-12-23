@@ -295,6 +295,20 @@ static void vincular_valores_snapshot(sqlite3_stmt *stmt, cJSON const *json,
  * @param record_id ID del registro a eliminar
  * @return 1 si se elimino correctamente, 0 en caso de error
  */
+static int undo_tabla_existe(const char *tabla)
+{
+    sqlite3_stmt *stmt = NULL;
+    if (sqlite3_prepare_v2(db, "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", -1,
+                           &stmt, NULL) != SQLITE_OK)
+    {
+        return 0;
+    }
+    sqlite3_bind_text(stmt, 1, tabla, -1, DB_TRANSIENT);
+    int existe = sqlite3_step(stmt) == SQLITE_ROW;
+    sqlite3_finalize(stmt);
+    return existe;
+}
+
 static int restaurar_handle_create(const char *tabla, int record_id)
 {
     char sql[256];
@@ -434,6 +448,14 @@ static int restaurar_desde_snapshot(const UndoEntry *entry)
 {
     if (!entry || !entry->snapshot_before[0])
     {
+        return 0;
+    }
+
+    /* La tabla se lee de undo_history.json, que se puede editar a mano, y va
+     * dentro del SQL: solo se acepta si existe con ese nombre exacto. */
+    if (!undo_tabla_existe(entry->tabla))
+    {
+        ui_error("Error: el historial apunta a una tabla que no existe.\n");
         return 0;
     }
 
@@ -628,7 +650,7 @@ char *undo_tomar_snapshot(const char *tabla, int id)
     cJSON *json = resultset_a_json(stmt, (const char(*)[128])columnas, num_cols);
     sqlite3_finalize(stmt);
 
-    char *json_str = cJSON_Print(json);
+    char *json_str = cJSON_PrintUnformatted(json);
     cJSON_Delete(json);
     return json_str;
 }
@@ -646,6 +668,12 @@ void undo_registrar(int tipo, const char *tabla, int registro_id,
 {
     if (!tabla || registro_id <= 0)
     {
+        return;
+    }
+    /* Un snapshot cortado no se podria restaurar: mejor no ofrecer deshacerlo. */
+    if (snapshot_before && safe_strnlen(snapshot_before, UNDO_SNAPSHOT_MAX) >= UNDO_SNAPSHOT_MAX)
+    {
+        app_log_event("UNDO", "Registro demasiado grande: no se podra deshacer");
         return;
     }
 

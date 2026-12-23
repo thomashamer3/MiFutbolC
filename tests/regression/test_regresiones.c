@@ -1,0 +1,443 @@
+/*
+ * Un test por defecto corregido durante la auditoria de pruebas (4.8.2). Los que
+ * eran "la entrada cerrada repite la pregunta para siempre" y "la consulta no
+ * compila" los cubre test_recorrido_menus en todas las pantallas.
+ */
+#include "helpers/entorno.h"
+#include "helpers/mono.h"
+#include "analisis.h"
+#include "bienestar.h"
+#include "cancha.h"
+#include "equipo.h"
+#include "export.h"
+#include "export_estadisticas_generales.h"
+#include "export_partidos.h"
+#include "export_recordatorios.h"
+#include "export_temporada.h"
+#include "filtros.h"
+#include "import.h"
+#include "lang.h"
+#include "partido.h"
+#include "recordatorios.h"
+#include "settings.h"
+#include "temporada.h"
+#include "torneo.h"
+#include "undo.h"
+#include "utils.h"
+#include "ascii_charts.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+
+void setUp(void)
+{
+    TEST_ASSERT_TRUE(entorno_base_limpia());
+}
+
+void tearDown(void)
+{
+    char motivo[256] = "";
+    TEST_ASSERT_TRUE_MESSAGE(entorno_invariantes(motivo, sizeof(motivo)), motivo);
+}
+
+static void muestra(const char *texto)
+{
+    TEST_ASSERT_NOT_NULL_MESSAGE(strstr(mono_salida(), texto), texto);
+}
+
+static void no_muestra(const char *texto)
+{
+    TEST_ASSERT_NULL_MESSAGE(strstr(mono_salida(), texto), texto);
+}
+
+static char *leer(const char *dir, const char *archivo)
+{
+    char ruta[1200];
+    app_build_path(ruta, sizeof(ruta), dir, archivo);
+    char *texto = entorno_leer(ruta, NULL);
+    TEST_ASSERT_NOT_NULL_MESSAGE(texto, ruta);
+    return texto;
+}
+
+static void escribir(const char *dir, const char *archivo, const char *texto)
+{
+    char ruta[1200];
+    app_build_path(ruta, sizeof(ruta), dir, archivo);
+    entorno_escribir(ruta, texto, strlen(texto));
+}
+
+static void sembrar_partidos(void)
+{
+    entorno_sql("INSERT INTO cancha(id, nombre) VALUES(1, 'Norte')");
+    entorno_sql("INSERT INTO camiseta(id, nombre) VALUES(1, 'Roja')");
+    entorno_sql("INSERT INTO partido(id, cancha_id, camiseta_id, fecha_hora, goles, asistencias, "
+                "resultado, rendimiento_general) VALUES"
+                "(1, 1, 1, '2026-05-01 10:00', 1, 0, 1, 7),"
+                "(2, 1, 1, '2026-05-31 21:30', 2, 1, 2, 8),"
+                "(3, 1, 1, '2026-06-01 09:00', 4, 0, 3, 7)");
+}
+
+/* ---------- utils ---------- */
+
+static void test_trim_con_espacios_a_ambos_lados(void)
+{
+    char texto[] = "  hola mundo   ";
+    trim_whitespace(texto);
+    TEST_ASSERT_EQUAL_STRING("hola mundo", texto);
+}
+
+static void test_sqrt_disponible_en_sql(void)
+{
+    TEST_ASSERT_EQUAL_INT(3, entorno_entero("SELECT CAST(sqrt(9) AS INTEGER)"));
+    TEST_ASSERT_EQUAL_STRING("null", entorno_texto("SELECT typeof(sqrt(-1))"));
+}
+
+static void test_grafico_de_un_caracter_de_ancho(void)
+{
+    static const double valores[] = {1.0, 5.0, 3.0};
+    dibujar_grafico_lineas(valores, 3, "Uno", 1, 4);
+    dibujar_minigrafico(valores, 3, 1);
+}
+
+/* ---------- partidos, filtros y analisis ---------- */
+
+static void test_filtro_hasta_incluye_el_ultimo_dia(void)
+{
+    sembrar_partidos();
+    FiltrosBusqueda f = {0};
+    f.usar_fecha_hasta = 1;
+    snprintf(f.fecha_hasta, sizeof(f.fecha_hasta), "2026-05-31");
+    TEST_ASSERT_EQUAL_INT(2, aplicar_filtros_partidos(&f));
+}
+
+static void test_meses_de_partidos_con_fecha_vieja(void)
+{
+    entorno_sql("INSERT INTO cancha(id, nombre) VALUES(1, 'Norte')");
+    entorno_sql("INSERT INTO camiseta(id, nombre) VALUES(1, 'Roja')");
+    entorno_sql("INSERT INTO partido(id, cancha_id, camiseta_id, fecha_hora, goles, asistencias, "
+                "rendimiento_general) VALUES(1, 1, 1, '15/02/2025 10:00', 3, 0, 9), "
+                "(2, 1, 1, '2025-08-10 10:00', 1, 0, 5)");
+    mono_guion(inicio_vs_fin_anio, "\n");
+    muestra("Inicio de ano (Ene-Jun):");
+    muestra("Goles: 3.00");
+    muestra("Fin de ano (Jul-Dic):");
+    muestra("Goles: 1.00");
+    mono_guion(mejor_mes_historico, "\n");
+    muestra("2025");
+    no_muestra("0/0");
+}
+
+static void test_progreso_total_sin_partidos_avisa(void)
+{
+    mono_guion(progreso_total_jugador, "\n");
+    muestra("No hay datos suficientes");
+}
+
+/* ---------- canchas y equipos ---------- */
+
+static void sembrar_equipo(int jugadores)
+{
+    entorno_sql("INSERT INTO equipo(id, nombre, tipo, tipo_futbol, num_jugadores) "
+                "VALUES(1, 'Verde', 1, 4, 11)");
+    for (int i = 1; i <= jugadores; i++)
+    {
+        char sql[200];
+        snprintf(sql, sizeof(sql),
+                 "INSERT INTO jugador(id, equipo_id, nombre, numero, posicion, es_capitan) "
+                 "VALUES(%d, 1, 'J%d', %d, 2, %d)", i, i, i, i == 1);
+        entorno_sql(sql);
+    }
+}
+
+/* Equipo 1 > jugadores > modificar uno: @p resto sigue desde el numero. */
+
+static void modificar_jugador(const char *resto)
+{
+    char guion[200];
+    snprintf(guion, sizeof(guion), "1\n4\n1\n%s", resto);
+    mono_guion(modificar_equipo, guion);
+}
+
+static void test_equipo_con_mas_de_once_jugadores(void)
+{
+    sembrar_equipo(20);
+    modificar_jugador("1\n5\n\n\n\n");
+    muestra("J11");
+}
+
+static void test_jugador_conserva_su_propio_numero(void)
+{
+    sembrar_equipo(3);
+    modificar_jugador("2\n2\n2\n\n\n\n");
+    muestra("Numero del jugador actualizado");
+    modificar_jugador("2\n2\n3\n\n\n\n");
+    muestra("ya esta en uso");
+    TEST_ASSERT_EQUAL_INT(2, entorno_entero("SELECT numero FROM jugador WHERE id = 2"));
+}
+
+static void test_un_solo_capitan_por_equipo(void)
+{
+    sembrar_equipo(3);
+    entorno_sql("INSERT INTO jugador(id, equipo_id, nombre, numero, posicion, es_capitan) "
+                "VALUES(50, 2, 'Otro', 1, 2, 1)");
+    modificar_jugador("2\n4\n\n\n\n");
+    TEST_ASSERT_EQUAL_INT(2, entorno_entero("SELECT id FROM jugador WHERE equipo_id = 1 AND es_capitan"));
+    TEST_ASSERT_EQUAL_INT(1, entorno_entero("SELECT COUNT(*) FROM jugador WHERE equipo_id = 1 AND es_capitan"));
+    TEST_ASSERT_EQUAL_INT(1, entorno_entero("SELECT es_capitan FROM jugador WHERE id = 50"));
+    modificar_jugador("2\n4\n\n\n\n");
+    TEST_ASSERT_EQUAL_INT(0, entorno_entero("SELECT COUNT(*) FROM jugador WHERE equipo_id = 1 AND es_capitan"));
+}
+
+static void test_jugador_sin_nombre_se_rechaza(void)
+{
+    sembrar_equipo(1);
+    modificar_jugador("1\n1\n   \n\n\n\n");
+    TEST_ASSERT_EQUAL_STRING("J1", entorno_texto("SELECT nombre FROM jugador WHERE id = 1"));
+}
+
+/* ---------- torneos y temporadas ---------- */
+
+static int g_torneo = 1;
+
+static void cargar_resultado(void)
+{
+    ingresar_resultado(g_torneo);
+}
+
+static void sembrar_torneo(void)
+{
+    entorno_sql("INSERT INTO torneo(id, nombre, tiene_equipo_fijo, cantidad_equipos, tipo_torneo, "
+                "formato_torneo) VALUES(1, 'Copa', 0, 2, 0, 0)");
+    entorno_sql("INSERT INTO equipo(id, nombre, tipo, tipo_futbol, num_jugadores) VALUES"
+                "(1, 'Verde', 1, 1, 5), (2, 'Azul', 1, 1, 5)");
+    entorno_sql("INSERT INTO equipo_torneo(torneo_id, equipo_id) VALUES(1, 1), (1, 2)");
+    entorno_sql("INSERT INTO partido_torneo(id, torneo_id, equipo1_id, equipo2_id, fecha, estado) "
+                "VALUES(1, 1, 1, 2, '2026-05-01', 'Pendiente'), (2, 1, 2, 1, '2026-05-08', "
+                "'Pendiente')");
+}
+
+static void test_nombres_de_los_dos_equipos(void)
+{
+    sembrar_torneo();
+    const char *uno = get_equipo_nombre(1);
+    const char *dos = get_equipo_nombre(2);
+    TEST_ASSERT_EQUAL_STRING("Verde", uno);
+    TEST_ASSERT_EQUAL_STRING("Azul", dos);
+}
+
+static void test_resultado_de_torneo_se_carga_una_vez(void)
+{
+    sembrar_torneo();
+    mono_guion(cargar_resultado, "1\n3\n1\n\n");
+    muestra("Verde 3 - 1 Azul");
+    mono_guion(cargar_resultado, "1\n9\n0\n\n");
+    muestra("ya jugado");
+    TEST_ASSERT_EQUAL_INT(3, entorno_entero("SELECT goles_equipo1 FROM partido_torneo WHERE id = 1"));
+    mono_guion(cargar_resultado, "2\n-1\n0\n\n");
+    muestra("no pueden ser negativos");
+    TEST_ASSERT_EQUAL_STRING("Pendiente", entorno_texto("SELECT estado FROM partido_torneo WHERE id = 2"));
+}
+
+static void test_torneo_sin_nombre_se_rechaza(void)
+{
+    mono_guion(crear_torneo, "   \n\n");
+    muestra("necesita un nombre");
+    TEST_ASSERT_EQUAL_INT(0, entorno_entero("SELECT COUNT(*) FROM torneo"));
+}
+
+static void test_resumen_de_temporada_no_multiplica_goles(void)
+{
+    sembrar_torneo();
+    entorno_sql("UPDATE partido_torneo SET goles_equipo1 = 2, goles_equipo2 = 1, estado = 'Jugado'");
+    entorno_sql("INSERT INTO temporada(id, nombre, anio, fecha_inicio, fecha_fin) "
+                "VALUES(1, 'T', 2026, '2026-01-01', '2026-12-31')");
+    entorno_sql("INSERT INTO torneo_temporada(torneo_id, temporada_id) VALUES(1, 1)");
+    entorno_sql("INSERT INTO lesion(jugador, tipo, descripcion, fecha, camiseta_id) VALUES"
+                "('a', 't', 'd', '10/02/2026', 0), ('a', 't', 'd', '2026-03-01', 0), "
+                "('a', 't', 'd', '2025-03-01', 0)");
+    generar_resumen_temporada(1);
+    TEST_ASSERT_EQUAL_INT(2, entorno_entero("SELECT total_partidos FROM temporada_resumen"));
+    TEST_ASSERT_EQUAL_INT(6, entorno_entero("SELECT total_goles FROM temporada_resumen"));
+    TEST_ASSERT_EQUAL_INT(2, entorno_entero("SELECT total_lesiones FROM temporada_resumen"));
+}
+
+/* ---------- importar y exportar ---------- */
+
+static void test_importar_lesiones(void)
+{
+    escribir(get_import_dir(), "lesiones.json",
+             "[{\"id\":1,\"jugador\":\"Ana\",\"tipo\":\"Esguince\",\"descripcion\":\"Tobillo\","
+             "\"fecha\":\"2026-02-01\"}]");
+    mono_guion(importar_lesiones_json, "\n");
+    TEST_ASSERT_EQUAL_INT(1, entorno_entero("SELECT COUNT(*) FROM lesion"));
+}
+
+static void test_exportar_promedios_con_decimales(void)
+{
+    sembrar_partidos();
+    exportar_estadisticas_generales_csv();
+    char *csv = leer(get_export_dir(), "estadisticas_generales.csv");
+    TEST_ASSERT_NOT_NULL_MESSAGE(strstr(csv, "Roja,7.33"), csv);
+    free(csv);
+}
+
+static void test_exportar_temporadas_con_sus_datos(void)
+{
+    entorno_sql("INSERT INTO temporada(id, nombre, anio, fecha_inicio, fecha_fin, estado, descripcion) "
+                "VALUES(1, 'Apertura', 2026, '2026-01-01', '2026-06-30', 'Activa', 'Primera')");
+    exportar_temporadas_csv();
+    char *csv = leer(get_export_dir(), "temporadas.csv");
+    TEST_ASSERT_NOT_NULL_MESSAGE(strstr(csv, "2026-06-30,2026,Activa,Primera"), csv);
+    free(csv);
+}
+
+/* ---------- recordatorios ---------- */
+
+static void test_exportar_recordatorio_con_nota(void)
+{
+    escribir(get_data_dir(), "recordatorios.json",
+             "[{\"id\":1,\"fecha\":\"2026-05-01 10:00\",\"nota\":\"Llevar agua\","
+             "\"tematica\":\"Entrenar\"}]");
+    exportar_recordatorios_csv();
+    char *csv = leer(get_export_dir(), "recordatorios.csv");
+    TEST_ASSERT_NOT_NULL_MESSAGE(strstr(csv, "Llevar agua"), csv);
+    TEST_ASSERT_NOT_NULL_MESSAGE(strstr(csv, "Entrenar"), csv);
+    free(csv);
+}
+
+static int contar(const char *texto, const char *parte)
+{
+    int n = 0;
+    for (; (texto = strstr(texto, parte)) != NULL; texto += strlen(parte))
+    {
+        n++;
+    }
+    return n;
+}
+
+static void test_recurrente_diario_llega_a_hoy_una_vez(void)
+{
+    /* Cinco dias atras: antes saltaba de a 1, 2 y 3 dias y pasaba de largo hoy. */
+    time_t ahora = time(NULL);
+    time_t antes = ahora - 5 * 86400;
+    char hoy[40];
+    char vieja[40];
+    strftime(hoy, sizeof(hoy), "\"fecha\":\"%Y-%m-%d 10:00\"", localtime(&ahora));
+    strftime(vieja, sizeof(vieja), "\"fecha\":\"%Y-%m-%d 10:00\"", localtime(&antes));
+    char json[300];
+    snprintf(json, sizeof(json),
+             "[{\"id\":1,%s,\"nota\":\"Correr\",\"tematica\":\"x\",\"periodicidad\":1}]", vieja);
+    escribir(get_data_dir(), "recordatorios.json", json);
+    for (int vez = 0; vez < 2; vez++)
+    {
+        mono_guion(menu_recordatorios, "9\n\n\n0\n");
+        char *texto = leer(get_data_dir(), "recordatorios.json");
+        TEST_ASSERT_EQUAL_INT_MESSAGE(1, contar(texto, hoy), texto);
+        TEST_ASSERT_EQUAL_INT_MESSAGE(1, contar(texto, vieja), texto);
+        free(texto);
+    }
+}
+
+/* ---------- deshacer, idioma ---------- */
+
+static void ejecutar_undo(void)
+{
+    undo_ejecutar();
+}
+
+static void test_undo_no_ejecuta_sql_del_archivo(void)
+{
+    entorno_sql("INSERT INTO camiseta(id, nombre) VALUES(1, 'Roja')");
+    undo_registrar(UNDO_CREATE, "camiseta; DROP TABLE camiseta; --", 1, "x", "{}", NULL);
+    mono_guion(ejecutar_undo, "s\n\n");
+    TEST_ASSERT_EQUAL_INT(1, entorno_entero("SELECT COUNT(*) FROM camiseta"));
+}
+
+static void test_restablecer_ajustes_vuelve_al_espanol(void)
+{
+    settings_set_language(LANGUAGE_ENGLISH);
+    TEST_ASSERT_EQUAL_STRING("en", lang_get_current());
+    mono_guion(menu_settings, "6\ns\n\n0\n");
+    TEST_ASSERT_EQUAL_STRING("es", lang_get_current());
+}
+
+/* ---------- CSV de ida y vuelta, base bloqueada, registro ---------- */
+
+static void test_csv_de_partidos_de_ida_y_vuelta(void)
+{
+    entorno_sql("INSERT INTO cancha(id, nombre) VALUES(1, 'Norte, la \"vieja\"')");
+    entorno_sql("INSERT INTO camiseta(id, nombre) VALUES(1, 'Roja, manga larga')");
+    entorno_sql("INSERT INTO partido(id, cancha_id, fecha_hora, goles, asistencias, camiseta_id, "
+                "resultado, clima, dia, rendimiento_general, cansancio, estado_animo, "
+                "comentario_personal) VALUES(1, 1, '2025-03-04 20:00', 2, 1, 1, 1, 1, 3, 8, 5, 7, "
+                "'bien, muy bien')");
+    exportar_partidos_csv();
+    char *texto = leer(get_export_dir(), "partidos.csv");
+    entorno_sql("DELETE FROM partido");
+    escribir(get_import_dir(), "partidos.csv", texto);
+    free(texto);
+    importar_partidos_csv();
+    TEST_ASSERT_EQUAL_INT(1, entorno_entero(
+                              "SELECT COUNT(*) FROM partido p JOIN cancha c ON c.id = p.cancha_id "
+                              "JOIN camiseta m ON m.id = p.camiseta_id WHERE c.nombre = "
+                              "'Norte, la \"vieja\"' AND m.nombre = 'Roja, manga larga' AND "
+                              "p.goles = 2 AND p.comentario_personal = 'bien, muy bien'"));
+}
+
+static void test_importar_camisetas_con_espacios_en_el_nombre(void)
+{
+    escribir(get_import_dir(), "camisetas.csv", "id,nombre\n1,Roja manga larga\n2,\"Azul, 2024\"\n");
+    importar_camisetas_csv();
+    TEST_ASSERT_EQUAL_INT(1, entorno_entero("SELECT COUNT(*) FROM camiseta WHERE nombre = "
+                                            "'Roja manga larga'"));
+    TEST_ASSERT_EQUAL_INT(1, entorno_entero("SELECT COUNT(*) FROM camiseta WHERE nombre = "
+                                            "'Azul, 2024'"));
+}
+
+static void test_eliminar_temporada_avisa_si_no_pudo(void)
+{
+    entorno_sql("INSERT INTO temporada(id, nombre, anio, fecha_inicio, fecha_fin) "
+                "VALUES(1, 'T', 2025, '2025-01-01', '2025-12-31')");
+    entorno_sql("PRAGMA query_only = 1");
+    mono_guion(eliminar_temporada, "\n1\ns\n\n\n");
+    entorno_sql("PRAGMA query_only = 0");
+    TEST_ASSERT_NOT_NULL(strstr(mono_salida(), "No se pudo eliminar la temporada"));
+    TEST_ASSERT_EQUAL_INT(1, entorno_entero("SELECT COUNT(*) FROM temporada"));
+}
+
+int main(void)
+{
+    if (!entorno_abrir("regresiones"))
+    {
+        return 1;
+    }
+    UNITY_BEGIN();
+    RUN_TEST(test_trim_con_espacios_a_ambos_lados);
+    RUN_TEST(test_sqrt_disponible_en_sql);
+    RUN_TEST(test_grafico_de_un_caracter_de_ancho);
+    RUN_TEST(test_filtro_hasta_incluye_el_ultimo_dia);
+    RUN_TEST(test_meses_de_partidos_con_fecha_vieja);
+    RUN_TEST(test_progreso_total_sin_partidos_avisa);
+    RUN_TEST(test_equipo_con_mas_de_once_jugadores);
+    RUN_TEST(test_jugador_conserva_su_propio_numero);
+    RUN_TEST(test_un_solo_capitan_por_equipo);
+    RUN_TEST(test_jugador_sin_nombre_se_rechaza);
+    RUN_TEST(test_nombres_de_los_dos_equipos);
+    RUN_TEST(test_resultado_de_torneo_se_carga_una_vez);
+    RUN_TEST(test_torneo_sin_nombre_se_rechaza);
+    RUN_TEST(test_resumen_de_temporada_no_multiplica_goles);
+    RUN_TEST(test_importar_lesiones);
+    RUN_TEST(test_exportar_promedios_con_decimales);
+    RUN_TEST(test_exportar_temporadas_con_sus_datos);
+    RUN_TEST(test_exportar_recordatorio_con_nota);
+    RUN_TEST(test_recurrente_diario_llega_a_hoy_una_vez);
+    RUN_TEST(test_undo_no_ejecuta_sql_del_archivo);
+    RUN_TEST(test_restablecer_ajustes_vuelve_al_espanol);
+    RUN_TEST(test_csv_de_partidos_de_ida_y_vuelta);
+    RUN_TEST(test_importar_camisetas_con_espacios_en_el_nombre);
+    RUN_TEST(test_eliminar_temporada_avisa_si_no_pudo);
+    entorno_cerrar();
+    return UNITY_END();
+}

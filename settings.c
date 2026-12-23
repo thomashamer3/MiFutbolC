@@ -1342,6 +1342,7 @@ static void reset_settings_to_defaults(void)
     {
         current_settings.theme = THEME_LIGHT;
         current_settings.language = LANGUAGE_SPANISH;
+        lang_set("es");
         current_settings.mode = MODE_SIMPLE;
         current_settings.text_size = TEXT_SIZE_MEDIUM;
         current_settings.colores = 1;

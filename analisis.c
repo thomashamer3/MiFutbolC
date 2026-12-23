@@ -8,6 +8,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+/* Mes ("01" a "12") del partido, en cualquiera de los dos formatos de fecha. */
+#define SQL_MES_PARTIDO "substr(" SQL_FECHA_ORD("fecha_hora") ", 6, 2)"
 // NOLINTBEGIN(bugprone-easily-swappable-parameters,performance-no-int-to-ptr)
 
 static int listar_y_seleccionar_dos_entidades(const char *tabla, const char *titulo, int *id1,
@@ -963,8 +966,10 @@ static void comparar_entidades_por_tabla(const char *titulo_pantalla, const char
     else if (strcmp(tabla, "torneo") == 0)
     {
         sql =
-            "SELECT COUNT(*), AVG(goles), AVG(asistencias), AVG(rendimiento_general) "
-            "FROM partido WHERE id IN (SELECT partido_id FROM partido_torneo WHERE torneo_id = ?)";
+            "SELECT COUNT(*), AVG(goles_equipo1 + goles_equipo2), "
+            "(SELECT SUM(asistencias) FROM jugador_estadisticas WHERE torneo_id = ?1) * 1.0 / "
+            "NULLIF(COUNT(*), 0), 0 "
+            "FROM partido_torneo WHERE torneo_id = ?1 AND estado = 'Jugado'";
     }
     else
     {
@@ -1105,7 +1110,7 @@ static void comparar_periodos(void)
 
     const char *sql_periodo =
         "SELECT COUNT(*), AVG(goles), AVG(asistencias), AVG(rendimiento_general) "
-        "FROM partido WHERE fecha_hora BETWEEN ? AND ?";
+        "FROM partido WHERE fecha_hora BETWEEN ? AND ? || ' 23:59'";
 
     ParametroMetricas param1[2];
     param1[0].tipo = METRICAS_PARAM_TEXT;
@@ -1255,19 +1260,12 @@ static int calcular_estadisticas_mensuales(EstadisticasMensuales *stats, int max
         const char *columna)
 {
     sqlite3_stmt *stmt;
-    char sql[512];
+    char sql[2048];
 
-    /*
-     * Se utiliza strftime('%m', fecha_hora) y strftime('%Y', fecha_hora) para agrupar los datos
-     * a nivel mensual, permitiendo calcular promedios (AVG) por cada periodo mes-ano.
-     * El orden persistente es descendente para mostrar primero los datos mas recientes.
-     */
+    /* Se agrupa por mes y anio; el orden descendente muestra primero lo mas reciente. */
     snprintf(sql, sizeof(sql),
-             "SELECT strftime('%%m', fecha_hora) as mes, strftime('%%Y', fecha_hora) as anio, "
-             "AVG(%s), COUNT(*) "
-             "FROM partido "
-             "GROUP BY strftime('%%Y', fecha_hora), strftime('%%m', fecha_hora) "
-             "ORDER BY anio DESC, mes DESC",
+             "SELECT %s, %s, AVG(%s), COUNT(*) FROM partido GROUP BY 2, 1 ORDER BY 2 DESC, 1 DESC",
+             SQL_MES_PARTIDO, SQL_FECHA_ANIO("fecha_hora"),
              columna);
 
     if (!preparar_stmt(&stmt, sql))
@@ -1322,15 +1320,15 @@ static void encontrar_mes_historico(int mejor)
 
     sqlite3_stmt *stmt;
     const char *sql =
-        mejor ? "SELECT strftime('%m', fecha_hora) as mes, strftime('%Y', fecha_hora) as anio, "
+        mejor ? "SELECT " SQL_MES_PARTIDO ", " SQL_FECHA_ANIO("fecha_hora") ", "
         "AVG(rendimiento_general), COUNT(*) "
         "FROM partido "
-        "GROUP BY strftime('%Y', fecha_hora), strftime('%m', fecha_hora) "
+        "GROUP BY 2, 1 "
         "ORDER BY AVG(rendimiento_general) DESC LIMIT 1"
-        : "SELECT strftime('%m', fecha_hora) as mes, strftime('%Y', fecha_hora) as anio, "
+        : "SELECT " SQL_MES_PARTIDO ", " SQL_FECHA_ANIO("fecha_hora") ", "
         "AVG(rendimiento_general), COUNT(*) "
         "FROM partido "
-        "GROUP BY strftime('%Y', fecha_hora), strftime('%m', fecha_hora) "
+        "GROUP BY 2, 1 "
         "ORDER BY AVG(rendimiento_general) ASC LIMIT 1";
 
     if (!preparar_stmt_con_mensaje(&stmt, sql))
@@ -1373,11 +1371,11 @@ static void comparar_inicio_fin_anio(void)
      * la primera y la segunda mitad del ano calendario.
      */
     const char *sql = "SELECT "
-                      "CASE WHEN CAST(strftime('%m', fecha_hora) AS INTEGER) <= 6 THEN 'Inicio' "
+                      "CASE WHEN CAST(" SQL_MES_PARTIDO " AS INTEGER) <= 6 THEN 'Inicio' "
                       "ELSE 'Fin' END as periodo, "
                       "AVG(goles), AVG(asistencias), AVG(rendimiento_general), COUNT(*) "
                       "FROM partido "
-                      "GROUP BY CASE WHEN CAST(strftime('%m', fecha_hora) AS INTEGER) <= 6 THEN "
+                      "GROUP BY CASE WHEN CAST(" SQL_MES_PARTIDO " AS INTEGER) <= 6 THEN "
                       "'Inicio' ELSE 'Fin' END";
 
     if (!preparar_stmt_con_mensaje(&stmt, sql))
@@ -1398,7 +1396,8 @@ static void comparar_inicio_fin_anio(void)
         double avg_rendimiento = sqlite3_column_double(stmt, 3);
         int partidos = sqlite3_column_int(stmt, 4);
 
-        printf("%s de ano (Ene-Jun):\n", strcmp(periodo, "Inicio") == 0 ? "Inicio" : "Fin");
+        printf("%s:\n", strcmp(periodo, "Inicio") == 0 ? "Inicio de ano (Ene-Jun)"
+               : "Fin de ano (Jul-Dic)");
         printf("  Goles: %.2f\n", avg_goles);
         printf("  Asistencias: %.2f\n", avg_asistencias);
         printf("  Rendimiento: %.2f\n", avg_rendimiento);
@@ -1423,15 +1422,15 @@ static void comparar_meses_frios_calidos(void)
     const char *sql =
         "SELECT "
         "CASE "
-        "  WHEN CAST(strftime('%m', fecha_hora) AS INTEGER) BETWEEN 6 AND 9 THEN 'Frios' "
-        "  WHEN CAST(strftime('%m', fecha_hora) AS INTEGER) IN (12,1,2,3,4) THEN 'Calidos' "
+        "  WHEN CAST(" SQL_MES_PARTIDO " AS INTEGER) BETWEEN 6 AND 9 THEN 'Frios' "
+        "  WHEN CAST(" SQL_MES_PARTIDO " AS INTEGER) IN (12,1,2,3,4) THEN 'Calidos' "
         "  ELSE 'Otros' "
         "END as temporada, "
         "AVG(goles), AVG(asistencias), AVG(rendimiento_general), COUNT(*) "
         "FROM partido "
         "GROUP BY CASE "
-        "  WHEN CAST(strftime('%m', fecha_hora) AS INTEGER) BETWEEN 6 AND 9 THEN 'Frios' "
-        "  WHEN CAST(strftime('%m', fecha_hora) AS INTEGER) IN (12,1,2,3,4) THEN 'Calidos' "
+        "  WHEN CAST(" SQL_MES_PARTIDO " AS INTEGER) BETWEEN 6 AND 9 THEN 'Frios' "
+        "  WHEN CAST(" SQL_MES_PARTIDO " AS INTEGER) IN (12,1,2,3,4) THEN 'Calidos' "
         "  ELSE 'Otros' "
         "END";
 
@@ -1530,7 +1529,7 @@ static void calcular_progreso_total(void)
         return;
     }
 
-    if (sqlite3_step(stmt) != SQLITE_ROW)
+    if (sqlite3_step(stmt) != SQLITE_ROW || sqlite3_column_int(stmt, 0) == 0)
     {
         printf("No hay datos suficientes para calcular el progreso total.\n");
         sqlite3_finalize(stmt);

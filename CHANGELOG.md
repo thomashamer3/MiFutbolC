@@ -7,13 +7,37 @@ La última versión publicada es la 4.8.1.
 ## [Sin publicar]
 
 ### Corregido
+- **Las bases de la versión 2.x vuelven a abrirse.** Faltaba agregar dos datos a la tabla de lesiones y el programa se cerraba con error al iniciar. Tus partidos, camisetas y lesiones se conservan.
+- **CSV con comas y comillas.** Un nombre o una nota con comas corría las columnas del archivo. Ahora esos textos van entre comillas, y al importar vuelven iguales. Los archivos del partido con más o menos goles y asistencias incluyen el título de la columna "Atajaste".
+- **Importar camisetas conserva el nombre completo.** Desde CSV y TXT se cortaba en el primer espacio: "Roja manga larga" quedaba como "Roja".
+- **Récords en HTML y JSON** muestran bien los nombres con comillas, `<` o `&`.
+- **Eliminar una temporada o crear un partido avisa si no se pudo guardar.** Con la base ocupada o el disco lleno decía que había salido bien.
+- **Se quitó el filtro por formación** de los filtros avanzados: los partidos no guardan la formación y la búsqueda siempre daba error.
 - **El programa ya no queda trabado si se cierra la entrada.** En 43 pantallas (crear partido, registrar comida, comparar camisetas, cambiar la contraseña y otras), si la entrada se cerraba mientras pedían un dato, la pregunta se repetía sin fin. Ahora el programa se cierra solo y no guarda registros a medio cargar.
 - **Al cambiar el idioma, el menú Ajustes muestra bien sus opciones.** Después de pasar a inglés, "Usuario" aparecía como "Tournaments" y otras opciones también cambiaban de nombre hasta volver a entrar.
 - **Exportar las estadísticas por mes a JSON y HTML libera la consulta.** Quedaba abierta hasta cerrar el programa.
+- **Pantallas y exportaciones que siempre fallaban.** Unas 30 consultas pedían datos con un nombre equivocado y mostraban un error o una lista vacía. Funcionan ahora: buscar partidos por camiseta y por cancha, la búsqueda global de equipos, camisetas y bienestar, las estadísticas de lesiones, las correlaciones y partidos fuera de lo común, la comparación de torneos, las alertas de alimentación y de lesiones, la comparación de entrenamiento y alimentación con el rendimiento, y exportar temporadas, equipos, canchas, camisetas, lesiones y torneos a ODS, XLSX y Markdown.
+- **Los recordatorios se guardan siempre.** Se escribían en una carpeta `Importaciones` relativa a donde se abría el programa, y si no existía no se guardaba nada. Ahora van a la carpeta de datos; si ya tenías el archivo anterior, se sigue usando.
+- **Los recordatorios que se repiten ya no saltean días ni se duplican.** Uno diario que llevaba varios días sin abrirse podía no aparecer hoy. Uno mensual del día 31 pasa al último día en los meses más cortos.
+- **Exportar recordatorios incluye la nota y la temática.** Salían vacías si el recordatorio tenía fecha. "Reemplazar" al importar reemplaza de verdad, sin mezclar con los que había.
+- **"Hasta" incluye el último día.** Los filtros de partidos y la comparación entre dos períodos dejaban afuera los partidos jugados en la fecha final.
+- **Se pueden adjuntar estudios a un control médico.** Siempre respondía "Formato no soportado".
+- **Importar lesiones funciona.** Se descartaban todas y decía que ya existían. Al importar estadísticas desde TXT tampoco se reconocía la camiseta si había un espacio después del nombre.
+- **Equipos con más de 11 jugadores no cierran el programa** al modificarlos. Además, elegir un capitán se lo quita al anterior, un jugador puede conservar su propio número y no se acepta un nombre vacío.
+- **Torneos:** el resultado de un partido se carga una sola vez (la segunda volvía a sumar puntos y goles), no acepta goles negativos, cada equipo aparece con su nombre (a veces se mostraba dos veces el mismo) y el torneo necesita un nombre.
+- **El resumen de temporada cuenta bien.** Los goles se multiplicaban por la cantidad de lesiones, y se contaban lesiones de otras temporadas.
+- **Los promedios de las estadísticas generales se exportan con decimales.** 7,5 salía como 7.
+- **"Más antiguo primero" y "Más reciente primero"** estaban invertidos en el listado de partidos.
+- **Análisis:** la evolución mensual, el mejor y peor mes y las comparaciones por época del año cuentan los partidos con fecha `dd/mm/aaaa`; "Fin de año" dice Jul-Dic, y sin partidos avisa en lugar de mostrar ceros.
+- **Direcciones web, correos y notas de una tienda** aceptan todos los caracteres, como `:` y `/`.
+- **Deshacer es más seguro.** Un archivo de historial modificado a mano no puede ejecutar órdenes en la base, y un registro muy grande ya no se guarda cortado.
+- **Restablecer los ajustes también vuelve al español**, y una cancha creada con el alta simple guarda 1 cancha en lugar de 0.
 
 ### Desarrollo
 - **Suites de prueba separadas.** `tests/` se organiza por tipo de prueba y cada suite se corre sola con `ctest -L <suite>` o con el objetivo `test-<suite>`. Los tests ya no escriben en AppData ni en Documentos: trabajan en `sandbox/` dentro de la carpeta de compilación.
 - **Recorrido automático de todos los menús.** `test_recorrido_menus` ejecuta más de 500 opciones con entradas válidas, inválidas y cerradas, y comprueba que ninguna deje la base dañada, consultas o archivos abiertos, ni se quede esperando para siempre.
+- **Pruebas por módulo, regresiones y fuzzing.** Cada defecto de esta versión tiene su prueba en `tests/regression/`. Los importadores, la sincronización, el clima y los archivos guardados se prueban además con archivos dañados al azar (`tests/fuzz/`).
+- **Pruebas de fallas.** Suites nuevas de base dañada o bloqueada, disco lleno, falta de memoria, fugas, varios procesos a la vez, textos maliciosos, mucha carga y diferencias entre sistemas.
 
 ## [4.8.1] - 2026-12-23
 

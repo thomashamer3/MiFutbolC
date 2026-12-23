@@ -165,7 +165,7 @@ static int partido_agregar_tag(int partido_id, const char *tag)
 
     sqlite3_bind_int(stmt, 1, partido_id);
     sqlite3_bind_text(stmt, 2, tag, -1, DB_TRANSIENT);
-    int res = sqlite3_step(stmt) == SQLITE_DONE;
+    int res = sqlite3_step(stmt) == SQLITE_DONE && sqlite3_changes(db) > 0;
     sqlite3_finalize(stmt);
     return res;
 }
@@ -186,7 +186,7 @@ static int partido_quitar_tag(int partido_id, const char *tag)
 
     sqlite3_bind_int(stmt, 1, partido_id);
     sqlite3_bind_text(stmt, 2, tag, -1, DB_TRANSIENT);
-    int res = sqlite3_step(stmt) == SQLITE_DONE;
+    int res = sqlite3_step(stmt) == SQLITE_DONE && sqlite3_changes(db) > 0;
     sqlite3_finalize(stmt);
     return res;
 }

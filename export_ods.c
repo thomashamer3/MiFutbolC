@@ -302,39 +302,41 @@ static int exportar_partidos_ods_local(void)
 }
 static int exportar_equipos_ods_local(void)
 {
-    const char *headers[] = {"Nombre", "Pais", "Ciudad", "Estadio"};
+    const char *headers[] = {"Nombre", "Tipo", "Futbol", "Jugadores"};
     return ods_exportar_tabla(
-               "Equipos", "SELECT nombre, pais, ciudad, estadio FROM equipo ORDER BY nombre", headers, 4);
+               "Equipos", "SELECT nombre, CASE tipo WHEN 0 THEN 'Fijo' ELSE 'Momentaneo' END, "
+               "CASE tipo_futbol WHEN 0 THEN 5 WHEN 1 THEN 7 WHEN 2 THEN 8 ELSE 11 END, "
+               "num_jugadores FROM equipo ORDER BY nombre", headers, 4);
 }
 static int exportar_canchas_ods_local(void)
 {
-    const char *headers[] = {"Nombre", "Ciudad", "Capacidad"};
+    const char *headers[] = {"Nombre", "Localidad", "Canchas"};
     return ods_exportar_tabla(
-               "Canchas", "SELECT nombre, ciudad, capacidad FROM cancha ORDER BY nombre", headers, 3);
+               "Canchas", "SELECT nombre, localidad, cantidad_canchas FROM cancha ORDER BY nombre", headers, 3);
 }
 static int exportar_camisetas_ods_local(void)
 {
-    const char *headers[] = {"Nombre", "Club", "Temporada", "Talle"};
+    const char *headers[] = {"Nombre", "Marca", "Temporada", "Color"};
     return ods_exportar_tabla(
-               "Camisetas", "SELECT nombre, club, temporada, talle FROM camisetas ORDER BY nombre",
+               "Camisetas", "SELECT nombre, marca, temporada, color_principal FROM camiseta ORDER BY nombre",
                headers, 4);
 }
 static int exportar_lesiones_ods_local(void)
 {
-    const char *headers[] = {"Jugador", "Descripcion", "Fecha", "Gravedad"};
+    const char *headers[] = {"Jugador", "Tipo", "Descripcion", "Fecha", "Estado"};
     return ods_exportar_tabla(
                "Lesiones",
-               "SELECT j.nombre, l.descripcion, l.fecha, l.gravedad "
-               "FROM lesion l LEFT JOIN jugador j ON l.jugador_id = j.id ORDER BY l.fecha DESC",
-               headers, 4);
+               "SELECT jugador, tipo, descripcion, fecha, estado FROM lesion "
+               "ORDER BY " SQL_FECHA_ORD("fecha") " DESC",
+               headers, 5);
 }
 static int exportar_torneo_ods_local(void)
 {
-    const char *headers[] = {"Nombre", "Tipo", "Fecha Inicio", "Fecha Fin", "Estado"};
+    const char *headers[] = {"Nombre", "Equipos", "Fase"};
     return ods_exportar_tabla(
                "Torneos",
-               "SELECT nombre, tipo, fecha_inicio, fecha_fin, estado FROM torneo ORDER BY nombre", headers,
-               5);
+               "SELECT nombre, cantidad_equipos, fase_actual FROM torneo ORDER BY nombre", headers,
+               3);
 }
 
 int exportar_partidos_ods(void)
@@ -681,43 +683,45 @@ static int exportar_partidos_xlsx_local(void)
 
 static int exportar_equipos_xlsx_local(void)
 {
-    const char *headers[] = {"Nombre", "Pais", "Ciudad", "Estadio"};
+    const char *headers[] = {"Nombre", "Tipo", "Futbol", "Jugadores"};
     return xlsx_exportar_tabla(
-               "Equipos", "SELECT nombre, pais, ciudad, estadio FROM equipo ORDER BY nombre", headers, 4);
+               "Equipos", "SELECT nombre, CASE tipo WHEN 0 THEN 'Fijo' ELSE 'Momentaneo' END, "
+               "CASE tipo_futbol WHEN 0 THEN 5 WHEN 1 THEN 7 WHEN 2 THEN 8 ELSE 11 END, "
+               "num_jugadores FROM equipo ORDER BY nombre", headers, 4);
 }
 
 static int exportar_canchas_xlsx_local(void)
 {
-    const char *headers[] = {"Nombre", "Ciudad", "Capacidad"};
+    const char *headers[] = {"Nombre", "Localidad", "Canchas"};
     return xlsx_exportar_tabla(
-               "Canchas", "SELECT nombre, ciudad, capacidad FROM cancha ORDER BY nombre", headers, 3);
+               "Canchas", "SELECT nombre, localidad, cantidad_canchas FROM cancha ORDER BY nombre", headers, 3);
 }
 
 static int exportar_camisetas_xlsx_local(void)
 {
-    const char *headers[] = {"Nombre", "Club", "Temporada", "Talle"};
+    const char *headers[] = {"Nombre", "Marca", "Temporada", "Color"};
     return xlsx_exportar_tabla(
-               "Camisetas", "SELECT nombre, club, temporada, talle FROM camisetas ORDER BY nombre",
+               "Camisetas", "SELECT nombre, marca, temporada, color_principal FROM camiseta ORDER BY nombre",
                headers, 4);
 }
 
 static int exportar_lesiones_xlsx_local(void)
 {
-    const char *headers[] = {"Jugador", "Descripcion", "Fecha", "Gravedad"};
+    const char *headers[] = {"Jugador", "Tipo", "Descripcion", "Fecha", "Estado"};
     return xlsx_exportar_tabla(
                "Lesiones",
-               "SELECT j.nombre, l.descripcion, l.fecha, l.gravedad "
-               "FROM lesion l LEFT JOIN jugador j ON l.jugador_id=j.id ORDER BY l.fecha DESC",
-               headers, 4);
+               "SELECT jugador, tipo, descripcion, fecha, estado FROM lesion "
+               "ORDER BY " SQL_FECHA_ORD("fecha") " DESC",
+               headers, 5);
 }
 
 static int exportar_torneo_xlsx_local(void)
 {
-    const char *headers[] = {"Nombre", "Tipo", "Fecha Inicio", "Fecha Fin", "Estado"};
+    const char *headers[] = {"Nombre", "Equipos", "Fase"};
     return xlsx_exportar_tabla(
                "Torneos",
-               "SELECT nombre, tipo, fecha_inicio, fecha_fin, estado FROM torneo ORDER BY nombre", headers,
-               5);
+               "SELECT nombre, cantidad_equipos, fase_actual FROM torneo ORDER BY nombre", headers,
+               3);
 }
 
 int exportar_partidos_xlsx(void)

@@ -42,7 +42,6 @@ typedef struct
 } ClimaTrabajo;
 
 static ClimaTrabajo g_trabajo;
-static int g_tabla_lista = 0;
 
 /* Partidos ya intentados en esta sesion: cada uno se intenta como mucho una
  * vez por arranque para no martillar la red en cada vuelta de menu. */
@@ -75,10 +74,6 @@ static int clima_exec(const char *sql)
 
 static int asegurar_tabla(void)
 {
-    if (g_tabla_lista)
-    {
-        return 1;
-    }
     if (!db)
     {
         return 0;
@@ -96,7 +91,6 @@ static int asegurar_tabla(void)
     {
         return 0;
     }
-    g_tabla_lista = 1;
     return 1;
 }
 
@@ -586,7 +580,6 @@ void clima_diferido_finalizar(void)
     g_intentados = NULL;
     g_intentados_cant = 0;
     g_intentados_cap = 0;
-    g_tabla_lista = 0;
 }
 
 #ifdef UNIT_TEST

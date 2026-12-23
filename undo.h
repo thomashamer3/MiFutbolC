@@ -37,6 +37,9 @@ typedef enum
  * Almacena metadatos de la operacion y dos snapshots JSON:
  * el estado de los datos antes y despues de la operacion.
  */
+/* Un partido sincronizado con clima ocupa unos 6 KB en JSON. */
+#define UNDO_SNAPSHOT_MAX 32768
+
 typedef struct
 {
     int id;                         /**< Identificador unico de la entrada undo */
@@ -44,8 +47,8 @@ typedef struct
     char tabla[64];                  /**< Nombre de la tabla afectada */
     int registro_id;                 /**< ID del registro afectado */
     char descripcion[256];           /**< Descripcion legible de la operacion */
-    char snapshot_before[4096];      /**< Estado del registro ANTES de la operacion (JSON) */
-    char snapshot_after[4096];       /**< Estado del registro DESPUES de la operacion (JSON) */
+    char snapshot_before[UNDO_SNAPSHOT_MAX];      /**< Estado del registro ANTES de la operacion (JSON) */
+    char snapshot_after[UNDO_SNAPSHOT_MAX];       /**< Estado del registro DESPUES de la operacion (JSON) */
     char timestamp[32];              /**< Marca de tiempo de la operacion */
 } UndoEntry;
 

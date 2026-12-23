@@ -339,7 +339,11 @@ void crear_fases_temporada_defecto(int temporada_id)
                              "fecha_inicio, fecha_fin, descripcion) VALUES (?, ?, ?, ?, ?, ?);";
 
     // Pretemporada
-    sqlite3_exec(db, "BEGIN IMMEDIATE;", NULL, NULL, NULL);
+    if (sqlite3_exec(db, "BEGIN IMMEDIATE;", NULL, NULL, NULL) != SQLITE_OK)
+    {
+        ui_error("No se pudieron crear las fases: %s\n", sqlite3_errmsg(db));
+        return;
+    }
 
     if (preparar_stmt(sql_insert, &stmt))
     {
@@ -612,7 +616,7 @@ void eliminar_temporada(void)
     {
         sqlite3_stmt *stmt = NULL;
 
-        sqlite3_exec(db, "BEGIN IMMEDIATE;", NULL, NULL, NULL);
+        int ok = sqlite3_exec(db, "BEGIN IMMEDIATE;", NULL, NULL, NULL) == SQLITE_OK;
 
         // Eliminar registros relacionados
         const char *sqls[] = {"DELETE FROM torneo_temporada WHERE temporada_id = ?;",
@@ -625,17 +629,27 @@ void eliminar_temporada(void)
                               NULL
                              };
 
-        for (int i = 0; sqls[i] != NULL; i++)
+        for (int i = 0; ok && sqls[i] != NULL; i++)
         {
-            if (preparar_stmt(sqls[i], &stmt))
+            ok = preparar_stmt(sqls[i], &stmt);
+            if (ok)
             {
                 sqlite3_bind_int(stmt, 1, temporada_id);
-                sqlite3_step(stmt);
+                ok = sqlite3_step(stmt) == SQLITE_DONE;
                 sqlite3_finalize(stmt);
             }
         }
 
-        sqlite3_exec(db, "COMMIT;", NULL, NULL, NULL);
+        if (!ok || sqlite3_exec(db, "COMMIT;", NULL, NULL, NULL) != SQLITE_OK)
+        {
+            ui_error("No se pudo eliminar la temporada: %s\n", sqlite3_errmsg(db));
+            if (!sqlite3_get_autocommit(db))
+            {
+                sqlite3_exec(db, "ROLLBACK;", NULL, NULL, NULL);
+            }
+            pause_console();
+            return;
+        }
 
         mostrar_alerta_operacion("Temporada", "Eliminada", NULL);
     }
@@ -866,14 +880,13 @@ void generar_resumen_temporada(int temporada_id)
     sqlite3_stmt *stmt;
 
     // Contar estadisticas generales
-    const char *sql_stats = "SELECT "
-                            "COUNT(DISTINCT pt.id) as total_partidos, "
-                            "COALESCE(SUM(pt.goles_equipo1 + pt.goles_equipo2), 0) as total_goles, "
-                            "COUNT(DISTINCT l.id) as total_lesiones "
-                            "FROM torneo_temporada tt "
-                            "LEFT JOIN partido_torneo pt ON tt.torneo_id = pt.torneo_id "
-                            "LEFT JOIN lesion l ON 1=1 " // Simplificacion
-                            "WHERE tt.temporada_id = ?;";
+    const char *sql_stats =
+        "SELECT COUNT(*), COALESCE(SUM(goles_equipo1 + goles_equipo2), 0), "
+        "(SELECT COUNT(*) FROM lesion l JOIN temporada t ON t.id = ?1 WHERE "
+        "" SQL_FECHA_ORD("l.fecha") " BETWEEN " SQL_FECHA_ORD("t.fecha_inicio") " AND "
+        "" SQL_FECHA_ORD("t.fecha_fin") ") "
+        "FROM partido_torneo WHERE torneo_id IN "
+        "(SELECT torneo_id FROM torneo_temporada WHERE temporada_id = ?1);";
 
     int total_partidos = 0;
     int total_goles = 0;

@@ -143,9 +143,9 @@ static void eliminar_notificacion(void)
 static void alertas_lesiones(void)
 {
     sqlite3_stmt *stmt;
-    if (!preparar_stmt("SELECT j.nombre, l.descripcion, l.fecha "
-                       "FROM lesion l LEFT JOIN jugador j ON l.jugador_id = j.id "
-                       "WHERE l.fecha >= date('now', '-7 days') ORDER BY l.fecha DESC", &stmt))
+    if (!preparar_stmt("SELECT jugador, descripcion, fecha FROM lesion "
+                       "WHERE " SQL_FECHA_ORD("fecha") " >= date('now', 'localtime', '-7 days') "
+                       "ORDER BY " SQL_FECHA_ORD("fecha") " DESC", &stmt))
     {
         mostrar_no_hay_registros("alertas de lesiones recientes");
         return;

@@ -725,11 +725,11 @@ static int partido_listado_menu_orden(int orden_actual_desc)
         }
         if (opcion == 1)
         {
-            return 1;
+            return 0;
         }
         if (opcion == 2)
         {
-            return 0;
+            return 1;
         }
 
         ui_error("Opcion invalida.\n");

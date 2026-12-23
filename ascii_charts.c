@@ -267,7 +267,7 @@ static void calcular_rows_grafico_lineas(int *rows, const double *values,
 {
     for (int col = 0; col < width; col++)
     {
-        double interpol_pos = (count > 1) ? (double)col / (width - 1) * (count - 1) : 0.0;
+        double interpol_pos = (count > 1 && width > 1) ? (double)col / (width - 1) * (count - 1) : 0.0;
         int idx = (int)interpol_pos;
         double frac = interpol_pos - idx;
 
@@ -727,7 +727,7 @@ static void dibujar_sparkline_interpolar(const double *values, int count,
 
     for (int col = 0; col < width; col++)
     {
-        double interpol_pos = (count > 1) ? (double)col / (width - 1) * (count - 1) : 0.0;
+        double interpol_pos = (count > 1 && width > 1) ? (double)col / (width - 1) * (count - 1) : 0.0;
         int idx = (int)interpol_pos;
         double frac = interpol_pos - idx;
 

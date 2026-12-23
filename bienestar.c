@@ -1733,11 +1733,11 @@ static void tendencias_mentales(void)
     const char *sql =
         "SELECT "
         "(SELECT AVG(p.rendimiento_general) FROM partido p "
-        " WHERE p.fecha IN "
-        " (SELECT DISTINCT fecha FROM bienestar_sesion_mental WHERE confianza >= 8)) AS avg_alta, "
+        " WHERE " SQL_FECHA_ORD("p.fecha_hora") " IN "
+        " (SELECT DISTINCT " SQL_FECHA_ORD("fecha") " FROM bienestar_sesion_mental WHERE confianza >= 8)) AS avg_alta, "
         "(SELECT AVG(p.rendimiento_general) FROM partido p "
-        " WHERE p.fecha IN "
-        " (SELECT DISTINCT fecha FROM bienestar_sesion_mental WHERE confianza <= 4)) AS avg_baja";
+        " WHERE " SQL_FECHA_ORD("p.fecha_hora") " IN "
+        " (SELECT DISTINCT " SQL_FECHA_ORD("fecha") " FROM bienestar_sesion_mental WHERE confianza <= 4)) AS avg_baja";
 
     sqlite3_stmt *stmt;
     if (!preparar_consulta(&stmt, sql, "Error consultando tendencias.", 1))
@@ -2149,11 +2149,11 @@ static void comparar_entrenamiento_vs_rendimiento(void)
         "dias_entrenamiento, "
         "(SELECT COUNT(*) FROM partido) AS total_partidos, "
         "(SELECT AVG(rendimiento_general) FROM partido "
-        " WHERE fecha IN "
-        " (SELECT fecha FROM bienestar_entrenamiento WHERE omitido = 0)) AS avg_con_entrenamiento, "
+        " WHERE " SQL_FECHA_ORD("fecha_hora") " IN "
+        " (SELECT " SQL_FECHA_ORD("fecha") " FROM bienestar_entrenamiento WHERE omitido = 0)) AS avg_con_entrenamiento, "
         "(SELECT AVG(rendimiento_general) FROM partido "
-        " WHERE fecha NOT IN "
-        " (SELECT fecha FROM bienestar_entrenamiento WHERE omitido = 0)) AS avg_sin_entrenamiento";
+        " WHERE " SQL_FECHA_ORD("fecha_hora") " NOT IN "
+        " (SELECT " SQL_FECHA_ORD("fecha") " FROM bienestar_entrenamiento WHERE omitido = 0)) AS avg_sin_entrenamiento";
 
     sqlite3_stmt *stmt;
     if (!preparar_consulta(&stmt, sql, "Error consultando comparacion.", 1))
@@ -2507,11 +2507,11 @@ static void comparacion_alimentacion_vs_rendimiento(void)
     const char *sql =
         "SELECT "
         "(SELECT AVG(rendimiento_general) FROM partido "
-        " WHERE fecha IN "
-        " (SELECT DISTINCT fecha FROM bienestar_comida WHERE calidad = 'Buena')) AS avg_buena, "
+        " WHERE " SQL_FECHA_ORD("fecha_hora") " IN "
+        " (SELECT DISTINCT " SQL_FECHA_ORD("fecha") " FROM bienestar_comida WHERE calidad = 'Buena')) AS avg_buena, "
         "(SELECT AVG(rendimiento_general) FROM partido "
-        " WHERE fecha IN "
-        " (SELECT DISTINCT fecha FROM bienestar_comida WHERE calidad = 'Mala')) AS avg_mala";
+        " WHERE " SQL_FECHA_ORD("fecha_hora") " IN "
+        " (SELECT DISTINCT " SQL_FECHA_ORD("fecha") " FROM bienestar_comida WHERE calidad = 'Mala')) AS avg_mala";
 
     sqlite3_stmt *stmt;
     if (!preparar_consulta(&stmt, sql, "Error consultando comparacion.", 1))
@@ -2543,7 +2543,7 @@ static void flags_alimentacion(void)
 
     const char *sql = "SELECT p.fecha_hora, p.rendimiento_general "
                       "FROM partido p "
-                      "JOIN bienestar_comida c ON c.fecha = strftime('%%Y-%%m-%%d', p.fecha_hora) "
+                      "JOIN bienestar_comida c ON " SQL_FECHA_ORD("c.fecha") " = " SQL_FECHA_ORD("p.fecha_hora") " "
                       "WHERE c.calidad = 'Mala' "
                       "ORDER BY p.fecha_hora DESC LIMIT 10";
 
@@ -2864,12 +2864,12 @@ static int estudio_arch_es_imagen(const char *ext)
         return 0;
     }
 #ifdef _WIN32
-    return _stricmp(ext, ".jpg") == 0 || _stricmp(ext, ".jpeg") == 0 ||
-           _stricmp(ext, ".png") == 0 || _stricmp(ext, ".bmp") == 0 || _stricmp(ext, ".webp") == 0;
+    return _stricmp(ext, "jpg") == 0 || _stricmp(ext, "jpeg") == 0 ||
+           _stricmp(ext, "png") == 0 || _stricmp(ext, "bmp") == 0 || _stricmp(ext, "webp") == 0;
 #else
-    return strcasecmp(ext, ".jpg") == 0 || strcasecmp(ext, ".jpeg") == 0 ||
-           strcasecmp(ext, ".png") == 0 || strcasecmp(ext, ".bmp") == 0 ||
-           strcasecmp(ext, ".webp") == 0;
+    return strcasecmp(ext, "jpg") == 0 || strcasecmp(ext, "jpeg") == 0 ||
+           strcasecmp(ext, "png") == 0 || strcasecmp(ext, "bmp") == 0 ||
+           strcasecmp(ext, "webp") == 0;
 #endif
 }
 
@@ -2884,13 +2884,13 @@ static int estudio_arch_extension_soportada(const char *ext)
         return 1;
     }
 #ifdef _WIN32
-    return _stricmp(ext, ".pdf") == 0 || _stricmp(ext, ".docx") == 0 ||
-           _stricmp(ext, ".doc") == 0 || _stricmp(ext, ".txt") == 0 ||
-           _stricmp(ext, ".xlsx") == 0 || _stricmp(ext, ".csv") == 0;
+    return _stricmp(ext, "pdf") == 0 || _stricmp(ext, "docx") == 0 ||
+           _stricmp(ext, "doc") == 0 || _stricmp(ext, "txt") == 0 ||
+           _stricmp(ext, "xlsx") == 0 || _stricmp(ext, "csv") == 0;
 #else
-    return strcasecmp(ext, ".pdf") == 0 || strcasecmp(ext, ".docx") == 0 ||
-           strcasecmp(ext, ".doc") == 0 || strcasecmp(ext, ".txt") == 0 ||
-           strcasecmp(ext, ".xlsx") == 0 || strcasecmp(ext, ".csv") == 0;
+    return strcasecmp(ext, "pdf") == 0 || strcasecmp(ext, "docx") == 0 ||
+           strcasecmp(ext, "doc") == 0 || strcasecmp(ext, "txt") == 0 ||
+           strcasecmp(ext, "xlsx") == 0 || strcasecmp(ext, "csv") == 0;
 #endif
 }
 
@@ -2988,8 +2988,8 @@ static void adjuntar_archivo_control(void)
     get_timestamp(sello_tiempo, (int)sizeof(sello_tiempo));
 
     char nombre_destino[300] = {0};
-    snprintf(nombre_destino, sizeof(nombre_destino), "estudio_%d_%s%s", control_id, sello_tiempo,
-             ext[0] ? ext : "");
+    snprintf(nombre_destino, sizeof(nombre_destino), "estudio_%d_%s.%s", control_id, sello_tiempo,
+             ext);
 
     char ruta_destino[1200] = {0};
     app_build_path(ruta_destino, sizeof(ruta_destino), images_dir, nombre_destino);

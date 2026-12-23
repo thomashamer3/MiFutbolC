@@ -356,15 +356,15 @@ static void exportar_todo_md(void)
     }, 4);
 
     md_exportar_tabla(file, "Camisetas",
-                      "SELECT id, nombre, club, temporada FROM camisetas ORDER BY nombre",
+                      "SELECT id, nombre, marca, temporada FROM camiseta ORDER BY nombre",
                       (const char *[])
-    {"ID", "Nombre", "Club", "Temp"
+    {"ID", "Nombre", "Marca", "Temp"
     }, 4);
 
     md_exportar_tabla(file, "Canchas",
-                      "SELECT id, nombre, ciudad, capacidad FROM cancha ORDER BY nombre",
+                      "SELECT id, nombre, localidad, cantidad_canchas FROM cancha ORDER BY nombre",
                       (const char *[])
-    {"ID", "Nombre", "Ciudad", "Capacidad"
+    {"ID", "Nombre", "Localidad", "Canchas"
     }, 4);
 
     md_exportar_tabla(file, "Jugadores",
@@ -401,9 +401,9 @@ static void exportar_todo_md(void)
     }, 4);
 
     md_exportar_tabla(file, "Carrera - Identidad",
-                      "SELECT id, nombre, posiciones, club_inicios FROM carrera_identidad",
+                      "SELECT id, nombre, posiciones, historia FROM carrera_identidad",
                       (const char *[])
-    {"ID", "Nombre", "Posicion", "Club"
+    {"ID", "Nombre", "Posicion", "Historia"
     }, 4);
 
     md_exportar_tabla(file, "Carrera - Hitos",
@@ -414,7 +414,7 @@ static void exportar_todo_md(void)
     }, 3);
 
     md_exportar_tabla(file, "Bienestar - Objetivos",
-                      "SELECT id, descripcion FROM bienestar_objetivo ORDER BY id",
+                      "SELECT id, nombre FROM bienestar_objetivo ORDER BY id",
                       (const char *[])
     {"ID", "Descripcion"
     }, 2);

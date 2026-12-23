@@ -1692,7 +1692,8 @@ static int cancha_guardar(const CanchaInfoDetalle *info, long long id)
     sqlite3_bind_int(stmt, 15, info->servicios.duchas);
     sqlite3_bind_int(stmt, 16, info->servicios.buffet);
     sqlite3_bind_int(stmt, 17, info->servicios.estacionamiento);
-    sqlite3_bind_int(stmt, 18, info->cantidad_canchas);
+    /* El alta simple no la pregunta. */
+    sqlite3_bind_int(stmt, 18, info->cantidad_canchas > 0 ? info->cantidad_canchas : 1);
     sqlite3_bind_text(stmt, 19, info->estado, -1, DB_TRANSIENT);
     sqlite3_bind_text(stmt, 20, info->descripcion, -1, DB_TRANSIENT);
     sqlite3_bind_text(stmt, 21, info->contacto_alt, -1, DB_TRANSIENT);

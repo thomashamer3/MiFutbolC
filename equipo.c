@@ -374,7 +374,10 @@ int update_player_position(int player_id, Posicion new_position)
 
 int update_player_captain_status(int player_id, int is_captain)
 {
-    const char *sql = "UPDATE jugador SET es_capitan = ? WHERE id = ?;";
+    /* Un equipo tiene un solo capitan: elegir a uno se lo quita al anterior. */
+    const char *sql = is_captain ? "UPDATE jugador SET es_capitan = (id = ?2) WHERE ?1 = 1 AND "
+                      "equipo_id = (SELECT equipo_id FROM jugador WHERE id = ?2);"
+                      : "UPDATE jugador SET es_capitan = ? WHERE id = ?;";
     return ejecutar_update_int(sql, is_captain, player_id);
 }
 
@@ -586,7 +589,8 @@ int get_equipo_id_to_modify(void)
 
 // Helper functions for reducing complexity in modificar_jugador_existente
 void handle_modify_player_name(int player_id);
-void handle_modify_player_number(int player_id, const int *all_numbers, int count);
+void handle_modify_player_number(int player_id, const int *all_numbers, int count,
+                                 int current_index);
 void handle_modify_player_position(int player_id, const int *all_positions, int count,
                                    int current_index);
 void handle_toggle_player_captain(int player_id);
@@ -741,7 +745,7 @@ void handle_modify_players(int equipo_id)
         int jugadores_posiciones[11];
         int jugadores_capitanes[11];
 
-        while (sqlite3_step(stmt_jugadores) == SQLITE_ROW)
+        while (jugador_count < 11 && sqlite3_step(stmt_jugadores) == SQLITE_ROW)
         {
             jugadores_ids[jugador_count] = sqlite3_column_int(stmt_jugadores, 0);
             snprintf(jugadores_nombres[jugador_count], sizeof(jugadores_nombres[jugador_count]),
@@ -814,6 +818,12 @@ void handle_modify_player_name(int player_id)
 {
     char nuevo_nombre[50];
     input_string("Ingrese el nuevo nombre: ", nuevo_nombre, sizeof(nuevo_nombre));
+    trim_whitespace(nuevo_nombre);
+    if (nuevo_nombre[0] == '\0')
+    {
+        ui_error("El nombre no puede quedar vacio.\n");
+        return;
+    }
 
     if (update_player_name(player_id, nuevo_nombre))
     {
@@ -825,11 +835,12 @@ void handle_modify_player_name(int player_id)
     }
 }
 
-void handle_modify_player_number(int player_id, const int *all_numbers, int count)
+void handle_modify_player_number(int player_id, const int *all_numbers, int count,
+                                 int current_index)
 {
     int nuevo_numero = input_int("Ingrese el nuevo numero: ");
 
-    if (numero_repetido(all_numbers, count, nuevo_numero, -1))
+    if (numero_repetido(all_numbers, count, nuevo_numero, current_index))
     {
         printf("El numero ya esta en uso por otro jugador.\n");
         pause_console();
@@ -1459,7 +1470,8 @@ void modificar_jugador_existente(const int *jugadores_ids, char jugadores_nombre
         handle_modify_player_name(jugadores_ids[jugador_idx]);
         break;
     case 2:
-        handle_modify_player_number(jugadores_ids[jugador_idx], jugadores_numeros, jugador_count);
+        handle_modify_player_number(jugadores_ids[jugador_idx], jugadores_numeros, jugador_count,
+                                    jugador_idx);
         break;
     case 3:
         handle_modify_player_position(jugadores_ids[jugador_idx], jugadores_posiciones,

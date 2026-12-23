@@ -1883,7 +1883,11 @@ void crear_partido(void)
 
     printf("Franja horaria calculada automaticamente: %s\n", dia_to_text(datos.dia));
 
-    sqlite3_exec(db, "BEGIN IMMEDIATE;", NULL, NULL, NULL);
+    if (sqlite3_exec(db, "BEGIN IMMEDIATE;", NULL, NULL, NULL) != SQLITE_OK)
+    {
+        ui_error("No se pudo guardar el partido: %s\n", sqlite3_errmsg(db));
+        return;
+    }
     /* El id se calcula dentro de la transaccion para que nadie mas tome el
      * mismo valor entre la consulta y el INSERT. */
     long long id = partido_siguiente_id();
@@ -1894,7 +1898,12 @@ void crear_partido(void)
     {
         crear_transaccion_partido(id, datos.precio);
     }
-    sqlite3_exec(db, "COMMIT;", NULL, NULL, NULL);
+    if (sqlite3_exec(db, "COMMIT;", NULL, NULL, NULL) != SQLITE_OK)
+    {
+        ui_error("No se pudo guardar el partido: %s\n", sqlite3_errmsg(db));
+        sqlite3_exec(db, "ROLLBACK;", NULL, NULL, NULL);
+        return;
+    }
 
     /* existe_id confirma que el INSERT se guardo antes de encolar el clima. */
     if (settings_get()->mode != MODE_SIMPLE &&
@@ -1991,8 +2000,9 @@ void eliminar_partido(void)
     mostrar_alerta_operacion("Partido", "Eliminado", NULL);
 }
 
+/* @p tabla: a la que apunta el campo, para validar el ID; NULL si es un numero suelto. */
 static void buscar_partidos_generico(const char *header, const char *campo, const char *prompt,
-                                     void (*mostrar_lista)(void), int validar_id)
+                                     void (*mostrar_lista)(void), const char *tabla)
 {
     print_header(header);
 
@@ -2003,9 +2013,9 @@ static void buscar_partidos_generico(const char *header, const char *campo, cons
 
     int valor = input_int(prompt);
 
-    if (validar_id && !existe_id(campo, valor))
+    if (tabla && !existe_id(tabla, valor))
     {
-        ui_error("El %s no existe.\n", campo);
+        ui_error("El ID de %s no existe.\n", tabla);
         pause_console();
         return;
     }
@@ -2035,24 +2045,24 @@ static void buscar_partidos_generico(const char *header, const char *campo, cons
 static void buscar_por_camiseta(void)
 {
     buscar_partidos_generico("BUSCAR PARTIDOS POR CAMISETA", "camiseta_id",
-                             "ID de la camiseta: ", &listar_camisetas, 1);
+                             "ID de la camiseta: ", &listar_camisetas, "camiseta");
 }
 
 static void buscar_por_goles(void)
 {
-    buscar_partidos_generico("BUSCAR PARTIDOS POR GOLES", "goles", "Numero de goles: ", NULL, 0);
+    buscar_partidos_generico("BUSCAR PARTIDOS POR GOLES", "goles", "Numero de goles: ", NULL, NULL);
 }
 
 static void buscar_por_asistencias(void)
 {
     buscar_partidos_generico("BUSCAR PARTIDOS POR ASISTENCIAS", "asistencias",
-                             "Numero de asistencias: ", NULL, 0);
+                             "Numero de asistencias: ", NULL, NULL);
 }
 
 static void buscar_por_cancha(void)
 {
     buscar_partidos_generico("BUSCAR PARTIDOS POR CANCHA", "cancha_id",
-                             "ID de la cancha: ", &listar_canchas_disponibles, 1);
+                             "ID de la cancha: ", &listar_canchas_disponibles, "cancha");
 }
 
 static void buscar_por_tag(void)

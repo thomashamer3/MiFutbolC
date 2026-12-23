@@ -4,6 +4,7 @@
 #include "cJSON.h"
 #include "db.h"
 #include "utils.h"
+#include "recordatorios.h"
 #include <math.h>
 #include <stdbool.h>
 #include <stdio.h>
@@ -1398,19 +1399,8 @@ static cJSON *mm_item_recordatorio(const cJSON *origen)
 static void mm_exportar_recordatorios(cJSON *root)
 {
     cJSON *arr = cJSON_AddArrayToObject(root, "recordatorios");
-    char ruta[1024];
-    const char *import_dir = get_import_dir();
-    if (import_dir)
-    {
-        app_build_path(ruta, sizeof(ruta), import_dir, "recordatorios.json");
-    }
-    else
-    {
-        snprintf(ruta, sizeof(ruta), "Importaciones/recordatorios.json");
-    }
-
     long len = 0;
-    char *buf = utils_file_read_to_buffer(ruta, &len);
+    char *buf = utils_file_read_to_buffer(recordatorios_ruta(), &len);
     if (!buf)
     {
         return;

@@ -161,18 +161,18 @@ static int tienda_leer_datos(TiendaDatos *t, const TiendaPrompts *p)
 
     if (t->tipo == 1 || t->tipo == 3)
     {
-        input_string(p->url, t->url, sizeof(t->url));
+        input_texto_libre(p->url, t->url, sizeof(t->url));
     }
 
     if (t->tipo == 2 || t->tipo == 3)
     {
-        input_string(p->direccion, t->direccion, sizeof(t->direccion));
+        input_texto_libre(p->direccion, t->direccion, sizeof(t->direccion));
     }
 
-    input_string(p->telefono, t->telefono, sizeof(t->telefono));
-    input_string(p->whatsapp, t->whatsapp, sizeof(t->whatsapp));
-    input_string(p->instagram, t->instagram, sizeof(t->instagram));
-    input_string(p->email, t->email, sizeof(t->email));
+    input_texto_libre(p->telefono, t->telefono, sizeof(t->telefono));
+    input_texto_libre(p->whatsapp, t->whatsapp, sizeof(t->whatsapp));
+    input_texto_libre(p->instagram, t->instagram, sizeof(t->instagram));
+    input_texto_libre(p->email, t->email, sizeof(t->email));
 
     printf("\nProductos que vende (0=No, 1=Si):\n");
     t->vende_botines = input_int("  Botines: ");
@@ -189,7 +189,7 @@ static int tienda_leer_datos(TiendaDatos *t, const TiendaPrompts *p)
     t->rating = input_int_rango("Rating (1-10): ", 1, 10);
     t->favorito = input_int("Es favorito? (0=No, 1=Si): ");
 
-    input_string(p->notas, t->notas, sizeof(t->notas));
+    input_texto_libre(p->notas, t->notas, sizeof(t->notas));
     return 1;
 }
 

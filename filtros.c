@@ -37,10 +37,6 @@ static void editar_filtro_por_opcion(FiltrosBusqueda *filtro, int opcion)
         filtro->equipo_id = input_int("ID del equipo: ");
         filtro->usar_equipo = (filtro->equipo_id > 0) ? 1 : 0;
         break;
-    case 5:
-        input_string("Formacion (ej: 4-4-2): ", filtro->formacion, sizeof(filtro->formacion));
-        filtro->usar_formacion = (filtro->formacion[0] != '\0') ? 1 : 0;
-        break;
     default:
         break;
     }
@@ -58,7 +54,6 @@ static void menu_configurar_filtros(FiltrosBusqueda *filtro)
         printf("  3. Resultado: %s\n",
                filtro->usar_resultado ? resultado_to_text(filtro->resultado) : "(no)");
         printf("  4. ID Equipo: %s\n", filtro->usar_equipo ? "(activo)" : "(no)");
-        printf("  5. Formacion: %s\n", filtro->usar_formacion ? filtro->formacion : "(no)");
         printf("  0. Aplicar y Volver\n");
 
         opcion = input_int("Opcion: ");
@@ -83,7 +78,7 @@ static int construir_sql_filtros(FiltrosBusqueda const *filtro, char *sql, size_
     }
     if (filtro->usar_fecha_hasta && filtro->fecha_hasta[0])
     {
-        snprintf(condiciones[num_cond], 256, " AND p.fecha_hora <= ?");
+        snprintf(condiciones[num_cond], 256, " AND p.fecha_hora <= ? || ' 23:59'");
         num_cond++;
     }
     if (filtro->usar_resultado)
@@ -93,12 +88,8 @@ static int construir_sql_filtros(FiltrosBusqueda const *filtro, char *sql, size_
     }
     if (filtro->usar_equipo && filtro->equipo_id > 0)
     {
-        snprintf(condiciones[num_cond], 256, " AND p.equipo_id = ?");
-        num_cond++;
-    }
-    if (filtro->usar_formacion && filtro->formacion[0])
-    {
-        snprintf(condiciones[num_cond], 256, " AND p.formacion = ?");
+        snprintf(condiciones[num_cond], 256,
+                 " AND p.id = (SELECT partido_id FROM equipo WHERE id = ?)");
         num_cond++;
     }
     *num_condiciones = num_cond;
@@ -137,10 +128,6 @@ static int bind_y_ejecutar_filtros(FiltrosBusqueda const *filtro, const char *sq
     if (filtro->usar_equipo && filtro->equipo_id > 0)
     {
         sqlite3_bind_int(stmt, param_idx++, filtro->equipo_id);
-    }
-    if (filtro->usar_formacion && filtro->formacion[0])
-    {
-        sqlite3_bind_text(stmt, param_idx++, filtro->formacion, -1, SQLITE_STATIC);
     }
 
     mostrar_pantalla("RESULTADOS DE BUSQUEDA");
@@ -195,7 +182,7 @@ static void buscar_por_estadisticas(void)
     inicializar_filtros(&filtro);
 
     filtro.usar_resultado = 1;
-    filtro.resultado = input_int("Resultado (1=V, 2=E, 3=D): ");
+    filtro.resultado = input_int_rango("Resultado (1=V, 2=E, 3=D): ", 1, 3);
 
     char fecha_desde[32];
     input_string("Fecha desde (YYYY-MM-DD, dejar vacio para todas): ", fecha_desde,
