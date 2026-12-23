@@ -1,0 +1,620 @@
+amigo.asistencias_total INTEGER DEFAULT 0
+amigo.goles_total INTEGER DEFAULT 0
+amigo.id INTEGER PK
+amigo.mejor_rendimiento REAL DEFAULT 0
+amigo.nombre TEXT NOT NULL
+amigo.notas TEXT DEFAULT ''
+amigo.partidos_total INTEGER DEFAULT 0
+amigo.posicion TEXT DEFAULT ''
+backup_config.activo INTEGER DEFAULT 0
+backup_config.id INTEGER PK
+backup_config.intervalo_horas INTEGER NOT NULL DEFAULT 24
+backup_config.proximo_backup TEXT
+bienestar_comida.calidad TEXT NOT NULL
+bienestar_comida.descripcion TEXT DEFAULT ''
+bienestar_comida.fecha TEXT NOT NULL
+bienestar_comida.id INTEGER PK
+bienestar_comida.tipo TEXT NOT NULL
+bienestar_control_medico.fecha TEXT NOT NULL
+bienestar_control_medico.id INTEGER PK
+bienestar_control_medico.notas TEXT DEFAULT ''
+bienestar_control_medico.profesional TEXT DEFAULT ''
+bienestar_control_medico.resultado TEXT DEFAULT ''
+bienestar_control_medico.tipo TEXT NOT NULL
+bienestar_dia_nutricional.alcohol INTEGER DEFAULT 0
+bienestar_dia_nutricional.fecha TEXT NOT NULL
+bienestar_dia_nutricional.hidratacion TEXT NOT NULL
+bienestar_dia_nutricional.id INTEGER PK
+bienestar_dia_nutricional.notas TEXT DEFAULT ''
+bienestar_dia_nutricional.peso_corporal REAL DEFAULT NULL
+bienestar_ejercicio.grupo_muscular TEXT NOT NULL
+bienestar_ejercicio.id INTEGER PK
+bienestar_ejercicio.nombre TEXT NOT NULL
+bienestar_entrenamiento.duracion_min INTEGER NOT NULL
+bienestar_entrenamiento.fecha TEXT NOT NULL
+bienestar_entrenamiento.id INTEGER PK
+bienestar_entrenamiento.intensidad INTEGER NOT NULL
+bienestar_entrenamiento.notas TEXT DEFAULT ''
+bienestar_entrenamiento.omitido INTEGER DEFAULT 0
+bienestar_entrenamiento.tipo TEXT NOT NULL
+bienestar_entrenamiento_ejercicio.ejercicio_id INTEGER NOT NULL
+bienestar_entrenamiento_ejercicio.entrenamiento_id INTEGER NOT NULL
+bienestar_entrenamiento_ejercicio.id INTEGER PK
+bienestar_entrenamiento_ejercicio.repeticiones INTEGER DEFAULT 0
+bienestar_entrenamiento_ejercicio.series INTEGER DEFAULT 0
+bienestar_entrenamiento_ejercicio.tiempo_min INTEGER DEFAULT 0
+bienestar_estudio_archivo.control_id INTEGER NOT NULL
+bienestar_estudio_archivo.fecha_subida TEXT NOT NULL
+bienestar_estudio_archivo.id INTEGER PK
+bienestar_estudio_archivo.nombre_original TEXT NOT NULL
+bienestar_estudio_archivo.ruta_archivo TEXT NOT NULL
+bienestar_estudio_archivo.tipo_archivo TEXT DEFAULT ''
+bienestar_habito.alcohol INTEGER DEFAULT 0
+bienestar_habito.confianza INTEGER DEFAULT 0
+bienestar_habito.dormi_bien INTEGER DEFAULT 0
+bienestar_habito.estado_animico TEXT DEFAULT ''
+bienestar_habito.fecha TEXT NOT NULL
+bienestar_habito.hidratacion INTEGER DEFAULT 0
+bienestar_habito.id INTEGER PK
+bienestar_habito.motivacion INTEGER DEFAULT 0
+bienestar_habito.nervios INTEGER DEFAULT 0
+bienestar_habito.notas TEXT DEFAULT ''
+bienestar_habito.tipo_diario TEXT DEFAULT ''
+bienestar_menu_imagen.imagen_ruta TEXT DEFAULT ''
+bienestar_menu_imagen.menu_key TEXT PK
+bienestar_objetivo.estado TEXT NOT NULL DEFAULT 'Activo'
+bienestar_objetivo.fecha_fin TEXT NOT NULL
+bienestar_objetivo.fecha_inicio TEXT NOT NULL
+bienestar_objetivo.id INTEGER PK
+bienestar_objetivo.nombre TEXT NOT NULL
+bienestar_objetivo.notas TEXT DEFAULT ''
+bienestar_plan_entrenamiento.frecuencia_semanal INTEGER NOT NULL
+bienestar_plan_entrenamiento.id INTEGER PK
+bienestar_plan_entrenamiento.notas TEXT DEFAULT ''
+bienestar_plan_entrenamiento.objetivo_id INTEGER NOT NULL
+bienestar_plan_entrenamiento.rutina_semanal TEXT NOT NULL
+bienestar_recomendacion.fecha TEXT NOT NULL
+bienestar_recomendacion.id INTEGER PK
+bienestar_recomendacion.resumen TEXT DEFAULT ''
+bienestar_recomendacion.riesgo_lesion INTEGER DEFAULT 0
+bienestar_recomendacion.rutina TEXT DEFAULT ''
+bienestar_recomendacion.score_preparacion INTEGER DEFAULT 0
+bienestar_salud.altura_cm REAL DEFAULT NULL
+bienestar_salud.id INTEGER PK
+bienestar_salud.medidas TEXT DEFAULT ''
+bienestar_salud.notas TEXT DEFAULT ''
+bienestar_salud.peso_kg REAL DEFAULT NULL
+bienestar_salud.tipo_sangre TEXT DEFAULT ''
+bienestar_salud.ultima_revision TEXT DEFAULT ''
+bienestar_sesion_mental.concentracion INTEGER DEFAULT 0
+bienestar_sesion_mental.confianza INTEGER DEFAULT 0
+bienestar_sesion_mental.estres INTEGER DEFAULT 0
+bienestar_sesion_mental.fecha TEXT NOT NULL
+bienestar_sesion_mental.id INTEGER PK
+bienestar_sesion_mental.miedos TEXT DEFAULT ''
+bienestar_sesion_mental.momento TEXT NOT NULL DEFAULT 'N/A'
+bienestar_sesion_mental.motivacion INTEGER DEFAULT 0
+bienestar_sesion_mental.partido_id INTEGER DEFAULT NULL
+bienestar_sesion_mental.pensamientos_clave TEXT DEFAULT ''
+bienestar_sesion_mental.presion INTEGER DEFAULT 0
+bienestar_sesion_mental.texto_libre TEXT DEFAULT ''
+bienestar_sesion_mental.tipo TEXT NOT NULL
+botin.activa INTEGER DEFAULT 1
+botin.actualizado_en TEXT
+botin.costo_centavos INTEGER DEFAULT 0
+botin.creado_en TEXT
+botin.estado_fisico TEXT DEFAULT ''
+botin.fecha_compra TEXT DEFAULT ''
+botin.id INTEGER PK
+botin.imagen_ruta TEXT DEFAULT ''
+botin.marca TEXT DEFAULT ''
+botin.modelo TEXT DEFAULT ''
+botin.nombre TEXT NOT NULL
+botin.predeterminado INTEGER DEFAULT 0
+botin.remoto_id TEXT
+botin.sorteada INTEGER DEFAULT 0
+botin.superficie TEXT DEFAULT ''
+botin.sync_base TEXT
+botin.sync_payload TEXT
+botin.talla TEXT DEFAULT ''
+botin.uuid TEXT
+camiseta.activa INTEGER DEFAULT 1
+camiseta.actualizado_en TEXT
+camiseta.color_principal TEXT DEFAULT ''
+camiseta.color_secundario TEXT DEFAULT ''
+camiseta.costo_centavos INTEGER DEFAULT 0
+camiseta.creado_en TEXT
+camiseta.estado_fisico TEXT DEFAULT ''
+camiseta.fecha_compra TEXT DEFAULT ''
+camiseta.fue_regalo INTEGER DEFAULT 0
+camiseta.id INTEGER PK
+camiseta.imagen_ruta TEXT DEFAULT ''
+camiseta.marca TEXT DEFAULT ''
+camiseta.modelo TEXT DEFAULT ''
+camiseta.nombre TEXT NOT NULL
+camiseta.observaciones TEXT DEFAULT ''
+camiseta.proveedor TEXT DEFAULT ''
+camiseta.regalo_de TEXT DEFAULT ''
+camiseta.remoto_id TEXT
+camiseta.sorteada INTEGER DEFAULT 0
+camiseta.sync_base TEXT
+camiseta.sync_payload TEXT
+camiseta.temporada TEXT DEFAULT ''
+camiseta.uuid TEXT
+cancha.activa INTEGER DEFAULT 1
+cancha.actualizado_en TEXT
+cancha.cantidad_canchas INTEGER DEFAULT 1
+cancha.contacto_alt TEXT DEFAULT ''
+cancha.descripcion TEXT DEFAULT ''
+cancha.direccion TEXT DEFAULT ''
+cancha.direccion_calle TEXT DEFAULT ''
+cancha.direccion_zona TEXT DEFAULT ''
+cancha.estado TEXT DEFAULT ''
+cancha.horario TEXT DEFAULT ''
+cancha.horario_apertura_min INTEGER DEFAULT -1
+cancha.horario_cierre_min INTEGER DEFAULT -1
+cancha.id INTEGER PK
+cancha.imagen_ruta TEXT DEFAULT ''
+cancha.latitud REAL DEFAULT NULL
+cancha.localidad TEXT DEFAULT ''
+cancha.longitud REAL DEFAULT NULL
+cancha.nombre TEXT NOT NULL
+cancha.precio_hora REAL DEFAULT 0
+cancha.precio_hora_dia_centavos INTEGER DEFAULT 0
+cancha.precio_hora_noche_centavos INTEGER DEFAULT 0
+cancha.remoto_id TEXT
+cancha.superficie TEXT DEFAULT ''
+cancha.superficie_codigo INTEGER DEFAULT 0
+cancha.sync_base TEXT
+cancha.sync_payload TEXT
+cancha.techada_estado TEXT DEFAULT 'NO SE'
+cancha.techada_estado_codigo INTEGER DEFAULT 2
+cancha.telefono TEXT DEFAULT ''
+cancha.tiene_buffet INTEGER DEFAULT 0
+cancha.tiene_duchas INTEGER DEFAULT 0
+cancha.tiene_estacionamiento INTEGER DEFAULT 0
+cancha.tiene_grabacion INTEGER DEFAULT 0
+cancha.tiene_iluminacion INTEGER DEFAULT 0
+cancha.tiene_marcador INTEGER DEFAULT 2
+cancha.tiene_vestuarios INTEGER DEFAULT 0
+cancha.tipo_cancha TEXT DEFAULT ''
+cancha.tipo_cancha_codigo INTEGER DEFAULT 0
+cancha.uuid TEXT
+carrera_identidad.altura_cm REAL DEFAULT NULL
+carrera_identidad.dorsal_favorito INTEGER DEFAULT 0
+carrera_identidad.edad INTEGER DEFAULT 0
+carrera_identidad.estilo TEXT DEFAULT ''
+carrera_identidad.historia TEXT DEFAULT ''
+carrera_identidad.id INTEGER PK
+carrera_identidad.nombre TEXT DEFAULT ''
+carrera_identidad.objetivos TEXT DEFAULT ''
+carrera_identidad.peso_kg REAL DEFAULT NULL
+carrera_identidad.pie_habil TEXT DEFAULT ''
+carrera_identidad.posiciones TEXT DEFAULT ''
+carrera_identidad.updated_at TEXT DEFAULT ''
+carrera_partido_hito.created_at TEXT DEFAULT CURRENT_TIMESTAMP
+carrera_partido_hito.id INTEGER PK
+carrera_partido_hito.nota TEXT DEFAULT ''
+carrera_partido_hito.partido_id INTEGER NOT NULL
+carrera_partido_hito.tipo_hito TEXT NOT NULL
+carrera_resumen_narrativo.fecha TEXT NOT NULL
+carrera_resumen_narrativo.id INTEGER PK
+carrera_resumen_narrativo.perfil_dinamico TEXT DEFAULT ''
+carrera_resumen_narrativo.periodo_fin TEXT DEFAULT ''
+carrera_resumen_narrativo.periodo_inicio TEXT DEFAULT ''
+carrera_resumen_narrativo.resumen TEXT NOT NULL
+coleccion.descripcion TEXT DEFAULT ''
+coleccion.fecha_creacion TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+coleccion.id INTEGER PK
+coleccion.nombre TEXT NOT NULL
+coleccion_inventario.coleccion_id INTEGER NOT NULL PK
+coleccion_inventario.fecha_asociacion TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+coleccion_inventario.inventario_id INTEGER NOT NULL PK
+comparacion_historial.entidad_a_id INTEGER NOT NULL
+comparacion_historial.entidad_b_id INTEGER NOT NULL
+comparacion_historial.fecha TEXT NOT NULL
+comparacion_historial.ganador INTEGER
+comparacion_historial.id INTEGER PK
+comparacion_historial.score_a REAL
+comparacion_historial.score_b REAL
+comparacion_historial.tipo_comparacion INTEGER NOT NULL
+consejos_historial.consejo TEXT NOT NULL
+consejos_historial.fecha INTEGER NOT NULL
+consejos_historial.id INTEGER PK
+consejos_historial.seguido INTEGER NOT NULL DEFAULT 0
+custom_menus.enabled INTEGER NOT NULL DEFAULT 0
+custom_menus.menu_name TEXT PK
+entrenamiento_plan.descripcion TEXT NOT NULL
+entrenamiento_plan.duracion_semanas INTEGER DEFAULT 4
+entrenamiento_plan.id INTEGER PK
+entrenamiento_plan.nombre TEXT NOT NULL
+entrenamiento_plan.sesiones_por_semana INTEGER DEFAULT 3
+equipamiento_historial.activo INTEGER DEFAULT 1
+equipamiento_historial.estado_fisico INTEGER DEFAULT 1
+equipamiento_historial.fecha_compra TEXT DEFAULT ''
+equipamiento_historial.id INTEGER PK
+equipamiento_historial.marca TEXT DEFAULT ''
+equipamiento_historial.modelo TEXT DEFAULT ''
+equipamiento_historial.notas TEXT DEFAULT ''
+equipamiento_historial.partidos_usados INTEGER DEFAULT 0
+equipamiento_historial.precio REAL DEFAULT 0
+equipamiento_historial.rating INTEGER DEFAULT 5
+equipamiento_historial.tipo INTEGER NOT NULL DEFAULT 1
+equipo.activa INTEGER DEFAULT 1
+equipo.id INTEGER PK
+equipo.imagen_ruta TEXT DEFAULT ''
+equipo.nombre TEXT NOT NULL
+equipo.num_jugadores INTEGER NOT NULL
+equipo.partido_id INTEGER DEFAULT -1
+equipo.tipo INTEGER NOT NULL
+equipo.tipo_futbol INTEGER NOT NULL
+equipo_fase.clasificado INTEGER DEFAULT 0
+equipo_fase.eliminado INTEGER DEFAULT 0
+equipo_fase.equipo_id INTEGER NOT NULL PK
+equipo_fase.fase_id INTEGER NOT NULL PK
+equipo_fase.grupo TEXT
+equipo_fase.posicion_en_grupo INTEGER DEFAULT 0
+equipo_fase.torneo_id INTEGER NOT NULL PK
+equipo_historial.equipo_id INTEGER NOT NULL
+equipo_historial.fecha_fin TEXT
+equipo_historial.fecha_inicio TEXT
+equipo_historial.goles_contra INTEGER DEFAULT 0
+equipo_historial.goles_favor INTEGER DEFAULT 0
+equipo_historial.goles_mejor_goleador INTEGER DEFAULT 0
+equipo_historial.id INTEGER PK
+equipo_historial.mejor_goleador TEXT
+equipo_historial.partidos_empatados INTEGER DEFAULT 0
+equipo_historial.partidos_ganados INTEGER DEFAULT 0
+equipo_historial.partidos_jugados INTEGER DEFAULT 0
+equipo_historial.partidos_perdidos INTEGER DEFAULT 0
+equipo_historial.posicion_final INTEGER
+equipo_historial.torneo_id INTEGER NOT NULL
+equipo_temporada_evolucion.equipo_id INTEGER NOT NULL
+equipo_temporada_evolucion.fecha_medicion TEXT NOT NULL
+equipo_temporada_evolucion.id INTEGER PK
+equipo_temporada_evolucion.partidos_ganados INTEGER DEFAULT 0
+equipo_temporada_evolucion.partidos_totales INTEGER DEFAULT 0
+equipo_temporada_evolucion.puntuacion_rendimiento REAL
+equipo_temporada_evolucion.temporada_id INTEGER NOT NULL
+equipo_temporada_evolucion.tendencia TEXT
+equipo_temporada_fatiga.equipo_id INTEGER NOT NULL
+equipo_temporada_fatiga.fatiga_acumulada REAL DEFAULT 0
+equipo_temporada_fatiga.fecha TEXT NOT NULL
+equipo_temporada_fatiga.id INTEGER PK
+equipo_temporada_fatiga.partidos_jugados INTEGER DEFAULT 0
+equipo_temporada_fatiga.rendimiento_promedio REAL DEFAULT 0
+equipo_temporada_fatiga.temporada_id INTEGER NOT NULL
+equipo_torneo.equipo_id INTEGER NOT NULL PK
+equipo_torneo.torneo_id INTEGER NOT NULL PK
+equipo_torneo_estadisticas.equipo_id INTEGER NOT NULL PK
+equipo_torneo_estadisticas.estado TEXT DEFAULT 'Activo'
+equipo_torneo_estadisticas.goles_contra INTEGER DEFAULT 0
+equipo_torneo_estadisticas.goles_favor INTEGER DEFAULT 0
+equipo_torneo_estadisticas.partidos_empatados INTEGER DEFAULT 0
+equipo_torneo_estadisticas.partidos_ganados INTEGER DEFAULT 0
+equipo_torneo_estadisticas.partidos_jugados INTEGER DEFAULT 0
+equipo_torneo_estadisticas.partidos_perdidos INTEGER DEFAULT 0
+equipo_torneo_estadisticas.puntos INTEGER DEFAULT 0
+equipo_torneo_estadisticas.torneo_id INTEGER NOT NULL PK
+equipo_torneo_nombre.id INTEGER PK
+equipo_torneo_nombre.nombre TEXT NOT NULL
+equipo_torneo_nombre.torneo_id INTEGER NOT NULL
+financiamiento.categoria INTEGER NOT NULL
+financiamiento.descripcion TEXT NOT NULL
+financiamiento.fecha TEXT NOT NULL
+financiamiento.id INTEGER PK
+financiamiento.item_especifico TEXT
+financiamiento.monto REAL NOT NULL
+financiamiento.tipo INTEGER NOT NULL
+ia_config.id INTEGER PK
+ia_config.nivel_intervencion INTEGER NOT NULL DEFAULT 2
+ia_config.ultima_alerta INTEGER NOT NULL DEFAULT 0
+ia_config.ultimo_riesgo REAL NOT NULL DEFAULT 0
+index idx_bienestar_comida_fecha_calidad
+index idx_bienestar_entrenamiento_fecha
+index idx_bienestar_sesion_fecha
+index idx_botin_uuid_v2
+index idx_camiseta_activa
+index idx_camiseta_nombre
+index idx_camiseta_uuid_v2
+index idx_cancha_activa
+index idx_cancha_nombre
+index idx_cancha_uuid_v2
+index idx_carrera_hito_partido
+index idx_carrera_hito_tipo
+index idx_carrera_resumen_fecha
+index idx_coleccion_inventario_coleccion
+index idx_coleccion_inventario_item
+index idx_equipamiento_activo
+index idx_equipamiento_tipo
+index idx_equipo_nombre
+index idx_equipo_partido_id
+index idx_equipo_torneo_equipo_id
+index idx_financiamiento_fecha
+index idx_financiamiento_substr_fecha
+index idx_financiamiento_tipo_fecha
+index idx_inventario_item_tipo
+index idx_inventario_tipo
+index idx_jugador_equipo_numero
+index idx_jugador_estadisticas_jugador_torneo
+index idx_lesion_camiseta_fecha
+index idx_lesion_partido_id
+index idx_media_partido
+index idx_media_tipo
+index idx_mensual_resumen_temporada_mes
+index idx_notificacion_leida
+index idx_partido_botin
+index idx_partido_camiseta_fecha
+index idx_partido_cancha_fecha
+index idx_partido_clima
+index idx_partido_fecha_hora
+index idx_partido_mes_anio
+index idx_partido_resultado
+index idx_partido_torneo_torneo_fase
+index idx_partido_uuid_v2
+index idx_sync_dirty_entidad_uuid
+index idx_sync_dirty_estado
+index idx_sync_tombstone_uuid
+index idx_temporada_estado_anio
+index idx_temporada_nombre
+index idx_torneo_temporada_temporada_orden
+inventario_item.camiseta_id INTEGER
+inventario_item.estado INTEGER NOT NULL DEFAULT 0
+inventario_item.fecha_compra TEXT DEFAULT ''
+inventario_item.id INTEGER PK
+inventario_item.nombre TEXT DEFAULT ''
+inventario_item.tipo INTEGER NOT NULL
+inventario_item.valor REAL DEFAULT 0
+jugador.equipo_id INTEGER NOT NULL
+jugador.es_capitan INTEGER NOT NULL
+jugador.id INTEGER PK
+jugador.nombre TEXT NOT NULL
+jugador.numero INTEGER NOT NULL
+jugador.posicion INTEGER NOT NULL
+jugador_estadisticas.asistencias INTEGER DEFAULT 0
+jugador_estadisticas.equipo_id INTEGER NOT NULL
+jugador_estadisticas.goles INTEGER DEFAULT 0
+jugador_estadisticas.id INTEGER PK
+jugador_estadisticas.jugador_id INTEGER NOT NULL
+jugador_estadisticas.minutos_jugados INTEGER DEFAULT 0
+jugador_estadisticas.tarjetas_amarillas INTEGER DEFAULT 0
+jugador_estadisticas.tarjetas_rojas INTEGER DEFAULT 0
+jugador_estadisticas.torneo_id INTEGER NOT NULL
+jugador_temporada_fatiga.fatiga_acumulada REAL DEFAULT 0
+jugador_temporada_fatiga.fecha TEXT NOT NULL
+jugador_temporada_fatiga.id INTEGER PK
+jugador_temporada_fatiga.jugador_id INTEGER NOT NULL
+jugador_temporada_fatiga.lesiones_acumuladas INTEGER DEFAULT 0
+jugador_temporada_fatiga.minutos_jugados_total INTEGER DEFAULT 0
+jugador_temporada_fatiga.rendimiento_promedio REAL DEFAULT 0
+jugador_temporada_fatiga.temporada_id INTEGER NOT NULL
+lesion.camiseta_id INTEGER NOT NULL
+lesion.descripcion TEXT NOT NULL
+lesion.estado TEXT DEFAULT 'Activa'
+lesion.fecha TEXT NOT NULL
+lesion.id INTEGER PK
+lesion.jugador TEXT NOT NULL
+lesion.partido_id INTEGER DEFAULT NULL
+lesion.tipo TEXT NOT NULL
+media.descripcion TEXT
+media.fecha TEXT DEFAULT datetime('now','localtime')
+media.id INTEGER PK
+media.partido_id INTEGER DEFAULT 0
+media.tipo INTEGER DEFAULT 1
+media.titulo TEXT
+media.url TEXT
+mensual_resumen.fecha_generacion TEXT NOT NULL
+mensual_resumen.id INTEGER PK
+mensual_resumen.mejor_equipo_mes INTEGER
+mensual_resumen.mes_anio TEXT NOT NULL
+mensual_resumen.partidos_empatados INTEGER DEFAULT 0
+mensual_resumen.partidos_ganados INTEGER DEFAULT 0
+mensual_resumen.partidos_perdidos INTEGER DEFAULT 0
+mensual_resumen.peor_equipo_mes INTEGER
+mensual_resumen.promedio_goles_partido REAL DEFAULT 0
+mensual_resumen.temporada_id INTEGER NOT NULL
+mensual_resumen.total_gastos REAL DEFAULT 0
+mensual_resumen.total_goles INTEGER DEFAULT 0
+mensual_resumen.total_ingresos REAL DEFAULT 0
+mensual_resumen.total_lesiones INTEGER DEFAULT 0
+mensual_resumen.total_partidos INTEGER DEFAULT 0
+notificacion.fecha TEXT DEFAULT datetime('now','localtime')
+notificacion.id INTEGER PK
+notificacion.leida INTEGER DEFAULT 0
+notificacion.mensaje TEXT NOT NULL
+notificacion.tipo TEXT NOT NULL
+partido.actualizado_en TEXT
+partido.apparent_temp_c REAL DEFAULT NULL
+partido.arbitraje TEXT DEFAULT ''
+partido.arbitraje_score INTEGER DEFAULT 0
+partido.asistencias INTEGER NOT NULL
+partido.asistencias_detalle TEXT DEFAULT ''
+partido.atajaste_todo_el_partido INTEGER DEFAULT 1
+partido.botin_id INTEGER DEFAULT NULL
+partido.camiseta_id INTEGER NOT NULL
+partido.cancha_id INTEGER NOT NULL
+partido.cansancio INTEGER DEFAULT 0
+partido.clima INTEGER DEFAULT 0
+partido.clima_json TEXT DEFAULT ''
+partido.comentario_personal TEXT DEFAULT ''
+partido.condicion_cancha TEXT DEFAULT ''
+partido.dia INTEGER DEFAULT 0
+partido.diferencia_gol INTEGER DEFAULT 0
+partido.dolor_fisico INTEGER DEFAULT 0
+partido.esfuerzo_percibido INTEGER DEFAULT 0
+partido.estado_animo INTEGER DEFAULT 0
+partido.estado_cancha INTEGER DEFAULT 0
+partido.eventos_clave TEXT DEFAULT ''
+partido.favorito INTEGER DEFAULT 0
+partido.fecha_hora TEXT NOT NULL
+partido.formato_partido TEXT DEFAULT ''
+partido.goles INTEGER NOT NULL
+partido.goles_detalle TEXT DEFAULT ''
+partido.goles_en_contra INTEGER DEFAULT 0
+partido.goles_equipo INTEGER DEFAULT -1
+partido.goles_rival INTEGER DEFAULT -1
+partido.id INTEGER PK
+partido.intensidad INTEGER DEFAULT 0
+partido.lo_mejor TEXT DEFAULT ''
+partido.mes_anio TEXT DEFAULT ''
+partido.minutos_jugados INTEGER DEFAULT 0
+partido.posicion_jugada TEXT DEFAULT ''
+partido.precio INTEGER DEFAULT 0
+partido.precip_mm REAL DEFAULT NULL
+partido.que_mejorar TEXT DEFAULT ''
+partido.rating_fisico INTEGER DEFAULT 0
+partido.rating_mental INTEGER DEFAULT 0
+partido.rating_tecnico INTEGER DEFAULT 0
+partido.remoto_id TEXT
+partido.rendimiento_general INTEGER DEFAULT 0
+partido.resultado INTEGER DEFAULT 0
+partido.rival_nombre TEXT DEFAULT ''
+partido.sync_base TEXT
+partido.sync_payload TEXT
+partido.tags TEXT DEFAULT ''
+partido.tarjeta INTEGER DEFAULT 1
+partido.temperatura_c REAL DEFAULT NULL
+partido.tipo_partido INTEGER DEFAULT 1
+partido.tipo_rival TEXT DEFAULT ''
+partido.uuid TEXT
+partido.weather_code INTEGER DEFAULT NULL
+partido.wind_kmh REAL DEFAULT NULL
+partido_clima_pendiente.creado_en TEXT
+partido_clima_pendiente.intentos INTEGER NOT NULL DEFAULT 0
+partido_clima_pendiente.partido_id INTEGER PK
+partido_id_secuencia.id INTEGER PK
+partido_id_secuencia.ultimo INTEGER NOT NULL DEFAULT 0
+partido_meta.favorito INTEGER DEFAULT 0
+partido_meta.partido_id INTEGER PK
+partido_torneo.equipo1_id INTEGER NOT NULL
+partido_torneo.equipo2_id INTEGER NOT NULL
+partido_torneo.estado TEXT
+partido_torneo.fase TEXT DEFAULT 'Fase de Grupos'
+partido_torneo.fecha TEXT
+partido_torneo.goles_equipo1 INTEGER DEFAULT 0
+partido_torneo.goles_equipo2 INTEGER DEFAULT 0
+partido_torneo.id INTEGER PK
+partido_torneo.torneo_id INTEGER NOT NULL
+perfil_usuario_ia.consejos_aceptados INTEGER DEFAULT 0
+perfil_usuario_ia.consejos_ignorados INTEGER DEFAULT 0
+perfil_usuario_ia.id INTEGER PK
+perfil_usuario_ia.indice_prudencia REAL DEFAULT 0.5
+presupuesto_mensual.alertas_habilitadas INTEGER DEFAULT 1
+presupuesto_mensual.fecha_creacion TEXT NOT NULL
+presupuesto_mensual.fecha_modificacion TEXT NOT NULL
+presupuesto_mensual.id INTEGER PK
+presupuesto_mensual.limite_gasto INTEGER NOT NULL
+presupuesto_mensual.mes_anio TEXT NOT NULL
+presupuesto_mensual.presupuesto_total INTEGER NOT NULL
+progresion_jugador.ataque INTEGER DEFAULT 0
+progresion_jugador.defensa INTEGER DEFAULT 0
+progresion_jugador.id INTEGER PK
+progresion_jugador.jugador_id INTEGER NOT NULL
+progresion_jugador.plan_id INTEGER
+progresion_jugador.resistencia INTEGER DEFAULT 0
+progresion_jugador.semana INTEGER NOT NULL
+progresion_jugador.tecnica INTEGER DEFAULT 0
+progresion_jugador.velocidad INTEGER DEFAULT 0
+reporte_config.descripcion TEXT NOT NULL
+reporte_config.habilitado INTEGER DEFAULT 1
+reporte_config.id INTEGER PK
+reporte_config.nombre TEXT NOT NULL
+reporte_config.periodicidad TEXT NOT NULL DEFAULT 'semanal'
+reporte_generado.archivo TEXT NOT NULL
+reporte_generado.fecha_generacion TEXT DEFAULT datetime('now','localtime')
+reporte_generado.id INTEGER PK
+reporte_generado.nombre TEXT NOT NULL
+settings.acento INTEGER DEFAULT 0
+settings.botin_predeterminado INTEGER DEFAULT 0
+settings.colores INTEGER DEFAULT 1
+settings.id INTEGER PK
+settings.image_viewer TEXT DEFAULT ''
+settings.language INTEGER DEFAULT 0
+settings.mode INTEGER DEFAULT 0
+settings.text_size INTEGER DEFAULT 1
+settings.theme INTEGER DEFAULT 0
+sync_config.actualizado_en TEXT
+sync_config.clave TEXT PK
+sync_config.valor TEXT
+sync_conflicto.creado_en TEXT NOT NULL
+sync_conflicto.descripcion TEXT
+sync_conflicto.entidad TEXT NOT NULL DEFAULT 'partido'
+sync_conflicto.id INTEGER PK
+sync_conflicto.local_json TEXT
+sync_conflicto.remoto_json TEXT
+sync_conflicto.uuid TEXT NOT NULL
+sync_dirty.creado_en TEXT NOT NULL
+sync_dirty.entidad TEXT NOT NULL DEFAULT 'partido'
+sync_dirty.estado TEXT NOT NULL DEFAULT 'pendiente'
+sync_dirty.id INTEGER PK
+sync_dirty.operacion TEXT NOT NULL DEFAULT 'upsert'
+sync_dirty.ultimo_error TEXT
+sync_dirty.uuid TEXT
+sync_tombstones.creado_en TEXT NOT NULL
+sync_tombstones.entidad TEXT NOT NULL
+sync_tombstones.id INTEGER PK
+sync_tombstones.remoto_id TEXT
+sync_tombstones.sync_base TEXT
+sync_tombstones.uuid TEXT NOT NULL
+temporada.anio INTEGER NOT NULL
+temporada.descripcion TEXT
+temporada.estado TEXT DEFAULT 'Planificada'
+temporada.fecha_fin TEXT NOT NULL
+temporada.fecha_inicio TEXT NOT NULL
+temporada.id INTEGER PK
+temporada.nombre TEXT NOT NULL
+temporada_fase.descripcion TEXT
+temporada_fase.fecha_fin TEXT NOT NULL
+temporada_fase.fecha_inicio TEXT NOT NULL
+temporada_fase.id INTEGER PK
+temporada_fase.nombre TEXT NOT NULL
+temporada_fase.temporada_id INTEGER NOT NULL
+temporada_fase.tipo_fase TEXT NOT NULL
+temporada_resumen.equipo_campeon_id INTEGER
+temporada_resumen.fecha_generacion TEXT NOT NULL
+temporada_resumen.id INTEGER PK
+temporada_resumen.mejor_goleador_goles INTEGER DEFAULT 0
+temporada_resumen.mejor_goleador_jugador_id INTEGER
+temporada_resumen.promedio_goles_partido REAL DEFAULT 0
+temporada_resumen.temporada_id INTEGER NOT NULL
+temporada_resumen.total_goles INTEGER DEFAULT 0
+temporada_resumen.total_lesiones INTEGER DEFAULT 0
+temporada_resumen.total_partidos INTEGER DEFAULT 0
+torneo.cantidad_equipos INTEGER NOT NULL
+torneo.equipo_fijo_id INTEGER DEFAULT -1
+torneo.fase_actual TEXT DEFAULT 'Fase de Grupos'
+torneo.formato_torneo INTEGER NOT NULL
+torneo.id INTEGER PK
+torneo.nombre TEXT NOT NULL
+torneo.tiene_equipo_fijo INTEGER NOT NULL
+torneo.tipo_torneo INTEGER NOT NULL
+torneo_fases.descripcion TEXT
+torneo_fases.id INTEGER PK
+torneo_fases.nombre_fase TEXT NOT NULL
+torneo_fases.orden INTEGER NOT NULL
+torneo_fases.torneo_id INTEGER NOT NULL
+torneo_temporada.fase_id INTEGER
+torneo_temporada.id INTEGER PK
+torneo_temporada.orden_en_temporada INTEGER
+torneo_temporada.temporada_id INTEGER NOT NULL
+torneo_temporada.torneo_id INTEGER NOT NULL
+trigger trg_botin_sync_delete
+trigger trg_botin_sync_insert
+trigger trg_botin_sync_update
+trigger trg_camiseta_sync_delete
+trigger trg_camiseta_sync_insert
+trigger trg_camiseta_sync_update
+trigger trg_cancha_sync_delete
+trigger trg_cancha_sync_insert
+trigger trg_cancha_sync_update
+trigger trg_partido_clima_pendiente_delete
+trigger trg_partido_id_secuencia_delete
+trigger trg_partido_meta_sync_insert
+trigger trg_partido_meta_sync_update
+trigger trg_partido_sync_delete
+trigger trg_partido_sync_insert
+trigger trg_partido_sync_update
+usuario.id INTEGER PK
+usuario.nombre TEXT NOT NULL
+usuario.password_hash TEXT DEFAULT ''
+usuario.password_salt TEXT DEFAULT ''

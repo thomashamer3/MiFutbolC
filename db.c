@@ -4,6 +4,7 @@
 #include "utils.h"
 #include <ctype.h>
 #include <errno.h>
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -200,7 +201,13 @@ static void app_log_write(const char *level, const char *component, const char *
 
     char timestamp[32] = {0};
     build_timestamp(timestamp, sizeof(timestamp));
-    fprintf(g_log_fp, "[%s] [%s] [%s] %s\n", timestamp, level, component, message);
+    fprintf(g_log_fp, "[%s] [%s] [%s] ", timestamp, level, component);
+    /* Una linea por evento: un dato con saltos no puede inventar otra. */
+    for (const char *p = message; *p; p++)
+    {
+        fputc(*p == '\n' || *p == '\r' ? ' ' : *p, g_log_fp);
+    }
+    fputc('\n', g_log_fp);
 }
 
 void app_log_event(const char *component, const char *message)
@@ -591,6 +598,19 @@ static int setup_database_paths(void)
     return 1;
 }
 
+/* Las estadisticas usan SQRT, que SQLite solo trae si se compila con
+ * SQLITE_ENABLE_MATH_FUNCTIONS. Registrarla aca sirve para todos los builds. */
+static void sql_raiz(sqlite3_context *ctx, [[maybe_unused]] int total, sqlite3_value **valores)
+{
+    double x = sqlite3_value_double(valores[0]);
+    if (sqlite3_value_type(valores[0]) == SQLITE_NULL || x < 0)
+    {
+        sqlite3_result_null(ctx);
+        return;
+    }
+    sqlite3_result_double(ctx, sqrt(x));
+}
+
 static int create_database_connection(void)
 {
     if (sqlite3_open(DB_PATH, &db) != SQLITE_OK)
@@ -601,6 +621,8 @@ static int create_database_connection(void)
         app_log_write("ERROR", "DB", log_buf_);
         return 0;
     }
+    sqlite3_create_function(db, "sqrt", 1, SQLITE_UTF8 | SQLITE_DETERMINISTIC, NULL, sql_raiz, NULL,
+                            NULL);
     snprintf(log_buf_, sizeof(log_buf_), "Conexion SQLite abierta en %.996s", DB_PATH);
     app_log_write("INFO", "DB", log_buf_);
     return 1;
@@ -1685,6 +1707,10 @@ static void add_partido_columns(void)
         "ALTER TABLE partido ADD COLUMN " COL_PARTIDO_TAGS ";",
         "ALTER TABLE partido ADD COLUMN " COL_PARTIDO_GOLES_DETALLE ";",
         "ALTER TABLE partido ADD COLUMN " COL_PARTIDO_ASISTENCIAS_DETALLE ";",
+        /* Sin estas dos no se puede crear el indice de lesion y la base de una
+         * version 2.x no abre. */
+        "ALTER TABLE lesion ADD COLUMN camiseta_id INTEGER NOT NULL DEFAULT 0;",
+        "ALTER TABLE lesion ADD COLUMN estado TEXT DEFAULT 'Activa';",
         "ALTER TABLE lesion ADD COLUMN partido_id INTEGER DEFAULT NULL;",
         "ALTER TABLE settings ADD COLUMN image_viewer TEXT DEFAULT '';",
         "ALTER TABLE usuario ADD COLUMN password_salt TEXT DEFAULT '';",
