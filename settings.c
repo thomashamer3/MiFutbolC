@@ -138,12 +138,20 @@ static void abrir_undo_desde_settings(void)
 
 static void habilitar_menus_basicos_custom(void)
 {
-    set_custom_menu_enabled("camisetas", 1);
-    set_custom_menu_enabled("canchas", 1);
-    set_custom_menu_enabled("partidos", 1);
-    set_custom_menu_enabled("lesiones", 1);
-    set_custom_menu_enabled("equipos", 1);
-    set_custom_menu_enabled("estadisticas", 1);
+    sqlite3_stmt *stmt;
+    /* OR IGNORE: volver a elegir el modo no pisa lo que el usuario oculto. */
+    const char *sql = "INSERT OR IGNORE INTO custom_menus (menu_name, enabled) VALUES "
+                      "('camisetas', 1), ('canchas', 1), ('partidos', 1), "
+                      "('lesiones', 1), ('equipos', 1), ('estadisticas', 1);";
+
+    if (db_prepare_stmt_with_error(&stmt, sql, "Error al preparar la consulta"))
+    {
+        if (sqlite3_step(stmt) != SQLITE_DONE)
+        {
+            ui_error("Error guardando configuracion: %s\n", sqlite3_errmsg(db));
+        }
+        db_stmt_release(stmt);
+    }
 }
 
 struct MenuOption
@@ -536,7 +544,7 @@ DEFINE_GET_MENU(lesiones, "menu_lesiones", "lesiones", 1, 1, 1)
 DEFINE_GET_MENU(financiamiento, "menu_financiamiento", "financiamiento", 0, 1, 1)
 DEFINE_GET_MENU(exportar, "menu_exportar", "exportar", 0, 1, 1)
 DEFINE_GET_MENU(importar, "menu_importar", "importar", 0, 1, 1)
-DEFINE_GET_MENU(torneos, "menu_torneos", NULL, 0, 1, 0)
+DEFINE_GET_MENU(torneos, "menu_torneos", "torneos", 0, 1, 1)
 DEFINE_GET_MENU(temporada, "menu_temporada", "temporada", 0, 1, 1)
 DEFINE_GET_MENU(entrenador_ia, "menu_entrenador_ia", "entrenador_ia", 0, 1, 1)
 DEFINE_GET_MENU(records_rankings, "menu_records_rankings", "records_rankings", 0, 1, 1)
@@ -1409,15 +1417,6 @@ static void menu_mode_settings(void)
 
 void menu_custom_menus(void)
 {
-    if (en_pruebas())
-    {
-        return;
-    }
-    clear_screen();
-    print_header(get_text("menu_settings"));
-
-    printf("Selecciona los menus que deseas habilitar/deshabilitar:\n\n");
-
     struct MenuOption options[] =
     {
         {1, "calendario", get_text("menu_calendario")},
@@ -1443,40 +1442,48 @@ void menu_custom_menus(void)
         {21, "tutorial", get_text("menu_tutorial")},
         {22, "resumen_compartible", get_text("menu_resumen_compartible")},
         {23, "ranking_amigos", get_text("menu_ranking_amigos")},
-        {24, "settings", get_text("menu_settings")},
         {0, NULL, NULL}
     };
 
-    for (int j = 0; options[j].name != NULL; j++)
+    while (1)
     {
-        int enabled = is_custom_menu_enabled(options[j].name);
-        printf("%d. [%s] %s\n", options[j].opcion, enabled ? "X" : " ", options[j].display_name);
-    }
+        clear_screen();
+        print_header(get_text("menu_settings"));
 
-    printf("0. %s\n", get_text("menu_back"));
-    printf("\nIngresa el numero del menu para alternar su estado:\n");
+        printf("Selecciona los menus que deseas habilitar/deshabilitar:\n\n");
 
-    int opcion = input_int("> ");
+        for (int j = 0; options[j].name != NULL; j++)
+        {
+            int enabled = is_custom_menu_enabled(options[j].name);
+            printf("%d. [%s] %s\n", options[j].opcion, enabled ? "X" : " ",
+                   options[j].display_name);
+        }
 
-    if (opcion == 0)
-    {
-        return;
-    }
+        printf("0. %s\n", get_text("menu_back"));
+        printf("\nIngresa el numero del menu para alternar su estado:\n");
 
-    const struct MenuOption *option = buscar_opcion_menu(options, opcion);
-    if (!option)
-    {
-        printf("%s\n", get_text("invalid_option"));
+        int opcion = input_int("> ");
+
+        /* -1: entrada cerrada (EOF) o invalida repetida. */
+        if (opcion == 0 || opcion == -1)
+        {
+            return;
+        }
+
+        const struct MenuOption *option = buscar_opcion_menu(options, opcion);
+        if (!option)
+        {
+            printf("%s\n", get_text("invalid_option"));
+            pause_console();
+            continue;
+        }
+
+        int current_state = is_custom_menu_enabled(option->name);
+        set_custom_menu_enabled(option->name, !current_state);
+        printf("Menu %s %s.\n", option->display_name,
+               !current_state ? "habilitado" : "deshabilitado");
         pause_console();
-        menu_custom_menus(); // Recargar menu
-        return;
     }
-
-    int current_state = is_custom_menu_enabled(option->name);
-    set_custom_menu_enabled(option->name, !current_state);
-    printf("Menu %s %s.\n", option->display_name, !current_state ? "habilitado" : "deshabilitado");
-    pause_console();
-    menu_custom_menus(); // Recargar menu
 }
 
 void menu_update(void)

@@ -6,6 +6,9 @@ La última versión publicada es la 4.8.0.
 
 ## [Sin publicar]
 
+### Corregido
+- **El modo Personalizado funciona.** Al cambiar de modo, elegir qué menús mostrar o cambiar el idioma, el menú principal se actualiza al volver: antes había que cerrar y abrir el programa. Torneos ya se puede mostrar (se marcaba pero nunca aparecía). Volver a elegir el modo Personalizado conserva los menús que se habían ocultado, en lugar de habilitarlos otra vez. Ajustes ya no figura en la lista, porque siempre está visible.
+
 ### Desarrollo
 - **Videos de presentación y tutorial actualizados a la 4.8.** Muestran la versión, los datos del proyecto y las opciones nuevas, como comparar dos años. `VIDEOS.md` enlaza solo los archivos de la carpeta `videos/`: se quitaron las copias incrustadas, que eran viejas.
 

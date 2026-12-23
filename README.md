@@ -1419,7 +1419,7 @@ Estas utilidades promueven la reutilización de código y mantienen una interfaz
 El proyecto implementa un sistema de menús jerárquico y modular mediante las funciones en `menu.c / menu.h`:
 
 - **Menú Principal**: 25 opciones organizadas (1-25 más 0 para Salir): Calendario, Camisetas, Canchas, Botines, Equipos, Partidos, Lesiones, Estadísticas, Logros, Financiamiento, Torneos, Temporada, Análisis, Bienestar, Carrera Futbolística, Recordatorios, Colecciones, Records & Rankings, Tiendas, Referencias Multimedia, Tutorial, Resumen Compartible, Ranking Amigos, Ajustes y Sincronización (PocketBase).
-- **Menús personalizados (modo Custom)**: desde Ajustes → Modo se puede habilitar u ocultar cualquiera de esos 25 módulos del menú principal.
+- **Menús personalizados (modo Custom)**: desde Ajustes → Modo se puede habilitar u ocultar cualquiera de los módulos del menú principal, salvo Ajustes y Sincronización, que están siempre. El cambio se ve al volver al menú principal, sin reiniciar.
 - **Accesos internos**: El **Entrenador IA** se abre desde Análisis, y **Exportar/Importar** desde Ajustes.
 - **Submenús**: Cada módulo principal tiene su propio menú (ej. `menu_camisetas()`, `menu_canchas()`, `menu_partidos()`, `menu_logros()`, `menu_lesiones()`, `menu_financiamiento()`).
 - **Estructura de Menú**: Utiliza la estructura `MenuItem` definida en `menu.h` para asociar opciones numéricas con textos descriptivos y funciones a ejecutar.

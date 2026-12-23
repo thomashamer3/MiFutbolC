@@ -349,27 +349,6 @@ void handle_user_name(void)
 
 MenuItem *create_filtered_menu(int *count)
 {
-#ifdef UNIT_TEST
-    // Durante tests mantenemos el comportamiento original (lista completa)
-    *count = (int)MENU_ITEM_COUNT;
-
-    MenuItem *filtered_items = (MenuItem *)malloc((size_t)(*count) * sizeof(MenuItem));
-    if (!filtered_items)
-    {
-        ui_error("Error de memoria\n");
-        db_close();
-        exit(1);
-    }
-
-    for (int i = 0; i < *count; i++)
-    {
-        filtered_items[i].opcion = (MENU_ITEMS[i].opcion == 0) ? 0 : (i + 1);
-        filtered_items[i].texto = MENU_ITEMS[i].texto;
-        filtered_items[i].accion = MENU_ITEMS[i].accion;
-    }
-
-    return filtered_items;
-#else
     // En ejecución normal, construir menú dinámico según el modo
     // (Simple/Advanced/Custom)
     int max = (int)MENU_ITEM_COUNT;
@@ -425,13 +404,6 @@ MenuItem *create_filtered_menu(int *count)
 
     *count = out;
     return filtered_items;
-#endif
-}
-
-void run_menu(MenuItem *filtered_items, int count)
-{
-    ejecutar_menu(get_text("menu_title"), filtered_items, count);
-    free(filtered_items);
 }
 
 static const char *menu_safe_title(const char *titulo)
@@ -506,61 +478,82 @@ static void imprimir_racha(void)
     printf("\n\n");
 }
 
+/* Muestra el menu una vez y ejecuta lo elegido. Devuelve 0 si hay que salir. */
+static int menu_paso(const char *titulo, const MenuItem *items, int cantidad)
+{
+    char log_msg[512];
+
+    /* Sondeo no bloqueante del clima en segundo plano. */
+    clima_diferido_procesar();
+    int es_principal = titulo && strcmp(titulo, get_text("menu_title")) == 0;
+    if (es_principal)
+    {
+        actualizacion_procesar();
+    }
+    clear_screen();
+    print_header(titulo);
+
+    if (es_principal)
+    {
+        imprimir_racha();
+    }
+
+    for (int i = 0; i < cantidad; i++)
+    {
+        printf("%s%d.%s%s\n", estilo(ESTILO_ACENTO), items[i].opcion, estilo_fin(),
+               items[i].texto);
+    }
+
+    int opcion = input_int(">");
+
+    if (opcion == -1)
+    {
+        snprintf(log_msg, sizeof(log_msg),
+                 "Menu %.120s -> entrada no valida repetida/EOF, salida preventiva",
+                 menu_safe_title(titulo));
+        app_log_event("MENU", log_msg);
+        return 0;
+    }
+
+    const MenuItem *selected = buscar_item(items, cantidad, opcion);
+    if (!selected)
+    {
+        log_menu_opcion_invalida(titulo, opcion, log_msg, sizeof(log_msg));
+        return 1;
+    }
+
+    return ejecutar_accion_menu(titulo, selected, log_msg, sizeof(log_msg));
+}
+
+static void log_menu_ingreso(const char *titulo)
+{
+    char log_msg[512];
+    snprintf(log_msg, sizeof(log_msg), "Ingreso al menu: %.180s", menu_safe_title(titulo));
+    app_log_event("MENU", log_msg);
+}
+
 void ejecutar_menu(const char *titulo, const MenuItem *items, int cantidad)
 {
 #ifdef UNIT_TEST
     if (manejar_captura_test_menu(titulo, items, cantidad))
         return;
 #endif
-    int opcion;
-    char log_msg[512];
-    snprintf(log_msg, sizeof(log_msg), "Ingreso al menu: %.180s", menu_safe_title(titulo));
-    app_log_event("MENU", log_msg);
+    log_menu_ingreso(titulo);
 
-    while (1)
+    while (menu_paso(titulo, items, cantidad))
     {
-        /* Sondeo no bloqueante del clima en segundo plano. */
-        clima_diferido_procesar();
-        int es_principal = titulo && strcmp(titulo, get_text("menu_title")) == 0;
-        if (es_principal)
-        {
-            actualizacion_procesar();
-        }
-        clear_screen();
-        print_header(titulo);
-
-        if (es_principal)
-        {
-            imprimir_racha();
-        }
-
-        for (int i = 0; i < cantidad; i++)
-        {
-            printf("%s%d.%s%s\n", estilo(ESTILO_ACENTO), items[i].opcion, estilo_fin(),
-                   items[i].texto);
-        }
-
-        opcion = input_int(">");
-
-        if (opcion == -1)
-        {
-            snprintf(log_msg, sizeof(log_msg),
-                     "Menu %.120s -> entrada no valida repetida/EOF, salida preventiva",
-                     menu_safe_title(titulo));
-            app_log_event("MENU", log_msg);
-            return;
-        }
-
-        const MenuItem *selected = buscar_item(items, cantidad, opcion);
-        if (!selected)
-        {
-            log_menu_opcion_invalida(titulo, opcion, log_msg, sizeof(log_msg));
-            continue;
-        }
-
-        if (!ejecutar_accion_menu(titulo, selected, log_msg, sizeof(log_msg)))
-        {
-            return;
-        }
     }
+}
+
+void run_menu(MenuItem *filtered_items, int count)
+{
+    log_menu_ingreso(get_text("menu_title"));
+
+    /* Se rearma en cada vuelta: Ajustes puede cambiar el modo, los menus o el idioma. */
+    while (menu_paso(get_text("menu_title"), filtered_items, count))
+    {
+        free(filtered_items);
+        filtered_items = create_filtered_menu(&count);
+    }
+    free(filtered_items);
 }
