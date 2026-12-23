@@ -35,9 +35,6 @@
 					<Add option="-static-libgcc" />
 					<Add option="-m64" />
 					<Add option="-fno-lto" />
-					<Add option="C:/msys64/mingw64/lib/libhpdf.dll.a" />
-					<Add option="C:/msys64/mingw64/lib/libz.a" />
-					<Add option="C:/msys64/mingw64/lib/libpng.a" />
 					<Add library="bcrypt" />
 					<Add library="comdlg32" />
 					<Add library="shell32" />
@@ -60,9 +57,6 @@
 				<Linker>
 					<Add option="-s" />
 					<Add option="-fno-lto" />
-					<Add option="C:/msys64/mingw64/lib/libhpdf.dll.a" />
-					<Add option="C:/msys64/mingw64/lib/libz.a" />
-					<Add option="C:/msys64/mingw64/lib/libpng.a" />
 					<Add library="bcrypt" />
 					<Add library="comdlg32" />
 					<Add library="shell32" />
@@ -95,9 +89,6 @@
 			<Add option="-static" />
 			<Add option="-fno-lto" />
 			<Add option="-Wl,--gc-sections" />
-			<Add option="C:/msys64/mingw64/lib/libhpdf.dll.a" />
-			<Add option="C:/msys64/mingw64/lib/libz.a" />
-			<Add option="C:/msys64/mingw64/lib/libpng.a" />
 			<Add library="bcrypt" />
 			<Add library="comdlg32" />
 			<Add library="shell32" />
