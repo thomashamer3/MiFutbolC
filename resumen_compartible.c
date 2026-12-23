@@ -15,6 +15,7 @@
 #include "logros.h"
 #include "pdfgen.h"
 #include "estadisticas_meta.h"
+#include "settings.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <ctype.h>
@@ -1894,13 +1895,13 @@ void resumen_general_escribir_html(FILE *f, const ResumenGeneral *r)
     fputs("</div>\n", f);
 
     fprintf(f,
-            "<footer class=\"pie\">Generado por MiFutbolC v4.3 el %s"
+            "<footer class=\"pie\">Generado por MiFutbolC v%s el %s"
             "<span class=\"compartir\"> &middot; <a "
             "href=\"mailto:?subject=Mi%%20perfil%%20futbolistico&amp;body=Mira%%20mi%%20"
             "perfil%%20en%%20MiFutbolC:%%20%d%%20partidos,%%20%d%%20goles,%%20%d%%20"
             "asistencias\">Compartir por email</a></span></footer>\n"
             "</main>\n</body>\n</html>\n",
-            html_texto(r->fecha_gen), r->totales.partidos, r->totales.goles,
+            APP_VERSION, html_texto(r->fecha_gen), r->totales.partidos, r->totales.goles,
             r->totales.asistencias);
 }
 
@@ -2196,8 +2197,8 @@ void resumen_general_escribir_markdown(FILE *f, const ResumenGeneral *r)
     {
         return;
     }
-    fprintf(f, "# Perfil futbolístico de %s\n\n> Generado por **MiFutbolC** v4.3 el %s\n\n",
-            md_celda(r->jugador), md_celda(r->fecha_gen));
+    fprintf(f, "# Perfil futbolístico de %s\n\n> Generado por **MiFutbolC** v%s el %s\n\n",
+            md_celda(r->jugador), APP_VERSION, md_celda(r->fecha_gen));
 
     if (r->totales.partidos == 0)
     {

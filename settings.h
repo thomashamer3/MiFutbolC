@@ -8,6 +8,10 @@
 #ifndef SETTINGS_H
 #define SETTINGS_H
 
+// Version actual de la aplicacion. Debe mantenerse en sincronia con el
+// instalador (MiFutbolC.iss)
+#define APP_VERSION "4.8"
+
 #include <stdio.h>
 
 // Enumeraciones para configuraciones
