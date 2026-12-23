@@ -10,7 +10,7 @@
 
 <div align="center">
 
-![Version](https://img.shields.io/badge/version-4.8-blue.svg)
+![Version](https://img.shields.io/badge/version-4.8.1-blue.svg)
 ![Language](https://img.shields.io/badge/language-C-orange.svg)
 ![Database](https://img.shields.io/badge/database-SQLite3-green.svg)
 ![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS-lightgrey.svg)
@@ -56,6 +56,7 @@ El sistema utiliza **SQLite3** como base de datos para almacenamiento persistent
 
 ## 🆕 Últimos Cambios (v4.8)
 
+- **Novedades de la 4.8.1**: el modo **Personalizado** funciona y el menú principal se actualiza al volver de Ajustes, sin reiniciar. El instalador vuelve a traer todas las pantallas: en el primero de la 4.8.0 no abrían la lista de menús ni **Ajustes → Actualizar**. Si tienes esa versión, descarga `MiFutbolC_Setup.exe` desde la página de releases e instálalo encima; tus datos se conservan.
 - **Ver y comparar años** (**Estadísticas → Generales → Por Anio**): tabla con partidos, goles, asistencias, goles por partido, efectividad y rendimiento de cada año. **1. Ver un año** muestra cuántos partidos se jugaron ese año sobre el total y cuántos con cada camiseta; **2. Comparar dos años** los pone lado a lado con la diferencia (Enter compara el año en curso con el anterior). La tabla que estaba en Resumen de Carrera pasó a esta pantalla.
 - **Se puede escribir con ñ y tildes** en el comentario personal del partido y en el resto de los textos y nombres.
 - **Fechas bien leídas en todas las estadísticas**: Por Mes, mejor y peor temporada, estadísticas por día de la semana, lesiones, Entrenador IA, informe mensual en PDF y exportaciones por mes, por año y de récords. La exportación por mes muestra ahora el mes como `2026-10`, del más nuevo al más viejo.

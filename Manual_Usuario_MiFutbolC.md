@@ -49,6 +49,7 @@ MiFutbolC es una herramienta integral diseñada para:
 
 ### Novedades recientes (v4.8)
 
+- **Novedades de la 4.8.1**: el modo **Personalizado** funciona y el menú principal se actualiza al volver de Ajustes, sin reiniciar. El instalador vuelve a traer todas las pantallas: en el primero de la 4.8.0 no abrían la lista de menús ni **Ajustes → Actualizar**. Si tienes esa versión, descarga `MiFutbolC_Setup.exe` desde la página de releases e instálalo encima; tus datos se conservan.
 - **Ver y comparar años**: en **Estadísticas → Generales → Por Anio** ves una tabla con todos tus años. Con **1. Ver un año** sabes cuántos partidos jugaste ese año y cuántos con cada camiseta; con **2. Comparar dos años** los ves lado a lado con la diferencia. La tabla de años que estaba en Resumen de Carrera ahora está aquí.
 - **Ñ y tildes**: ya puedes escribirlas en el comentario personal del partido y en el resto de los textos y nombres.
 - **Estadísticas por fecha corregidas**: Por Mes, mejor y peor temporada, días de la semana, lesiones, informe mensual en PDF y exportaciones daban datos equivocados o vacíos. En la exportación por mes, el mes se ve ahora como `2026-10`.
@@ -1990,7 +1991,7 @@ MiFutbolC es una herramienta completa y profesional para el seguimiento y análi
 ---
 
 **Desarrollado por**: Thomas Hamer
-**Versión**: 4.8
+**Versión**: 4.8.1
 **Última actualización**: 23/12/2026
 **Licencia**: Open Source
 

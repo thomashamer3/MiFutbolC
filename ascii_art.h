@@ -28,7 +28,7 @@
     "|__|  |__| |__| |__|      \\______/      |__|     |______/   \\______/  "                     \
     "|_______| \\______|\n"                                                                        \
     "Sistema de Gestion Futbolistica\n"                                                            \
-    "MiFutbolC v4.8.0\n\n"
+    "MiFutbolC v4.8.1\n\n"
 
 /**
  * @brief Título artístico para el módulo de Camisetas
