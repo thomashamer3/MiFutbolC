@@ -58,6 +58,7 @@ La última versión publicada es la 4.8.0.
 - **Tamaños de buffer comprobados al compilar.** `static_assert` (C23) verifica que el hash PBKDF2 más largo posible entra en `AUTH_HASH_SIZE` y que `SYNC_UUID_SIZE` alcanza para un uuid; si alguien los achica, el programa no compila en lugar de fallar al iniciar sesión o al sincronizar.
 - **`strdup` estándar (C23).** Se usa el `strdup` de `<string.h>` en todas las plataformas: se quitan `_strdup`, la macro `STRDUP` de `db.c` y la copia propia de `compat_port.h`.
 - **Arreglos que crecen sin desbordarse.** Los recordatorios, los consejos del entrenador y el clima diferido calculan la nueva capacidad con `ckd_mul` (`<stdckdint.h>`, C23). La agenda de recordatorios ya no anota una capacidad mayor si `realloc` falla.
+- **Documentación web más legible.** El texto de los botones azules desaparecía al pasar el mouse, y los números verdes, amarillos y celestes se leían mal en modo claro.
 
 ## [4.7.0] - 2026-12-09
 
