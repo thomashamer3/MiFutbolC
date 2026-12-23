@@ -97,6 +97,17 @@ endforeach()
 
 # Fuzzing: el corpus del repositorio mas mutaciones con semilla fija, en
 # cualquier compilador. La exploracion con libFuzzer o AFL++ usa los mismos .c.
+option(MIFUTBOLC_LIBFUZZER "Enlazar los objetivos de fuzzing con libFuzzer (clang)" OFF)
+if(MIFUTBOLC_LIBFUZZER)
+    if(WIN32)
+        # El clang de MinGW trae el motor pero no acepta -fsanitize=fuzzer.
+        execute_process(COMMAND ${CMAKE_C_COMPILER} --print-resource-dir
+            OUTPUT_VARIABLE _recursos OUTPUT_STRIP_TRAILING_WHITESPACE)
+        set(_motor "${_recursos}/lib/windows/libclang_rt.fuzzer-x86_64.a" c++)
+    else()
+        set(_motor -fsanitize=fuzzer)
+    endif()
+endif()
 set(MIFUTBOLC_FUZZ_MUTACIONES 300 CACHE STRING "Mutaciones por objetivo de fuzzing en CTest")
 file(GLOB _objetivos CONFIGURE_DEPENDS fuzz/fuzz_*.c)
 list(FILTER _objetivos EXCLUDE REGEX "/fuzz_(comun|main)\\.c$")
@@ -104,7 +115,12 @@ foreach(_f ${_objetivos})
     get_filename_component(_n ${_f} NAME_WE)
     agregar_test(${_f} fuzz -azar=${MIFUTBOLC_FUZZ_MUTACIONES}
         ${CMAKE_CURRENT_SOURCE_DIR}/fuzz/corpus/${_n})
-    target_sources(${_n} PRIVATE fuzz/fuzz_comun.c fuzz/fuzz_main.c)
+    if(MIFUTBOLC_LIBFUZZER)
+        target_sources(${_n} PRIVATE fuzz/fuzz_comun.c)
+        target_link_libraries(${_n} PRIVATE ${_motor})
+    else()
+        target_sources(${_n} PRIVATE fuzz/fuzz_comun.c fuzz/fuzz_main.c)
+    endif()
 endforeach()
 
 # Medir tiempos con otros tests al lado da numeros sin sentido.

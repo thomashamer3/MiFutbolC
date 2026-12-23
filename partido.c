@@ -1893,15 +1893,20 @@ void crear_partido(void)
     long long id = partido_siguiente_id();
     insertar_partido(id, &datos, fecha);
 
-    // Crear transaccion financiera si el precio es mayor a 0
-    if (datos.precio > 0)
+    /* Con el disco lleno o sin memoria SQLite deshace todo por su cuenta: el pago
+     * no puede quedar guardado sin su partido. */
+    if (datos.precio > 0 && !sqlite3_get_autocommit(db) && existe_id("partido", (int)id))
     {
         crear_transaccion_partido(id, datos.precio);
     }
-    if (sqlite3_exec(db, "COMMIT;", NULL, NULL, NULL) != SQLITE_OK)
+    if (sqlite3_get_autocommit(db) ||
+            sqlite3_exec(db, "COMMIT;", NULL, NULL, NULL) != SQLITE_OK)
     {
-        ui_error("No se pudo guardar el partido: %s\n", sqlite3_errmsg(db));
-        sqlite3_exec(db, "ROLLBACK;", NULL, NULL, NULL);
+        ui_error("No se pudo guardar el partido.\n");
+        if (!sqlite3_get_autocommit(db))
+        {
+            sqlite3_exec(db, "ROLLBACK;", NULL, NULL, NULL);
+        }
         return;
     }
 
