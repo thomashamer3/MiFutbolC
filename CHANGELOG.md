@@ -30,6 +30,7 @@ La última versión publicada es la 4.8.1.
 - **Equipos con más de 11 jugadores no cierran el programa** al modificarlos. Además, elegir un capitán se lo quita al anterior, un jugador puede conservar su propio número y no se acepta un nombre vacío.
 - **Torneos:** el resultado de un partido se carga una sola vez (la segunda volvía a sumar puntos y goles), no acepta goles negativos, cada equipo aparece con su nombre (a veces se mostraba dos veces el mismo) y el torneo necesita un nombre.
 - **El resumen de temporada cuenta bien.** Los goles se multiplicaban por la cantidad de lesiones, y se contaban lesiones de otras temporadas.
+- **El ranking de canchas exportado promedia bien.** Un partido con dos lesiones contaba dos veces en el rendimiento de la cancha.
 - **Los promedios de las estadísticas generales se exportan con decimales.** 7,5 salía como 7.
 - **"Más antiguo primero" y "Más reciente primero"** estaban invertidos en el listado de partidos.
 - **Análisis:** la evolución mensual, el mejor y peor mes y las comparaciones por época del año cuentan los partidos con fecha `dd/mm/aaaa`; "Fin de año" dice Jul-Dic, y sin partidos avisa en lugar de mostrar ceros.

@@ -438,14 +438,14 @@ void exportar_ranking_canchas_txt(void)
     sqlite3_stmt *stmt;
     if (preparar_stmt_export(
                 &stmt, "SELECT can.nombre, "
-                "COUNT(DISTINCT p.id) as partidos, "
-                "COALESCE(AVG(p.rendimiento_general), 0), "
-                "COUNT(l.id) as lesiones "
+                "COUNT(p.id), COALESCE(AVG(p.rendimiento_general), 0), "
+                "(SELECT COUNT(*) FROM lesion l JOIN partido j ON l.partido_id = j.id "
+                "WHERE j.cancha_id = can.id) "
                 "FROM cancha can "
                 "LEFT JOIN partido p ON p.cancha_id = can.id "
-                "LEFT JOIN lesion l ON l.partido_id = p.id "
                 "GROUP BY can.id "
-                "ORDER BY COALESCE(AVG(p.rendimiento_general), 0) DESC, COUNT(l.id) ASC"))
+                "ORDER BY 3 DESC, "
+                "4 ASC"))
     {
         while (sqlite3_step(stmt) == SQLITE_ROW)
         {

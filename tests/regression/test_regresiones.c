@@ -276,6 +276,21 @@ static void test_importar_lesiones(void)
     TEST_ASSERT_EQUAL_INT(1, entorno_entero("SELECT COUNT(*) FROM lesion"));
 }
 
+static void test_ranking_de_canchas_no_repite_partidos(void)
+{
+    entorno_sql("INSERT INTO cancha(id, nombre) VALUES(50, 'Techada')");
+    entorno_sql("INSERT INTO partido(id, cancha_id, camiseta_id, fecha_hora, goles, asistencias, "
+                "rendimiento_general) VALUES(501, 50, 1, '2026-01-10 20:00', 0, 0, 10), "
+                "(502, 50, 1, '2026-01-17 20:00', 0, 0, 4)");
+    entorno_sql("INSERT INTO lesion(jugador, tipo, descripcion, fecha, camiseta_id, partido_id) VALUES"
+                "('a', 't', 'd', '2026-01-10', 1, 501), ('a', 't', 'd', '2026-01-10', 1, 501)");
+    exportar_ranking_canchas_txt();
+    char *texto = leer(get_export_dir(), "ranking_canchas.txt");
+    TEST_ASSERT_NOT_NULL_MESSAGE(
+        strstr(texto, "Techada | Partidos: 2 | Rendimiento Promedio: 7.00 | Lesiones: 2"), texto);
+    free(texto);
+}
+
 static void test_exportar_promedios_con_decimales(void)
 {
     sembrar_partidos();
@@ -529,6 +544,7 @@ int main(void)
     RUN_TEST(test_torneo_sin_nombre_se_rechaza);
     RUN_TEST(test_resumen_de_temporada_no_multiplica_goles);
     RUN_TEST(test_importar_lesiones);
+    RUN_TEST(test_ranking_de_canchas_no_repite_partidos);
     RUN_TEST(test_exportar_promedios_con_decimales);
     RUN_TEST(test_exportar_temporadas_con_sus_datos);
     RUN_TEST(test_exportar_recordatorio_con_nota);
