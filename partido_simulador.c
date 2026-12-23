@@ -36,7 +36,7 @@ static int secure_rand(int max)
     if (secure_random_bytes(rand_bytes, sizeof(rand_bytes)) == 0)
     {
         unsigned int r =
-            (rand_bytes[0] << 24) | (rand_bytes[1] << 16) | (rand_bytes[2] << 8) | rand_bytes[3];
+            ((unsigned int)rand_bytes[0] << 24) | (rand_bytes[1] << 16) | (rand_bytes[2] << 8) | rand_bytes[3];
         return (int)(r % max);
     }
     return (int)(((unsigned int)(time(NULL) ^ clock())) % max);

@@ -42,6 +42,7 @@ La última versión publicada es la 4.8.1.
 - **Restablecer los ajustes también vuelve al español**, y una cancha creada con el alta simple guarda 1 cancha en lugar de 0.
 
 ### Desarrollo
+- **Los números al azar ya no dependen de un desplazamiento sin definir en C.** Lo encontró UBSan en `random_utils.c`; estaba también en el simulador de partidos. El resultado no cambia.
 - **Suites de prueba separadas.** `tests/` se organiza por tipo de prueba y cada suite se corre sola con `ctest -L <suite>` o con el objetivo `test-<suite>`. Los tests ya no escriben en AppData ni en Documentos: trabajan en `sandbox/` dentro de la carpeta de compilación.
 - **Recorrido automático de todos los menús.** `test_recorrido_menus` ejecuta más de 500 opciones con entradas válidas, inválidas y cerradas, y comprueba que ninguna deje la base dañada, consultas o archivos abiertos, ni se quede esperando para siempre.
 - **Pruebas por módulo, regresiones y fuzzing.** Cada defecto de esta versión tiene su prueba en `tests/regression/`. Los importadores, la sincronización, el clima y los archivos guardados se prueban además con archivos dañados al azar (`tests/fuzz/`).
