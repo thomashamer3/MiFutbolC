@@ -330,7 +330,7 @@ static void acumular_ultimos_partidos(EstadoJugador *estado, int *partidos_conse
     }
 }
 
-/* Cuenta las derrotas consecutivas mas recientes (resultado = 0). */
+/* Cuenta las derrotas consecutivas mas recientes (resultado = 3). */
 static int contar_derrotas_consecutivas(void)
 {
     sqlite3_stmt *stmt;
@@ -343,7 +343,7 @@ static int contar_derrotas_consecutivas(void)
 
     while (sqlite3_step(stmt) == SQLITE_ROW)
     {
-        if (sqlite3_column_int(stmt, 0) != 0)
+        if (sqlite3_column_int(stmt, 0) != 3)
         {
             break;
         }
@@ -549,7 +549,7 @@ static void obtener_estadisticas_periodo(time_t fecha_inicio, time_t fecha_fin, 
             {
                 (*victorias)++;
             }
-            else if (resultado == 0)
+            else if (resultado == 3)
             {
                 (*derrotas)++;
             }

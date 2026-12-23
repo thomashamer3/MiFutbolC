@@ -248,6 +248,28 @@ static void test_evaluar_decision_pasada(void)
     free(salida);
 }
 
+/* Derrota es resultado 3; sin resultado (0) no cuenta como derrota. */
+static void test_entrenador_cuenta_derrotas(void)
+{
+    partido("2019-04-28 20:00", 0, 5);
+    partido("2019-05-06 20:00", 0, 5);
+    partido("2019-05-07 20:00", 0, 5);
+    partido("2019-05-08 20:00", 0, 5);
+    exec_ok("UPDATE partido SET resultado = 3 WHERE id > 2;");
+    TEST_ASSERT_EQUAL_INT(2, evaluar_estado_jugador().derrotas_consecutivas);
+
+    init_ia_tables();
+    exec_ok("UPDATE partido SET resultado = 0 WHERE id = 1;");
+    exec_ok("INSERT INTO consejos_historial(id, fecha, consejo, seguido) "
+            "VALUES(1, CAST(strftime('%s', '2019-05-04 15:00') AS INTEGER), 'Descansar', 1);");
+    char *salida = correr(evaluar_decision_pasada, "1\n\n");
+    ASSERT_CONTIENE(salida, "Derrotas                 | 0        | 2        | +2");
+    free(salida);
+
+    exec_ok("UPDATE partido SET resultado = 0;");
+    TEST_ASSERT_EQUAL_INT(0, evaluar_estado_jugador().derrotas_consecutivas);
+}
+
 static void test_exportar_por_mes_y_por_anio(void)
 {
     cargar_partidos();
@@ -339,6 +361,7 @@ int main(void)
     RUN_TEST(test_lesiones_del_resumen_mensual);
     RUN_TEST(test_alertas_del_entrenador);
     RUN_TEST(test_evaluar_decision_pasada);
+    RUN_TEST(test_entrenador_cuenta_derrotas);
     RUN_TEST(test_exportar_por_mes_y_por_anio);
     RUN_TEST(test_exportar_temporadas);
     RUN_TEST(test_exportar_lesiones);
