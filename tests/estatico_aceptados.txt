@@ -1,5 +1,5 @@
 # Avisos revisados a mano que no son defectos: <herramienta> <archivo> <regla>  # por que
-# Uno nuevo hace fallar "qa.py --pasos estatico" hasta corregirlo o explicarlo aca.
+# Uno nuevo hace fallar "qa -pasos estatico" hasta corregirlo o explicarlo aca.
 gcc notificaciones.c Wanalyzer-use-of-uninitialized-value  # "mes" solo se lee si sscanf devolvio 3
 gcc openmeteo_client.c Wanalyzer-use-of-uninitialized-value  # parse_sun_hora devuelve 1 solo si leyo los dos valores
 gcc sync_http.c Wanalyzer-deref-before-check  # comprobacion de mas, inofensiva

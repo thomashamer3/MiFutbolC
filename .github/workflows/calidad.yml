@@ -76,21 +76,15 @@ jobs:
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v5
-      - run: sudo apt-get update && sudo apt-get install -y ninja-build gcc-14 python3-pip
-      - run: pip install --break-system-packages gcovr==8.3
-      - run: >
-          cmake -S . -B build/cobertura -G Ninja -DCMAKE_BUILD_TYPE=None -DMIFUTBOLC_BUILD_TESTS=ON
-          -DCMAKE_C_COMPILER=gcc-14 "-DCMAKE_C_FLAGS=--coverage -O0 -g"
-      - run: cmake --build build/cobertura
-      - run: ctest --test-dir build/cobertura -j "$(nproc)" --output-on-failure -LE "^(stress|performance)$"
-      - run: >
-          gcovr -r . --object-directory build/cobertura --gcov-executable gcov-14 -e 'sqlite3.*' -e cJSON.c
-          -e pdfgen.c -e tests/ -e build/ --merge-mode-functions merge-use-line-0
-          --markdown-summary "$GITHUB_STEP_SUMMARY" --cobertura cobertura.xml
+      # Go ya viene en la imagen.
+      - run: sudo apt-get update && sudo apt-get install -y ninja-build gcc-14
+      - run: go run -C tests/qa . -pasos cobertura -j "$(nproc)"
+      - if: always()
+        run: cat build/qa/reporte.md >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
           name: cobertura
-          path: cobertura.xml
+          path: build/qa/cobertura.json
 
   fuzzing:
     name: AFL++

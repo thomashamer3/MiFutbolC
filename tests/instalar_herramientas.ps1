@@ -1,7 +1,7 @@
 <#
 Instala en build/herramientas (no toca el sistema ni el PATH) lo que usan los
-perfiles full y nightly en Windows: llvm-mingw (ASan, UBSan y libFuzzer) y gcovr.
-CMake, Ninja, GCC y cppcheck se instalan aparte: ver docs/testing/TESTING_DEPENDENCIES.md
+perfiles full y nightly en Windows: llvm-mingw (ASan, UBSan y libFuzzer).
+CMake, Ninja, GCC, Go y cppcheck se instalan aparte: ver docs/testing/TESTING_DEPENDENCIES.md
     pwsh tests/instalar_herramientas.ps1
 #>
 $ErrorActionPreference = 'Stop'
@@ -23,9 +23,5 @@ if (-not (Test-Path (Join-Path $destino 'llvm-mingw' 'bin' 'clang.exe'))) {
     Remove-Item $zip
 }
 
-$venv = Join-Path $destino 'venv'
-if (-not (Test-Path $venv)) { python -m venv $venv }
-& (Join-Path $venv 'Scripts' 'python.exe') -m pip install --quiet gcovr==8.3
-if ($LASTEXITCODE -ne 0) { throw 'No se pudo instalar gcovr.' }
 
-python (Join-Path $PSScriptRoot 'qa.py') herramientas
+go run -C (Join-Path $PSScriptRoot 'qa') . herramientas
