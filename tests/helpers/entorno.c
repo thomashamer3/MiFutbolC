@@ -6,6 +6,7 @@
 #include "settings.h"
 #include "sync.h"
 #include <ctype.h>
+#include <dirent.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -84,6 +85,32 @@ static void borrar_con_sufijos(const char *ruta)
     }
 }
 
+/* Con conservar_sueltos deja los archivos de la carpeta y borra solo las que hay dentro. */
+static void vaciar(const char *dir, int conservar_sueltos)
+{
+    DIR *d = opendir(dir);
+    const struct dirent *e;
+    if (!d)
+    {
+        return;
+    }
+    while ((e = readdir(d)) != NULL)
+    {
+        char ruta[1300];
+        if (strcmp(e->d_name, ".") == 0 || strcmp(e->d_name, "..") == 0)
+        {
+            continue;
+        }
+        snprintf(ruta, sizeof(ruta), "%s" SEP "%s", dir, e->d_name);
+        vaciar(ruta, 0);
+        if (rmdir(ruta) != 0 && !conservar_sueltos)
+        {
+            remove(ruta);
+        }
+    }
+    closedir(d);
+}
+
 static int abrir_base(void)
 {
     if (!db_init() || !sync_init_db() || !clima_diferido_init())
@@ -126,6 +153,8 @@ int entorno_abrir(const char *nombre)
     }
     snprintf(dir, sizeof(dir), "%s" SEP "%s", mock_sandbox(), nombre);
     crear_dir(dir);
+    /* Una copia de seguridad de otra corrida cambiaria lo que ve esta. */
+    vaciar(dir, 1);
     mock_sandbox_fijar(dir);
     /* Solo se puede configurar con SQLite apagado; mock_memoria la conserva. */
     sqlite3_shutdown();
