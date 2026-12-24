@@ -34,6 +34,43 @@ static long long huella(void)
 
 static long long g_huella;
 
+/* Con la base en solo lectura nada se pudo guardar: decirlo es mentirle al usuario. */
+static const char *dice_que_guardo(const char *camino, const char *salida)
+{
+    /* Guardan en archivos o en el registro de usuarios, no en esta base. */
+    static const char *const aparte[] = {"Exportar", "PDF", "Backup", "Resumen Compartible >",
+                                         "Recordatorios >", "Eliminar Mi Cuenta",
+                                         "Iniciar tutorial", "Momentaneo >"
+                                        };
+    static const char *const frases[] = {
+        "OPERACION EXITOSA", "correctamente", "exitosamente", "guardado.", "guardada",
+        "actualizado", "actualizada", "eliminado", "eliminada", " creada", " agregado", " agregada",
+        "marcada", "marcado como", "habilitado"
+    };
+    for (size_t i = 0; i < sizeof(aparte) / sizeof(aparte[0]); i++)
+    {
+        if (strstr(camino, aparte[i]))
+        {
+            return NULL;
+        }
+    }
+    for (size_t i = 0; i < sizeof(frases) / sizeof(frases[0]); i++)
+    {
+        for (const char *donde = strstr(salida, frases[i]); donde;
+                donde = strstr(donde + 1, frases[i]))
+        {
+            /* El cartel dice abajo que se hizo; exportar a un archivo si se puede. */
+            char cartel[200];
+            snprintf(cartel, sizeof(cartel), "%s", donde);
+            if (!strstr(cartel, "Exportado"))
+            {
+                return donde;
+            }
+        }
+    }
+    return NULL;
+}
+
 static void preparar(void)
 {
     if (!db && (!entorno_base_limpia() || !entorno_sembrar(FILAS)))
@@ -62,6 +99,15 @@ static void despues_de_accion(const char *camino, MonoFin fin)
             g_problemas++;
             fprintf(stderr, "%s: %s\n", camino, motivo);
         }
+        char *salida = mono_salida_accion();
+        const char *mentira =
+            salida && strstr(g_pragma, "query_only") ? dice_que_guardo(camino, salida) : NULL;
+        if (mentira)
+        {
+            g_problemas++;
+            fprintf(stderr, "%s: dice que guardo: %.200s\n", camino, mentira);
+        }
+        free(salida);
         if (db && strstr(g_pragma, "query_only") && huella() != g_huella)
         {
             g_problemas++;

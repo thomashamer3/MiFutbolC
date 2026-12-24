@@ -486,8 +486,8 @@ static int verificar_prerrequisitos_partido(void)
     {
         return 0;
     }
-    sqlite3_step(stmt_count_canchas);
-    int count_canchas = sqlite3_column_int(stmt_count_canchas, 0);
+    int count_canchas = sqlite3_step(stmt_count_canchas) == SQLITE_ROW
+                        ? sqlite3_column_int(stmt_count_canchas, 0) : 0;
     sqlite3_finalize(stmt_count_canchas);
 
     sqlite3_stmt *stmt_count_camisetas;
@@ -496,8 +496,8 @@ static int verificar_prerrequisitos_partido(void)
     {
         return 0;
     }
-    sqlite3_step(stmt_count_camisetas);
-    int count_camisetas = sqlite3_column_int(stmt_count_camisetas, 0);
+    int count_camisetas = sqlite3_step(stmt_count_camisetas) == SQLITE_ROW
+                          ? sqlite3_column_int(stmt_count_camisetas, 0) : 0;
     sqlite3_finalize(stmt_count_camisetas);
 
     if (count_canchas == 0 || count_camisetas == 0)
@@ -706,8 +706,7 @@ static int contar_botines_activos(void)
     {
         return 0;
     }
-    sqlite3_step(stmt);
-    int count = sqlite3_column_int(stmt, 0);
+    int count = sqlite3_step(stmt) == SQLITE_ROW ? sqlite3_column_int(stmt, 0) : 0;
     sqlite3_finalize(stmt);
     return count;
 }

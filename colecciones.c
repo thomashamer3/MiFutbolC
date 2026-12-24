@@ -243,8 +243,10 @@ static int guardar_coleccion_importada(const char *nombre, const char *descripci
     sqlite3_bind_text(stmt_insert, 1, nombre, -1, DB_TRANSIENT);
     sqlite3_bind_text(stmt_insert, 2, descripcion ? descripcion : "", -1, DB_TRANSIENT);
     sqlite3_bind_text(stmt_insert, 3, fecha ? fecha : "", -1, DB_TRANSIENT);
-    sqlite3_step(stmt_insert);
-    sqlite3_finalize(stmt_insert);
+    if (!db_stmt_ejecutar(stmt_insert))
+    {
+        return 0;
+    }
 
     if (!preparar_stmt(&stmt_update, "UPDATE coleccion SET descripcion = ? WHERE nombre = ?"))
     {
@@ -253,8 +255,10 @@ static int guardar_coleccion_importada(const char *nombre, const char *descripci
 
     sqlite3_bind_text(stmt_update, 1, descripcion ? descripcion : "", -1, DB_TRANSIENT);
     sqlite3_bind_text(stmt_update, 2, nombre, -1, DB_TRANSIENT);
-    sqlite3_step(stmt_update);
-    sqlite3_finalize(stmt_update);
+    if (!db_stmt_ejecutar(stmt_update))
+    {
+        return 0;
+    }
 
     return obtener_id_coleccion_por_nombre(nombre);
 }
@@ -1159,8 +1163,10 @@ static int guardar_item_camiseta_importado(int estado, double valor, const char 
     sqlite3_bind_double(stmt, 2, valor);
     sqlite3_bind_text(stmt, 3, texto_seguro(fecha_compra), -1, DB_TRANSIENT);
     sqlite3_bind_int(stmt, 4, camiseta_id);
-    sqlite3_step(stmt);
-    sqlite3_finalize(stmt);
+    if (!db_stmt_ejecutar(stmt))
+    {
+        return 0;
+    }
 
     return obtener_id_inventario_por_camiseta(camiseta_id);
 }

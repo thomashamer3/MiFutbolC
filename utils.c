@@ -100,6 +100,29 @@ void db_stmt_release(sqlite3_stmt *stmt)
     sqlite3_finalize(stmt);
 }
 
+int db_stmt_ejecutar(sqlite3_stmt *stmt)
+{
+    int ok = sqlite3_step(stmt) == SQLITE_DONE;
+    if (!ok)
+    {
+        ui_error("No se pudo guardar: %s\n", sqlite3_errmsg(db));
+        app_log_event("DB", sqlite3_errmsg(db));
+    }
+    sqlite3_finalize(stmt);
+    return ok;
+}
+
+int db_ejecutar_por_id(const char *sql, int id)
+{
+    sqlite3_stmt *stmt;
+    if (!db_prepare_stmt_with_error(&stmt, sql, "No se pudo guardar"))
+    {
+        return 0;
+    }
+    sqlite3_bind_int(stmt, 1, id);
+    return db_stmt_ejecutar(stmt);
+}
+
 int db_prepare_stmt_with_error(sqlite3_stmt **stmt, const char *sql, const char *error_message)
 {
     if (db_prepare_stmt(stmt, sql))
@@ -134,6 +157,23 @@ int db_actualizar_texto_por_id(const char *sql, const char *texto, int id)
     }
     sqlite3_finalize(stmt);
     return ok;
+}
+
+int db_ejecutar_todas_por_id(const char *const sqls[], int id)
+{
+    if (!db_transaccion_iniciar())
+    {
+        return 0;
+    }
+    for (int i = 0; sqls[i]; i++)
+    {
+        if (!db_ejecutar_por_id(sqls[i], id))
+        {
+            sqlite3_exec(db, "ROLLBACK", NULL, NULL, NULL);
+            return 0;
+        }
+    }
+    return db_transaccion_confirmar();
 }
 
 float utils_clamp_float(float value, float minv, float maxv)
@@ -3809,8 +3849,7 @@ int sorteo_tomar_pendiente(const char *tabla, char *nombre_out, int nombre_size)
     if (db_prepare_stmt(&stmt, sql))
     {
         sqlite3_bind_int(stmt, 1, id);
-        sqlite3_step(stmt);
-        db_stmt_release(stmt);
+        db_stmt_ejecutar(stmt);
     }
 
     return id;

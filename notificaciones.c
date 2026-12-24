@@ -10,17 +10,16 @@ static int preparar_stmt(const char *sql, sqlite3_stmt **stmt)
     return sqlite3_prepare_v2(db, sql, -1, stmt, NULL) == SQLITE_OK;
 }
 
-static void agregar_notificacion(const char *tipo, const char *mensaje)
+static int agregar_notificacion(const char *tipo, const char *mensaje)
 {
     sqlite3_stmt *stmt;
     if (!preparar_stmt("INSERT INTO notificacion (tipo, mensaje, leida) VALUES (?, ?, 0)", &stmt))
     {
-        return;
+        return 0;
     }
     sqlite3_bind_text(stmt, 1, tipo, -1, DB_TRANSIENT);
     sqlite3_bind_text(stmt, 2, mensaje, -1, DB_TRANSIENT);
-    sqlite3_step(stmt);
-    sqlite3_finalize(stmt);
+    return db_stmt_ejecutar(stmt);
 }
 
 static void crear_notificacion(void)
@@ -29,9 +28,11 @@ static void crear_notificacion(void)
     char mensaje[1024];
     input_string("Tipo (lesion/finanza/torneo/cumpleanos/general): ", tipo, sizeof(tipo));
     input_string("Mensaje: ", mensaje, sizeof(mensaje));
-    agregar_notificacion(tipo, mensaje);
-    printf("Notificacion creada.\n");
-    app_log_event("NOTIFICACIONES", "Notificacion manual creada");
+    if (agregar_notificacion(tipo, mensaje))
+    {
+        printf("Notificacion creada.\n");
+        app_log_event("NOTIFICACIONES", "Notificacion manual creada");
+    }
     pause_console();
 }
 
@@ -94,24 +95,27 @@ static void listar_no_leidas(void)
     pause_console();
 }
 
+static int cambiar_por_id(const char *sql, int id)
+{
+    if (!db_ejecutar_por_id(sql, id))
+    {
+        return 0;
+    }
+    if (sqlite3_changes(db) == 0)
+    {
+        ui_error("No existe una notificacion con ese ID.\n");
+        return 0;
+    }
+    return 1;
+}
+
 static void marcar_leida(void)
 {
     int id = input_int("ID de la notificacion: ");
-    sqlite3_stmt *stmt;
-    if (!preparar_stmt("UPDATE notificacion SET leida = 1 WHERE id = ?", &stmt))
-    {
-        return;
-    }
-    sqlite3_bind_int(stmt, 1, id);
-    if (sqlite3_step(stmt) == SQLITE_DONE)
+    if (cambiar_por_id("UPDATE notificacion SET leida = 1 WHERE id = ?", id))
     {
         printf("Notificacion marcada como leida.\n");
     }
-    else
-    {
-        ui_error("Error: %s\n", sqlite3_errmsg(db));
-    }
-    sqlite3_finalize(stmt);
 }
 
 static void marcar_todas_leidas(void)
@@ -121,23 +125,19 @@ static void marcar_todas_leidas(void)
     {
         return;
     }
-    sqlite3_step(stmt);
-    sqlite3_finalize(stmt);
-    printf("Todas las notificaciones marcadas como leidas.\n");
+    if (db_stmt_ejecutar(stmt))
+    {
+        printf("Todas las notificaciones marcadas como leidas.\n");
+    }
 }
 
 static void eliminar_notificacion(void)
 {
     int id = input_int("ID de la notificacion a eliminar: ");
-    sqlite3_stmt *stmt;
-    if (!preparar_stmt("DELETE FROM notificacion WHERE id = ?", &stmt))
+    if (cambiar_por_id("DELETE FROM notificacion WHERE id = ?", id))
     {
-        return;
+        printf("Notificacion eliminada.\n");
     }
-    sqlite3_bind_int(stmt, 1, id);
-    sqlite3_step(stmt);
-    sqlite3_finalize(stmt);
-    printf("Notificacion eliminada.\n");
 }
 
 static void alertas_lesiones(void)

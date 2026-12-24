@@ -78,8 +78,7 @@ static int verificar_equipos_disponibles(void)
     {
         return 0;
     }
-    sqlite3_step(stmt_count);
-    int total_equipos = sqlite3_column_int(stmt_count, 0);
+    int total_equipos = sqlite3_step(stmt_count) == SQLITE_ROW ? sqlite3_column_int(stmt_count, 0) : 0;
     sqlite3_finalize(stmt_count);
 
     if (total_equipos < 2)

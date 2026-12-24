@@ -2342,7 +2342,6 @@ void eliminar_equipo(void)
 {
     clear_screen();
     print_header("ELIMINAR EQUIPO");
-    sqlite3_stmt *stmt;
     int equipo_id = select_team_id("\nIngrese el ID del equipo a eliminar (0 para cancelar): ",
                                    "equipos registrados para eliminar", 1);
     if (equipo_id == 0)
@@ -2352,31 +2351,16 @@ void eliminar_equipo(void)
 
     if (confirmar("Esta seguro que desea eliminar este equipo? Esta accion no se puede deshacer."))
     {
-        // Eliminar jugadores primero
-        const char *sql_delete_jugadores = "DELETE FROM jugador WHERE equipo_id = ?;";
-        if (sqlite3_prepare_v2(db, sql_delete_jugadores, -1, &stmt, 0) == SQLITE_OK)
+        static const char *const sqls[] = {"DELETE FROM jugador WHERE equipo_id = ?;",
+                                           "DELETE FROM equipo WHERE id = ?;", NULL
+                                          };
+        if (db_ejecutar_todas_por_id(sqls, equipo_id))
         {
-            sqlite3_bind_int(stmt, 1, equipo_id);
-            sqlite3_step(stmt);
-            sqlite3_finalize(stmt);
+            mostrar_alerta_operacion("Equipo", "Eliminado", NULL);
         }
-
-        // Eliminar equipo
-        const char *sql_delete_equipo = "DELETE FROM equipo WHERE id = ?;";
-        if (sqlite3_prepare_v2(db, sql_delete_equipo, -1, &stmt, 0) == SQLITE_OK)
+        else
         {
-            sqlite3_bind_int(stmt, 1, equipo_id);
-
-            if (sqlite3_step(stmt) == SQLITE_DONE)
-            {
-                mostrar_alerta_operacion("Equipo", "Eliminado", NULL);
-            }
-            else
-            {
-                ui_error("Error al eliminar el equipo: %s\n", sqlite3_errmsg(db));
-                pause_console();
-            }
-            sqlite3_finalize(stmt);
+            pause_console();
         }
     }
     else

@@ -155,16 +155,14 @@ static void partido_listado_init_config_table(void)
                       "partidos_por_pagina INTEGER NOT NULL DEFAULT 5)",
                       &stmt))
     {
-        sqlite3_step(stmt);
-        sqlite3_finalize(stmt);
+        db_stmt_ejecutar(stmt);
     }
 
     if (preparar_stmt("INSERT OR IGNORE INTO partido_listado_config(id, "
                       "partidos_por_pagina) VALUES(1, 5)",
                       &stmt))
     {
-        sqlite3_step(stmt);
-        sqlite3_finalize(stmt);
+        db_stmt_ejecutar(stmt);
     }
 }
 
@@ -215,8 +213,7 @@ static void partido_listado_guardar_paginacion(int valor)
     }
 
     sqlite3_bind_int(stmt, 1, valor);
-    sqlite3_step(stmt);
-    sqlite3_finalize(stmt);
+    db_stmt_ejecutar(stmt);
 }
 
 static void partido_listado_limpiar_filtros(PartidoListadoFiltros *filtros)

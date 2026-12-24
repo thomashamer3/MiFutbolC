@@ -15,7 +15,7 @@ static int preparar_stmt(sqlite3_stmt **stmt, const char *sql)
 
 /* Configuracion del nivel de intervencion (definidas mas abajo) */
 static int obtener_nivel_intervencion(void);
-static void guardar_nivel_intervencion(int nivel);
+static int guardar_nivel_intervencion(int nivel);
 
 static void iniciar_pantalla_ia(const char *titulo)
 {
@@ -73,8 +73,7 @@ static void ejecutar_upsert_perfil(const char *sql, int aceptados, int ignorados
         sqlite3_bind_int(stmt, 1, aceptados);
         sqlite3_bind_int(stmt, 2, ignorados);
         sqlite3_bind_double(stmt, 3, indice_prudencia);
-        sqlite3_step(stmt);
-        sqlite3_finalize(stmt);
+        db_stmt_ejecutar(stmt);
     }
 }
 
@@ -976,7 +975,11 @@ void configurar_nivel_intervencion(void)
         return;
     }
 
-    guardar_nivel_intervencion(nivel);
+    if (!guardar_nivel_intervencion(nivel))
+    {
+        pause_console();
+        return;
+    }
 
     char log_msg[128];
     snprintf(log_msg, sizeof(log_msg), "Nivel de intervencion IA actualizado a %d", nivel);
@@ -1008,10 +1011,10 @@ void guardar_consejo_historial(const char *consejo, int seguido)
         sqlite3_bind_text(stmt, 2, consejo, -1, SQLITE_STATIC);
         sqlite3_bind_int(stmt, 3, seguido);
 
-        sqlite3_step(stmt);
-        sqlite3_finalize(stmt);
-
-        actualizar_perfil_usuario(seguido);
+        if (db_stmt_ejecutar(stmt))
+        {
+            actualizar_perfil_usuario(seguido);
+        }
     }
 }
 
@@ -1132,15 +1135,9 @@ static int obtener_nivel_intervencion(void)
     return nivel;
 }
 
-static void guardar_nivel_intervencion(int nivel)
+static int guardar_nivel_intervencion(int nivel)
 {
-    sqlite3_stmt *stmt;
-    if (preparar_stmt(&stmt, "UPDATE ia_config SET nivel_intervencion = ? WHERE id = 1;"))
-    {
-        sqlite3_bind_int(stmt, 1, nivel);
-        sqlite3_step(stmt);
-        sqlite3_finalize(stmt);
-    }
+    return db_ejecutar_por_id("UPDATE ia_config SET nivel_intervencion = ? WHERE id = 1;", nivel);
 }
 
 // Fecha y riesgo del ultimo aviso automatico mostrado (0 si nunca se mostro)
@@ -1170,8 +1167,7 @@ static void registrar_alerta_ia(time_t cuando, float riesgo)
     {
         sqlite3_bind_int64(stmt, 1, (sqlite3_int64)cuando);
         sqlite3_bind_double(stmt, 2, (double)riesgo);
-        sqlite3_step(stmt);
-        sqlite3_finalize(stmt);
+        db_stmt_ejecutar(stmt);
     }
 }
 

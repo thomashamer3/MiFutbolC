@@ -48,7 +48,39 @@ static struct
     jmp_buf *salto;
     MonoAviso aviso;
     char camino[1024];
+    long desde; /* donde empieza en SALIDA lo de la accion actual */
 } g;
+
+/* SALIDA desde el byte @p desde hasta el final; NULL si no se puede leer. */
+static char *leer_salida(long desde, long *fin)
+{
+    fflush(stdout);
+    FILE *f = fopen(SALIDA, "rb"); // NOSONAR: igual que en leer_pregunta
+    if (!f)
+    {
+        return NULL;
+    }
+    fseek(f, 0, SEEK_END);
+    long largo = ftell(f);
+    if (fin)
+    {
+        *fin = largo;
+    }
+    size_t tam = largo > desde ? (size_t)(largo - desde) : 0;
+    char *texto = calloc(1, tam + 1);
+    fseek(f, desde, SEEK_SET);
+    if (texto && fread(texto, 1, tam, f) != tam)
+    {
+        texto[0] = '\0';
+    }
+    fclose(f);
+    return texto;
+}
+
+char *mono_salida_accion(void)
+{
+    return leer_salida(g.desde, NULL);
+}
 
 static void (*g_visitados[MAX_VISITADOS])(void);
 static int g_total_visitados;
@@ -399,6 +431,7 @@ void __wrap_ejecutar_menu(const char *titulo, const MenuItem *items, int cantida
         if (g.aviso)
         {
             g.aviso(g.camino, fin);
+            free(leer_salida(g.desde, &g.desde));
         }
         g.camino[largo] = '\0';
     }
@@ -437,20 +470,7 @@ static MonoFin correr(const char *nombre, void (*accion)(void), int respuestas)
     clearerr(stdout);
 
     free(g_texto_salida);
-    g_texto_salida = NULL;
-    FILE *f = NULL;
-    if (fopen_s(&f, SALIDA, "rb") == 0 && f)
-    {
-        fseek(f, 0, SEEK_END);
-        long largo = ftell(f);
-        fseek(f, 0, SEEK_SET);
-        g_texto_salida = calloc(1, (size_t)largo + 1);
-        if (g_texto_salida && fread(g_texto_salida, 1, (size_t)largo, f) != (size_t)largo)
-        {
-            g_texto_salida[0] = '\0';
-        }
-        fclose(f);
-    }
+    g_texto_salida = leer_salida(0, NULL);
     return fin;
 }
 

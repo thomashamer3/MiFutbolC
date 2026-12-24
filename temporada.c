@@ -424,9 +424,10 @@ static void actualizar_nombre_temporada(int temporada_id)
     {
         sqlite3_bind_text(stmt, 1, nuevo_nombre, -1, SQLITE_STATIC);
         sqlite3_bind_int(stmt, 2, temporada_id);
-        sqlite3_step(stmt);
-        sqlite3_finalize(stmt);
-        printf("Nombre actualizado.\n");
+        if (db_stmt_ejecutar(stmt))
+        {
+            printf("Nombre actualizado.\n");
+        }
     }
 }
 
@@ -453,9 +454,10 @@ static void actualizar_fechas_temporada(int temporada_id)
         sqlite3_bind_text(stmt, 1, nueva_fecha_inicio, -1, SQLITE_STATIC);
         sqlite3_bind_text(stmt, 2, nueva_fecha_fin, -1, SQLITE_STATIC);
         sqlite3_bind_int(stmt, 3, temporada_id);
-        sqlite3_step(stmt);
-        sqlite3_finalize(stmt);
-        printf("Fechas actualizadas.\n");
+        if (db_stmt_ejecutar(stmt))
+        {
+            printf("Fechas actualizadas.\n");
+        }
     }
 }
 
@@ -470,9 +472,10 @@ static void actualizar_descripcion_temporada(int temporada_id)
     {
         sqlite3_bind_text(stmt, 1, nueva_descripcion, -1, SQLITE_STATIC);
         sqlite3_bind_int(stmt, 2, temporada_id);
-        sqlite3_step(stmt);
-        sqlite3_finalize(stmt);
-        printf("Descripcion actualizada.\n");
+        if (db_stmt_ejecutar(stmt))
+        {
+            printf("Descripcion actualizada.\n");
+        }
     }
 }
 
@@ -509,9 +512,10 @@ static int actualizar_estado_temporada(int temporada_id)
     {
         sqlite3_bind_text(stmt, 1, nuevo_estado, -1, SQLITE_STATIC);
         sqlite3_bind_int(stmt, 2, temporada_id);
-        sqlite3_step(stmt);
-        sqlite3_finalize(stmt);
-        printf("Estado actualizado.\n");
+        if (db_stmt_ejecutar(stmt))
+        {
+            printf("Estado actualizado.\n");
+        }
     }
 
     return 1;
@@ -729,8 +733,7 @@ void actualizar_fatiga_equipo(int equipo_id, int temporada_id, [[maybe_unused]] 
         sqlite3_bind_double(stmt, 3, fatiga_actual);
         sqlite3_bind_int(stmt, 4, equipo_id);
         sqlite3_bind_double(stmt, 5, rendimiento);
-        sqlite3_step(stmt);
-        sqlite3_finalize(stmt);
+        db_stmt_ejecutar(stmt);
     }
 }
 
@@ -786,8 +789,7 @@ void actualizar_fatiga_jugador(int jugador_id, int temporada_id,
         sqlite3_bind_int(stmt, 4, jugador_id);
         sqlite3_bind_double(stmt, 5, rendimiento);
         sqlite3_bind_int(stmt, 6, lesiones_count);
-        sqlite3_step(stmt);
-        sqlite3_finalize(stmt);
+        db_stmt_ejecutar(stmt);
     }
 }
 
@@ -846,8 +848,7 @@ void actualizar_evolucion_equipo(int equipo_id, int temporada_id)
         sqlite3_bind_text(stmt, 4, tendencia, -1, SQLITE_STATIC);
         sqlite3_bind_int(stmt, 5, partidos_ganados);
         sqlite3_bind_int(stmt, 6, partidos_total);
-        sqlite3_step(stmt);
-        sqlite3_finalize(stmt);
+        db_stmt_ejecutar(stmt);
     }
 }
 
@@ -941,11 +942,11 @@ void generar_resumen_temporada(int temporada_id)
         sqlite3_bind_int(stmt, 6, mejor_goleador_id);
         sqlite3_bind_int(stmt, 7, mejor_goleador_goles);
         sqlite3_bind_int(stmt, 8, total_lesiones);
-        sqlite3_step(stmt);
-        sqlite3_finalize(stmt);
+        if (db_stmt_ejecutar(stmt))
+        {
+            mostrar_alerta_operacion("Resumen de Temporada", "Generado", NULL);
+        }
     }
-
-    mostrar_alerta_operacion("Resumen de Temporada", "Generado", NULL);
 }
 
 void comparar_temporadas(int temporada1_id, int temporada2_id)
@@ -1633,11 +1634,11 @@ void generar_resumen_mensual(int temporada_id, const char *mes_anio)
         sqlite3_bind_double(stmt, 11, total_ingresos);
         sqlite3_bind_int(stmt, 12, mejor_equipo_mes);
         sqlite3_bind_int(stmt, 13, peor_equipo_mes);
-        sqlite3_step(stmt);
-        sqlite3_finalize(stmt);
+        if (db_stmt_ejecutar(stmt))
+        {
+            mostrar_alerta_operacion("Resumen Mensual", "Generado", mes_anio);
+        }
     }
-
-    mostrar_alerta_operacion("Resumen Mensual", "Generado", mes_anio);
 }
 
 /* Columnas de mensual_resumen que comparten la vista y la exportacion. */

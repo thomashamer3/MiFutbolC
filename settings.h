@@ -59,7 +59,7 @@ void settings_init(void);
 /**
  * @brief Guarda la configuración actual en la base de datos
  */
-void settings_save(void);
+int settings_save(void);
 
 /**
  * @brief Obtiene la configuración actual
@@ -69,27 +69,27 @@ AppSettings *settings_get(void);
 /**
  * @brief Establece el tema de la interfaz
  */
-void settings_set_theme(ThemeType theme);
+int settings_set_theme(ThemeType theme);
 
 /**
  * @brief Establece el idioma de la aplicación
  */
-void settings_set_language(LanguageType language);
+int settings_set_language(LanguageType language);
 
 /**
  * @brief Establece el tamaño de texto de la aplicación
  */
-void settings_set_text_size(TextSizeType text_size);
+int settings_set_text_size(TextSizeType text_size);
 
 /**
  * @brief Activa (1) o apaga (0) los colores ANSI y lo guarda
  */
-void settings_set_colores(int activos);
+int settings_set_colores(int activos);
 
 /**
  * @brief Cambia el color de acento (Acento de estilo.h) y lo guarda
  */
-void settings_set_acento(int acento);
+int settings_set_acento(int acento);
 
 /**
  * @brief Menu para elegir el color de acento, con cada color de muestra
@@ -109,7 +109,7 @@ const char *get_text(const char *key);
 /**
  * @brief Establece el modo de la aplicación
  */
-void settings_set_mode(ModeType mode);
+int settings_set_mode(ModeType mode);
 
 /**
  * @brief Obtiene el modo actual de la aplicación
@@ -166,7 +166,7 @@ int is_custom_menu_enabled(const char *menu_name);
 /**
  * @brief Establece el estado de un menú en modo Custom
  */
-void set_custom_menu_enabled(const char *menu_name, int enabled);
+int set_custom_menu_enabled(const char *menu_name, int enabled);
 
 /**
  * @brief Menú principal de configuración

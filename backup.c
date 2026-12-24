@@ -865,11 +865,12 @@ static void desactivar_auto_backup(void)
     if (sqlite3_prepare_v2(db, "UPDATE backup_config SET activo = 0 WHERE id = 1", -1, &stmt,
                            NULL) == SQLITE_OK)
     {
-        sqlite3_step(stmt);
-        sqlite3_finalize(stmt);
-        printf("Auto-backup desactivado.\n");
+        if (db_stmt_ejecutar(stmt))
+        {
+            printf("Auto-backup desactivado.\n");
+            app_log_event("BACKUP", "Auto-backup desactivado");
+        }
     }
-    app_log_event("BACKUP", "Auto-backup desactivado");
     pause_console();
 }
 
@@ -941,8 +942,7 @@ int verificar_backup_programado(void)
                    intervalo);
         if (sqlite3_prepare_v2(db, sql_upd, -1, &upd, NULL) == SQLITE_OK)
         {
-            sqlite3_step(upd);
-            sqlite3_finalize(upd);
+            db_stmt_ejecutar(upd);
         }
         app_log_event("BACKUP", "Auto-backup ejecutado");
         printf("[Auto-Backup] Backup creado automaticamente.\n");

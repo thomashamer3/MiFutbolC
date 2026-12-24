@@ -99,8 +99,8 @@ static void importar_camisetas_desde_archivo(const char *filename, const char *f
 static bool crear_tabla_estadisticas(void);
 static int obtener_camiseta_id_estadistica(const char *camiseta_nombre);
 static bool estadistica_existe(int camiseta_id);
-static void insertar_estadistica(int camiseta_id, int goles, int asistencias, int partidos,
-                                 int victorias, int empates, int derrotas);
+static int insertar_estadistica(int camiseta_id, int goles, int asistencias, int partidos,
+                                int victorias, int empates, int derrotas);
 static sqlite3_int64 obtener_o_crear_cancha_id(const char *cancha_nombre);
 static int partido_existe(sqlite3_int64 cancha_id, const char *fecha, int camiseta_id);
 static int insertar_partido(PartidoData data);
@@ -898,9 +898,12 @@ static int procesar_estadistica_importada(const EstadisticaData *estadistica)
         return 0;
     }
 
-    insertar_estadistica(camiseta_id, estadistica->goles, estadistica->asistencias,
-                         estadistica->partidos, estadistica->victorias, estadistica->empates,
-                         estadistica->derrotas);
+    if (!insertar_estadistica(camiseta_id, estadistica->goles, estadistica->asistencias,
+                              estadistica->partidos, estadistica->victorias, estadistica->empates,
+                              estadistica->derrotas))
+    {
+        return 0;
+    }
 
     ui_exito("Estadistica de '%s' importada correctamente\n", estadistica->camiseta);
     return 1;
@@ -1115,9 +1118,11 @@ static sqlite3_int64 obtener_o_crear_cancha_id(const char *cancha_nombre)
             return -1;
         }
         sqlite3_bind_text(insert_cancha, 1, cancha_nombre, -1, DB_TRANSIENT);
-        sqlite3_step(insert_cancha);
+        if (!db_stmt_ejecutar(insert_cancha))
+        {
+            return -1;
+        }
         cancha_id = sqlite3_last_insert_rowid(db);
-        sqlite3_finalize(insert_cancha);
     }
 
     return cancha_id;
@@ -1139,8 +1144,7 @@ static int partido_existe(sqlite3_int64 cancha_id, const char *fecha, int camise
     sqlite3_bind_text(dup_stmt, 2, fecha, -1, DB_TRANSIENT);
     sqlite3_bind_text(dup_stmt, 3, fecha_vieja, -1, DB_TRANSIENT);
     sqlite3_bind_int(dup_stmt, 4, camiseta_id);
-    sqlite3_step(dup_stmt);
-    int exists = sqlite3_column_int(dup_stmt, 0);
+    int exists = sqlite3_step(dup_stmt) == SQLITE_ROW ? sqlite3_column_int(dup_stmt, 0) : 0;
     sqlite3_finalize(dup_stmt);
 
     return exists;
@@ -1522,10 +1526,11 @@ void importar_estadisticas_json(void)
         }
 
         // Insertar estadistica
-        insertar_estadistica(camiseta_id, goles, asistencias, partidos, victorias, empates,
-                             derrotas);
-
-        ui_exito("Estadistica de '%s' importada correctamente\n", camiseta);
+        if (insertar_estadistica(camiseta_id, goles, asistencias, partidos, victorias, empates,
+                                 derrotas))
+        {
+            ui_exito("Estadistica de '%s' importada correctamente\n", camiseta);
+        }
     }
 
     cJSON_Delete(json);
@@ -2318,21 +2323,20 @@ static bool estadistica_existe(int camiseta_id)
         return false;
     }
     sqlite3_bind_int(check_stmt, 1, camiseta_id);
-    sqlite3_step(check_stmt);
-    int exists = sqlite3_column_int(check_stmt, 0);
+    int exists = sqlite3_step(check_stmt) == SQLITE_ROW ? sqlite3_column_int(check_stmt, 0) : 0;
     sqlite3_finalize(check_stmt);
     return exists > 0;
 }
 
-static void insertar_estadistica(int camiseta_id, int goles, int asistencias, int partidos,
-                                 int victorias, int empates, int derrotas)
+static int insertar_estadistica(int camiseta_id, int goles, int asistencias, int partidos,
+                                int victorias, int empates, int derrotas)
 {
     sqlite3_stmt *stmt;
     if (!preparar_stmt("INSERT INTO estadistica(camiseta_id, goles, asistencias, partidos, "
                        "victorias, empates, derrotas) VALUES(?, ?, ?, ?, ?, ?, ?)",
                        &stmt))
     {
-        return;
+        return 0;
     }
     sqlite3_bind_int(stmt, 1, camiseta_id);
     sqlite3_bind_int(stmt, 2, goles);
@@ -2341,8 +2345,7 @@ static void insertar_estadistica(int camiseta_id, int goles, int asistencias, in
     sqlite3_bind_int(stmt, 5, victorias);
     sqlite3_bind_int(stmt, 6, empates);
     sqlite3_bind_int(stmt, 7, derrotas);
-    sqlite3_step(stmt);
-    sqlite3_finalize(stmt);
+    return db_stmt_ejecutar(stmt);
 }
 
 void importar_estadisticas_html(void)
@@ -2392,8 +2395,11 @@ void importar_estadisticas_html(void)
             continue;
         }
 
-        insertar_estadistica(camiseta_id, data.goles, data.asistencias, data.partidos,
-                             data.victorias, data.empates, data.derrotas);
+        if (!insertar_estadistica(camiseta_id, data.goles, data.asistencias, data.partidos,
+                                  data.victorias, data.empates, data.derrotas))
+        {
+            continue;
+        }
         ui_exito("Estadistica de '%s' importada correctamente\n", data.nombre_camiseta);
         count++;
     }

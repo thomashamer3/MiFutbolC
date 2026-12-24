@@ -44,38 +44,41 @@ static AppSettings current_settings = {THEME_LIGHT, LANGUAGE_SPANISH, MODE_SIMPL
 static void settings_apply_text_size(void);
 static void habilitar_menus_basicos_custom(void);
 
-static void set_theme_int(int value)
+static int set_theme_int(int value)
 {
-    settings_set_theme((ThemeType)value);
+    return settings_set_theme((ThemeType)value);
 }
 
-static void set_language_int(int value)
+static int set_language_int(int value)
 {
-    settings_set_language((LanguageType)value);
+    return settings_set_language((LanguageType)value);
 }
 
-static void set_mode_int(int value)
+static int set_mode_int(int value)
 {
-    settings_set_mode((ModeType)value);
+    return settings_set_mode((ModeType)value);
 }
 
-static void set_text_size_int(int value)
+static int set_text_size_int(int value)
 {
-    settings_set_text_size((TextSizeType)value);
+    return settings_set_text_size((TextSizeType)value);
 }
 
-static void aplicar_config_y_pausar(void (*setter)(int), int value)
+static void aplicar_config_y_pausar(int (*setter)(int), int value)
 {
-    setter(value);
-    printf("%s\n", get_text("settings_saved"));
+    if (setter(value))
+    {
+        printf("%s\n", get_text("settings_saved"));
+    }
     pause_console();
 }
 
 static void aplicar_tema_texto_y_pausar(ThemeType theme, TextSizeType text_size)
 {
-    settings_set_theme(theme);
-    settings_set_text_size(text_size);
-    printf("%s\n", get_text("settings_saved"));
+    if (settings_set_theme(theme) && settings_set_text_size(text_size))
+    {
+        printf("%s\n", get_text("settings_saved"));
+    }
     pause_console();
 }
 
@@ -238,12 +241,16 @@ static void settings_prompt_mode_selection(void)
     switch (opcion)
     {
     case 1:
-        settings_set_mode(MODE_SIMPLE);
-        printf("%s\n", get_text("settings_saved"));
+        if (settings_set_mode(MODE_SIMPLE))
+        {
+            printf("%s\n", get_text("settings_saved"));
+        }
         break;
     case 2:
-        settings_set_mode(MODE_ADVANCED);
-        printf("%s\n", get_text("settings_saved"));
+        if (settings_set_mode(MODE_ADVANCED))
+        {
+            printf("%s\n", get_text("settings_saved"));
+        }
         break;
     case 3:
         settings_set_mode(MODE_CUSTOM);
@@ -295,7 +302,7 @@ void settings_init(void)
     settings_apply_text_size();
 }
 
-void settings_save(void)
+int settings_save(void)
 {
     sqlite3_stmt *stmt;
     /* Un REPLACE borraria las columnas que no estan aca (botin y visor). */
@@ -313,13 +320,9 @@ void settings_save(void)
         sqlite3_bind_int(stmt, 4, current_settings.text_size);
         sqlite3_bind_int(stmt, 5, current_settings.colores);
         sqlite3_bind_int(stmt, 6, current_settings.acento);
-        int result = sqlite3_step(stmt);
-        if (result != SQLITE_DONE)
-        {
-            ui_error("Error guardando configuracion: %s\n", sqlite3_errmsg(db));
-        }
-        db_stmt_release(stmt);
+        return db_stmt_ejecutar(stmt);
     }
+    return 0;
 }
 
 AppSettings *settings_get(void)
@@ -327,43 +330,43 @@ AppSettings *settings_get(void)
     return &current_settings;
 }
 
-void settings_set_theme(ThemeType theme)
+int settings_set_theme(ThemeType theme)
 {
     current_settings.theme = theme;
     settings_apply_theme();
-    settings_save();
+    return settings_save();
 }
 
-void settings_set_language(LanguageType language)
+int settings_set_language(LanguageType language)
 {
     current_settings.language = language;
     lang_set(language == LANGUAGE_SPANISH ? "es" : "en");
-    settings_save();
+    return settings_save();
 }
 
-void settings_set_text_size(TextSizeType text_size)
+int settings_set_text_size(TextSizeType text_size)
 {
     current_settings.text_size = text_size;
     settings_apply_text_size();
-    settings_save();
+    return settings_save();
 }
 
-void settings_set_colores(int activos)
+int settings_set_colores(int activos)
 {
     current_settings.colores = activos != 0;
     estilo_fijar_colores(current_settings.colores);
     settings_apply_theme();
-    settings_save();
+    return settings_save();
 }
 
-void settings_set_acento(int acento)
+int settings_set_acento(int acento)
 {
     current_settings.acento = acento >= 0 && acento < ACENTO_TOTAL ? acento : ACENTO_CELESTE;
     estilo_fijar_acento(current_settings.acento);
-    settings_save();
+    return settings_save();
 }
 
-void settings_set_mode(ModeType mode)
+int settings_set_mode(ModeType mode)
 {
     current_settings.mode = mode;
 
@@ -374,7 +377,7 @@ void settings_set_mode(ModeType mode)
         habilitar_menus_basicos_custom();
     }
 
-    settings_save();
+    return settings_save();
 }
 
 ModeType settings_get_mode(void)
@@ -1279,8 +1282,11 @@ void menu_color_acento(void)
     int opcion = input_int("> ");
     if (opcion >= 1 && opcion <= ACENTO_TOTAL)
     {
-        settings_set_acento(opcion - 1);
-        ui_exito("%s: %s\n", get_text("settings_accent_current"), nombre_acento(current_settings.acento));
+        if (settings_set_acento(opcion - 1))
+        {
+            ui_exito("%s: %s\n", get_text("settings_accent_current"),
+                     nombre_acento(current_settings.acento));
+        }
         pause_console();
     }
     else if (opcion != 0 && !feof(stdin))
@@ -1292,9 +1298,11 @@ void menu_color_acento(void)
 
 static void alternar_colores(void)
 {
-    settings_set_colores(!current_settings.colores);
-    printf("%s\n", get_text(current_settings.colores ? "settings_colors_on"
-                            : "settings_colors_off"));
+    if (settings_set_colores(!current_settings.colores))
+    {
+        printf("%s\n", get_text(current_settings.colores ? "settings_colors_on"
+                                : "settings_colors_off"));
+    }
     pause_console();
 }
 
@@ -1342,18 +1350,16 @@ static void reset_settings_to_defaults(void)
         estilo_fijar_acento(ACENTO_CELESTE);
         settings_apply_theme();
         settings_apply_text_size();
-        settings_save();
 
         // Limpiar nombre de usuario tambien
         sqlite3_stmt *stmt;
         const char *sql = "DELETE FROM usuario;";
-        if (db_prepare_stmt_with_error(&stmt, sql, "Error al preparar la consulta"))
+        if (settings_save() &&
+                db_prepare_stmt_with_error(&stmt, sql, "Error al preparar la consulta") &&
+                db_stmt_ejecutar(stmt))
         {
-            sqlite3_step(stmt);
-            db_stmt_release(stmt);
+            printf("%s\n", get_text("reset_success"));
         }
-
-        printf("%s\n", get_text("reset_success"));
     }
     else
     {
@@ -1382,7 +1388,7 @@ int is_custom_menu_enabled(const char *menu_name)
     return enabled;
 }
 
-void set_custom_menu_enabled(const char *menu_name, int enabled)
+int set_custom_menu_enabled(const char *menu_name, int enabled)
 {
     sqlite3_stmt *stmt;
     const char *sql = "INSERT OR REPLACE INTO custom_menus (menu_name, enabled) VALUES (?, ?);";
@@ -1391,9 +1397,9 @@ void set_custom_menu_enabled(const char *menu_name, int enabled)
     {
         sqlite3_bind_text(stmt, 1, menu_name, -1, SQLITE_STATIC);
         sqlite3_bind_int(stmt, 2, enabled);
-        sqlite3_step(stmt);
-        db_stmt_release(stmt);
+        return db_stmt_ejecutar(stmt);
     }
+    return 0;
 }
 
 static void menu_mode_settings(void)
@@ -1471,9 +1477,11 @@ void menu_custom_menus(void)
         }
 
         int current_state = is_custom_menu_enabled(option->name);
-        set_custom_menu_enabled(option->name, !current_state);
-        printf("Menu %s %s.\n", option->display_name,
-               !current_state ? "habilitado" : "deshabilitado");
+        if (set_custom_menu_enabled(option->name, !current_state))
+        {
+            printf("Menu %s %s.\n", option->display_name,
+                   !current_state ? "habilitado" : "deshabilitado");
+        }
         pause_console();
     }
 }

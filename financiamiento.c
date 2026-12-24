@@ -103,28 +103,16 @@ static void obtener_mes_anio_actual(char *mes_anio)
     snprintf(mes_anio, 32, "%04d-%02d", tm.tm_year + 1900, tm.tm_mon + 1);
 }
 
-static void ejecutar_update_int(const char *sql, int valor, int id_transaccion)
+static int ejecutar_update_int(const char *sql, int valor, int id_transaccion)
 {
     sqlite3_stmt *stmt;
-    if (preparar_stmt(sql, &stmt))
+    if (!preparar_stmt(sql, &stmt))
     {
-        sqlite3_bind_int(stmt, 1, valor);
-        sqlite3_bind_int(stmt, 2, id_transaccion);
-        sqlite3_step(stmt);
-        sqlite3_finalize(stmt);
+        return 0;
     }
-}
-
-static void ejecutar_update_texto(const char *sql, const char *valor, int id_transaccion)
-{
-    sqlite3_stmt *stmt;
-    if (preparar_stmt(sql, &stmt))
-    {
-        sqlite3_bind_text(stmt, 1, valor, -1, SQLITE_STATIC);
-        sqlite3_bind_int(stmt, 2, id_transaccion);
-        sqlite3_step(stmt);
-        sqlite3_finalize(stmt);
-    }
+    sqlite3_bind_int(stmt, 1, valor);
+    sqlite3_bind_int(stmt, 2, id_transaccion);
+    return db_stmt_ejecutar(stmt);
 }
 
 static void solicitar_texto_no_vacio(const char *prompt, char *buffer, int size)
@@ -1719,8 +1707,10 @@ static void modificar_fecha_transaccion(int id_transaccion)
         printf("La fecha no puede estar vacia.\n");
     }
     const char *sql = "UPDATE financiamiento SET fecha = ? WHERE id = ?;";
-    ejecutar_update_texto(sql, nueva_fecha, id_transaccion);
-    mostrar_alerta_operacion("Transacción", "Fecha Actualizada", nueva_fecha);
+    if (db_actualizar_texto_por_id(sql, nueva_fecha, id_transaccion))
+    {
+        mostrar_alerta_operacion("Transacción", "Fecha Actualizada", nueva_fecha);
+    }
 }
 
 static void modificar_tipo_transaccion(int id_transaccion)
@@ -1733,9 +1723,11 @@ static void modificar_tipo_transaccion(int id_transaccion)
         return;
     }
     const char *sql = "UPDATE financiamiento SET tipo = ? WHERE id = ?;";
-    ejecutar_update_int(sql, nuevo_tipo, id_transaccion);
-    mostrar_alerta_operacion("Transacción", "Tipo Actualizado",
-                             nuevo_tipo == 0 ? "Ingreso" : "Gasto");
+    if (ejecutar_update_int(sql, nuevo_tipo, id_transaccion))
+    {
+        mostrar_alerta_operacion("Transacción", "Tipo Actualizado",
+                                 nuevo_tipo == 0 ? "Ingreso" : "Gasto");
+    }
 }
 
 static void modificar_categoria_transaccion(int id_transaccion)
@@ -1750,8 +1742,10 @@ static void modificar_categoria_transaccion(int id_transaccion)
         return;
     }
     const char *sql = "UPDATE financiamiento SET categoria = ? WHERE id = ?;";
-    ejecutar_update_int(sql, nueva_categoria, id_transaccion);
-    mostrar_alerta_operacion("Transacción", "Categoría Actualizada", NULL);
+    if (ejecutar_update_int(sql, nueva_categoria, id_transaccion))
+    {
+        mostrar_alerta_operacion("Transacción", "Categoría Actualizada", NULL);
+    }
 }
 
 static void modificar_descripcion_transaccion(int id_transaccion)
@@ -1760,18 +1754,22 @@ static void modificar_descripcion_transaccion(int id_transaccion)
     char nueva_descripcion[200] = "";
     solicitar_texto_no_vacio("", nueva_descripcion, sizeof(nueva_descripcion));
     const char *sql = "UPDATE financiamiento SET descripcion = ? WHERE id = ?;";
-    ejecutar_update_texto(sql, nueva_descripcion, id_transaccion);
-    mostrar_alerta_operacion("Transacción", "Descripción Actualizada", nueva_descripcion);
+    if (db_actualizar_texto_por_id(sql, nueva_descripcion, id_transaccion))
+    {
+        mostrar_alerta_operacion("Transacción", "Descripción Actualizada", nueva_descripcion);
+    }
 }
 
 static void modificar_monto_transaccion(int id_transaccion)
 {
     int nuevo_monto = solicitar_monto_no_negativo("Nuevo monto: ");
     const char *sql = "UPDATE financiamiento SET monto = ? WHERE id = ?;";
-    ejecutar_update_int(sql, nuevo_monto, id_transaccion);
-    char info[50];
-    snprintf(info, sizeof(info), "$%d", nuevo_monto);
-    mostrar_alerta_operacion("Transacción", "Monto Actualizado", info);
+    if (ejecutar_update_int(sql, nuevo_monto, id_transaccion))
+    {
+        char info[50];
+        snprintf(info, sizeof(info), "$%d", nuevo_monto);
+        mostrar_alerta_operacion("Transacción", "Monto Actualizado", info);
+    }
 }
 
 static void modificar_item_especifico_transaccion(int id_transaccion)
@@ -1780,8 +1778,10 @@ static void modificar_item_especifico_transaccion(int id_transaccion)
     char nuevo_item[100] = "";
     input_string("", nuevo_item, sizeof(nuevo_item));
     const char *sql = "UPDATE financiamiento SET item_especifico = ? WHERE id = ?;";
-    ejecutar_update_texto(sql, nuevo_item, id_transaccion);
-    mostrar_alerta_operacion("Transacción", "Item Actualizado", nuevo_item);
+    if (db_actualizar_texto_por_id(sql, nuevo_item, id_transaccion))
+    {
+        mostrar_alerta_operacion("Transacción", "Item Actualizado", nuevo_item);
+    }
 }
 
 /* Helper: obtener transaccion por ID y llenar estructura TransaccionFinanciera */

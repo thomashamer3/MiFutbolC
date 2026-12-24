@@ -249,6 +249,56 @@ static void test_resultado_de_torneo_se_carga_una_vez(void)
     TEST_ASSERT_EQUAL_STRING("Pendiente", entorno_texto("SELECT estado FROM partido_torneo WHERE id = 2"));
 }
 
+static void finalizar(void)
+{
+    finalizar_torneo(1);
+}
+
+/* Cada paso se guardaba aparte y sin mirar si habia salido bien. */
+static void test_si_falla_un_paso_del_torneo_no_queda_nada_a_medias(void)
+{
+    sembrar_torneo();
+    entorno_sql("INSERT INTO jugador(id, equipo_id, nombre, numero, posicion, es_capitan) VALUES"
+                "(1, 1, 'J1', 1, 0, 1), (2, 2, 'J2', 2, 0, 1)");
+
+    mock_base_fallar_sql("UPDATE jugador_estadisticas");
+    mono_guion(cargar_resultado, "1\n3\n1\n\n");
+    muestra("El resultado no se registro");
+    no_muestra("Resultado registrado");
+    TEST_ASSERT_EQUAL_STRING("Pendiente", entorno_texto("SELECT estado FROM partido_torneo WHERE id = 1"));
+    TEST_ASSERT_EQUAL_INT(0, entorno_entero("SELECT COUNT(*) FROM equipo_torneo_estadisticas"));
+
+    mock_base_fallar_sql(NULL);
+    mono_guion(cargar_resultado, "1\n3\n1\n\n");
+    muestra("Verde 3 - 1 Azul");
+    TEST_ASSERT_EQUAL_INT(3, entorno_entero("SELECT puntos FROM equipo_torneo_estadisticas "
+                                            "WHERE equipo_id = 1"));
+
+    mock_base_fallar_sql("INSERT INTO equipo_historial");
+    mono_guion(finalizar, "s\n\n");
+    no_muestra("OPERACION EXITOSA");
+    TEST_ASSERT_TRUE(sqlite3_get_autocommit(db));
+
+    mock_base_fallar_sql("DELETE FROM torneo WHERE");
+    mono_guion(eliminar_torneo, "1\ns\n\n");
+    no_muestra("OPERACION EXITOSA");
+    TEST_ASSERT_EQUAL_INT(2, entorno_entero("SELECT COUNT(*) FROM partido_torneo"));
+
+    mock_base_fallar_sql("DELETE FROM equipo WHERE");
+    mono_guion(eliminar_equipo, "1\ns\n\n");
+    no_muestra("OPERACION EXITOSA");
+    TEST_ASSERT_EQUAL_INT(1, entorno_entero("SELECT COUNT(*) FROM jugador WHERE equipo_id = 1"));
+
+    mock_base_fallar_sql(NULL);
+    mono_guion(finalizar, "s\n\n");
+    muestra("Historial de 2 equipo(s) guardado");
+    TEST_ASSERT_EQUAL_INT(2, entorno_entero("SELECT COUNT(*) FROM equipo_historial"));
+    mono_guion(eliminar_torneo, "1\ns\n\n");
+    TEST_ASSERT_EQUAL_INT(0, entorno_entero("SELECT COUNT(*) FROM torneo"));
+    mono_guion(eliminar_equipo, "1\ns\n\n");
+    TEST_ASSERT_EQUAL_INT(1, entorno_entero("SELECT COUNT(*) FROM equipo"));
+}
+
 static void test_torneo_sin_nombre_se_rechaza(void)
 {
     mono_guion(crear_torneo, "   \n\n");
@@ -911,6 +961,7 @@ int main(void)
     RUN_TEST(test_coordenadas_por_separado_conservan_el_signo);
     RUN_TEST(test_si_no_se_puede_confirmar_se_deshace_y_avisa);
     RUN_TEST(test_contrasena_de_una_cuenta_borrada_no_dice_que_se_guardo);
+    RUN_TEST(test_si_falla_un_paso_del_torneo_no_queda_nada_a_medias);
     entorno_cerrar();
     return UNITY_END();
 }

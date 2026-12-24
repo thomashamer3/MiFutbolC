@@ -155,8 +155,7 @@ static void borrar_pendiente(long long partido_id)
         return;
     }
     sqlite3_bind_int64(s, 1, partido_id);
-    sqlite3_step(s);
-    db_stmt_release(s);
+    db_stmt_ejecutar(s);
 }
 
 static int es_fecha_reciente(int anio, int mes, int dia)
@@ -192,8 +191,7 @@ static void registrar_fallo(long long partido_id, int anio, int mes, int dia, co
         return;
     }
     sqlite3_bind_int64(s, 1, partido_id);
-    sqlite3_step(s);
-    db_stmt_release(s);
+    db_stmt_ejecutar(s);
 }
 
 /* Franja del dia segun el horario solar real (0 si no hay datos de sol). */

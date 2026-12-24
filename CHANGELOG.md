@@ -7,6 +7,9 @@ La última versión publicada es la 4.8.1.
 ## [Sin publicar]
 
 ### Corregido
+- **La app ya no dice que guardó si no pudo.** Con la base ocupada o el disco lleno, crear una lesión, modificar una transacción o una temporada, marcar un favorito, cambiar el tema, el modo o el idioma y las notificaciones mostraban que había salido bien. Ahora avisan con el motivo.
+- **Torneos y equipos no quedan a medias.** Cargar un resultado, finalizar o eliminar un torneo y eliminar un equipo guardan todos sus pasos o ninguno.
+- **Marcar o eliminar una notificación que no existe lo avisa.**
 - **Cambiar o quitar la contraseña de una cuenta que ya se borró avisa que no se pudo.** Decía que había salido bien sin guardar nada.
 - **El backup automático se hace.** Aunque estuviera activado y ya tocara, no se creaba nunca.
 - **Se puede importar una base externa y el `partidos.json` del móvil.** Las dos opciones pedían la ruta completa del archivo, pero rechazaban `:`, `/` y `\`, así que era imposible escribirla. Lo mismo pasaba con la dirección de un video o una foto en Multimedia.
@@ -52,6 +55,7 @@ La última versión publicada es la 4.8.1.
 - **Restablecer los ajustes también vuelve al español**, y una cancha creada con el alta simple guarda 1 cancha en lugar de 0.
 
 ### Desarrollo
+- **`db_stmt_ejecutar`, `db_ejecutar_por_id` y `db_ejecutar_todas_por_id`** (`utils.h`) ejecutan, liberan y avisan si no se guardó. `test_base_falla` recorre todos los menús con la base en solo lectura y falla si alguna pantalla dice que guardó.
 - **Una prueba escribía en los datos reales, corregido.** Desde el 23/12, `test_inicio_sesion` vaciaba `users.db` (la lista de usuarios) de quien la corriera en Windows; las bases de partidos no se tocaban. Ahora todas las pruebas quedan encerradas en su carpeta y el ejecutor falla si cambia un archivo personal.
 - **Documentación de pruebas** en `docs/testing/`: arquitectura, guía, auditoría, cuellos de botella, comparación de lenguajes, rendimiento, informe y matriz de cobertura. La revisión semanal suma mutación.
 - **Pruebas donde no había.** El actualizador (`test_actualizador`), los límites de cada rango (`test_casos_limite`), la recuperación de datos y el clima ya jugado (`test_caminos_criticos`), y todos los menús con consultas que fallan (`test_consulta_falla`).

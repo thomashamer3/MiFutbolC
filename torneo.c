@@ -554,8 +554,7 @@ static int save_torneo_to_db(Torneo const *torneo)
         {
             sqlite3_bind_int(stmt, 1, torneo_id);
             sqlite3_bind_int(stmt, 2, torneo->equipo_fijo_id);
-            sqlite3_step(stmt);
-            sqlite3_finalize(stmt);
+            db_stmt_ejecutar(stmt);
         }
     }
 
@@ -776,8 +775,7 @@ void eliminar_torneo(void)
         return;
     }
 
-    sqlite3_stmt *stmt;
-    const char *sqls[] = {"DELETE FROM equipo_fase WHERE torneo_id = ?;",
+    static const char *const sqls[] = {"DELETE FROM equipo_fase WHERE torneo_id = ?;",
                           "DELETE FROM torneo_fases WHERE torneo_id = ?;",
                           "DELETE FROM jugador_estadisticas WHERE torneo_id = ?;",
                           "DELETE FROM equipo_torneo_estadisticas WHERE torneo_id = ?;",
@@ -790,14 +788,10 @@ void eliminar_torneo(void)
                           NULL
                          };
 
-    for (int i = 0; sqls[i] != NULL; i++)
+    if (!db_ejecutar_todas_por_id(sqls, torneo_id))
     {
-        if (preparar_stmt(sqls[i], &stmt))
-        {
-            sqlite3_bind_int(stmt, 1, torneo_id);
-            sqlite3_step(stmt);
-            sqlite3_finalize(stmt);
-        }
+        pause_console();
+        return;
     }
 
     mostrar_alerta_operacion("Torneo", "Eliminado", NULL);
@@ -1191,17 +1185,12 @@ void generar_fixture(int torneo_id)
         return;
     }
 
-    const char *sql_del = "DELETE FROM partido_torneo WHERE torneo_id = ?;";
-    if (preparar_stmt(sql_del, &stmt))
-    {
-        sqlite3_bind_int(stmt, 1, torneo_id);
-        sqlite3_step(stmt);
-        sqlite3_finalize(stmt);
-    }
+    int borrado = db_ejecutar_por_id("DELETE FROM partido_torneo WHERE torneo_id = ?;", torneo_id);
 
     int jornadas_ida = (n % 2 == 0) ? n - 1 : n;
     int max_jornadas = (tipo_torneo == IDA_Y_VUELTA) ? jornadas_ida * 2 : jornadas_ida;
-    int num_matches = generate_round_robin_fixture(torneo_id, equipos, n, tipo_torneo);
+    int num_matches =
+        borrado ? generate_round_robin_fixture(torneo_id, equipos, n, tipo_torneo) : 0;
 
     if (num_matches <= 0)
     {
@@ -1377,9 +1366,15 @@ void ingresar_resultado(int torneo_id)
         return;
     }
 
-    actualizar_tabla_posiciones(torneo_id, equipo1_id, equipo2_id, goles1, goles2);
-    actualizar_estadisticas_jugadores(torneo_id, equipo1_id, equipo2_id, goles1, goles2);
-    actualizar_fase_torneo(torneo_id, equipo1_id, equipo2_id, goles1, goles2);
+    if (!actualizar_tabla_posiciones(torneo_id, equipo1_id, equipo2_id, goles1, goles2) ||
+            !actualizar_estadisticas_jugadores(torneo_id, equipo1_id, equipo2_id, goles1, goles2) ||
+            !actualizar_fase_torneo(torneo_id, equipo1_id, equipo2_id, goles1, goles2))
+    {
+        sqlite3_exec(db, "ROLLBACK", NULL, NULL, NULL);
+        ui_error("El resultado no se registro; el torneo quedo como estaba.\n");
+        pause_console();
+        return;
+    }
 
     if (sqlite3_exec(db, "COMMIT", NULL, NULL, &err_tx) != SQLITE_OK)
     {
@@ -1395,7 +1390,7 @@ void ingresar_resultado(int torneo_id)
     pause_console();
 }
 
-static void update_single_team_standings(int torneo_id, int eid, int gf, int gc)
+static int update_single_team_standings(int torneo_id, int eid, int gf, int gc)
 {
     int pg = 0;
     int pe = 0;
@@ -1453,8 +1448,7 @@ static void update_single_team_standings(int torneo_id, int eid, int gf, int gc)
             sqlite3_bind_int(stmt, 6, pts);
             sqlite3_bind_int(stmt, 7, torneo_id);
             sqlite3_bind_int(stmt, 8, eid);
-            sqlite3_step(stmt);
-            sqlite3_finalize(stmt);
+            return db_stmt_ejecutar(stmt);
         }
     }
     else
@@ -1474,21 +1468,25 @@ static void update_single_team_standings(int torneo_id, int eid, int gf, int gc)
             sqlite3_bind_int(stmt, 6, gf);
             sqlite3_bind_int(stmt, 7, gc);
             sqlite3_bind_int(stmt, 8, pts);
-            sqlite3_step(stmt);
-            sqlite3_finalize(stmt);
+            return db_stmt_ejecutar(stmt);
         }
     }
+    return 0;
 }
 
-void actualizar_tabla_posiciones(int torneo_id, int equipo1_id, int equipo2_id, int goles1,
-                                 int goles2)
+int actualizar_tabla_posiciones(int torneo_id, int equipo1_id, int equipo2_id, int goles1,
+                                int goles2)
 {
     int ids[2] = {equipo1_id, equipo2_id};
     int goles[2] = {goles1, goles2};
     for (int i = 0; i < 2; i++)
     {
-        update_single_team_standings(torneo_id, ids[i], goles[i], goles[1 - i]);
+        if (!update_single_team_standings(torneo_id, ids[i], goles[i], goles[1 - i]))
+        {
+            return 0;
+        }
     }
+    return 1;
 }
 
 void ver_tabla_posiciones(int torneo_id)
@@ -1882,8 +1880,8 @@ void mostrar_historial_equipo(int equipo_id)
     pause_console();
 }
 
-void actualizar_estadisticas_jugadores(int torneo_id, int equipo1_id, int equipo2_id, int goles1,
-                                       int goles2)
+int actualizar_estadisticas_jugadores(int torneo_id, int equipo1_id, int equipo2_id, int goles1,
+                                      int goles2)
 {
     // This function updates goal/assist stats for players.
     // In a real scenario, you'd ask which players scored/assisted.
@@ -1904,34 +1902,38 @@ void actualizar_estadisticas_jugadores(int torneo_id, int equipo1_id, int equipo
             "INSERT OR IGNORE INTO jugador_estadisticas (jugador_id, torneo_id, equipo_id, goles, "
             "asistencias) "
             "SELECT j.id, ?, j.equipo_id, 0, 0 FROM jugador j WHERE j.equipo_id = ?;";
-        if (preparar_stmt(sql_ins, &stmt))
+        if (!preparar_stmt(sql_ins, &stmt))
         {
-            sqlite3_bind_int(stmt, 1, torneo_id);
-            sqlite3_bind_int(stmt, 2, ids[i]);
-            sqlite3_step(stmt);
-            sqlite3_finalize(stmt);
+            return 0;
+        }
+        sqlite3_bind_int(stmt, 1, torneo_id);
+        sqlite3_bind_int(stmt, 2, ids[i]);
+        if (!db_stmt_ejecutar(stmt))
+        {
+            return 0;
         }
 
         // Distribute goals among players (simple: assign to first player or proportionally)
-        if (goles[i] > 0)
+        const char *sql_upd = "UPDATE jugador_estadisticas SET goles = goles + ? "
+                              "WHERE torneo_id = ? AND equipo_id = ? AND jugador_id IN (SELECT "
+                              "id FROM jugador WHERE equipo_id = ? LIMIT 1);";
+        if (!preparar_stmt(sql_upd, &stmt))
         {
-            const char *sql_upd = "UPDATE jugador_estadisticas SET goles = goles + ? "
-                                  "WHERE torneo_id = ? AND equipo_id = ? AND jugador_id IN (SELECT "
-                                  "id FROM jugador WHERE equipo_id = ? LIMIT 1);";
-            if (preparar_stmt(sql_upd, &stmt))
-            {
-                sqlite3_bind_int(stmt, 1, goles[i]);
-                sqlite3_bind_int(stmt, 2, torneo_id);
-                sqlite3_bind_int(stmt, 3, ids[i]);
-                sqlite3_bind_int(stmt, 4, ids[i]);
-                sqlite3_step(stmt);
-                sqlite3_finalize(stmt);
-            }
+            return 0;
+        }
+        sqlite3_bind_int(stmt, 1, goles[i]);
+        sqlite3_bind_int(stmt, 2, torneo_id);
+        sqlite3_bind_int(stmt, 3, ids[i]);
+        sqlite3_bind_int(stmt, 4, ids[i]);
+        if (!db_stmt_ejecutar(stmt))
+        {
+            return 0;
         }
     }
+    return 1;
 }
 
-void actualizar_fase_torneo(int torneo_id, int equipo1_id, int equipo2_id, int goles1, int goles2)
+int actualizar_fase_torneo(int torneo_id, int equipo1_id, int equipo2_id, int goles1, int goles2)
 {
     // For elimination tournaments, determine winner and update fase
     sqlite3_stmt *stmt;
@@ -1951,7 +1953,7 @@ void actualizar_fase_torneo(int torneo_id, int equipo1_id, int equipo2_id, int g
 
     if (tipo_torneo != ELIMINACION_DIRECTA)
     {
-        return;
+        return 1;
     }
 
     // Determine winner
@@ -1969,30 +1971,33 @@ void actualizar_fase_torneo(int torneo_id, int equipo1_id, int equipo2_id, int g
     }
     else
     {
-        return; // Draw in elimination -> not handled here (would need extra time)
+        return 1; // Draw in elimination -> not handled here (would need extra time)
     }
 
     // Mark loser as eliminated in equipo_fase
     const char *sql_elim =
         "UPDATE equipo_fase SET eliminado = 1 WHERE torneo_id = ? AND equipo_id = ?;";
-    if (preparar_stmt(sql_elim, &stmt))
+    if (!preparar_stmt(sql_elim, &stmt))
     {
-        sqlite3_bind_int(stmt, 1, torneo_id);
-        sqlite3_bind_int(stmt, 2, loser_id);
-        sqlite3_step(stmt);
-        sqlite3_finalize(stmt);
+        return 0;
+    }
+    sqlite3_bind_int(stmt, 1, torneo_id);
+    sqlite3_bind_int(stmt, 2, loser_id);
+    if (!db_stmt_ejecutar(stmt))
+    {
+        return 0;
     }
 
     // Mark winner as clasificado
     const char *sql_clas =
         "UPDATE equipo_fase SET clasificado = 1 WHERE torneo_id = ? AND equipo_id = ?;";
-    if (preparar_stmt(sql_clas, &stmt))
+    if (!preparar_stmt(sql_clas, &stmt))
     {
-        sqlite3_bind_int(stmt, 1, torneo_id);
-        sqlite3_bind_int(stmt, 2, winner_id);
-        sqlite3_step(stmt);
-        sqlite3_finalize(stmt);
+        return 0;
     }
+    sqlite3_bind_int(stmt, 1, torneo_id);
+    sqlite3_bind_int(stmt, 2, winner_id);
+    return db_stmt_ejecutar(stmt);
 }
 
 typedef struct
@@ -2008,7 +2013,7 @@ typedef struct
     int gc;
 } HistorialEquipoParams;
 
-static void guardar_historial_equipo(const HistorialEquipoParams *p)
+static int guardar_historial_equipo(const HistorialEquipoParams *p)
 {
     char goleador[100] = "";
     int goles_goleador = 0;
@@ -2024,7 +2029,7 @@ static void guardar_historial_equipo(const HistorialEquipoParams *p)
         "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);";
     if (!preparar_stmt(sql_hist, &stmt2))
     {
-        return;
+        return 0;
     }
     sqlite3_bind_int(stmt2, 1, p->eid);
     sqlite3_bind_int(stmt2, 2, p->torneo_id);
@@ -2037,8 +2042,7 @@ static void guardar_historial_equipo(const HistorialEquipoParams *p)
     sqlite3_bind_int(stmt2, 9, p->gc);
     sqlite3_bind_text(stmt2, 10, goleador, -1, SQLITE_STATIC);
     sqlite3_bind_int(stmt2, 11, goles_goleador);
-    sqlite3_step(stmt2);
-    sqlite3_finalize(stmt2);
+    return db_stmt_ejecutar(stmt2);
 }
 
 void finalizar_torneo(int torneo_id)
@@ -2064,9 +2068,17 @@ void finalizar_torneo(int torneo_id)
         return;
     }
 
+    if (!db_transaccion_iniciar())
+    {
+        sqlite3_finalize(stmt);
+        pause_console();
+        return;
+    }
+
     sqlite3_bind_int(stmt, 1, torneo_id);
     int pos = 0;
-    while (sqlite3_step(stmt) == SQLITE_ROW)
+    int ok = 1;
+    while (ok && sqlite3_step(stmt) == SQLITE_ROW)
     {
         pos++;
         HistorialEquipoParams hep = {.torneo_id = torneo_id,
@@ -2079,9 +2091,19 @@ void finalizar_torneo(int torneo_id)
                                      .gf = sqlite3_column_int(stmt, 5),
                                      .gc = sqlite3_column_int(stmt, 6)
                                     };
-        guardar_historial_equipo(&hep);
+        ok = guardar_historial_equipo(&hep);
     }
     sqlite3_finalize(stmt);
+
+    if (!ok)
+    {
+        sqlite3_exec(db, "ROLLBACK", NULL, NULL, NULL);
+    }
+    if (!ok || !db_transaccion_confirmar())
+    {
+        pause_console();
+        return;
+    }
 
     mostrar_alerta_operacion("Torneo", "Finalizado", NULL);
     printf("Historial de %d equipo(s) guardado.\n", pos);

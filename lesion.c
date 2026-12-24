@@ -370,12 +370,17 @@ void crear_lesion(void)
     {
         sqlite3_bind_null(stmt, 8);
     }
-    sqlite3_step(stmt);
-    sqlite3_finalize(stmt);
+    int guardada = db_stmt_ejecutar(stmt);
 
     if (strcmp(jugador, "Usuario Desconocido") != 0)
     {
         free(jugador);
+    }
+
+    if (!guardada)
+    {
+        pause_console();
+        return;
     }
 
     char info[200];

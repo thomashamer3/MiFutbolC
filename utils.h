@@ -191,6 +191,18 @@ void input_date_default(const char *msg, const char *default_val, char *buffer, 
 void db_stmt_release(sqlite3_stmt *stmt);
 
 /**
+ * @brief Ejecuta y libera una sentencia que guarda algo. Si falla, avisa y devuelve 0: quien
+ * llama no debe decir que se guardo.
+ */
+int db_stmt_ejecutar(sqlite3_stmt *stmt);
+
+/** @brief Lo mismo para una sentencia cuyo unico parametro es un id. */
+int db_ejecutar_por_id(const char *sql, int id);
+
+/** @brief Ejecuta @p sqls (termina en NULL) con el mismo id: o se guardan todas o ninguna. */
+[[nodiscard]] int db_ejecutar_todas_por_id(const char *const sqls[], int id);
+
+/**
  * @brief Prepara una sentencia SQLite e imprime un mensaje descriptivo si falla.
  *
  * @param stmt Recibe la sentencia preparada si la operacion tiene exito.

@@ -33,6 +33,10 @@ MonoFin mono_correr(const char *nombre, void (*accion)(void), MonoModo modo, uns
 /* Lo que mostro la ultima accion (vale hasta la proxima corrida). */
 const char *mono_salida(void);
 
+/* Lo que mostro la accion que se acaba de ejecutar: solo dentro de un MonoAviso. Hay
+ * que liberarlo. */
+char *mono_salida_accion(void);
+
 /* Contesta estas lineas en orden (separadas por \n) y despues EOF. */
 MonoFin mono_guion(void (*accion)(void), const char *lineas);
 
