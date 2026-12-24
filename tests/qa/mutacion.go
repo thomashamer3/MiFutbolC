@@ -71,8 +71,22 @@ func reemplazos(op string) []string {
 var reNoCodigo = regexp.MustCompile(`(?sm)/\*.*?\*/|//[^\n]*|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'` +
 	`|^[ \t]*#(?:\\\n|[^\n])*`)
 
-// soloCodigo devuelve el texto con el mismo largo, pero con los comentarios, las
-// cadenas, las directivas y lo que no llega al usuario (UNIT_TEST) en blanco.
+// seCompila dice si la rama de un #if (sin "#") y la de su #else llegan al programa
+// en este sistema. Una condicion que no se conoce cuenta como que si.
+func seCompila(condicion string) (rama, siNo bool) {
+	switch condicion {
+	case "ifdef UNIT_TEST", "ifdef _MSC_VER", "if defined(_WIN32) && defined(_MSC_VER)":
+		return false, true
+	case "ifdef _WIN32", "if defined(_WIN32)":
+		return windows, !windows
+	case "ifndef _WIN32", "if !defined(_WIN32)":
+		return !windows, windows
+	}
+	return true, true
+}
+
+// soloCodigo devuelve el texto con el mismo largo, pero en blanco los comentarios,
+// las cadenas, las directivas y lo que no se compila en la app de este sistema.
 func soloCodigo(texto []byte) []byte {
 	tapar := func(b []byte) []byte {
 		s := bytes.Repeat([]byte(" "), len(b))
@@ -84,23 +98,34 @@ func soloCodigo(texto []byte) []byte {
 		return s
 	}
 	codigo := reNoCodigo.ReplaceAllFunc(texto, tapar)
-	var pila []int // posicion donde empezo cada #if, o -1 si se muta
+	type condicional struct {
+		desde int // donde empieza lo que no se compila, o -1
+		siNo  bool
+	}
+	var pila []condicional
+	desde := func(compila bool, pos int) int {
+		if compila {
+			return -1
+		}
+		return pos
+	}
 	pos := 0
 	for _, linea := range bytes.SplitAfter(texto, []byte("\n")) {
 		d := strings.Join(strings.Fields(strings.TrimPrefix(strings.TrimSpace(string(linea)), "#")), " ")
 		if bytes.HasPrefix(bytes.TrimSpace(linea), []byte("#")) {
 			switch {
-			case d == "ifdef UNIT_TEST" || d == "ifdef _MSC_VER":
-				pila = append(pila, pos)
 			case strings.HasPrefix(d, "if"):
-				pila = append(pila, -1)
+				rama, siNo := seCompila(d)
+				pila = append(pila, condicional{desde(rama, pos), siNo})
 			case len(pila) > 0 && (strings.HasPrefix(d, "endif") || strings.HasPrefix(d, "el")):
-				if desde := pila[len(pila)-1]; desde >= 0 {
-					copy(codigo[desde:pos], tapar(codigo[desde:pos]))
+				tope := &pila[len(pila)-1]
+				if tope.desde >= 0 {
+					copy(codigo[tope.desde:pos], tapar(codigo[tope.desde:pos]))
 				}
-				pila = pila[:len(pila)-1]
-				if !strings.HasPrefix(d, "endif") {
-					pila = append(pila, -1)
+				if strings.HasPrefix(d, "endif") {
+					pila = pila[:len(pila)-1]
+				} else {
+					tope.desde = desde(tope.siNo, pos)
 				}
 			}
 		}

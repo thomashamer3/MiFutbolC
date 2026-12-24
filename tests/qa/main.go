@@ -5,7 +5,10 @@
 //	go run -C tests/qa . full         todas las suites + sanitizers + cobertura
 //	go run -C tests/qa . nightly      full + libFuzzer, mutacion y rendimiento extremo
 //	go run -C tests/qa . herramientas que hay instalado
+//	go run -C tests/qa . unit         una sola suite: el nombre de una carpeta de tests/
 //	go run -C tests/qa . -pasos estatico,fuzz
+//
+// Con -cortar se detiene en la primera falla en lugar de dar el diagnostico completo.
 //
 // Deja build/qa/reporte.md con el resultado medido de cada paso y un registro por
 // paso. Un paso sin su herramienta figura como OMITIDO, nunca como aprobado.
@@ -63,6 +66,7 @@ type corrida struct {
 	limite   int
 	modulos  string
 	minimo   float64
+	cortar   bool
 	registro *os.File
 	detalle  []string
 }
@@ -193,6 +197,7 @@ func (c *corrida) construir(build string, entorno []string, objetivos ...string)
 
 var (
 	reTotal  = regexp.MustCompile(`(\d+)% tests passed, (\d+) tests? failed out of (\d+)`)
+	reUnity  = regexp.MustCompile(`(?m)^\d+ Tests \d+ Failures ([1-9]\d*) Ignored`)
 	reFallas = regexp.MustCompile(`(?m)^\s+\d+ - (\S+) \((.*?)\)`)
 )
 
@@ -202,8 +207,13 @@ func (c *corrida) ctest(build string, entorno []string, opciones ...string) erro
 		return err
 	}
 	junit := filepath.Join(dirQA, fmt.Sprintf("junit-%s-%d.xml", filepath.Base(build), time.Now().Unix()))
-	texto, _ := c.salida(raiz, entorno, append([]string{ctest, "--test-dir", build, "-j", fmt.Sprint(c.j),
-		"--output-on-failure", "--output-junit", junit}, opciones...)...)
+	// El resumen de Unity va al final: si la salida es larga se recorta el principio.
+	orden := []string{ctest, "--test-dir", build, "-j", fmt.Sprint(c.j),
+		"--output-on-failure", "--output-junit", junit, "--test-output-truncation", "head"}
+	if c.cortar {
+		orden = append(orden, "--stop-on-failure")
+	}
+	texto, _ := c.salida(raiz, entorno, append(orden, opciones...)...)
 	m := reTotal.FindStringSubmatch(texto)
 	if m == nil {
 		return errors.New("ctest no ejecuto ningun test")
@@ -212,6 +222,10 @@ func (c *corrida) ctest(build string, entorno []string, opciones ...string) erro
 	fmt.Sscan(m[2], &fallas)
 	fmt.Sscan(m[3], &total)
 	c.anotar("%d de %d tests", total-fallas, total)
+	resultados, _ := os.ReadFile(junit)
+	if n := ignoradas(string(resultados)); n > 0 {
+		c.anotar("%d pruebas ignoradas (TEST_IGNORE)", n)
+	}
 	if fallas > 0 {
 		var nombres []string
 		for _, f := range reFallas.FindAllStringSubmatch(texto, -1) {
@@ -220,6 +234,16 @@ func (c *corrida) ctest(build string, entorno []string, opciones ...string) erro
 		return errors.New("fallaron: " + strings.Join(nombres, ", "))
 	}
 	return nil
+}
+
+// ignoradas suma las pruebas que se saltearon solas: ctest las da por aprobadas.
+func ignoradas(junit string) (total int) {
+	for _, m := range reUnity.FindAllStringSubmatch(junit, -1) {
+		var n int
+		fmt.Sscan(m[1], &n)
+		total += n
+	}
+	return total
 }
 
 // ---------- pasos ----------
@@ -482,7 +506,7 @@ func (c *corrida) ejecutar(lista []string) (fallo bool) {
 		}
 		celda := strings.NewReplacer("\r", "", "\n", "<br>", "|", `\|`).Replace(detalle + motivo)
 		fmt.Fprintf(&filas, "| %s | %s | %.0f s | %s |\n", paso, estado, segundos, celda)
-		if paso == "compilar" && estado != "OK" {
+		if (paso == "compilar" && estado != "OK") || (c.cortar && fallo) {
 			break
 		}
 	}
@@ -495,6 +519,12 @@ func (c *corrida) ejecutar(lista []string) (fallo bool) {
 	}
 	fmt.Println("Reporte:", reporte)
 	return fallo
+}
+
+// suite dice si nombre es una carpeta de tests/ con pruebas.
+func suite(nombre string) bool {
+	rutas, _ := filepath.Glob(filepath.Join(raiz, "tests", nombre, "test_*.c"))
+	return len(rutas) > 0
 }
 
 func buscarRaiz() string {
@@ -531,6 +561,7 @@ func main() {
 	flag.Uint64Var(&c.semilla, "semilla", 1, "eleccion de los mutantes")
 	flag.IntVar(&c.limite, "limite", 90, "segundos por test y mutante")
 	flag.Float64Var(&c.minimo, "minimo-lineas", 0, "cobertura de lineas exigida")
+	flag.BoolVar(&c.cortar, "cortar", false, "detenerse en la primera falla")
 	flag.CommandLine.Parse(args)
 	if perfil == "herramientas" {
 		herramientas()
@@ -540,11 +571,15 @@ func main() {
 		c.build = filepath.Join(raiz, c.build)
 	}
 	lista := perfiles[perfil]
+	if lista == nil && perfil != "" && suite(perfil) {
+		pasos[perfil] = func(c *corrida) error { return c.ctest(c.build, nil, "-L", "^"+perfil+"$") }
+		lista = []string{"compilar", perfil}
+	}
 	if *sueltos != "" {
 		lista = strings.Split(*sueltos, ",")
 	}
 	if len(lista) == 0 {
-		salir("falta el perfil (quick, standard, full, nightly o herramientas) o -pasos")
+		salir("falta el perfil (quick, standard, full, nightly o herramientas), una suite o -pasos")
 	}
 	for _, p := range lista {
 		if pasos[p] == nil {

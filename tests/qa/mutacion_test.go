@@ -23,9 +23,34 @@ func TestMutarSoloCodigoQueLlegaAlUsuario(t *testing.T) {
 	}
 }
 
+// Cambiar la rama de otro sistema da un programa igual: nadie podria notarlo.
+func TestMutarSoloLoQueSeCompilaAca(t *testing.T) {
+	texto := "#ifdef _WIN32\nw = a == b;\n#else\nl = a == b;\n#endif\n" +
+		"#ifndef _WIN32\nl = a < b;\n#endif\n" +
+		"#if defined(_WIN32) && defined(_MSC_VER)\nm = a == b;\n#else\n#ifdef OTRA\nx = a == b;\n#endif\n#endif\n"
+	propias, ajenas := "w = ", "l = "
+	if !windows {
+		propias, ajenas = ajenas, propias
+	}
+	vistas := map[string]bool{}
+	for _, m := range mutar("m.c", []byte(texto)) {
+		vistas[m.Clave[len("m.c|"):][:4]] = true
+	}
+	if !vistas[propias] || !vistas["x = "] || vistas[ajenas] || vistas["m = "] {
+		t.Errorf("%v", vistas)
+	}
+}
+
 func TestPartirRespetaComillas(t *testing.T) {
 	if a := partir(`cc "-I a b" -o  "a b.o" ""`); len(a) != 5 || a[3] != "a b.o" {
 		t.Errorf("%q", a)
+	}
+}
+
+func TestIgnoradasSumaLosResumenesDeUnity(t *testing.T) {
+	junit := "3 Tests 0 Failures 0 Ignored \nOK\n</system-out>\n9 Tests 0 Failures 2 Ignored \nOK\n12 Tests 1 Failures 10 Ignored \n"
+	if n := ignoradas(junit); n != 12 {
+		t.Error(n)
 	}
 }
 
