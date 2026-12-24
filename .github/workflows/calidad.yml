@@ -81,10 +81,26 @@ jobs:
       - run: go run -C tests/qa . -pasos cobertura -j "$(nproc)"
       - if: always()
         run: cat build/qa/reporte.md >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: cobertura
           path: build/qa/cobertura.json
+
+  mutacion:
+    name: Mutación
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v5
+      - run: sudo apt-get update && sudo apt-get install -y ninja-build gcc-14
+      - run: go run -C tests/qa . -pasos compilar,mutacion -mutantes 10 -j "$(nproc)"
+      - if: always()
+        run: cat build/qa/reporte.md >> "$GITHUB_STEP_SUMMARY"
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: mutacion
+          path: build/qa/mutacion.json
 
   fuzzing:
     name: AFL++
@@ -115,7 +131,7 @@ jobs:
           AFL_SKIP_CPUFREQ: 1
           AFL_I_DONT_CARE_ABOUT_MISSING_CRASHES: 1
       - if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: caidas-${{ matrix.objetivo }}
           path: build/hallazgos/default/crashes
