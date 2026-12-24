@@ -1726,7 +1726,7 @@ static void modificar_fecha_transaccion(int id_transaccion)
 static void modificar_tipo_transaccion(int id_transaccion)
 {
     printf("Nuevo tipo:\n1. Ingreso\n2. Gasto\n");
-    int nuevo_tipo = input_int(">") - 1;
+    int nuevo_tipo = input_indice(">");
     if (nuevo_tipo < 0 || nuevo_tipo > 1)
     {
         ui_error("Opcion invalida.\n");
@@ -1743,7 +1743,7 @@ static void modificar_categoria_transaccion(int id_transaccion)
     printf("Nueva categoria:\n");
     printf("1. Transporte\n2. Equipamiento\n3. Cuotas\n4. Torneos\n");
     printf("5. Arbitraje\n6. Canchas\n7. Medicina\n8. Otros\n");
-    int nueva_categoria = input_int(">") - 1;
+    int nueva_categoria = input_indice(">");
     if (nueva_categoria < 0 || nueva_categoria > 7)
     {
         ui_error("Opcion invalida.\n");

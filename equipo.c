@@ -1279,7 +1279,7 @@ int select_capitan(Equipo *equipo)
         printf("%d. %s\n", i + 1, equipo->jugadores[i].nombre);
     }
 
-    int capitan_idx = input_int(">") - 1;
+    int capitan_idx = input_indice(">");
 
     if (capitan_idx < 0 || capitan_idx >= equipo->num_jugadores)
     {
@@ -1843,7 +1843,7 @@ static int seleccionar_jugador_momentaneo_para_modificar(const Equipo *equipo)
         printf("%d. %s\n", i + 1, equipo->jugadores[i].nombre);
     }
 
-    int jugador_idx = input_int(">") - 1;
+    int jugador_idx = input_indice(">");
     if (jugador_idx < 0 || jugador_idx >= equipo->num_jugadores)
     {
         ui_error("Seleccion invalida.\n");
@@ -1968,7 +1968,7 @@ void eliminar_jugador_momentaneo(Equipo *equipo)
         printf("%d. %s\n", i + 1, equipo->jugadores[i].nombre);
     }
 
-    int jugador_idx = input_int(">") - 1;
+    int jugador_idx = input_indice(">");
     if (jugador_idx < 0 || jugador_idx >= equipo->num_jugadores)
     {
         ui_error("Seleccion invalida.\n");
@@ -2004,7 +2004,7 @@ void cambiar_capitan_momentaneo(Equipo *equipo)
                equipo->jugadores[i].es_capitan ? "[CAPITAN ACTUAL]" : "");
     }
 
-    int capitan_idx = input_int(">") - 1;
+    int capitan_idx = input_indice(">");
     if (capitan_idx < 0 || capitan_idx >= equipo->num_jugadores)
     {
         ui_error("Seleccion invalida.\n");
@@ -2099,7 +2099,7 @@ void crear_dos_equipos_momentaneos(void)
         printf("%d. %s\n", i + 1, equipo_local.jugadores[i].nombre);
     }
 
-    int capitan_idx = input_int(">") - 1;
+    int capitan_idx = input_indice(">");
     if (capitan_idx >= 0 && capitan_idx < num_jugadores)
     {
         equipo_local.jugadores[capitan_idx].es_capitan = 1;
@@ -2123,7 +2123,7 @@ void crear_dos_equipos_momentaneos(void)
         printf("%d. %s\n", i + 1, equipo_visitante.jugadores[i].nombre);
     }
 
-    capitan_idx = input_int(">") - 1;
+    capitan_idx = input_indice(">");
     if (capitan_idx >= 0 && capitan_idx < num_jugadores)
     {
         equipo_visitante.jugadores[capitan_idx].es_capitan = 1;

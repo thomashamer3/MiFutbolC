@@ -71,6 +71,27 @@ int app_leer_caracter(void);
 double input_double(const char *msg);
 
 /**
+ * @brief Pide un monto y lo devuelve en centavos.
+ *
+ * Repite la pregunta si es negativo o si no entra en un int.
+ *
+ * @return Los centavos ingresados, o 0 si la entrada se cerró (EOF).
+ */
+int input_centavos(const char *msg);
+
+/**
+ * @brief Pide una opción numerada desde 1 y la devuelve como índice desde 0.
+ *
+ * @return El índice, o -1 si el número es menor que 1. El límite superior lo
+ *         comprueba quien llama.
+ */
+static inline int input_indice(const char *msg)
+{
+    int numero = input_int(msg);
+    return numero < 1 ? -1 : numero - 1;
+}
+
+/**
  * @brief Solicita al usuario una cadena de texto.
  *
  * Muestra el mensaje proporcionado y lee una cadena desde la entrada estándar,

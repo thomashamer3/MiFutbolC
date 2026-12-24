@@ -7,6 +7,8 @@ La última versión publicada es la 4.8.1.
 ## [Sin publicar]
 
 ### Corregido
+- **Las coordenadas de una cancha conservan el signo.** Al cargar la latitud y la longitud por separado, "-34,6" se guardaba como "34,6", y con tres o más decimales se rechazaba. Conviene revisar las canchas cargadas de esa manera.
+- **Un precio negativo se vuelve a preguntar.** "-5" se guardaba como 5. Tampoco se acepta un precio de más de 21.474.836, que quedaba guardado como un número sin sentido.
 - **El resumen mensual de temporada ya no intercambia ingresos y gastos.** Para corregir un resumen guardado, hay que generarlo de nuevo.
 - **Los resúmenes de temporada cuentan solo los partidos jugados.** Los pendientes sumaban como empates 0 a 0, y un empate daba un punto también a los equipos que no habían jugado.
 - **Logros no falla con camisetas de nombre muy largo.** Podía cerrarse el programa si el nombre venía de una importación.
@@ -46,11 +48,13 @@ La última versión publicada es la 4.8.1.
 - **Restablecer los ajustes también vuelve al español**, y una cancha creada con el alta simple guarda 1 cancha en lugar de 0.
 
 ### Desarrollo
+- **Las herramientas de prueba pasaron de Python a Go.** `go run -C tests/qa . quick|standard|full|nightly` reemplaza a los scripts anteriores. La cobertura se lee directamente de `gcov`: ya no hacen falta Python ni gcovr.
+- **Los números muy grandes o muy chicos en un menú ya no desbordan** al elegir un capitán, un jugador, un tipo de gasto o un dato de la cancha. El resultado no cambia. Los mensajes de error de dos exportaciones a TXT nombran el archivo correcto.
 - **Los números al azar ya no dependen de un desplazamiento sin definir en C.** Lo encontró UBSan en `random_utils.c`; estaba también en el simulador de partidos. El resultado no cambia.
 - **Suites de prueba separadas.** `tests/` se organiza por tipo de prueba y cada suite se corre sola con `ctest -L <suite>` o con el objetivo `test-<suite>`. Los tests ya no escriben en AppData ni en Documentos: trabajan en `sandbox/` dentro de la carpeta de compilación.
 - **Recorrido automático de todos los menús.** `test_recorrido_menus` ejecuta más de 500 opciones con entradas válidas, inválidas y cerradas, y comprueba que ninguna deje la base dañada, consultas o archivos abiertos, ni se quede esperando para siempre.
 - **Pruebas por módulo, regresiones y fuzzing.** Cada defecto de esta versión tiene su prueba en `tests/regression/`. Los importadores, la sincronización, el clima y los archivos guardados se prueban además con archivos dañados al azar (`tests/fuzz/`).
-- **Un solo comando para las pruebas.** `python tests/qa.py quick|standard|full|nightly` compila, prueba, analiza y deja el reporte en `build/qa/reporte.md`. Suma análisis estático, sanitizers, cobertura, libFuzzer, rendimiento con línea de base y pruebas de mutación. `tests/instalar_herramientas` trae lo que falta. La guía está en `docs/testing/`.
+- **Un solo comando para las pruebas.** `go run -C tests/qa . quick|standard|full|nightly` compila, prueba, analiza y deja el reporte en `build/qa/reporte.md`. Suma análisis estático, sanitizers, cobertura, libFuzzer, rendimiento con línea de base y pruebas de mutación. `tests/instalar_herramientas` trae lo que falta. La guía está en `docs/testing/`.
 - **Revisión semanal en GitHub** (`calidad.yml`): suites largas, sanitizers, Valgrind, cobertura y AFL++ en Linux. Cada PR sigue corriendo solo las suites rápidas.
 - **Pruebas de fallas.** Suites nuevas de base dañada o bloqueada, disco lleno, falta de memoria, fugas, varios procesos a la vez, textos maliciosos, mucha carga y diferencias entre sistemas.
 

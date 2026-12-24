@@ -40,8 +40,6 @@ static int parse_double_c_locale(const char *str, double *out)
     return ok;
 }
 
-#define ROUND6(v) (round((v) * 1000000.0) / 1000000.0)
-
 static void listar_canchas_simple(void);
 static void solicitar_nombre_cancha(const char *prompt, char *buffer, int size);
 static int cancha_export_solicitar_formato_especifico(void);
@@ -773,24 +771,6 @@ static void formatear_hora_minutos(int minutos, char *buffer, size_t size)
     snprintf(buffer, size, "%02d:%02d", hora, minutos_restantes);
 }
 
-static int solicitar_precio_centavos(const char *prompt)
-{
-    while (1)
-    {
-        double monto = input_double(prompt);
-        if (monto < 0.0)
-        {
-            if (feof(stdin))
-            {
-                return 0;
-            }
-            printf("El monto no puede ser negativo.\n");
-            continue;
-        }
-        return (int)(monto * 100.0 + 0.5);
-    }
-}
-
 typedef struct
 {
     int vestuarios;
@@ -835,6 +815,20 @@ typedef struct
     CanchaCoordenadas coordenadas;
 } CanchaInfoDetalle;
 
+/* input_double tomaria "-34.725" como 34725: aca el punto siempre es decimal. */
+static int cancha_pedir_grados(const char *prompt, double *out)
+{
+    char texto[64] = "";
+    input_string_extended(prompt, texto, sizeof(texto));
+    trim_whitespace(texto);
+    char *coma = strchr(texto, ',');
+    if (coma)
+    {
+        *coma = '.';
+    }
+    return parse_double_c_locale(texto, out);
+}
+
 /* Devuelve 1 si las coordenadas son numeros en rango; si no, las deja en 0,0
  * (sin coordenadas) y avisa. */
 static int cancha_pedir_coordenadas(CanchaCoordenadas *out)
@@ -849,8 +843,8 @@ static int cancha_pedir_coordenadas(CanchaCoordenadas *out)
     comma = strchr(coords, ',');
     if (!comma)
     {
-        lat = ROUND6(input_double("Latitud: "));
-        lon = ROUND6(input_double("Longitud: "));
+        ok = cancha_pedir_grados("Latitud: ", &lat);
+        ok = cancha_pedir_grados("Longitud: ", &lon) && ok;
     }
     else
     {
@@ -886,8 +880,8 @@ static void cancha_pedir_datos_basicos(CanchaInfoDetalle *info)
     info->tiene_iluminacion = solicitar_si_no("Tiene iluminacion?");
     info->horario_apertura_min = solicitar_hora_minutos("Horario de apertura (HH:MM): ");
     info->horario_cierre_min = solicitar_hora_minutos("Horario de cierre (HH:MM): ");
-    info->precio_hora_dia_centavos = solicitar_precio_centavos("Precio por hora (Dia): ");
-    info->precio_hora_noche_centavos = solicitar_precio_centavos("Precio por hora (Noche): ");
+    info->precio_hora_dia_centavos = input_centavos("Precio por hora (Dia): ");
+    info->precio_hora_noche_centavos = input_centavos("Precio por hora (Noche): ");
     info->servicios.vestuarios = solicitar_si_no("Tiene vestuarios?");
     info->servicios.duchas = solicitar_si_no("Tiene duchas?");
     info->servicios.buffet = solicitar_si_no("Tiene buffet?");
@@ -2375,8 +2369,9 @@ struct CanchaTextoDesc
 
 static int cancha_texto_compare(const void *punt_a, const void *punt_b)
 {
-    return ((const struct CanchaTextoDesc *)punt_a)->opcion -
-           ((const struct CanchaTextoDesc *)punt_b)->opcion;
+    int a = ((const struct CanchaTextoDesc *)punt_a)->opcion;
+    int b = ((const struct CanchaTextoDesc *)punt_b)->opcion;
+    return (a > b) - (a < b);
 }
 
 static const struct CanchaTextoDesc cancha_texto_campos[] =
@@ -2470,12 +2465,12 @@ static int procesar_opcion_entero_cancha(int id, int opcion, int *actualizado)
         return 1;
     case 11:
         *actualizado = actualizar_campo_entero_cancha(
-                           id, "precio_hora_dia_centavos", solicitar_precio_centavos("Precio por hora (Dia): "));
+                           id, "precio_hora_dia_centavos", input_centavos("Precio por hora (Dia): "));
         return 1;
     case 12:
         *actualizado =
             actualizar_campo_entero_cancha(id, "precio_hora_noche_centavos",
-                                           solicitar_precio_centavos("Precio por hora (Noche): "));
+                                           input_centavos("Precio por hora (Noche): "));
         return 1;
     case 13:
         *actualizado = actualizar_campo_entero_cancha(id, "tiene_vestuarios",

@@ -1351,8 +1351,8 @@ static int process_character(char c, char *output, size_t *j, size_t output_size
         return 1;
     }
 
-    // Procesar digitos
-    if (isdigit(c))
+    // Procesar digitos y el signo menos, si va adelante
+    if (isdigit((unsigned char)c) || (c == '-' && *j == 0))
     {
         if (*j >= output_size - 1)
         {
@@ -1433,6 +1433,32 @@ double input_double(const char *msg)
         }
         ui_error("Entrada invalida. Ingrese un numero valido (ej: 250, 1.500, "
                  "12.500, 250.000): ");
+    }
+}
+
+int input_centavos(const char *msg)
+{
+    while (1)
+    {
+        double monto = input_double(msg);
+        if (monto < 0.0)
+        {
+            if (feof(stdin))
+            {
+                return 0;
+            }
+            printf("El monto no puede ser negativo.\n");
+            continue;
+        }
+
+        // Se guarda en un int: un monto mayor quedaria como un numero sin sentido
+        double centavos = monto * 100.0 + 0.5;
+        if (centavos > (double)INT_MAX)
+        {
+            printf("El monto es demasiado grande (maximo %d).\n", INT_MAX / 100);
+            continue;
+        }
+        return (int)centavos;
     }
 }
 

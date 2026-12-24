@@ -435,6 +435,10 @@ static void crear_item_inventario(void)
     int tipo = input_int_rango("Tipo (1=Camiseta, 2=Botines, 3=Accesorio): ", 1, 3);
     int estado = input_int_rango("Estado (0=Nuevo, 1=Usado): ", 0, 1);
     double valor = input_double("Valor estimado: ");
+    if (valor < 0)
+    {
+        valor = 0;
+    }
 
     char fecha_compra[24] = {0};
     input_string("Fecha compra (YYYY-MM-DD, opcional): ", fecha_compra, (int)sizeof(fecha_compra));

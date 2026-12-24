@@ -525,7 +525,7 @@ void exportar_lesiones_por_tipo_estado_txt(void)
         fprintf(file, "No hay lesiones registradas.\n");
         if (!app_fclose_escritura(file))
         {
-            ui_error("Error: no se pudo escribir el archivo %s\n", get_export_path("partidos_por_clima.txt"));
+            ui_error("Error: no se pudo escribir el archivo %s\n", get_export_path("lesiones_por_tipo_estado.txt"));
         }
         return;
     }
@@ -547,7 +547,7 @@ void exportar_lesiones_por_tipo_estado_txt(void)
 
     if (!app_fclose_escritura(file))
     {
-        ui_error("Error: no se pudo escribir el archivo %s\n", get_export_path("partidos_por_clima.txt"));
+        ui_error("Error: no se pudo escribir el archivo %s\n", get_export_path("lesiones_por_tipo_estado.txt"));
     }
 }
 
@@ -653,7 +653,7 @@ void exportar_estado_animo_cansancio_txt(void)
         fprintf(file, "No hay partidos registrados.\n");
         if (!app_fclose_escritura(file))
         {
-            ui_error("Error: no se pudo escribir el archivo %s\n", get_export_path("rachas_historial.txt"));
+            ui_error("Error: no se pudo escribir el archivo %s\n", get_export_path("estado_animo_cansancio.txt"));
         }
         return;
     }

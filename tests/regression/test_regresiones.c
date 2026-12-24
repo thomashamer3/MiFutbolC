@@ -716,6 +716,41 @@ static void test_importar_nombres_largos_los_recorta(void)
     TEST_ASSERT_NOT_NULL(strstr(mono_salida(), "LLLLL"));
 }
 
+static int numero_leido;
+
+static void pedir_monto(void)
+{
+    numero_leido = input_centavos("Precio: ");
+}
+
+static void pedir_indice(void)
+{
+    numero_leido = input_indice(">");
+}
+
+static void test_numeros_extremos_no_desbordan(void)
+{
+    /* 2147483647 pesos no entran en un int de centavos: se vuelve a preguntar. */
+    TEST_ASSERT_EQUAL_INT(MONO_OK, mono_guion(pedir_monto, "2147483647\n-3\n21474836\n"));
+    muestra("demasiado grande");
+    muestra("no puede ser negativo");
+    TEST_ASSERT_EQUAL_INT(2147483600, numero_leido);
+    /* Con UBSan, restar 1 al entero minimo detiene la prueba. */
+    TEST_ASSERT_EQUAL_INT(MONO_OK, mono_guion(pedir_indice, "-2147483648\n"));
+    TEST_ASSERT_EQUAL_INT(-1, numero_leido);
+    TEST_ASSERT_EQUAL_INT(MONO_OK, mono_guion(pedir_indice, "3\n"));
+    TEST_ASSERT_EQUAL_INT(2, numero_leido);
+}
+
+/* Sin coma se piden por separado: "-34.7252" perdia el signo y el punto. */
+static void test_coordenadas_por_separado_conservan_el_signo(void)
+{
+    entorno_sql("INSERT INTO cancha(id, nombre) VALUES(1, 'Norte')");
+    mono_guion(modificar_cancha, "1\n23\nno\n-34.7252\n-58,3941\n\n0\n");
+    TEST_ASSERT_EQUAL_STRING_MESSAGE("-34.7252|-58.3941", entorno_texto(
+        "SELECT latitud || '|' || longitud FROM cancha"), mono_salida());
+}
+
 int main(void)
 {
     if (!entorno_abrir("regresiones"))
@@ -758,6 +793,8 @@ int main(void)
     RUN_TEST(test_resumen_mensual_ingresos_gastos_y_equipos);
     RUN_TEST(test_comparar_temporadas_con_un_campeon_de_nombre_largo);
     RUN_TEST(test_importar_nombres_largos_los_recorta);
+    RUN_TEST(test_numeros_extremos_no_desbordan);
+    RUN_TEST(test_coordenadas_por_separado_conservan_el_signo);
     entorno_cerrar();
     return UNITY_END();
 }

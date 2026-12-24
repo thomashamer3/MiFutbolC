@@ -799,24 +799,6 @@ static void solicitar_estado_fisico(char *buffer, int size)
     }
 }
 
-static int solicitar_costo_centavos(const char *prompt)
-{
-    while (1)
-    {
-        double monto = input_double(prompt);
-        if (monto < 0.0)
-        {
-            if (feof(stdin))
-            {
-                return 0;
-            }
-            printf("El monto no puede ser negativo.\n");
-            continue;
-        }
-        return (int)(monto * 100.0 + 0.5);
-    }
-}
-
 static int cargar_info_camiseta_detalle(int id, CamisetaInfoDetalle *info)
 {
     if (!info)
@@ -908,7 +890,7 @@ static int completar_informacion_camiseta(int id)
     solicitar_estado_fisico(estado_fisico, sizeof(estado_fisico));
     solicitar_campo_no_vacio("Fecha de compra (ej: 2026-04-22): ", fecha_compra,
                              sizeof(fecha_compra));
-    costo_centavos = solicitar_costo_centavos("Costo de compra: ");
+    costo_centavos = input_centavos("Costo de compra: ");
     input_string_extended("Observaciones: ", observaciones, sizeof(observaciones));
     trim_whitespace(observaciones);
     solicitar_campo_no_vacio("Proveedor: ", proveedor, sizeof(proveedor));
@@ -1117,7 +1099,7 @@ static void crear_camiseta_avanzada(void)
     solicitar_estado_fisico(info.estado_fisico, sizeof(info.estado_fisico));
     solicitar_campo_no_vacio("Fecha de compra (ej: 2026-04-22): ", info.fecha_compra,
                              sizeof(info.fecha_compra));
-    info.costo_centavos = solicitar_costo_centavos("Costo de compra: ");
+    info.costo_centavos = input_centavos("Costo de compra: ");
     input_string_extended("Observaciones: ", info.observaciones, sizeof(info.observaciones));
     trim_whitespace(info.observaciones);
     solicitar_campo_no_vacio("Proveedor: ", info.proveedor, sizeof(info.proveedor));
