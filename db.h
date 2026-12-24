@@ -66,6 +66,9 @@ int backup_base_datos_automatico(const char *motivo);
  */
 [[nodiscard]] int db_backup_a_archivo(const char *dest_path);
 
+/** @brief Igual que db_backup_a_archivo(), para otra base abierta. */
+[[nodiscard]] int db_backup_de(sqlite3 *origen, const char *dest_path);
+
 /** Resultado de db_restaurar_desde_archivo(). */
 typedef enum
 {

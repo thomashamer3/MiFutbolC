@@ -30,6 +30,13 @@ static const char *ruta_datos(const char *archivo)
     return ruta;
 }
 
+static const char *ruta_copia(void)
+{
+    static char ruta[1200];
+    app_build_path(ruta, sizeof(ruta), get_backups_dir(), "users.db");
+    return ruta;
+}
+
 static void sql_en(const char *archivo, const char *sql)
 {
     sqlite3 *otra = NULL;
@@ -66,6 +73,7 @@ void setUp(void)
     /* No se borra el archivo: un intento denegado sale con exit() y lo deja abierto. */
     sql_en("users.db", "DROP TABLE IF EXISTS local_users");
     remove(ruta_datos("mifutbol.db"));
+    remove(ruta_copia());
     g_entro = -1;
 }
 
@@ -186,6 +194,42 @@ static void test_importa_el_usuario_antiguo_sin_contrasena(void)
     TEST_ASSERT_EQUAL_STRING("usuario", db_get_active_user()); /* menos de 3 letras */
 }
 
+/* users.db no tenia copia: si se perdia, no habia de donde recuperar las cuentas. */
+static void test_las_cuentas_se_recuperan_de_su_copia(void)
+{
+    mono_guion(entrar, "Ana\ns\nClave123\nClave123\n1\n");
+    sql_en("users.db", "INSERT INTO local_users(username) VALUES('Luis')");
+    mono_guion(entrar, "1\n2\n");
+    TEST_ASSERT_EQUAL_STRING("Luis", db_get_active_user());
+
+    sql_en("users.db", "DROP TABLE local_users");
+    TEST_ASSERT_EQUAL_INT(MONO_OK, mono_guion(entrar, "s\n1\n1\nClave123\n"));
+    TEST_ASSERT_NOT_NULL_MESSAGE(strstr(mono_salida(), "copia con 2 usuario(s)"), mono_salida());
+    TEST_ASSERT_EQUAL_INT(1, g_entro);
+    TEST_ASSERT_EQUAL_STRING("Ana", db_get_active_user());
+    TEST_ASSERT_EQUAL_STRING("2", texto_de_usuarios("SELECT COUNT(*) FROM local_users"));
+
+    /* Si no se quiere, se empieza de cero. */
+    sql_en("users.db", "DROP TABLE local_users");
+    TEST_ASSERT_EQUAL_INT(MONO_OK, mono_guion(entrar, "n\nMara\nn\n1\n"));
+    TEST_ASSERT_EQUAL_STRING("Mara", db_get_active_user());
+    TEST_ASSERT_EQUAL_STRING("1", texto_de_usuarios("SELECT COUNT(*) FROM local_users"));
+
+    /* Una cuenta eliminada a pedido no vuelve desde la copia. */
+    TEST_ASSERT_EQUAL_INT(MONO_SALIO, mono_guion(menu_usuario, "6\ns\n"));
+    TEST_ASSERT_EQUAL_INT(MONO_OK, mono_guion(entrar, "Nora\nn\n1\n"));
+    TEST_ASSERT_NULL(strstr(mono_salida(), "copia con"));
+    TEST_ASSERT_EQUAL_STRING("Nora", db_get_active_user());
+}
+
+static void test_una_copia_danada_no_impide_entrar(void)
+{
+    entorno_escribir(ruta_copia(), "esto no es una base", 19);
+    TEST_ASSERT_EQUAL_INT(MONO_OK, mono_guion(entrar, "Ana\nn\n1\n"));
+    TEST_ASSERT_EQUAL_STRING("Ana", db_get_active_user());
+    TEST_ASSERT_NULL(strstr(mono_salida(), "copia con"));
+}
+
 int main(void)
 {
     if (!entorno_abrir(PERFIL))
@@ -201,6 +245,8 @@ int main(void)
     RUN_TEST(test_elegir_entre_varios_usuarios);
     RUN_TEST(test_importa_el_usuario_antiguo_con_su_contrasena);
     RUN_TEST(test_importa_el_usuario_antiguo_sin_contrasena);
+    RUN_TEST(test_las_cuentas_se_recuperan_de_su_copia);
+    RUN_TEST(test_una_copia_danada_no_impide_entrar);
     entorno_cerrar();
     return UNITY_END();
 }

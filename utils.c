@@ -619,6 +619,55 @@ static int auth_user_count(sqlite3 *auth_db)
     return count;
 }
 
+/* Copia del registro de usuarios junto a las de los partidos. Si se pierde, los
+ * archivos de cada perfil siguen ahi pero nadie puede entrar. */
+static void auth_ruta_respaldo(char *ruta, size_t tam)
+{
+    const char *dir = get_backups_dir();
+    ruta[0] = '\0';
+    if (dir)
+    {
+        app_build_path(ruta, tam, dir, "users.db");
+    }
+}
+
+static void auth_respaldar(sqlite3 *auth_db)
+{
+    char ruta[1024];
+    auth_ruta_respaldo(ruta, sizeof(ruta));
+    if (db_backup_de(auth_db, ruta) != SQLITE_OK)
+    {
+        app_log_event("BACKUP", "No se pudo copiar el registro de usuarios");
+    }
+}
+
+static void auth_ofrecer_respaldo(sqlite3 *auth_db)
+{
+    char ruta[1024];
+    sqlite3 *copia = NULL;
+    auth_ruta_respaldo(ruta, sizeof(ruta));
+    int total = sqlite3_open_v2(ruta, &copia, SQLITE_OPEN_READONLY, NULL) == SQLITE_OK
+                ? auth_user_count(copia) : 0;
+    if (total > 0)
+    {
+        ui_printf("\nNo hay usuarios locales, pero hay una copia con %d usuario(s).\n", total);
+        if (confirmar("Recuperarlos"))
+        {
+            sqlite3_backup *paso = sqlite3_backup_init(auth_db, "main", copia, "main");
+            sqlite3_backup_step(paso, -1);
+            if (paso && sqlite3_backup_finish(paso) == SQLITE_OK)
+            {
+                ui_exito("Usuarios recuperados.\n");
+            }
+            else
+            {
+                ui_error("No se pudieron recuperar: %s\n", sqlite3_errmsg(auth_db));
+            }
+        }
+    }
+    sqlite3_close(copia);
+}
+
 static int auth_file_exists(const char *path)
 {
     FILE *f = NULL;
@@ -2733,6 +2782,10 @@ static int auth_get_single_username(sqlite3 *auth_db, char *username_out, size_t
 static int auth_activar_usuario_y_cerrar(sqlite3 *auth_db, const char *username)
 {
     int ok = db_set_active_user(username);
+    if (ok)
+    {
+        auth_respaldar(auth_db);
+    }
     sqlite3_close(auth_db);
     if (!ok)
     {
@@ -2829,6 +2882,11 @@ int iniciar_sesion_multiusuario_local(void)
     {
         ui_error("No se pudo abrir el registro local de usuarios.\n");
         return 0;
+    }
+
+    if (auth_user_count(auth_db) == 0)
+    {
+        auth_ofrecer_respaldo(auth_db);
     }
 
     while (1)
@@ -3126,25 +3184,23 @@ static void eliminar_mi_cuenta_local(void)
         return;
     }
 
+    int borrada = 0;
     if (sqlite3_prepare_v2(auth_db, "DELETE FROM local_users WHERE username = ?;", -1, &stmt,
                            NULL) == SQLITE_OK)
     {
         sqlite3_bind_text(stmt, 1, username, -1, SQLITE_STATIC);
-        if (sqlite3_step(stmt) == SQLITE_DONE)
-        {
-            ui_printf("Cuenta eliminada. Cerrando aplicacion...\n");
-        }
-        else
-        {
-            ui_error("No se pudo eliminar la cuenta.\n");
-            db_stmt_release(stmt);
-            sqlite3_close(auth_db);
-            pause_console();
-            return;
-        }
+        borrada = sqlite3_step(stmt) == SQLITE_DONE;
         db_stmt_release(stmt);
     }
-
+    if (!borrada)
+    {
+        ui_error("No se pudo eliminar la cuenta.\n");
+        sqlite3_close(auth_db);
+        pause_console();
+        return;
+    }
+    ui_printf("Cuenta eliminada. Cerrando aplicacion...\n");
+    auth_respaldar(auth_db); /* que la copia no la devuelva */
     sqlite3_close(auth_db);
 
     auth_get_user_data_paths(username, user_db_path, sizeof(user_db_path), user_log_path,

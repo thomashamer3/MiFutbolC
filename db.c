@@ -2725,13 +2725,13 @@ static int copiar_bd_con_backup_api(sqlite3 *destino, sqlite3 *origen)
     return (step_rc == SQLITE_DONE) ? finish_rc : step_rc;
 }
 
-static int copiar_a_ruta(const char *path)
+static int copiar_a_ruta(sqlite3 *origen, const char *path)
 {
     sqlite3 *dest_db = NULL;
     int rc = sqlite3_open(path, &dest_db);
     if (rc == SQLITE_OK)
     {
-        rc = copiar_bd_con_backup_api(dest_db, db);
+        rc = copiar_bd_con_backup_api(dest_db, origen);
     }
     sqlite3_close(dest_db);
     return rc;
@@ -2774,11 +2774,11 @@ static void borrar_auxiliares(sqlite3_vfs *vfs, const char *path)
 
 /* Escribe un temporal y lo renombra: es mas rapido que pisar la copia anterior
  * y, si se corta a mitad de camino, esa copia queda intacta. */
-int db_backup_a_archivo(const char *dest_path)
+int db_backup_de(sqlite3 *origen, const char *dest_path)
 {
     char tmp[1100];
     sqlite3_vfs *vfs = sqlite3_vfs_find(NULL);
-    if (!db || !vfs || !dest_path || dest_path[0] == '\0')
+    if (!origen || !vfs || !dest_path || dest_path[0] == '\0')
     {
         return SQLITE_MISUSE;
     }
@@ -2790,7 +2790,7 @@ int db_backup_a_archivo(const char *dest_path)
 
     borrar_con_sufijo(vfs, tmp, "");
     borrar_auxiliares(vfs, tmp);
-    int rc = copiar_a_ruta(tmp);
+    int rc = copiar_a_ruta(origen, tmp);
     if (rc == SQLITE_OK)
     {
         borrar_auxiliares(vfs, dest_path);
@@ -2801,11 +2801,16 @@ int db_backup_a_archivo(const char *dest_path)
         /* Otro programa (OneDrive, antivirus) tiene abierta la copia anterior.
          * shortcut: este camino pisa la copia anterior; reintentar el renombrado
          * si aparece seguido en la practica. */
-        rc = copiar_a_ruta(dest_path);
+        rc = copiar_a_ruta(origen, dest_path);
     }
     borrar_con_sufijo(vfs, tmp, "");
     borrar_auxiliares(vfs, tmp);
     return rc;
+}
+
+int db_backup_a_archivo(const char *dest_path)
+{
+    return db_backup_de(db, dest_path);
 }
 
 /* PRAGMA quick_check sobre `conn`. Devuelve 1 si el resultado es "ok" y deja
