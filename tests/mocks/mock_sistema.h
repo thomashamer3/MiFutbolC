@@ -18,6 +18,10 @@ typedef struct
     int carpeta_falla;    /* 1: SHGetFolderPathA devuelve error */
     char ultimo[2048];    /* ultimo archivo o linea de comandos pedida */
     const char *dialogo;  /* ruta que "elige" el usuario; NULL = cancela */
+    /* Windows: contenido de cada descarga del actualizador (NULL: esa falla). Sin
+     * esto no se puede cargar urlmon.dll. */
+    const char *(*descargar)(const char *url);
+    const char *en_lugar; /* Windows: orden a ejecutar en vez de la pedida */
 } MockSistema;
 
 extern MockSistema mock_sistema;

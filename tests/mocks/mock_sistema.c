@@ -110,6 +110,12 @@ WINBOOL WINAPI mock_CreateProcessA(LPCSTR app, LPSTR linea, LPSECURITY_ATTRIBUTE
         return FALSE;
     }
     CreateProcessAFn fn = (CreateProcessAFn)(void *)real_kernel32("CreateProcessA");
+    char otra[256];
+    if (mock_sistema.en_lugar)
+    {
+        snprintf(otra, sizeof(otra), "%s", mock_sistema.en_lugar);
+        linea = otra;
+    }
     return fn(app, linea, sp, sh, heredar, flags, entorno, dir, si, pi);
 }
 void *__imp_CreateProcessA = (void *)mock_CreateProcessA;
@@ -119,7 +125,11 @@ intptr_t __cdecl mock__spawnvp(int modo, const char *programa, const char *const
 {
     mock_sistema.procesos++;
     anotar(programa);
-    return mock_sistema.bloquear ? -1 : _spawnvpe(modo, programa, argv, NULL);
+    if (mock_sistema.bloquear)
+    {
+        return -1;
+    }
+    return mock_sistema.en_lugar ? system(mock_sistema.en_lugar) : _spawnvpe(modo, programa, argv, NULL);
 }
 void *__imp__spawnvp = (void *)mock__spawnvp;
 
@@ -128,6 +138,11 @@ typedef HMODULE(WINAPI *LoadLibraryAFn)(LPCSTR);
 /* urlmon.dll es la descarga del actualizador: con bloquear en 1 no hay red. */
 HMODULE WINAPI mock_LoadLibraryA(LPCSTR nombre)
 {
+    if (mock_sistema.descargar)
+    {
+        /* Este ejecutable exporta su propia URLDownloadToFileA. */
+        return GetModuleHandleA(NULL);
+    }
     if (mock_sistema.bloquear)
     {
         anotar(nombre);
@@ -137,6 +152,20 @@ HMODULE WINAPI mock_LoadLibraryA(LPCSTR nombre)
     return fn(nombre);
 }
 void *__imp_LoadLibraryA = (void *)mock_LoadLibraryA;
+
+__declspec(dllexport) HRESULT WINAPI URLDownloadToFileA([[maybe_unused]] LPUNKNOWN quien, LPCSTR url,
+        LPCSTR destino, [[maybe_unused]] DWORD reservado, [[maybe_unused]] LPBINDSTATUSCALLBACK aviso)
+{
+    const char *datos = mock_sistema.descargar(url);
+    FILE *f = datos ? fopen(destino, "wb") : NULL;
+    if (!f)
+    {
+        return E_FAIL;
+    }
+    fputs(datos, f);
+    fclose(f);
+    return S_OK;
+}
 
 void WINAPI mock_Sleep(DWORD ms)
 {

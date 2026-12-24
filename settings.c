@@ -182,16 +182,6 @@ static int extraer_primer_caracter(const char *input, char *out)
     return 0;
 }
 
-/* Los tests no abren estas pantallas (piden datos o usan la red). */
-static int en_pruebas(void)
-{
-#ifdef UNIT_TEST
-    return 1;
-#else
-    return 0;
-#endif
-}
-
 static const struct MenuOption *buscar_opcion_menu(const struct MenuOption *options, int opcion)
 {
     for (int j = 0; options[j].name != NULL; j++)
@@ -1489,10 +1479,6 @@ void menu_custom_menus(void)
 
 void menu_update(void)
 {
-    if (en_pruebas())
-    {
-        return;
-    }
 #ifdef _WIN32
     clear_screen();
     print_header(get_text("menu_update"));
