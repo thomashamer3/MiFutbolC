@@ -92,6 +92,78 @@ static void test_importar_una_base_de_otro_equipo(void)
     remove(ruta);
 }
 
+/* La opcion de Importar toma siempre mifutbol.db de la carpeta de importaciones. */
+static void test_importar_la_base_de_la_carpeta(void)
+{
+    char ruta[1200];
+    app_build_path(ruta, sizeof(ruta), get_import_dir(), "mifutbol.db");
+    remove(ruta);
+    mono_guion(importar_base_datos, "\n");
+    muestra("No se encontro el archivo");
+
+    entorno_escribir(ruta, "esto no es una base", 19);
+    mono_guion(importar_base_datos, "\n");
+    muestra("no fue modificada");
+    TEST_ASSERT_EQUAL_STRING("Roja", entorno_texto("SELECT nombre FROM camiseta"));
+    remove(ruta);
+
+    entorno_sql("UPDATE camiseta SET nombre = 'De la copia'");
+    TEST_ASSERT_EQUAL_INT(SQLITE_OK, db_backup_a_archivo(ruta));
+    entorno_sql("UPDATE camiseta SET nombre = 'Roja'");
+    mono_guion(importar_base_datos, "\n");
+    muestra("importada correctamente");
+    remove(ruta);
+    TEST_ASSERT_TRUE(entorno_reabrir());
+    TEST_ASSERT_EQUAL_STRING("De la copia", entorno_texto("SELECT nombre FROM camiseta"));
+}
+
+/* ---- Imagenes ---- */
+
+static int g_imagen;
+
+static void elegir_imagen(void)
+{
+    g_imagen = app_cargar_imagen_entidad(1, "camiseta", "sin_uso.txt");
+}
+
+/* En Windows la ruta sale del dialogo; en Linux se escribe. */
+static void elegir(const char *ruta)
+{
+    char guion[1300];
+    snprintf(guion, sizeof(guion), "%s\n", ruta);
+    mock_sistema.dialogo = ruta;
+    mono_guion(elegir_imagen, guion);
+}
+
+static void test_elegir_la_imagen_de_una_camiseta(void)
+{
+    static const char datos[] = "\x89PNG\r\n\x1a\n\0con ceros\0y saltos\r\n";
+    char ruta[1200];
+    char copia[1200];
+    size_t largo = 0;
+    app_build_path(ruta, sizeof(ruta), mock_sandbox(), "escudo.png");
+
+    remove(ruta);
+    elegir(ruta);
+    TEST_ASSERT_FALSE(g_imagen);
+    TEST_ASSERT_EQUAL_INT(1, entorno_entero("SELECT COALESCE(imagen_ruta, '') = '' FROM camiseta"));
+
+    entorno_escribir(ruta, datos, sizeof(datos));
+    elegir(ruta);
+    remove(ruta);
+    TEST_ASSERT_TRUE(g_imagen);
+    const char *guardada = entorno_texto("SELECT imagen_ruta FROM camiseta");
+    TEST_ASSERT_EQUAL_INT(0, strncmp(guardada, "imagenes/camiseta_1_", 20));
+    TEST_ASSERT_EQUAL_STRING(".png", guardada + strlen(guardada) - 4);
+    app_build_path(copia, sizeof(copia), get_images_dir(), guardada + strlen("imagenes/"));
+    char *leido = entorno_leer(copia, &largo);
+    TEST_ASSERT_NOT_NULL_MESSAGE(leido, copia);
+    TEST_ASSERT_EQUAL_INT(sizeof(datos), largo);
+    TEST_ASSERT_EQUAL_INT(0, memcmp(datos, leido, sizeof(datos)));
+    free(leido);
+    remove(copia);
+}
+
 /* Un indice que no coincide con su tabla, como tras un corte de luz. */
 static void test_reparar_un_indice_danado(void)
 {
@@ -271,6 +343,8 @@ int main(void)
     }
     UNITY_BEGIN();
     RUN_TEST(test_importar_una_base_de_otro_equipo);
+    RUN_TEST(test_importar_la_base_de_la_carpeta);
+    RUN_TEST(test_elegir_la_imagen_de_una_camiseta);
     RUN_TEST(test_reparar_un_indice_danado);
     RUN_TEST(test_contrasena_al_iniciar);
     RUN_TEST(test_clima_de_partidos_jugados);

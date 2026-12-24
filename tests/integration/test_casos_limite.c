@@ -8,8 +8,10 @@
 #include "clima_diferido.h"
 #include "db.h"
 #include "export_ods.h"
+#include "equipo.h"
 #include "financiamiento.h"
 #include "partido.h"
+#include "partido_internal.h"
 #include "recordatorios.h"
 #include "settings.h"
 #include "temporada.h"
@@ -108,6 +110,95 @@ static void test_momento_del_dia_segun_la_epoca(void)
     }
 }
 
+static char g_detalle[200];
+
+static void pedir_dos_goles(void)
+{
+    pedir_detalle_evento(2, 0, g_detalle, sizeof(g_detalle));
+}
+
+static void test_detalle_de_goles(void)
+{
+    mono_guion(pedir_dos_goles, "1\n2\n");
+    muestra("(ninguno)");
+    muestra("(1 de 2)");
+    TEST_ASSERT_NOT_NULL(strchr(g_detalle, ','));
+    mono_guion(pedir_dos_goles, "999\n\n-1\n\n0\n");
+    TEST_ASSERT_EQUAL_STRING("", g_detalle);
+    /* Sin eventos no se pregunta ni se borra lo que habia. */
+    snprintf(g_detalle, sizeof(g_detalle), "antes");
+    pedir_detalle_evento(0, 0, g_detalle, sizeof(g_detalle));
+    TEST_ASSERT_EQUAL_STRING("antes", g_detalle);
+}
+
+static void test_borrar_partido_sin_gasto_no_pregunta_por_finanzas(void)
+{
+    entorno_sql("INSERT INTO partido(id, cancha_id, camiseta_id, fecha_hora, goles, asistencias) "
+                "VALUES(1, 1, 1, '2024-05-10 20:00', 0, 0)");
+    mono_guion(eliminar_partido, "0\n1\ns\n\n");
+    no_muestra("borrar el gasto");
+    TEST_ASSERT_EQUAL_INT(0, entorno_entero("SELECT COUNT(*) FROM partido"));
+}
+
+/* ---- Equipos ---- */
+
+static Equipo g_equipo;
+
+static void ver_alineacion(void)
+{
+    imprimir_alineacion_equipo("LOCAL", &g_equipo);
+}
+
+static void test_alineacion_solo_con_sus_jugadores(void)
+{
+    memset(&g_equipo, 0, sizeof(g_equipo));
+    snprintf(g_equipo.nombre, sizeof(g_equipo.nombre), "Uno");
+    g_equipo.num_jugadores = 2;
+    for (int i = 0; i < 3; i++)
+    {
+        snprintf(g_equipo.jugadores[i].nombre, sizeof(g_equipo.jugadores[i].nombre), "J%d", i);
+        g_equipo.jugadores[i].numero = 10 + i;
+    }
+    g_equipo.jugadores[1].es_capitan = 1;
+    mono_guion(ver_alineacion, "");
+    muestra("10. J0");
+    muestra("11. J1 (C)");
+    no_muestra("J2");
+}
+
+/* ---- Temporadas ---- */
+
+static void ver_temporada(void)
+{
+    mostrar_dashboard_temporada(1);
+}
+
+static void test_estado_y_torneos_de_una_temporada(void)
+{
+    static const char *estados[] = {"Planificada", "Activa", "Finalizada"};
+    entorno_sql("INSERT INTO temporada(id, nombre, anio, fecha_inicio, fecha_fin) "
+                "VALUES(1, 'T', 2025, '2025-01-01', '2025-12-31')");
+    for (int i = 0; i < 3; i++)
+    {
+        char guion[40];
+        snprintf(guion, sizeof(guion), "\n1\n4\n%d\n\n", i + 1);
+        mono_guion(modificar_temporada, guion);
+        TEST_ASSERT_EQUAL_STRING(estados[i], entorno_texto("SELECT estado FROM temporada"));
+    }
+    mono_guion(modificar_temporada, "\n1\n4\n4\n\n");
+    TEST_ASSERT_EQUAL_STRING("Finalizada", entorno_texto("SELECT estado FROM temporada"));
+
+    mono_guion(ver_temporada, "\n");
+    muestra("torneos asociados a esta temporada");
+    entorno_sql("INSERT INTO torneo(id, nombre, tiene_equipo_fijo, cantidad_equipos, tipo_torneo, "
+                "formato_torneo) VALUES(1, 'Copa', 0, 3, 0, 0), (2, 'Liga', 0, 3, 0, 0)");
+    entorno_sql("INSERT INTO torneo_temporada(torneo_id, temporada_id, orden_en_temporada) VALUES(1, 1, 1), (2, 1, 2)");
+    mono_guion(ver_temporada, "\n");
+    muestra("1. Copa");
+    muestra("2. Liga");
+    no_muestra("torneos asociados a esta temporada");
+}
+
 /* ---- Finanzas ---- */
 
 static void gastar(int gastado, int limite)
@@ -122,6 +213,25 @@ static void gastar(int gastado, int limite)
     snprintf(sql, sizeof(sql), "INSERT INTO financiamiento(fecha, tipo, categoria, descripcion, monto) VALUES("
              "strftime('%%Y-%%m-01', 'now', 'localtime'), 1, 1, 'Gasto', %d)", gastado);
     entorno_sql(sql);
+}
+
+static void test_tipo_de_transaccion_en_los_bordes(void)
+{
+    gastar(100, 1000);
+    entorno_sql("UPDATE financiamiento SET id = 1");
+    static const struct
+    {
+        const char *opcion;
+        int queda;
+    } casos[] = {{"1", 0}, {"3", 0}, {"2", 1}, {"0", 1}};
+    for (size_t i = 0; i < sizeof(casos) / sizeof(casos[0]); i++)
+    {
+        char guion[60];
+        snprintf(guion, sizeof(guion), "\n1\n2\n%s\n\n\n", casos[i].opcion);
+        mono_guion(modificar_transaccion, guion);
+        TEST_ASSERT_EQUAL_INT_MESSAGE(casos[i].queda, entorno_entero("SELECT tipo FROM financiamiento"),
+                                      casos[i].opcion);
+    }
 }
 
 static void test_avisos_del_presupuesto_en_cada_limite(void)
@@ -350,6 +460,18 @@ static void test_planilla_grande_y_con_fecha(void)
     free(datos);
 }
 
+static void test_menor_id_libre(void)
+{
+    TEST_ASSERT_EQUAL_INT(2, obtener_siguiente_id("camiseta"));
+    entorno_sql("INSERT INTO camiseta(id, nombre) VALUES(2, 'B'), (4, 'D')");
+    TEST_ASSERT_EQUAL_INT(3, obtener_siguiente_id("camiseta"));
+    entorno_sql("DELETE FROM camiseta WHERE id = 1");
+    TEST_ASSERT_EQUAL_INT(1, obtener_siguiente_id("camiseta"));
+    entorno_sql("INSERT INTO camiseta(id, nombre) VALUES(1, 'A')");
+    TEST_ASSERT_EQUAL_INT(1, obtener_siguiente_id("camiseta; DROP TABLE camiseta"));
+    TEST_ASSERT_EQUAL_INT(1, obtener_siguiente_id(NULL));
+}
+
 static void test_ruta_de_imagen_con_datos_invalidos(void)
 {
     char ruta[300] = "";
@@ -373,6 +495,12 @@ int main(void)
     }
     UNITY_BEGIN();
     RUN_TEST(test_momento_del_dia_segun_la_epoca);
+    RUN_TEST(test_detalle_de_goles);
+    RUN_TEST(test_borrar_partido_sin_gasto_no_pregunta_por_finanzas);
+    RUN_TEST(test_alineacion_solo_con_sus_jugadores);
+    RUN_TEST(test_estado_y_torneos_de_una_temporada);
+    RUN_TEST(test_tipo_de_transaccion_en_los_bordes);
+    RUN_TEST(test_menor_id_libre);
     RUN_TEST(test_avisos_del_presupuesto_en_cada_limite);
     RUN_TEST(test_agenda_larga_y_en_orden);
     RUN_TEST(test_canchas_sin_coordenadas_utiles);
