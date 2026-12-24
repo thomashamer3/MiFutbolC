@@ -1,8 +1,5 @@
 /*
  * Tests de financiamiento.c
- * SOSPECHA: convertir_fecha_ddmmyyyy_a_yyyymmdd y obtener_fecha_actual no
- *   estan declaradas en financiamiento.h, por lo que no se pueden invocar
- *   desde los tests (defecto de la API publica, no del comportamiento).
  * Cubre: formato_monto, get_nombre_tipo_transaccion/get_nombre_categoria,
  * obtener_gastos_mes_actual, obtener_presupuesto_mes_actual,
  * configurar_presupuesto_mensual (nuevo, actualizar y rechazar: cubre

@@ -3,9 +3,6 @@
  * Cubre: listado vacio, paginacion persistida y modos, navegacion entre paginas,
  * filtros (identidad, rangos, presencia de goles/asistencias, tag, favoritos,
  * clima, franja, limpiar), ranking por temperatura y busqueda por numero.
- * SOSPECHA: partido_listado_menu_orden: las etiquetas "Mas Antiguo Primero" y
- *   "Mas Reciente Primero" estan invertidas respecto de lo que devuelven; la
- *   opcion 1 (Mas Antiguo) deja orden DESC y la 2 (Mas Reciente) deja ASC.
  */
 #include "unity/unity.h"
 #include "helpers/entorno.h"

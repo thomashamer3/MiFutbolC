@@ -6,15 +6,6 @@
  * (sparkline_char, imprimir_fila_histograma, imprimir_fila_pastel) se
  * ejercitan a traves de sus funciones publicas.
  *
- * SOSPECHA: dibujar_histograma: con todos los valores iguales y negativos,
- *   min_val*=0.9 y max_val*=1.1 dejan min_val > max_val (rango negativo) y
- *   los bins se generan con ancho negativo.
- * SOSPECHA: dibujar_grafico_lineas: mismo ajuste con constantes negativas
- *   deja min_val > max_val y etiquetas de eje invertidas.
- * SOSPECHA: dibujar_grafico_lineas: no fuerza width>=2 con count>1; con
- *   width==1 calcular_rows_grafico_lineas divide 0.0/0.0 y castea NaN a int.
- * SOSPECHA: dibujar_minigrafico: con width==1 y count>1 con variacion,
- *   dibujar_sparkline_interpolar divide 0.0/0.0 y castea NaN a int.
  */
 
 #include "helpers/entorno.h"

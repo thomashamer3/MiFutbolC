@@ -14,8 +14,6 @@
  *   - configurar_password_inicial_opcional (omitir) y
  *     autenticar_usuario_si_tiene_password sin password.
  *
- * SOSPECHA: mostrar_no_hay_registros: si @p entidad es cadena vacia, "len-1"
- * subdesborda (SIZE_MAX) y accede a entidad[-1]. No se prueba ese caso.
  */
 #include "unity/unity.h"
 #include "helpers/entorno.h"

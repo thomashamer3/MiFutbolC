@@ -9,13 +9,6 @@
  * modificar_temporada (via menu) para descripcion y estado invalido,
  * eliminar_temporada (cancelado).
  *
- * SOSPECHA: generar_resumen_temporada: LEFT JOIN lesion ON 1=1 multiplica
- *   total_goles por la cantidad de lesiones y cuenta lesiones de toda la base.
- * SOSPECHA: actualizar_fatiga_jugador: une lesion.camiseta_id con jugador.numero.
- * SOSPECHA: calcular_fatiga_jugador: JOIN por torneo_id multiplica minutos.
- * SOSPECHA: actualizar_fatiga_equipo/jugador: INSERT OR REPLACE sin UNIQUE
- *   duplica filas en re-ejecuciones.
- * SOSPECHA: actualizar_evolucion_equipo: cuenta empates como ganados (puntos>0).
  */
 #include "unity/unity.h"
 #include "helpers/entorno.h"

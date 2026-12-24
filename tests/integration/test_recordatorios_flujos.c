@@ -8,14 +8,6 @@
  * recurrentes diarios y semanales.
  * Los tests de export/import usan rutas RELATIVAS cortas: las rutas absolutas
  * largas del sandbox no llegan intactas por input_string/mono (buffer interno).
- * SOSPECHA: recordatorios.c usa STORAGE_PATH relativo ("Importaciones/...") en
- *   lugar de get_import_dir(); los tests crean "Importaciones" en el CWD.
- * SOSPECHA: import_recordatorios: con opcion 1 (Reemplazar) no retorna y sigue
- *   al merge, duplicando los recordatorios importados.
- * SOSPECHA: avanzar_recurrencia: muta r->fecha y suma avanzar*(intento+1); una
- *   recurrencia diaria de hace 2 dias no genera la de hoy.
- * SOSPECHA: agregar_mes_a_fecha: no normaliza fin de mes (31/01 -> 02/31).
- * SOSPECHA: input_string/mono no preservan rutas absolutas largas (>~128).
  */
 #include "unity/unity.h"
 #include "recordatorios.h"

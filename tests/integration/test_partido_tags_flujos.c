@@ -6,16 +6,6 @@
  * cancelaciones, ids inexistentes y opciones invalidas.
  * Verifica lo observable en partido_meta, partido_tag y la salida de consola.
  *
- * SOSPECHA: partido_agregar_tag: con INSERT OR IGNORE devuelve 1 aunque la
- *   etiqueta ya exista (sqlite3_step da SQLITE_DONE), asi que nunca informa el
- *   duplicado como error.
- * SOSPECHA: partido_quitar_tag: devuelve 1 aunque no haya borrado ninguna fila
- *   (sqlite3_step da SQLITE_DONE con 0 cambios), asi que nunca avisa
- *   "Etiqueta no encontrada.".
- * SOSPECHA: partido_prompt_tag_input: una etiqueta ingresada como "  Final  "
- *   no queda guardada exactamente como "Final" (la fila conserva espacios), asi
- *   que luego no coincide al filtrar o quitar por "Final". No se prueba el
- *   recorte exacto con espacios alrededor.
  */
 
 #include "helpers/entorno.h"

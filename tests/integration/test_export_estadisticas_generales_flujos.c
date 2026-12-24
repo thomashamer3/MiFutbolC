@@ -27,13 +27,6 @@
  *   Abril 2024: Azul (1 partido, 1 gol, 1 asist, avg 1.00/1.00);
  *               Roja (1 partido, 0 goles, 3 asist, avg 0.00/3.00)
  *
- * SOSPECHA: SQL_STATS_MONTH: ordena con "ORDER BY mes DESC" usando el texto
- *   MM-AAAA, asi que meses de anios distintos quedan en orden alfabetico y no
- *   cronologico (por ejemplo 12-2023 se lista antes que 01-2024). No se escribe
- *   test de orden entre anios.
- * SOSPECHA: get_top_camiseta: convierte las metricas AVG(...) con
- *   sqlite3_column_int, de modo que promedios con decimales se truncan
- *   (7.5 se publica como 7) en todas las categorias de promedio.
  */
 
 #include "helpers/entorno.h"

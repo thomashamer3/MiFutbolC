@@ -4,11 +4,6 @@
  * lectura del JSON (campos, id autogenerado, elementos no objeto, objeto vacio,
  * fecha ausente o no textual), archivo ausente, JSON invalido y no-arreglo.
  *
- * SOSPECHA: extraer_datos_reminder: si el item trae "fecha" textual valida,
- * no copia "nota" ni "tematica" (quedan vacias por el calloc); solo las carga
- * en el else cuando falta la fecha o no es string.
- * SOSPECHA: cargar_recordatorios: con un arreglo JSON vacio, calloc(0, ...)
- * puede devolver NULL y reportar "No hay recordatorios" aunque el archivo exista.
  */
 
 #include "helpers/entorno.h"

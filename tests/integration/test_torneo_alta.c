@@ -9,11 +9,6 @@
  * Nota: mostrar_alerta_operacion() consume una linea (pausa), por eso los
  * guiones incluyen una linea vacia entre el guardado y la siguiente pregunta.
  *
- * SOSPECHA: crear_torneo/input_torneo_data: permite crear un torneo con nombre
- * vacio y lo persiste, mientras que agregar_equipo_nombre_torneo si rechaza el
- * nombre vacio.
- * SOSPECHA: agregar_equipos_nombres_torneo: no verifica duplicados, por lo que
- * deja cargar dos equipos con el mismo nombre en un mismo torneo.
  */
 #include "unity/unity.h"
 #include "helpers/entorno.h"

@@ -3,13 +3,6 @@
  * lesiones, torneos, temporadas, financiamiento), paginacion, menu y
  * busqueda global.
  *
- * SOSPECHA: buscar_en_equipos: la consulta de datos selecciona la columna
- *   `modalidad`, inexistente en la tabla equipo (tiene tipo/tipo_futbol);
- *   con coincidencias devuelve el conteo pero no imprime ninguna fila.
- * SOSPECHA: buscar_en_camisetas: consulta la columna `color`, inexistente
- *   en camiseta (hay color_principal/color_secundario); siempre devuelve 0.
- * SOSPECHA: buscar_en_bienestar: consulta la columna `descripcion`,
- *   inexistente en bienestar_objetivo (tiene nombre y notas); siempre 0.
  */
 
 #include "unity/unity.h"

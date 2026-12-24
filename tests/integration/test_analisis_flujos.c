@@ -12,12 +12,6 @@
  *   - mostrar_evolucion_temporal (menu: salir con 0 y opcion 1).
  *   - mostrar_analisis (menu camino "Analisis Basico" con base vacia).
  *
- * SOSPECHA: comparar_inicio_fin_anio: imprime "(Ene-Jun)" tambien para el periodo
- *           "Fin" (Jul-Dic); la etiqueta es enganosa. No se valida esa parte.
- * SOSPECHA: calcular_progreso_total: el SELECT con COUNT/AVG/MIN/MAX siempre
- *           devuelve 1 fila, por lo que la rama "No hay datos suficientes"
- *           (sqlite3_step != SQLITE_ROW) es inalcanzable y con base vacia se
- *           imprimen ceros y fechas "N/A" en vez del mensaje.
  */
 
 #include "helpers/entorno.h"
@@ -158,7 +152,7 @@ static void test_inicio_fin_con_datos(void)
     mono_guion(inicio_vs_fin_anio, "\n");
     const char *out = mono_salida();
 
-    /* Se evita validar la etiqueta "(Ene-Jun)" del bloque "Fin" (ver SOSPECHA). */
+    TEST_ASSERT_NOT_NULL(strstr(out, "(Jul-Dic)"));
     TEST_ASSERT_NOT_NULL(strstr(out, "Inicio de ano"));
     TEST_ASSERT_NOT_NULL(strstr(out, "Fin de ano"));
     TEST_ASSERT_NOT_NULL(strstr(out, "Goles: 2.00"));

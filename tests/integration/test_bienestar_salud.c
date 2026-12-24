@@ -6,12 +6,6 @@
  * con mono_guion y se verifican filas/valores en la base
  * (entorno_entero/entorno_texto) y el texto mostrado (mono_salida).
  *
- * SOSPECHA: comparacion_alimentacion_vs_rendimiento: la consulta filtra por
- *   "partido.fecha", columna que no existe (la tabla tiene fecha_hora), asi
- *   que siempre termina mostrando "Error consultando comparacion.".
- * SOSPECHA: flags_alimentacion: el SQL usa strftime('%%Y-%%m-%%d', ...) dentro
- *   de un literal C (no pasa por printf), por lo que nunca coincide con
- *   bienestar_comida.fecha y el listado siempre sale vacio.
  */
 
 #include "unity/unity.h"

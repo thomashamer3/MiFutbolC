@@ -6,9 +6,6 @@
  * alternar_sincronizacion_automatica, sincronizar_partidos_pendientes,
  * importar_estadisticas_json y menu_importar (opcion 5, importar todo JSON).
  *
- * SOSPECHA: insertar_lesion: inserta en la tabla lesion sin la columna
- * camiseta_id, que el esquema declara NOT NULL y sin default, por lo que
- * toda importacion de lesiones falla y ademas informa "ya existe".
  */
 
 #include "import.h"

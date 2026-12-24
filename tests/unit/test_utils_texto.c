@@ -7,16 +7,6 @@
  * lectura de linea, fila de estadisticas por consola y listado paginado
  * (vacio, paginas, limites, detalle, exportar, reconfigurar).
  *
- * SOSPECHA: trim_whitespace: cuando hay espacios al inicio Y al final, el
- *   memmove copia len+1 bytes y el byte en *end es un espacio (no el NUL):
- *   no recorta el final y deja el resto viejo pegado ("  hola  " -> "hola o  ",
- *   sin terminador adecuado). Solo se prueban casos sin espacios finales.
- * SOSPECHA: input_double: process_numeric_input descarta el signo '-' (solo
- *   conserva digitos y separadores), asi que no se pueden ingresar negativos.
- * SOSPECHA: input_date_default: con linea vacia input_date completa con la
- *   fecha actual (procesar_input_date) y nunca se aplica default_val.
- * SOSPECHA: remover_tildes: solo reconoce vocales acentuadas Latin-1 (0xE1...)
- *   y no las UTF-8 (0xC3 0xA1), que es lo que aceptan input_string*.
  */
 #include "unity/unity.h"
 #include "helpers/entorno.h"
@@ -284,7 +274,7 @@ static void test_trim(void)
     char d[] = "  hola";
     char e[] = "   ";
     char f[] = "abc";
-    char g[] = "   hola mundo";
+    char g[] = "   hola mundo  ";
 
     TEST_ASSERT_TRUE(trim_trailing_spaces(a) == a);
     TEST_ASSERT_EQUAL_STRING("hola", a);
@@ -292,8 +282,6 @@ static void test_trim(void)
     TEST_ASSERT_EQUAL_STRING("", trim_trailing_spaces(c));
     TEST_ASSERT_NULL(trim_trailing_spaces(NULL));
 
-    /* trim_whitespace: solo casos sin espacios finales; con ambos extremos
-     * el recorte final del modulo deja basura (ver SOSPECHA en la cabecera). */
     trim_whitespace(d);
     TEST_ASSERT_EQUAL_STRING("hola", d);
     trim_whitespace(e);

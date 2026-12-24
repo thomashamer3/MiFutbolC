@@ -8,11 +8,6 @@
  * - reactivar/desactivar via menu
  * - exportacion CSV, JSON, TXT, HTML, PDF y alcance de una cancha
  *
- * SOSPECHA: cancha_guardar: en modo simple (solo pide nombre y direccion) el
- *   struct local se inicializa en 0 y se inserta cantidad_canchas=0, aunque el
- *   esquema tiene DEFAULT 1 y la lectura/export normalizan 0 a 1. El valor en
- *   DB no coincide con el que muestra la app (no se prueba cantidad_canchas
- *   tras un alta simple).
  */
 
 #include "unity/unity.h"
@@ -99,7 +94,7 @@ static void test_crear_cancha_simple(void)
                              entorno_texto("SELECT direccion FROM cancha WHERE id=1"));
     TEST_ASSERT_EQUAL_INT(1, (int)entorno_entero("SELECT activa FROM cancha WHERE id=1"));
     TEST_ASSERT_EQUAL_INT(2, (int)entorno_entero("SELECT tiene_marcador FROM cancha WHERE id=1"));
-    /* No se comprueba cantidad_canchas: el alta simple guarda 0 (ver SOSPECHA). */
+    TEST_ASSERT_EQUAL_INT(1, (int)entorno_entero("SELECT cantidad_canchas FROM cancha"));
 }
 
 static void test_crear_cancha_cancelar(void)

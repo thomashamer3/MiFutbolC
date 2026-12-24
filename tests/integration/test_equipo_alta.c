@@ -9,10 +9,6 @@
  * - eliminar_equipo y reactivar/desactivar equipo
  * - cargar_imagen_equipo / ver_imagen_equipo
  *
- * SOSPECHA: agregar_nuevo_jugador: solo corta en 11 jugadores; no valida el maximo segun
- *           tipo_futbol (permite exceder el cupo de Futbol 5/7/8).
- * SOSPECHA: handle_modify_player_name: acepta nombre vacio, a diferencia de
- *           agregar_nuevo_jugador que usa input_nombre_jugador.
  */
 
 #include "unity/unity.h"

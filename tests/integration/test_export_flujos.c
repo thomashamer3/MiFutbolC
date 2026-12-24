@@ -7,14 +7,6 @@
  * exportar_rachas_historial_txt, exportar_estado_animo_cansancio_txt y
  * exportar_para_mifutbolmobile (recorre mm_item_recordatorio via import dir).
  *
- * SOSPECHA: exportar_lesiones_por_tipo_estado_txt: en el camino sin registros,
- *   si falla la escritura, el error apunta a partidos_por_clima.txt en vez del
- *   archivo real.
- * SOSPECHA: exportar_estado_animo_cansancio_txt: idem, apunta a
- *   rachas_historial.txt.
- * SOSPECHA: exportar_ranking_canchas_txt: AVG(rendimiento_general) promedia las
- *   filas duplicadas por el LEFT JOIN con lesion; un partido con varias
- *   lesiones pesa mas en el promedio.
  */
 #include "unity/unity.h"
 #include "helpers/entorno.h"

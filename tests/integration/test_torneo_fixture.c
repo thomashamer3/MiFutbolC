@@ -3,15 +3,7 @@
  * posiciones, fases de eliminacion, estadisticas de jugadores, historial al
  * finalizar, exportaciones y vistas del modulo torneo.
  *
- * SOSPECHA: get_equipo_nombre: devuelve un puntero a un unico buffer static y
- * varios llamadores imprimen get_equipo_nombre(e1) y get_equipo_nombre(e2) en el
- * mismo printf/fprintf (escribir_resultados_reporte, print_proximo_partido,
- * print_fixture_match, printf final de ingresar_resultado): ambos %s muestran el
- * nombre del segundo equipo. Los tests verifican IDs, marcadores y secciones en
- * vez de los nombres de esas lineas.
  *
- * SOSPECHA: ingresar_resultado: no valida que el partido siga pendiente; si se
- * carga dos veces el mismo partido se duplican PJ, goles y puntos.
  */
 #include "helpers/entorno.h"
 #include "helpers/mono.h"
@@ -374,7 +366,7 @@ void test_generar_reporte_torneo_incluye_las_tres_secciones(void)
     TEST_ASSERT_NOT_NULL(strstr(txt, "REPORTE DEL TORNEO: Liga Test"));
     TEST_ASSERT_NOT_NULL(strstr(txt, "1. Alfa - Pts:3 PJ:1 PG:1 PE:0 PP:0 GF:2 GC:1 DG:+1"));
     TEST_ASSERT_NOT_NULL(strstr(txt, "Pepe (Alfa) - 7 goles"));
-    /* marcador del partido jugado y estado del pendiente (los nombres estan bajo SOSPECHA) */
+    /* marcador del partido jugado y estado del pendiente */
     TEST_ASSERT_NOT_NULL(strstr(txt, " - 2 - 1"));
     TEST_ASSERT_NOT_NULL(strstr(txt, "- Pendiente"));
     free(txt);

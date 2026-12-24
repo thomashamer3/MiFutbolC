@@ -8,13 +8,6 @@
  * eliminar_jugador_existente, modificar_jugador_existente, cambiar_capitan_equipo,
  * assign_team_to_party) se alcanzan a traves de modificar_equipo().
  *
- * SOSPECHA: handle_modify_player_name: guarda el nombre sin validar que no este vacio.
- * SOSPECHA: handle_modify_player_number: numero_repetido(..., -1) tambien compara contra
- *           el propio jugador, por lo que rechaza ponerle el mismo numero que ya tiene.
- * SOSPECHA: handle_toggle_player_captain: invierte el bit sin limpiar los demas, el equipo
- *           puede quedar con dos capitanes.
- * SOSPECHA: handle_modify_players: carga jugadores en arrays de 11 sin verificar cuantas
- *           filas devuelve la consulta (desborda si el equipo tiene mas de 11).
  */
 
 #include "helpers/entorno.h"

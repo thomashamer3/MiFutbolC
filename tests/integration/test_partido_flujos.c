@@ -9,11 +9,6 @@
  * financiera (alta, sincronizacion, respaldo, delimitadores) y eliminacion
  * (por id, con gasto, todos por filtro, pregunta de gasto y flujo interactivo).
  *
- * SOSPECHA: buscar_partidos_generico: llama existe_id(campo, valor) con
- *   "camiseta_id"/"cancha_id" (nombre de columna) en vez del nombre de tabla
- *   (existe_id espera una tabla, como en el resto del modulo). Como esa tabla
- *   no existe, existe_id devuelve 0 y las busquedas por camiseta y por cancha
- *   siempre responden "no existe" sin mostrar partidos.
  */
 #include "unity/unity.h"
 #include "helpers/entorno.h"

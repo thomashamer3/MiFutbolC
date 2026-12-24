@@ -1,10 +1,6 @@
 /*
  * Cubre la importacion desde TXT, CSV y HTML: camisetas, partidos,
  * estadisticas, sincronizacion de partidos.json y los ganchos de prueba.
- * SOSPECHA: insertar_lesion: omite camiseta_id (NOT NULL y sin default), por lo
- *   que INSERT OR IGNORE descarta toda lesion y la importacion inserta 0 filas.
- * SOSPECHA: parse_estadistica_line (TXT): %[^|] captura el espacio previo al '|',
- *   asi "Nombre | G:..." busca la camiseta con espacio final y la omite.
  */
 
 #include "helpers/entorno.h"
@@ -212,10 +208,9 @@ static void test_estadisticas_csv_crea_e_ignora_duplicados(void)
 static void test_estadisticas_txt_importa(void)
 {
     entorno_sql("INSERT INTO camiseta(id, nombre) VALUES(1,'Roja')");
-    /* Sin espacio antes del '|' por la SOSPECHA de parse_estadistica_line. */
     escribir_import("estadisticas.txt",
                     "encabezado\n"
-                    "Roja| G:5 A:2 P:10 V:6 E:2 D:2\n");
+                    "Roja | G:5 A:2 P:10 V:6 E:2 D:2\n");
     importar_estadisticas_txt();
 
     TEST_ASSERT_TRUE(entorno_entero("SELECT COUNT(*) FROM estadistica") == 1);

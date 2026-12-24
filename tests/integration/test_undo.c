@@ -2,10 +2,6 @@
  * Tests de undo: snapshots JSON, registro del historial, deshacer CREATE/UPDATE/DELETE,
  * cancelacion, errores de restauracion, mostrar/limpiar, persistencia y tope de 50 entradas.
  *
- * SOSPECHA: restaurar_desde_snapshot: no controla sqlite3_changes(); un UPDATE/DELETE
- *   sobre un id inexistente se informa como undo exitoso y se descarta la entrada.
- * SOSPECHA: undo_registrar: copia los snapshots con _TRUNCATE a 4096 bytes, por lo que
- *   un snapshot grande (partido con textos largos) queda JSON invalido y el undo falla.
  */
 
 #include "helpers/entorno.h"

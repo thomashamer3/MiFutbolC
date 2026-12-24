@@ -2,10 +2,6 @@
  * Tests de bienestar: objetivos, planes, habitos, entrenamientos, ejercicios,
  * sesiones mentales y recomendaciones del asistente.
  *
- * SOSPECHA: comparar_entrenamiento_vs_rendimiento, tendencias_mentales y
- * comparacion_alimentacion_vs_rendimiento consultan partido.fecha, columna que
- * no existe en el esquema (partido solo tiene fecha_hora); la sentencia no
- * prepara y esas funciones muestran el error de consulta.
  */
 #include "bienestar.h"
 #include "helpers/entorno.h"

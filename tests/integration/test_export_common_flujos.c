@@ -24,9 +24,6 @@
  * fugas reales de stmts/fds. Igual las escribir_seccion_* devuelven 0 y no
  * escriben nada (eso es lo que se valida como comportamiento correcto).
  *
- * SOSPECHA: escribir_seccion_html: si cabeceras es NULL nunca abre <tbody> pero el
- * cierre siempre escribe "</tbody></table></div>", dejando HTML con etiqueta de
- * cierre huerfana. Por eso no se prueba ese camino con datos.
  */
 
 #include "helpers/entorno.h"

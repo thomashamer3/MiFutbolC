@@ -5,9 +5,6 @@
  * habilitacion de menus basicos en modo custom, custom_menus (set/get y
  * menu_custom_menus), menu_color_acento, menu_settings (tema, idioma, reset)
  * y los wrappers get_menu_*.
- * SOSPECHA: reset_settings_to_defaults: cambia current_settings.language a
- * LANGUAGE_SPANISH sin llamar a lang_set(), asi que los textos siguen en el
- * idioma anterior hasta reiniciar.
  */
 #include "settings.h"
 #include "estilo.h"
