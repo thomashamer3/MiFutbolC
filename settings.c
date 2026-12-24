@@ -25,7 +25,8 @@
 #include <time.h>
 
 #ifdef _WIN32
-typedef HRESULT(WINAPI *URLDownloadToFileAFunc)(LPUNKNOWN, LPCSTR, LPCSTR, DWORD, LPVOID);
+typedef HRESULT(WINAPI *URLDownloadToFileAFunc)(LPUNKNOWN, LPCSTR, LPCSTR, DWORD,
+        LPBINDSTATUSCALLBACK);
 #endif
 
 void menu_exportar(void);
