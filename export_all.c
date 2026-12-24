@@ -103,6 +103,15 @@ DEFINE_EXPORT_TODO(colecciones, "colecciones")
 DEFINE_EXPORT_TODO(recordatorios, "recordatorios")
 DEFINE_EXPORT_TODO(calendario, "calendario")
 
+/* La transaccion es solo para que todos los archivos salgan de los mismos datos. */
+static void terminar_lectura(void)
+{
+    if (!sqlite3_get_autocommit(db) && sqlite3_exec(db, "COMMIT", NULL, NULL, NULL) != SQLITE_OK)
+    {
+        sqlite3_exec(db, "ROLLBACK", NULL, NULL, NULL);
+    }
+}
+
 static void exportar_todo_json(void)
 {
     printf("Exportando todo (JSON)...\n");
@@ -128,7 +137,7 @@ static void exportar_todo_json(void)
     };
     EJECUTAR_PASOS(pasos);
 
-    sqlite3_exec(db, "COMMIT;", NULL, NULL, NULL);
+    terminar_lectura();
 
     app_informar_fin_exportacion(fallidas_antes, "Exportacion JSON completada.");
     pause_console();
@@ -164,7 +173,7 @@ static void exportar_todo_csv(void)
     };
     EJECUTAR_PASOS(pasos);
 
-    sqlite3_exec(db, "COMMIT;", NULL, NULL, NULL);
+    terminar_lectura();
 
     app_informar_fin_exportacion(fallidas_antes, "Exportacion CSV completada.");
     pause_console();

@@ -468,7 +468,11 @@ static int importar_partidos_desde_ruta_texto(const char *ruta, const char *form
     char line[2048];
     int count = 0;
 
-    sqlite3_exec(db, "BEGIN IMMEDIATE", NULL, NULL, NULL);
+    if (!db_transaccion_iniciar())
+    {
+        fclose(file);
+        return 0;
+    }
     while (fgets(line, sizeof(line), file))
     {
         if (parser(line))
@@ -476,7 +480,10 @@ static int importar_partidos_desde_ruta_texto(const char *ruta, const char *form
             count++;
         }
     }
-    sqlite3_exec(db, "COMMIT", NULL, NULL, NULL);
+    if (!db_transaccion_confirmar())
+    {
+        count = 0;
+    }
 
     fclose(file);
     printf("Importacion de partidos desde %s completada. %d partidos importados\n", formato, count);
@@ -613,7 +620,11 @@ static void importar_camisetas_desde_archivo(const char *filename, const char *f
     char line[1024];
     int count = 0;
 
-    sqlite3_exec(db, "BEGIN IMMEDIATE", NULL, NULL, NULL);
+    if (!db_transaccion_iniciar())
+    {
+        fclose(file);
+        return;
+    }
     while (fgets(line, sizeof(line), file))
     {
         CamisetaData data = {0};
@@ -622,7 +633,10 @@ static void importar_camisetas_desde_archivo(const char *filename, const char *f
             count += procesar_camiseta_importada(&data);
         }
     }
-    sqlite3_exec(db, "COMMIT", NULL, NULL, NULL);
+    if (!db_transaccion_confirmar())
+    {
+        count = 0;
+    }
 
     fclose(file);
     printf("Importacion de camisetas desde %s completada. %d camisetas importadas\n", formato,
@@ -846,7 +860,11 @@ static void importar_lesiones_desde_archivo(const char *filename, const char *fo
     char line[1024];
     int count = 0;
 
-    sqlite3_exec(db, "BEGIN IMMEDIATE", NULL, NULL, NULL);
+    if (!db_transaccion_iniciar())
+    {
+        fclose(file);
+        return;
+    }
     while (fgets(line, sizeof(line), file))
     {
         LesionData data;
@@ -855,7 +873,10 @@ static void importar_lesiones_desde_archivo(const char *filename, const char *fo
             count++;
         }
     }
-    sqlite3_exec(db, "COMMIT", NULL, NULL, NULL);
+    if (!db_transaccion_confirmar())
+    {
+        count = 0;
+    }
 
     fclose(file);
     printf("Importacion de lesiones desde %s completada. %d lesiones importadas\n", formato, count);
@@ -1213,7 +1234,10 @@ static int importar_partidos_json_array(cJSON const *json)
     int imported = 0;
     cJSON const *item = NULL;
 
-    sqlite3_exec(db, "BEGIN IMMEDIATE", NULL, NULL, NULL);
+    if (!db_transaccion_iniciar())
+    {
+        return 0;
+    }
     cJSON_ArrayForEach(item, json)
     {
         if (procesar_partido_json_item(item))
@@ -1221,7 +1245,10 @@ static int importar_partidos_json_array(cJSON const *json)
             imported++;
         }
     }
-    sqlite3_exec(db, "COMMIT", NULL, NULL, NULL);
+    if (!db_transaccion_confirmar())
+    {
+        imported = 0;
+    }
     return imported;
 }
 
@@ -2098,7 +2125,11 @@ void importar_partidos_html(void)
     char *ptr = content;
 
     // Buscar filas de tabla
-    sqlite3_exec(db, "BEGIN IMMEDIATE", NULL, NULL, NULL);
+    if (!db_transaccion_iniciar())
+    {
+        free(content);
+        return;
+    }
     while ((ptr = strstr(ptr, "<tr>")) != NULL)
     {
         ptr += 4; // Saltar <tr>
@@ -2107,7 +2138,10 @@ void importar_partidos_html(void)
             count++;
         }
     }
-    sqlite3_exec(db, "COMMIT", NULL, NULL, NULL);
+    if (!db_transaccion_confirmar())
+    {
+        count = 0;
+    }
 
     free(content);
     printf("Importacion de partidos desde HTML completada. %d partidos importados\n", count);
@@ -2481,7 +2515,7 @@ static void importar_partidos_pendientes_menu(void)
 static void importar_partidos_archivo_menu(void)
 {
     char ruta[1024];
-    input_string("Ruta completa del partidos.json exportado por el movil: ", ruta,
+    input_texto_libre("Ruta completa del partidos.json exportado por el movil: ", ruta,
                  sizeof(ruta));
     if (ruta[0] == '\0')
     {

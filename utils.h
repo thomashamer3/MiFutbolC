@@ -179,6 +179,15 @@ void input_date_default(const char *msg, const char *default_val, char *buffer, 
  */
 [[nodiscard]] int db_prepare_stmt(sqlite3_stmt **stmt, const char *sql);
 
+/** @brief Empieza una transaccion de escritura. Si no puede, avisa y devuelve 0. */
+[[nodiscard]] int db_transaccion_iniciar(void);
+
+/**
+ * @brief Confirma la transaccion. Si no puede, la deshace, avisa y devuelve 0: una
+ * transaccion que queda abierta se llevaria todo lo que se guarde despues.
+ */
+[[nodiscard]] int db_transaccion_confirmar(void);
+
 void db_stmt_release(sqlite3_stmt *stmt);
 
 /**

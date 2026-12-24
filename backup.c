@@ -898,11 +898,14 @@ int verificar_backup_programado(void)
         return 0;
     }
     int activo = sqlite3_column_int(stmt, 0);
-    const char *proximo = (const char *)sqlite3_column_text(stmt, 1);
+    const char *texto = (const char *)sqlite3_column_text(stmt, 1);
+    char proximo[32] = "";
+    /* Copia: el texto de la columna deja de valer al finalizar. */
+    snprintf(proximo, sizeof(proximo), "%s", texto ? texto : "");
     int intervalo = sqlite3_column_int(stmt, 2);
     sqlite3_finalize(stmt);
 
-    if (!activo || !proximo)
+    if (!activo || !proximo[0])
     {
         return 0;
     }
@@ -955,7 +958,7 @@ static void importar_db_externa(void)
     printf("  (o cualquier backup SQLite compatible) en este perfil.\n\n");
 
     char ruta[MAX_BUFFER];
-    input_string("Ruta completa del archivo .db: ", ruta, sizeof(ruta));
+    input_texto_libre("Ruta completa del archivo .db: ", ruta, sizeof(ruta));
     if (ruta[0] == '\0')
     {
         ui_aviso("Importacion cancelada.\n");

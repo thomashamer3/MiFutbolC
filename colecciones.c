@@ -1425,7 +1425,14 @@ static void importar_backup_colecciones_json(void)
         return;
     }
 
-    sqlite3_exec(db, "BEGIN IMMEDIATE TRANSACTION", NULL, NULL, NULL);
+    if (!db_transaccion_iniciar())
+    {
+        free(coleccion_map);
+        free(inventario_map);
+        cJSON_Delete(root);
+        pause_console();
+        return;
+    }
 
     int coleccion_map_count = importar_colecciones_desde_json(colecciones, coleccion_map, colecciones_size);
     int inventario_map_count = importar_inventario_desde_json(inventario, inventario_map, inventario_size);
@@ -1435,11 +1442,16 @@ static void importar_backup_colecciones_json(void)
                                inventario_map,
                                inventario_map_count);
 
-    sqlite3_exec(db, "COMMIT", NULL, NULL, NULL);
+    int guardado = db_transaccion_confirmar();
 
     free(coleccion_map);
     free(inventario_map);
     cJSON_Delete(root);
+    if (!guardado)
+    {
+        pause_console();
+        return;
+    }
 
     printf("Importacion completada. Colecciones procesadas: %d | Items procesados: %d | Relaciones nuevas: %d\n",
            coleccion_map_count,

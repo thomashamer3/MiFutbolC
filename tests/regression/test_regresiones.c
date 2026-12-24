@@ -5,6 +5,7 @@
  */
 #include "helpers/entorno.h"
 #include "helpers/mono.h"
+#include "mocks/mock_base.h"
 #include "analisis.h"
 #include "bienestar.h"
 #include "cancha.h"
@@ -30,6 +31,8 @@
 #include "undo.h"
 #include "utils.h"
 #include "ascii_charts.h"
+#include "backup.h"
+#include "media.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -44,6 +47,7 @@ void setUp(void)
 void tearDown(void)
 {
     char motivo[256] = "";
+    mock_base_fallar_sql(NULL);
     TEST_ASSERT_TRUE_MESSAGE(entorno_invariantes(motivo, sizeof(motivo)), motivo);
 }
 
@@ -751,6 +755,101 @@ static void test_coordenadas_por_separado_conservan_el_signo(void)
         "SELECT latitud || '|' || longitud FROM cancha"), mono_salida());
 }
 
+static void crear_fases(void)
+{
+    crear_fases_temporada_defecto(1);
+}
+
+/* Con la base ocupada, COMMIT falla y la transaccion seguia abierta: lo que se
+ * guardaba despues se perdia al salir. Ademas decia que habia salido bien. */
+static void test_si_no_se_puede_confirmar_se_deshace_y_avisa(void)
+{
+    entorno_sql("INSERT INTO temporada(id, nombre, anio, fecha_inicio, fecha_fin, estado) "
+                "VALUES(1, 'T', 2025, '2025-01-01', '2025-12-31', 'Activa')");
+    mock_base_fallar_sql("COMMIT");
+    mono_guion(crear_fases, "");
+    muestra("No se guardaron los cambios");
+    no_muestra("creadas automaticamente");
+    TEST_ASSERT_TRUE(sqlite3_get_autocommit(db));
+    TEST_ASSERT_EQUAL_INT(0, entorno_entero("SELECT COUNT(*) FROM temporada_fase"));
+
+    escribir(get_import_dir(), "camisetas.csv", "ID,Nombre\n1,Roja\n");
+    mono_guion(importar_camisetas_csv, "\n");
+    muestra("No se guardaron los cambios");
+    muestra("0 camisetas importadas");
+    TEST_ASSERT_TRUE(sqlite3_get_autocommit(db));
+    TEST_ASSERT_EQUAL_INT(0, entorno_entero("SELECT COUNT(*) FROM camiseta"));
+
+    /* Sin transaccion cada fila se guardaba por separado: ahora no se empieza. */
+    mock_base_fallar_sql("BEGIN");
+    mono_guion(importar_camisetas_csv, "\n");
+    muestra("No se pudo empezar a guardar");
+    TEST_ASSERT_EQUAL_INT(0, entorno_entero("SELECT COUNT(*) FROM camiseta"));
+
+    mock_base_fallar_sql(NULL);
+    mono_guion(crear_fases, "");
+    TEST_ASSERT_EQUAL_STRING("2025-01-01|2025-02-28,2025-03-01|2025-11-30,2025-12-01|2025-12-31",
+                             entorno_texto("SELECT group_concat(fecha_inicio || '|' || fecha_fin) "
+                                     "FROM (SELECT * FROM temporada_fase ORDER BY tipo_fase)"));
+}
+
+/* La fecha se leia despues de liberar la consulta: no se hacia nunca. */
+static void test_backup_programado_se_hace_cuando_toca(void)
+{
+    entorno_sql("INSERT OR REPLACE INTO backup_config(id, activo, intervalo_horas, proximo_backup) "
+                "VALUES(1, 0, 24, '2020-01-01 10:00:00')");
+    TEST_ASSERT_EQUAL_INT_MESSAGE(0, verificar_backup_programado(), "esta desactivado");
+    entorno_sql("UPDATE backup_config SET activo = 1");
+    TEST_ASSERT_EQUAL_INT(1, verificar_backup_programado());
+    /* El siguiente queda a 24 horas, asi que no se repite. */
+    TEST_ASSERT_EQUAL_INT(1, entorno_entero("SELECT proximo_backup > datetime('now', 'localtime', '+23 hours') "
+                                            "AND proximo_backup < datetime('now', 'localtime', '+25 hours') "
+                                            "FROM backup_config"));
+    TEST_ASSERT_EQUAL_INT(0, verificar_backup_programado());
+}
+
+/* Los campos de rutas y direcciones rechazaban ':', '/' y la barra invertida. */
+static void test_importar_una_base_desde_su_ruta_completa(void)
+{
+    char ruta[1200];
+    char guion[1300];
+    app_build_path(ruta, sizeof(ruta), mock_sandbox(), "de otro equipo.db");
+    entorno_sql("INSERT INTO camiseta(id, nombre) VALUES(2, 'Del telefono')");
+    TEST_ASSERT_EQUAL_INT(SQLITE_OK, db_backup_a_archivo(ruta));
+    entorno_sql("DELETE FROM camiseta WHERE id = 2");
+    snprintf(guion, sizeof(guion), "6\n%s\ns\n\n0\n", ruta);
+    mono_guion(menu_backup_restore, guion);
+    remove(ruta);
+    TEST_ASSERT_NOT_NULL(strstr(mono_salida(), "importada correctamente"));
+    TEST_ASSERT_TRUE(entorno_reabrir());
+    TEST_ASSERT_EQUAL_STRING("Del telefono", entorno_texto("SELECT nombre FROM camiseta WHERE id = 2"));
+}
+
+static void test_importar_partidos_desde_una_ruta_completa(void)
+{
+    static const char json[] = "[{\"cancha\":\"R1\",\"fecha\":\"2024-06-01\",\"goles\":3,\"asistencias\":2,"
+                               "\"camiseta\":\"Azul\",\"resultado\":1}]";
+    char ruta[1200];
+    char guion[1300];
+    entorno_sql("INSERT INTO camiseta(id, nombre) VALUES(1, 'Azul')");
+    app_build_path(ruta, sizeof(ruta), mock_sandbox(), "partidos.json");
+    entorno_escribir(ruta, json, sizeof(json) - 1);
+    snprintf(guion, sizeof(guion), "8\n2\n%s\n\n0\n0\n", ruta);
+    mono_guion(menu_importar, guion);
+    remove(ruta);
+    TEST_ASSERT_EQUAL_INT(1, entorno_entero("SELECT COUNT(*) FROM partido"));
+}
+
+static void test_direccion_de_un_video(void)
+{
+    mono_guion(media_crear, "1\nGol\nhttps://youtu.be/a?t=1&b=2\nNota\n\n");
+    TEST_ASSERT_EQUAL_STRING("https://youtu.be/a?t=1&b=2", entorno_texto("SELECT url FROM media"));
+    mono_guion(media_editar, "\n1\n\n1\n\n\n0\n\n");
+    TEST_ASSERT_EQUAL_STRING("https://youtu.be/a?t=1&b=2", entorno_texto("SELECT url FROM media"));
+    mono_guion(media_editar, "\n1\n\n1\nhttps://drive.test/x\n\n0\n\n");
+    TEST_ASSERT_EQUAL_STRING("https://drive.test/x", entorno_texto("SELECT url FROM media"));
+}
+
 int main(void)
 {
     if (!entorno_abrir("regresiones"))
@@ -766,6 +865,10 @@ int main(void)
     RUN_TEST(test_progreso_total_sin_partidos_avisa);
     RUN_TEST(test_equipo_con_mas_de_once_jugadores);
     RUN_TEST(test_jugador_conserva_su_propio_numero);
+    RUN_TEST(test_backup_programado_se_hace_cuando_toca);
+    RUN_TEST(test_importar_una_base_desde_su_ruta_completa);
+    RUN_TEST(test_importar_partidos_desde_una_ruta_completa);
+    RUN_TEST(test_direccion_de_un_video);
     RUN_TEST(test_un_solo_capitan_por_equipo);
     RUN_TEST(test_jugador_sin_nombre_se_rechaza);
     RUN_TEST(test_nombres_de_los_dos_equipos);
@@ -795,6 +898,7 @@ int main(void)
     RUN_TEST(test_importar_nombres_largos_los_recorta);
     RUN_TEST(test_numeros_extremos_no_desbordan);
     RUN_TEST(test_coordenadas_por_separado_conservan_el_signo);
+    RUN_TEST(test_si_no_se_puede_confirmar_se_deshace_y_avisa);
     entorno_cerrar();
     return UNITY_END();
 }

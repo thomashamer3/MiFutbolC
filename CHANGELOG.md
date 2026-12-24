@@ -7,6 +7,9 @@ La última versión publicada es la 4.8.1.
 ## [Sin publicar]
 
 ### Corregido
+- **El backup automático se hace.** Aunque estuviera activado y ya tocara, no se creaba nunca.
+- **Se puede importar una base externa y el `partidos.json` del móvil.** Las dos opciones pedían la ruta completa del archivo, pero rechazaban `:`, `/` y `\`, así que era imposible escribirla. Lo mismo pasaba con la dirección de un video o una foto en Multimedia.
+- **Si la base está ocupada, importar, crear una temporada y exportar todo avisan y no dejan nada a medias.** Antes el guardado podía quedar abierto y perderse lo que se cargara después, hasta cerrar el programa.
 - **Las coordenadas de una cancha conservan el signo.** Al cargar la latitud y la longitud por separado, "-34,6" se guardaba como "34,6", y con tres o más decimales se rechazaba. Conviene revisar las canchas cargadas de esa manera.
 - **Un precio negativo se vuelve a preguntar.** "-5" se guardaba como 5. Tampoco se acepta un precio de más de 21.474.836, que quedaba guardado como un número sin sentido.
 - **El resumen mensual de temporada ya no intercambia ingresos y gastos.** Para corregir un resumen guardado, hay que generarlo de nuevo.
@@ -48,6 +51,8 @@ La última versión publicada es la 4.8.1.
 - **Restablecer los ajustes también vuelve al español**, y una cancha creada con el alta simple guarda 1 cancha en lugar de 0.
 
 ### Desarrollo
+- **Pruebas donde no había.** El actualizador (`test_actualizador`), los límites de cada rango (`test_casos_limite`), la recuperación de datos y el clima ya jugado (`test_caminos_criticos`), y todos los menús con consultas que fallan (`test_consulta_falla`).
+- **El ejecutor de pruebas** corre una suite sola (`go run -C tests/qa . unit`), se detiene en la primera falla con `-cortar`, informa las pruebas ignoradas y ya no muta código de otra plataforma.
 - **Las herramientas de prueba pasaron de Python a Go.** `go run -C tests/qa . quick|standard|full|nightly` reemplaza a los scripts anteriores. La cobertura se lee directamente de `gcov`: ya no hacen falta Python ni gcovr.
 - **Los números muy grandes o muy chicos en un menú ya no desbordan** al elegir un capitán, un jugador, un tipo de gasto o un dato de la cancha. El resultado no cambia. Los mensajes de error de dos exportaciones a TXT nombran el archivo correcto.
 - **Los números al azar ya no dependen de un desplazamiento sin definir en C.** Lo encontró UBSan en `random_utils.c`; estaba también en el simulador de partidos. El resultado no cambia.

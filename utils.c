@@ -74,6 +74,27 @@ int db_prepare_stmt(sqlite3_stmt **stmt, const char *sql)
     return 1;
 }
 
+int db_transaccion_iniciar(void)
+{
+    if (sqlite3_exec(db, "BEGIN IMMEDIATE", NULL, NULL, NULL) != SQLITE_OK)
+    {
+        ui_error("No se pudo empezar a guardar: %s\n", sqlite3_errmsg(db));
+        return 0;
+    }
+    return 1;
+}
+
+int db_transaccion_confirmar(void)
+{
+    if (sqlite3_exec(db, "COMMIT", NULL, NULL, NULL) != SQLITE_OK)
+    {
+        ui_error("No se guardaron los cambios: %s\n", sqlite3_errmsg(db));
+        sqlite3_exec(db, "ROLLBACK", NULL, NULL, NULL);
+        return 0;
+    }
+    return 1;
+}
+
 void db_stmt_release(sqlite3_stmt *stmt)
 {
     sqlite3_finalize(stmt);

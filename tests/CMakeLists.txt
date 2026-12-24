@@ -16,6 +16,7 @@ add_library(mifutbolc_test_soporte OBJECT
     unity/unity.c
     mocks/mock_sistema.c
     mocks/mock_memoria.c
+    mocks/mock_base.c
     helpers/entorno.c
     helpers/mono.c
 )
@@ -24,7 +25,8 @@ target_include_directories(mifutbolc_test_soporte PUBLIC ${CMAKE_CURRENT_SOURCE_
 target_link_libraries(mifutbolc_test_soporte PUBLIC mifutbolc_vendor)
 
 # Funciones que los mocks interceptan en todo el ejecutable.
-set(WRAP malloc calloc realloc free fgets getchar exit ejecutar_menu)
+set(WRAP malloc calloc realloc free fgets getchar exit ejecutar_menu
+    sqlite3_prepare_v2 sqlite3_step sqlite3_exec)
 if(NOT WIN32)
     list(APPEND WRAP getc __fgets_chk tcgetattr posix_spawnp sleep usleep fsync fdatasync)
 endif()

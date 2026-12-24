@@ -314,76 +314,54 @@ void crear_fases_temporada_defecto(int temporada_id)
         return;
     }
 
-    // Calcular fechas de las fases
-    char fecha_pretemporada_inicio[20] = {0};
-    char fecha_pretemporada_fin[20] = {0};
-    char fecha_regular_inicio[20] = {0};
-    char fecha_regular_fin[20] = {0};
-    char fecha_postemporada_inicio[20] = {0};
-    char fecha_postemporada_fin[20] = {0};
-
-    // Pretemporada: primeros 2 meses
-    snprintf(fecha_pretemporada_inicio, sizeof(fecha_pretemporada_inicio), "%04d-01-01", anio);
-    snprintf(fecha_pretemporada_fin, sizeof(fecha_pretemporada_fin), "%04d-02-28", anio);
-
-    // Temporada regular: marzo a noviembre
-    snprintf(fecha_regular_inicio, sizeof(fecha_regular_inicio), "%04d-03-01", anio);
-    snprintf(fecha_regular_fin, sizeof(fecha_regular_fin), "%04d-11-30", anio);
-
-    // Postemporada: diciembre
-    snprintf(fecha_postemporada_inicio, sizeof(fecha_postemporada_inicio), "%04d-12-01", anio);
-    snprintf(fecha_postemporada_fin, sizeof(fecha_postemporada_fin), "%04d-12-31", anio);
-
-    // Insertar fases
-    const char *sql_insert = "INSERT INTO temporada_fase (temporada_id, nombre, tipo_fase, "
-                             "fecha_inicio, fecha_fin, descripcion) VALUES (?, ?, ?, ?, ?, ?);";
-
-    // Pretemporada
-    if (sqlite3_exec(db, "BEGIN IMMEDIATE;", NULL, NULL, NULL) != SQLITE_OK)
+    // Pretemporada: primeros 2 meses. Regular: marzo a noviembre. Postemporada: diciembre.
+    static const struct
     {
-        ui_error("No se pudieron crear las fases: %s\n", sqlite3_errmsg(db));
+        const char *nombre;
+        int tipo;
+        const char *inicio;
+        const char *fin;
+        const char *descripcion;
+    } fases[] =
+    {
+        {"Pretemporada", PRETEMPORADA, "01-01", "02-28", "Fase de preparacion y partidos amistosos"},
+        {"Temporada Regular", TEMPORADA_REGULAR, "03-01", "11-30", "Competencia oficial regular"},
+        {"Postemporada", POSTTEMPORADA, "12-01", "12-31", "Fase final y play-offs"}
+    };
+    const char *sql_insert = "INSERT INTO temporada_fase (temporada_id, nombre, tipo_fase, "
+                             "fecha_inicio, fecha_fin, descripcion) VALUES (?1, ?2, ?3, "
+                             "printf('%04d-%s', ?4, ?5), printf('%04d-%s', ?4, ?6), ?7);";
+
+    if (!db_transaccion_iniciar())
+    {
         return;
     }
-
-    if (preparar_stmt(sql_insert, &stmt))
+    for (size_t i = 0; i < sizeof(fases) / sizeof(fases[0]); i++)
     {
-        sqlite3_bind_int(stmt, 1, temporada_id);
-        sqlite3_bind_text(stmt, 2, "Pretemporada", -1, SQLITE_STATIC);
-        sqlite3_bind_int(stmt, 3, PRETEMPORADA);
-        sqlite3_bind_text(stmt, 4, fecha_pretemporada_inicio, -1, SQLITE_STATIC);
-        sqlite3_bind_text(stmt, 5, fecha_pretemporada_fin, -1, SQLITE_STATIC);
-        sqlite3_bind_text(stmt, 6, "Fase de preparacion y partidos amistosos", -1, SQLITE_STATIC);
-        sqlite3_step(stmt);
-        sqlite3_finalize(stmt);
+        int ok = 0;
+        if (preparar_stmt(sql_insert, &stmt))
+        {
+            sqlite3_bind_int(stmt, 1, temporada_id);
+            sqlite3_bind_text(stmt, 2, fases[i].nombre, -1, SQLITE_STATIC);
+            sqlite3_bind_int(stmt, 3, fases[i].tipo);
+            sqlite3_bind_int(stmt, 4, anio);
+            sqlite3_bind_text(stmt, 5, fases[i].inicio, -1, SQLITE_STATIC);
+            sqlite3_bind_text(stmt, 6, fases[i].fin, -1, SQLITE_STATIC);
+            sqlite3_bind_text(stmt, 7, fases[i].descripcion, -1, SQLITE_STATIC);
+            ok = sqlite3_step(stmt) == SQLITE_DONE;
+            sqlite3_finalize(stmt);
+        }
+        if (!ok)
+        {
+            ui_error("No se pudieron crear las fases: %s\n", sqlite3_errmsg(db));
+            sqlite3_exec(db, "ROLLBACK", NULL, NULL, NULL);
+            return;
+        }
     }
-
-    // Temporada Regular
-    if (preparar_stmt(sql_insert, &stmt))
+    if (!db_transaccion_confirmar())
     {
-        sqlite3_bind_int(stmt, 1, temporada_id);
-        sqlite3_bind_text(stmt, 2, "Temporada Regular", -1, SQLITE_STATIC);
-        sqlite3_bind_int(stmt, 3, TEMPORADA_REGULAR);
-        sqlite3_bind_text(stmt, 4, fecha_regular_inicio, -1, SQLITE_STATIC);
-        sqlite3_bind_text(stmt, 5, fecha_regular_fin, -1, SQLITE_STATIC);
-        sqlite3_bind_text(stmt, 6, "Competencia oficial regular", -1, SQLITE_STATIC);
-        sqlite3_step(stmt);
-        sqlite3_finalize(stmt);
+        return;
     }
-
-    // Postemporada
-    if (preparar_stmt(sql_insert, &stmt))
-    {
-        sqlite3_bind_int(stmt, 1, temporada_id);
-        sqlite3_bind_text(stmt, 2, "Postemporada", -1, SQLITE_STATIC);
-        sqlite3_bind_int(stmt, 3, POSTTEMPORADA);
-        sqlite3_bind_text(stmt, 4, fecha_postemporada_inicio, -1, SQLITE_STATIC);
-        sqlite3_bind_text(stmt, 5, fecha_postemporada_fin, -1, SQLITE_STATIC);
-        sqlite3_bind_text(stmt, 6, "Fase final y play-offs", -1, SQLITE_STATIC);
-        sqlite3_step(stmt);
-        sqlite3_finalize(stmt);
-    }
-
-    sqlite3_exec(db, "COMMIT;", NULL, NULL, NULL);
 
     printf("Fases de temporada creadas automaticamente.\n");
 }
