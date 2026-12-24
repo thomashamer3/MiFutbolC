@@ -850,6 +850,17 @@ static void test_direccion_de_un_video(void)
     TEST_ASSERT_EQUAL_STRING("https://drive.test/x", entorno_texto("SELECT url FROM media"));
 }
 
+/* El usuario activo ya no esta en el registro: otra ventana borro la cuenta. */
+static void test_contrasena_de_una_cuenta_borrada_no_dice_que_se_guardo(void)
+{
+    mono_guion(menu_usuario, "4\nClave1234\nClave1234\n\n0\n");
+    no_muestra("actualizada correctamente");
+    muestra("No se pudo actualizar la contrasena");
+    mono_guion(menu_usuario, "5\n\n0\n");
+    no_muestra("eliminada correctamente");
+    muestra("No se pudo eliminar la contrasena");
+}
+
 int main(void)
 {
     if (!entorno_abrir("regresiones"))
@@ -899,6 +910,7 @@ int main(void)
     RUN_TEST(test_numeros_extremos_no_desbordan);
     RUN_TEST(test_coordenadas_por_separado_conservan_el_signo);
     RUN_TEST(test_si_no_se_puede_confirmar_se_deshace_y_avisa);
+    RUN_TEST(test_contrasena_de_una_cuenta_borrada_no_dice_que_se_guardo);
     entorno_cerrar();
     return UNITY_END();
 }

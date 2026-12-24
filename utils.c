@@ -2424,7 +2424,7 @@ static int auth_guardar_password(sqlite3 *auth_db, const char *username,
         sqlite3_bind_text(stmt, 1, salt, -1, SQLITE_STATIC);
         sqlite3_bind_text(stmt, 2, hash, -1, SQLITE_STATIC);
         sqlite3_bind_text(stmt, 3, username, -1, SQLITE_STATIC);
-        ok = sqlite3_step(stmt) == SQLITE_DONE;
+        ok = sqlite3_step(stmt) == SQLITE_DONE && sqlite3_changes(auth_db) > 0;
         db_stmt_release(stmt);
     }
     return ok;
@@ -2961,7 +2961,7 @@ static void quitar_password_usuario(void)
                            -1, &stmt, NULL) == SQLITE_OK)
     {
         sqlite3_bind_text(stmt, 1, username, -1, SQLITE_STATIC);
-        if (sqlite3_step(stmt) == SQLITE_DONE)
+        if (sqlite3_step(stmt) == SQLITE_DONE && sqlite3_changes(auth_db) > 0)
         {
             ui_exito("Contrasena eliminada correctamente.\n");
         }

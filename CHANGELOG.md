@@ -7,6 +7,7 @@ La última versión publicada es la 4.8.1.
 ## [Sin publicar]
 
 ### Corregido
+- **Cambiar o quitar la contraseña de una cuenta que ya se borró avisa que no se pudo.** Decía que había salido bien sin guardar nada.
 - **El backup automático se hace.** Aunque estuviera activado y ya tocara, no se creaba nunca.
 - **Se puede importar una base externa y el `partidos.json` del móvil.** Las dos opciones pedían la ruta completa del archivo, pero rechazaban `:`, `/` y `\`, así que era imposible escribirla. Lo mismo pasaba con la dirección de un video o una foto en Multimedia.
 - **Si la base está ocupada, importar, crear una temporada y exportar todo avisan y no dejan nada a medias.** Antes el guardado podía quedar abierto y perderse lo que se cargara después, hasta cerrar el programa.
@@ -51,6 +52,8 @@ La última versión publicada es la 4.8.1.
 - **Restablecer los ajustes también vuelve al español**, y una cancha creada con el alta simple guarda 1 cancha en lugar de 0.
 
 ### Desarrollo
+- **Una prueba escribía en los datos reales, corregido.** Desde el 23/12, `test_inicio_sesion` vaciaba `users.db` (la lista de usuarios) de quien la corriera en Windows; las bases de partidos no se tocaban. Ahora todas las pruebas quedan encerradas en su carpeta y el ejecutor falla si cambia un archivo personal.
+- **Documentación de pruebas** en `docs/testing/`: arquitectura, guía, auditoría, cuellos de botella, comparación de lenguajes, rendimiento, informe y matriz de cobertura. La revisión semanal suma mutación.
 - **Pruebas donde no había.** El actualizador (`test_actualizador`), los límites de cada rango (`test_casos_limite`), la recuperación de datos y el clima ya jugado (`test_caminos_criticos`), y todos los menús con consultas que fallan (`test_consulta_falla`).
 - **El ejecutor de pruebas** corre una suite sola (`go run -C tests/qa . unit`), se detiene en la primera falla con `-cortar`, informa las pruebas ignoradas y ya no muta código de otra plataforma.
 - **Las herramientas de prueba pasaron de Python a Go.** `go run -C tests/qa . quick|standard|full|nightly` reemplaza a los scripts anteriores. La cobertura se lee directamente de `gcov`: ya no hacen falta Python ni gcovr.
