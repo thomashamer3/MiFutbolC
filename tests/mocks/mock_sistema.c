@@ -1,6 +1,7 @@
 #include "mock_sistema.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 MockSistema mock_sistema;
@@ -10,6 +11,20 @@ static char g_sandbox[600];
 void mock_sandbox_fijar(const char *dir)
 {
     snprintf(g_sandbox, sizeof(g_sandbox), "%s", dir);
+#ifdef _WIN32
+    /* El registro de usuarios se ubica con la variable, no con SHGetFolderPathA. */
+    char variable[640];
+    snprintf(variable, sizeof(variable), "LOCALAPPDATA=%s\\AppData", g_sandbox);
+    _putenv(variable);
+#endif
+}
+
+/* Antes de main: vale tambien para los tests que no abren un entorno. */
+[[gnu::constructor]] static void encerrar(void)
+{
+    char dir[sizeof(g_sandbox)];
+    snprintf(dir, sizeof(dir), "%s", mock_sandbox());
+    mock_sandbox_fijar(dir);
 }
 
 void mock_sistema_reiniciar(void)

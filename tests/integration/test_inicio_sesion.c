@@ -58,6 +58,10 @@ static const char *texto_de_usuarios(const char *sql)
 
 void setUp(void)
 {
+#ifdef _WIN32
+    /* Lo que sigue borra usuarios: nunca fuera de la carpeta de pruebas. */
+    TEST_ASSERT_NOT_NULL_MESSAGE(strstr(ruta_datos("users.db"), mock_sandbox()), ruta_datos("users.db"));
+#endif
     TEST_ASSERT_TRUE(entorno_base_limpia());
     /* No se borra el archivo: un intento denegado sale con exit() y lo deja abierto. */
     sql_en("users.db", "DROP TABLE IF EXISTS local_users");
@@ -113,6 +117,37 @@ static void test_sin_la_contrasena_no_se_entra(void)
     TEST_ASSERT_NOT_NULL(strstr(mono_salida(), "Acceso denegado"));
 }
 
+static void test_cambiar_y_quitar_la_contrasena(void)
+{
+    char antes[256];
+    mono_guion(entrar, "Ana\nn\n1\n");
+    mono_guion(menu_usuario, "4\nClave1234\nOtra1234\n\n0\n");
+    TEST_ASSERT_NOT_NULL(strstr(mono_salida(), "no coinciden"));
+    TEST_ASSERT_EQUAL_STRING("", texto_de_usuarios("SELECT password_hash FROM local_users"));
+    mono_guion(menu_usuario, "4\nClave1234\nClave1234\n\n0\n");
+    TEST_ASSERT_NOT_NULL(strstr(mono_salida(), "actualizada correctamente"));
+    snprintf(antes, sizeof(antes), "%s", texto_de_usuarios("SELECT password_hash FROM local_users"));
+
+    /* Sin la actual no se cambia ni se quita. */
+    mono_guion(menu_usuario, "4\nEquivocada1\n\n0\n");
+    TEST_ASSERT_NOT_NULL(strstr(mono_salida(), "Contrasena actual incorrecta"));
+    mono_guion(menu_usuario, "5\nEquivocada1\n\n0\n");
+    TEST_ASSERT_NOT_NULL(strstr(mono_salida(), "Contrasena incorrecta"));
+    mono_guion(menu_usuario, "4\nClave1234\nsinnumeros\n\n0\n");
+    TEST_ASSERT_NOT_NULL(strstr(mono_salida(), "mayuscula"));
+    TEST_ASSERT_EQUAL_STRING(antes, texto_de_usuarios("SELECT password_hash FROM local_users"));
+
+    mono_guion(menu_usuario, "4\nClave1234\nNueva5678\nNueva5678\n\n0\n");
+    TEST_ASSERT_TRUE(db_set_active_user("nadie"));
+    mono_guion(entrar, "Clave1234\nNueva5678\n");
+    TEST_ASSERT_EQUAL_INT(1, g_entro);
+    TEST_ASSERT_NOT_NULL(strstr(mono_salida(), "Intentos restantes: 2"));
+
+    mono_guion(menu_usuario, "5\nNueva5678\n\n0\n");
+    TEST_ASSERT_NOT_NULL(strstr(mono_salida(), "eliminada correctamente"));
+    TEST_ASSERT_EQUAL_STRING("", texto_de_usuarios("SELECT password_hash FROM local_users"));
+}
+
 static void test_elegir_entre_varios_usuarios(void)
 {
     mono_guion(entrar, "Ana\nn\n1\n");
@@ -162,6 +197,7 @@ int main(void)
     RUN_TEST(test_usuario_invalido_o_claves_distintas_no_crean_nada);
     RUN_TEST(test_contrasena_correcta_despues_de_un_error);
     RUN_TEST(test_sin_la_contrasena_no_se_entra);
+    RUN_TEST(test_cambiar_y_quitar_la_contrasena);
     RUN_TEST(test_elegir_entre_varios_usuarios);
     RUN_TEST(test_importa_el_usuario_antiguo_con_su_contrasena);
     RUN_TEST(test_importa_el_usuario_antiguo_sin_contrasena);

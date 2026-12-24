@@ -479,6 +479,8 @@ func herramientas() {
 
 func (c *corrida) ejecutar(lista []string) (fallo bool) {
 	var filas strings.Builder
+	personales := carpetasPersonales()
+	antes := huella(personales)
 	for _, paso := range lista {
 		c.detalle = nil
 		inicio := time.Now()
@@ -510,6 +512,12 @@ func (c *corrida) ejecutar(lista []string) (fallo bool) {
 			break
 		}
 	}
+	if tocados := diferencias(antes, huella(personales)); len(tocados) > 0 {
+		fallo = true
+		aviso := "Cambiaron archivos del usuario durante las pruebas (o la app estaba abierta): " + strings.Join(tocados, ", ")
+		fmt.Println(aviso)
+		fmt.Fprintf(&filas, "| datos del usuario | FALLA | | %s |\n", aviso)
+	}
 	reporte := filepath.Join(carpeta(), "reporte.md")
 	if err := os.WriteFile(reporte, []byte(fmt.Sprintf("# Reporte de pruebas\n\n%s, %s, commit %s\n\n"+
 		"| Paso | Resultado | Tiempo | Detalle |\n|---|---|---|---|\n%s",
@@ -519,6 +527,49 @@ func (c *corrida) ejecutar(lista []string) (fallo bool) {
 	}
 	fmt.Println("Reporte:", reporte)
 	return fallo
+}
+
+// carpetasPersonales son las que usa la app instalada en Windows. En Linux los
+// datos van en la carpeta actual y las pruebas corren en la suya.
+func carpetasPersonales() (dirs []string) {
+	if local := os.Getenv("LOCALAPPDATA"); windows && local != "" {
+		dirs = append(dirs, filepath.Join(local, "MiFutbolC"))
+	}
+	if casa, err := os.UserHomeDir(); windows && err == nil {
+		dirs = append(dirs, filepath.Join(casa, "Documents", "MiFutbolC"))
+	}
+	return dirs
+}
+
+// huella guarda tamano y fecha de cada archivo.
+func huella(dirs []string) map[string]string {
+	h := map[string]string{}
+	for _, dir := range dirs {
+		filepath.WalkDir(dir, func(ruta string, d os.DirEntry, err error) error {
+			if err == nil && !d.IsDir() {
+				if info, err := d.Info(); err == nil {
+					h[ruta] = fmt.Sprint(info.Size(), info.ModTime().UnixNano())
+				}
+			}
+			return nil
+		})
+	}
+	return h
+}
+
+func diferencias(antes, despues map[string]string) (rutas []string) {
+	for ruta, valor := range antes {
+		if despues[ruta] != valor {
+			rutas = append(rutas, ruta)
+		}
+	}
+	for ruta := range despues {
+		if _, estaba := antes[ruta]; !estaba {
+			rutas = append(rutas, ruta)
+		}
+	}
+	sort.Strings(rutas)
+	return rutas
 }
 
 // suite dice si nombre es una carpeta de tests/ con pruebas.

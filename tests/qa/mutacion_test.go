@@ -1,7 +1,10 @@
 package main
 
 import (
+	"os"
+	"path/filepath"
 	"reflect"
+	"slices"
 	"testing"
 )
 
@@ -51,6 +54,29 @@ func TestIgnoradasSumaLosResumenesDeUnity(t *testing.T) {
 	junit := "3 Tests 0 Failures 0 Ignored \nOK\n</system-out>\n9 Tests 0 Failures 2 Ignored \nOK\n12 Tests 1 Failures 10 Ignored \n"
 	if n := ignoradas(junit); n != 12 {
 		t.Error(n)
+	}
+}
+
+func TestHuellaNotaLoQueSeCreaCambiaOBorra(t *testing.T) {
+	dir := t.TempDir()
+	escribir := func(nombre, texto string) {
+		if err := os.WriteFile(filepath.Join(dir, nombre), []byte(texto), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	escribir("igual", "a")
+	escribir("cambia", "a")
+	escribir("borrado", "a")
+	antes := huella([]string{dir})
+	if d := diferencias(antes, huella([]string{dir})); len(d) != 0 {
+		t.Fatal(d)
+	}
+	escribir("cambia", "ab")
+	escribir("nuevo", "")
+	os.Remove(filepath.Join(dir, "borrado"))
+	quiero := []string{filepath.Join(dir, "borrado"), filepath.Join(dir, "cambia"), filepath.Join(dir, "nuevo")}
+	if d := diferencias(antes, huella([]string{dir})); !slices.Equal(d, quiero) {
+		t.Fatal(d)
 	}
 }
 
