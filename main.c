@@ -1,6 +1,7 @@
 #include "db.h"
 #include "clima_diferido.h"
 #include "menu.h"
+#include "usuarios.h"
 #include "utils.h"
 #include "settings.h"
 #include "carrera.h"

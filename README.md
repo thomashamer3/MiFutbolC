@@ -901,6 +901,7 @@ MiFutbolC/
 │   ├── menu.c / menu.h                          # Sistema de menús interactivos
 │   ├── ascii_art.h                              # Arte ASCII para interfaz
 │   ├── ascii_charts.c / ascii_charts.h          # Gráficos ASCII
+│   ├── usuarios.c / usuarios.h                  # Usuarios locales, sesión y contraseñas
 │   └── utils.c / utils.h                        # Utilidades auxiliares
 │
 ├── ⚙️ CAPA DE LÓGICA DE NEGOCIO
@@ -1096,7 +1097,7 @@ Conteo referencial (puede variar según cambios y scripts de build).
 
 | Módulo                        | Archivos                                                                                                                    | Descripción                                                                            |
 | ----------------------------- | --------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| **Core**                      | `main.c`, `db.c`, `menu.c`, `utils.c`, `settings.c`                                                                         | Núcleo del sistema e interfaz base                                                     |
+| **Core**                      | `main.c`, `db.c`, `menu.c`, `usuarios.c`, `utils.c`, `settings.c`                                                                         | Núcleo del sistema e interfaz base                                                     |
 | **Calendario**                | `calendario.c/.h`                                                                                                           | Visualización y planificación                                                          |
 | **Gestión Deportiva**         | `camiseta.c/.h`, `cancha.c/.h`, `botin.c/.h`, `equipo.c/.h`, `partido.c/.h`, `torneo.c/.h`, `temporada.c/.h`, `lesion.c/.h` | Gestión deportiva principal                                                            |
 | **Análisis**                  | `estadisticas*.c`, `analisis.c`, `records_rankings.c`, `posiciones.c`                                                       | Análisis, estadísticas y posiciones                                                    |

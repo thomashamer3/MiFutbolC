@@ -73,6 +73,7 @@ La última versión publicada es la 4.8.1.
 
 ### Desarrollo
 - **Se quitaron unas 2.500 líneas que ningún menú podía ejecutar,** entre ellas un segundo sistema de contraseñas, anterior al actual, y las exportaciones de un solo formato. Las encontró el enlazador (`-ffunction-sections` con `--print-gc-sections`). Las tablas y columnas viejas siguen en la base.
+- **Los usuarios y las contraseñas están en `usuarios.c`.** Salieron de `utils.c`, que pasó de unas 6.100 líneas a 4.400. El código no cambió.
 - **`undo_borrar_fila`** (`undo.h`) borra una fila sin dependientes y la anota para Deshacer.
 - **`foreign_keys` está activado** en todas las conexiones de la app. Un cambio de esquema tiene que subir `DB_VERSION_CURRENT`, porque una base al día no se revisa al abrir; `test_esquema` falla si se olvida.
 - **`db_stmt_ejecutar`, `db_ejecutar_por_id` y `db_ejecutar_todas_por_id`** (`utils.h`) ejecutan, liberan y avisan si no se guardó. `test_base_falla` recorre todos los menús con la base en solo lectura y falla si alguna pantalla dice que guardó.

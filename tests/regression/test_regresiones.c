@@ -32,6 +32,7 @@
 #include "temporada.h"
 #include "torneo.h"
 #include "undo.h"
+#include "usuarios.h"
 #include "utils.h"
 #include "ascii_charts.h"
 #include "backup.h"

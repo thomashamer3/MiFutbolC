@@ -12,6 +12,7 @@
 #include "import.h"
 #include "settings.h"
 #include "undo.h"
+#include "usuarios.h"
 #include "utils.h"
 #include <ctype.h>
 #include <stdio.h>

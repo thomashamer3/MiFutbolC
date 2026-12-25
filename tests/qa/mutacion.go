@@ -23,7 +23,7 @@ import (
 // no cambia el comportamiento se anota en tests/mutantes_equivalentes.txt con la
 // clave que muestra el registro y una explicacion, y no cuenta en el puntaje.
 
-var modulosMutados = []string{"utils.c", "db.c", "import.c", "undo.c", "recordatorios.c", "clima_diferido.c",
+var modulosMutados = []string{"utils.c", "usuarios.c", "db.c", "import.c", "undo.c", "recordatorios.c", "clima_diferido.c",
 	"torneo.c", "temporada.c", "financiamiento.c", "partido.c", "equipo.c", "export_ods.c"}
 
 var suitesMutacion = map[string]bool{"tests": true, "unit": true, "integration": true, "regression": true,

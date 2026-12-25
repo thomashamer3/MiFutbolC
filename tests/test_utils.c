@@ -4,6 +4,7 @@
 
 #include "unity/unity.h"
 #include "compat_port.h"
+#include "usuarios.h"
 #include "utils.h"
 #include "menu.h"
 #include "camiseta.h"

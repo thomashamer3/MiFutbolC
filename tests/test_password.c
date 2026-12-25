@@ -6,6 +6,7 @@
 #include "test_db_fixture.h"
 #include "pbkdf2_sha256.h"
 #include "random_utils.h"
+#include "usuarios.h"
 #include "utils.h"
 #include <string.h>
 

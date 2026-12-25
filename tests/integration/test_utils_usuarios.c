@@ -16,6 +16,7 @@
 #include "helpers/entorno.h"
 #include "helpers/mono.h"
 #include "mocks/mock_sistema.h"
+#include "usuarios.h"
 #include "utils.h"
 #include "db.h"
 #include "pbkdf2_sha256.h"

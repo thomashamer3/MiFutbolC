@@ -4,6 +4,7 @@
 #include "helpers/mono.h"
 #include "random_utils.h"
 #include "sqlite3.h"
+#include "usuarios.h"
 #include "utils.h"
 
 #include <stdio.h>
