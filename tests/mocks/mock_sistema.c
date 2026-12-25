@@ -238,6 +238,7 @@ void mock_visor_instalar(void)
     int fd = open(ruta, O_CREAT | O_WRONLY, 0700);
     if (fd >= 0)
     {
+        dprintf(fd, "#!/bin/sh\n");
         close(fd);
     }
     const char *previas = getenv("PATH");
