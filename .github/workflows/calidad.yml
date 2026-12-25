@@ -104,7 +104,9 @@ jobs:
 
   fuzzing:
     name: AFL++
-    runs-on: ubuntu-24.04
+    # El plugin de AFL++ solo funciona con el GCC con que se compiló el paquete:
+    # el de 26.04 usa GCC 15; el de 24.04, GCC 13, que no alcanza para C23.
+    runs-on: ubuntu-26.04
     timeout-minutes: 120
     strategy:
       fail-fast: false
@@ -112,15 +114,15 @@ jobs:
         objetivo: [fuzz_clima, fuzz_guardados, fuzz_import_json, fuzz_import_texto, fuzz_sync, fuzz_textos]
     steps:
       - uses: actions/checkout@v5
-      - run: sudo apt-get update && sudo apt-get install -y ninja-build gcc-14 gcc-14-plugin-dev afl++
+      - run: sudo apt-get update && sudo apt-get install -y ninja-build gcc-15 afl++
       - run: >
           cmake -S . -B build/afl -G Ninja -DCMAKE_BUILD_TYPE=None -DMIFUTBOLC_BUILD_TESTS=ON
           -DCMAKE_C_COMPILER=afl-gcc-fast "-DCMAKE_C_FLAGS=-g -O1"
         env:
-          AFL_CC: gcc-14
+          AFL_CC: gcc-15
       - run: cmake --build build/afl --target ${{ matrix.objetivo }}
         env:
-          AFL_CC: gcc-14
+          AFL_CC: gcc-15
       - name: Explorar
         run: |
           afl-fuzz -V "${SEGUNDOS:-600}" -i tests/fuzz/corpus/${{ matrix.objetivo }} -o build/hallazgos \
