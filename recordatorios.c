@@ -1009,7 +1009,7 @@ static void verificar_recordatorios_recurrentes(void)
 
     for (int i = 0; i < initial; i++)
     {
-        Reminder *r = &expandido[i];
+        const Reminder *r = &expandido[i];
         if (!reminder_needs_recurrence(r))
         {
             continue;

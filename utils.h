@@ -188,7 +188,7 @@ double input_double_default(const char *msg, double default_val, double min_val)
 
 /**
  * @brief Confirma la transaccion. Si no puede, la deshace, avisa y devuelve 0: una
- * transaccion que queda abierta se llevaria todo lo que se guarde despues.
+ * transaccion que queda abierta se llevaria lo que se guarde despues.
  */
 [[nodiscard]] int db_transaccion_confirmar(void);
 

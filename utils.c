@@ -1881,13 +1881,15 @@ const char *json_texto(const char *texto)
     siguiente = (siguiente + 1) % HTML_ESCAPE_SLOTS;
 
     size_t n = 0;
-    for (const char *p = texto ? texto : ""; *p && n + 3 < HTML_ESCAPE_LEN; p++)
+    const char *p = texto ? texto : "";
+    while (*p && n + 3 < HTML_ESCAPE_LEN)
     {
         if (*p == '"' || *p == '\\')
         {
             dest[n++] = '\\';
         }
         dest[n++] = (unsigned char)*p < 0x20 ? ' ' : *p;
+        p++;
     }
     dest[n] = '\0';
     return dest;
@@ -1911,7 +1913,8 @@ const char *csv_texto(const char *texto)
     size_t n = 0;
     dest[n++] = '"';
     /* Lugar para un caracter doble, la comilla final y el cero. */
-    for (const char *p = texto; *p && n < sizeof(slots[0]) - 4; p++)
+    const char *p = texto;
+    while (*p && n < sizeof(slots[0]) - 4)
     {
         if (*p == '"')
         {
@@ -1919,6 +1922,7 @@ const char *csv_texto(const char *texto)
         }
         /* El importador lee un registro por linea. */
         dest[n++] = *p == '\r' || *p == '\n' ? ' ' : *p;
+        p++;
     }
     dest[n++] = '"';
     dest[n] = '\0';
@@ -3023,7 +3027,8 @@ static int app_path_is_executable_file(const char *path)
     }
     return (attrs & FILE_ATTRIBUTE_DIRECTORY) == 0;
 #else
-    return access(path, X_OK) == 0;
+    /* Solo dice si el programa existe: no se abre ni se ejecuta por esta ruta. */
+    return access(path, X_OK) == 0; /* Flawfinder: ignore */
 #endif
 }
 

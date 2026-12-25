@@ -536,7 +536,8 @@ static const char *csv_sin_comillas(const char *linea, char *dest, size_t tam)
     size_t n = 0;
     int adentro = 0;
     int inicio_de_campo = 1;
-    for (const char *p = linea; *p && n + 1 < tam; p++)
+    const char *p = linea;
+    while (*p && n + 1 < tam)
     {
         if (*p == '"' && adentro && p[1] == '"')
         {
@@ -552,6 +553,7 @@ static const char *csv_sin_comillas(const char *linea, char *dest, size_t tam)
             dest[n++] = adentro && *p == ',' ? COMA_PROTEGIDA : *p;
         }
         inicio_de_campo = *p == ',' && !adentro;
+        p++;
     }
     dest[n] = '\0';
     return dest;
@@ -1837,7 +1839,7 @@ static int procesar_partido_txt_line(const char *line)
 
     /* La exportacion pone "Atajaste:SI | " delante del comentario. */
     int atajaste = 0;
-    char *fin_atajaste = strchr(comentario, '|');
+    const char *fin_atajaste = strchr(comentario, '|');
     if (strncmp(comentario, "Atajaste:", 9) == 0 && fin_atajaste)
     {
         atajaste = convertir_atajaste(comentario + 9);
@@ -2156,8 +2158,8 @@ static int procesar_partido_html_row(char **ptr)
     {
         char *td = NULL;
         /* La ultima celda (atajaste) falta en los archivos viejos. */
-        char *fin_fila = strstr(*ptr, "</tr>");
-        char *celda = strstr(*ptr, "<td");
+        const char *fin_fila = strstr(*ptr, "</tr>");
+        const char *celda = strstr(*ptr, "<td");
         if (i == 12 && (!celda || (fin_fila && fin_fila < celda)))
         {
             break;

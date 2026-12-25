@@ -494,7 +494,7 @@ static int exportar_tabla(const FormatoTabla *formato, const char *nombre_hoja, 
     char filename[256];
     snprintf(filename, sizeof(filename), "%s_%ld.%s", nombre_hoja, (long)time(NULL),
              formato->extension);
-    char *path = get_export_path(filename);
+    const char *path = get_export_path(filename);
     if (!path || !path[0])
     {
         ui_error("Error al obtener ruta de exportacion.\n");
