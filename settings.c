@@ -566,7 +566,7 @@ static void obtener_nombre_repo(const char *owner_repo, char *repo_name, size_t 
 static int cargar_descargador(URLDownloadToFileAFunc *out_downloader, HMODULE *out_module)
 {
     *out_downloader = NULL;
-    *out_module = LoadLibraryA("urlmon.dll");
+    *out_module = LoadLibraryExA("urlmon.dll", NULL, LOAD_LIBRARY_SEARCH_SYSTEM32);
     if (*out_module)
     {
         /* Evitar warning de cast entre tipos de funcion distintos */

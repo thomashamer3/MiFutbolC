@@ -109,7 +109,7 @@ typedef BOOL(WINAPI *CreateProcessAFn)(LPCSTR, LPSTR, LPSECURITY_ATTRIBUTES, LPS
 WINBOOL WINAPI mock_CreateProcessA(LPCSTR, LPSTR, LPSECURITY_ATTRIBUTES, LPSECURITY_ATTRIBUTES,
                                    WINBOOL, DWORD, LPVOID, LPCSTR, LPSTARTUPINFOA,
                                    LPPROCESS_INFORMATION) __asm__("CreateProcessA");
-HMODULE WINAPI mock_LoadLibraryA(LPCSTR) __asm__("LoadLibraryA");
+HMODULE WINAPI mock_LoadLibraryExA(LPCSTR, HANDLE, DWORD) __asm__("LoadLibraryExA");
 void WINAPI mock_Sleep(DWORD) __asm__("Sleep");
 WINBOOL WINAPI mock_FlushFileBuffers(HANDLE) __asm__("FlushFileBuffers");
 
@@ -148,11 +148,16 @@ intptr_t __cdecl mock__spawnvp(int modo, const char *programa, const char *const
 }
 void *__imp__spawnvp = (void *)mock__spawnvp;
 
-typedef HMODULE(WINAPI *LoadLibraryAFn)(LPCSTR);
+typedef HMODULE(WINAPI *LoadLibraryExAFn)(LPCSTR, HANDLE, DWORD);
 
-/* urlmon.dll es la descarga del actualizador: con bloquear en 1 no hay red. */
-HMODULE WINAPI mock_LoadLibraryA(LPCSTR nombre)
+/* urlmon.dll es la descarga del actualizador: con bloquear en 1 no hay red. Si se pide
+ * sin limitarla a System32, falla: podria cargarse una falsa junto al programa. */
+HMODULE WINAPI mock_LoadLibraryExA(LPCSTR nombre, HANDLE archivo, DWORD flags)
 {
+    if (flags != LOAD_LIBRARY_SEARCH_SYSTEM32)
+    {
+        return NULL;
+    }
     if (mock_sistema.descargar)
     {
         /* Este ejecutable exporta su propia URLDownloadToFileA. */
@@ -163,10 +168,10 @@ HMODULE WINAPI mock_LoadLibraryA(LPCSTR nombre)
         anotar(nombre);
         return NULL;
     }
-    LoadLibraryAFn fn = (LoadLibraryAFn)(void *)real_kernel32("LoadLibraryA");
-    return fn(nombre);
+    LoadLibraryExAFn fn = (LoadLibraryExAFn)(void *)real_kernel32("LoadLibraryExA");
+    return fn(nombre, archivo, flags);
 }
-void *__imp_LoadLibraryA = (void *)mock_LoadLibraryA;
+void *__imp_LoadLibraryExA = (void *)mock_LoadLibraryExA;
 
 __declspec(dllexport) HRESULT WINAPI URLDownloadToFileA([[maybe_unused]] LPUNKNOWN quien, LPCSTR url,
         LPCSTR destino, [[maybe_unused]] DWORD reservado, [[maybe_unused]] LPBINDSTATUSCALLBACK aviso)
