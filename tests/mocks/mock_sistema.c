@@ -3,6 +3,16 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
+#ifdef _WIN32
+#include <windows.h> // NOSONAR: Windows no distingue mayusculas
+#include <commdlg.h>
+#else
+#include <errno.h>
+#include <fcntl.h>
+#include <spawn.h>
+#include <sys/stat.h>
+#endif
 
 MockSistema mock_sistema;
 
@@ -38,9 +48,6 @@ static void anotar(const char *texto)
 }
 
 #ifdef _WIN32
-#include <unistd.h>
-#include <windows.h>
-#include <commdlg.h>
 
 const char *mock_sandbox(void)
 {
@@ -70,7 +77,7 @@ int SHGetFolderPathA([[maybe_unused]] void *hwnd, int carpeta, [[maybe_unused]] 
     mkdir(ruta);
     return 0;
 }
-void *__imp_SHGetFolderPathA = (void *)SHGetFolderPathA;
+void *__imp_SHGetFolderPathA = (void *)&SHGetFolderPathA;
 
 HINSTANCE WINAPI mock_ShellExecuteA([[maybe_unused]] HWND hwnd, [[maybe_unused]] LPCSTR verbo,
                                     LPCSTR archivo, [[maybe_unused]] LPCSTR parametros,
@@ -81,7 +88,7 @@ HINSTANCE WINAPI mock_ShellExecuteA([[maybe_unused]] HWND hwnd, [[maybe_unused]]
     /* ShellExecute informa error con un valor de 32 o menos. */
     return (HINSTANCE)(INT_PTR)(mock_sistema.abrir_ok ? 42 : 2);
 }
-void *__imp_ShellExecuteA = (void *)mock_ShellExecuteA;
+void *__imp_ShellExecuteA = (void *)&mock_ShellExecuteA;
 
 BOOL WINAPI mock_GetOpenFileNameA(LPOPENFILENAMEA datos)
 {
@@ -92,7 +99,7 @@ BOOL WINAPI mock_GetOpenFileNameA(LPOPENFILENAMEA datos)
     snprintf(datos->lpstrFile, datos->nMaxFile, "%s", mock_sistema.dialogo);
     return TRUE;
 }
-void *__imp_GetOpenFileNameA = (void *)mock_GetOpenFileNameA;
+void *__imp_GetOpenFileNameA = (void *)&mock_GetOpenFileNameA;
 
 /* Kernel32 real, para los tests que si necesitan un proceso o una espera. */
 static FARPROC real_kernel32(const char *nombre)
@@ -113,7 +120,8 @@ HMODULE WINAPI mock_LoadLibraryExA(LPCSTR, HANDLE, DWORD) __asm__("LoadLibraryEx
 void WINAPI mock_Sleep(DWORD) __asm__("Sleep");
 WINBOOL WINAPI mock_FlushFileBuffers(HANDLE) __asm__("FlushFileBuffers");
 
-WINBOOL WINAPI mock_CreateProcessA(LPCSTR app, LPSTR linea, LPSECURITY_ATTRIBUTES sp,
+WINBOOL WINAPI mock_CreateProcessA(LPCSTR app, // NOSONAR: la firma es la de Windows
+                              LPSTR linea, LPSECURITY_ATTRIBUTES sp,
                               LPSECURITY_ATTRIBUTES sh, WINBOOL heredar, DWORD flags, LPVOID entorno,
                               LPCSTR dir, LPSTARTUPINFOA si, LPPROCESS_INFORMATION pi)
 {
@@ -133,7 +141,7 @@ WINBOOL WINAPI mock_CreateProcessA(LPCSTR app, LPSTR linea, LPSECURITY_ATTRIBUTE
     }
     return fn(app, linea, sp, sh, heredar, flags, entorno, dir, si, pi);
 }
-void *__imp_CreateProcessA = (void *)mock_CreateProcessA;
+void *__imp_CreateProcessA = (void *)&mock_CreateProcessA;
 
 /* El curl de la sincronizacion pasa por el CRT, no por CreateProcessA. */
 intptr_t __cdecl mock__spawnvp(int modo, const char *programa, const char *const *argv)
@@ -146,7 +154,7 @@ intptr_t __cdecl mock__spawnvp(int modo, const char *programa, const char *const
     }
     return mock_sistema.en_lugar ? system(mock_sistema.en_lugar) : _spawnvpe(modo, programa, argv, NULL);
 }
-void *__imp__spawnvp = (void *)mock__spawnvp;
+void *__imp__spawnvp = (void *)&mock__spawnvp;
 
 typedef HMODULE(WINAPI *LoadLibraryExAFn)(LPCSTR, HANDLE, DWORD);
 
@@ -171,14 +179,14 @@ HMODULE WINAPI mock_LoadLibraryExA(LPCSTR nombre, HANDLE archivo, DWORD flags)
     LoadLibraryExAFn fn = (LoadLibraryExAFn)(void *)real_kernel32("LoadLibraryExA");
     return fn(nombre, archivo, flags);
 }
-void *__imp_LoadLibraryExA = (void *)mock_LoadLibraryExA;
+void *__imp_LoadLibraryExA = (void *)&mock_LoadLibraryExA;
 
 __declspec(dllexport) HRESULT WINAPI URLDownloadToFileA([[maybe_unused]] LPUNKNOWN quien, LPCSTR url,
         LPCSTR destino, [[maybe_unused]] DWORD reservado, [[maybe_unused]] LPBINDSTATUSCALLBACK aviso)
 {
     const char *datos = mock_sistema.descargar(url);
-    FILE *f = datos ? fopen(destino, "wb") : NULL;
-    if (!f)
+    FILE *f = NULL;
+    if (!datos || fopen_s(&f, destino, "wb") != 0 || !f)
     {
         return E_FAIL;
     }
@@ -194,7 +202,7 @@ void WINAPI mock_Sleep(DWORD ms)
         SleepEx(ms, FALSE);
     }
 }
-void *__imp_Sleep = (void *)mock_Sleep;
+void *__imp_Sleep = (void *)&mock_Sleep;
 
 /* SQLite espera la escritura fisica en cada COMMIT. Eso protege de un corte de
  * luz, que ningun test simula, y en un disco mecanico multiplica los tiempos. */
@@ -202,18 +210,13 @@ WINBOOL WINAPI mock_FlushFileBuffers([[maybe_unused]] HANDLE archivo)
 {
     return TRUE;
 }
-void *__imp_FlushFileBuffers = (void *)mock_FlushFileBuffers;
+void *__imp_FlushFileBuffers = (void *)&mock_FlushFileBuffers;
 
 void mock_visor_instalar(void)
 {
 }
 
 #else
-#include <errno.h>
-#include <fcntl.h>
-#include <spawn.h>
-#include <sys/stat.h>
-#include <unistd.h>
 
 const char *mock_sandbox(void)
 {

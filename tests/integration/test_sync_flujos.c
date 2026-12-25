@@ -24,6 +24,7 @@ void setUp(void)
 
 void tearDown(void)
 {
+    /* Unity exige que exista. */
 }
 
 /* ------------------------------------------------------------------ Helpers */
@@ -72,7 +73,7 @@ void test_uuid_formato_v4(void)
     /* Variante RFC4122: 8, 9, a o b (minusculas). */
     TEST_ASSERT_TRUE(uuid[19] == '8' || uuid[19] == '9' ||
                      uuid[19] == 'a' || uuid[19] == 'b');
-    /* Todo lo que no es guion debe ser hexadecimal. */
+    /* Lo que no es guion debe ser hexadecimal. */
     for (int i = 0; i < 36; i++)
     {
         if (i == 8 || i == 13 || i == 18 || i == 23)

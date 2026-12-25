@@ -118,6 +118,7 @@ void setUp(void)
 
 void tearDown(void)
 {
+    /* Unity exige que exista. */
 }
 
 /* -------------------------------------------------------------------------- */
@@ -431,7 +432,11 @@ void test_html_por_mes_camiseta_inexistente_no_escribe_tablas(void)
 
 void test_all_general_genera_cinco_archivos_coherentes(void)
 {
-    size_t l1 = 0, l2 = 0, l3 = 0, l4 = 0, l5 = 0;
+    size_t l1 = 0;
+    size_t l2 = 0;
+    size_t l3 = 0;
+    size_t l4 = 0;
+    size_t l5 = 0;
     char *csv;
     char *txt;
     char *json;
@@ -480,7 +485,10 @@ void test_all_general_genera_cinco_archivos_coherentes(void)
 
 void test_all_por_mes_genera_cuatro_archivos_coherentes(void)
 {
-    size_t l1 = 0, l2 = 0, l3 = 0, l4 = 0;
+    size_t l1 = 0;
+    size_t l2 = 0;
+    size_t l3 = 0;
+    size_t l4 = 0;
     char *csv;
     char *txt;
     char *json;

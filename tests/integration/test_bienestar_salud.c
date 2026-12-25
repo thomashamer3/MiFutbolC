@@ -24,6 +24,7 @@ void setUp(void)
 
 void tearDown(void)
 {
+    /* Unity exige que exista. */
 }
 
 /* ---------- SALUD: perfil ---------- */

@@ -24,6 +24,7 @@ void setUp(void)
 
 void tearDown(void)
 {
+    /* Unity exige que exista. */
 }
 
 static void test_camisetas_txt_importa_y_omite_duplicados(void)

@@ -1,7 +1,7 @@
 /*
  * Objetivos de fuzzing. Cada fuzz_*.c define LLVMFuzzerTestOneInput, asi sirve
  * igual para libFuzzer, para AFL++ y para fuzz_main.c, que repite el corpus con
- * cualquier compilador. Todo corre en el sandbox y la base vuelve a su estado
+ * cualquier compilador. Corren en el sandbox y la base vuelve a su estado
  * inicial despues de cada entrada que la modifica.
  */
 #ifndef FUZZ_H

@@ -30,6 +30,7 @@ void setUp(void)
 
 void tearDown(void)
 {
+    /* Unity exige que exista. */
 }
 
 /* --- crear_camiseta --- */

@@ -74,6 +74,7 @@ static void menu_principal(void)
 
 void setUp(void)
 {
+    /* Unity exige que exista. */
 }
 
 void tearDown(void)

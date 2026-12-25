@@ -4,6 +4,7 @@
  * compila" los cubre test_recorrido_menus en todas las pantallas.
  */
 #include "helpers/entorno.h"
+#include "compat_port.h"
 #include "helpers/mono.h"
 #include "mocks/mock_base.h"
 #include "analisis.h"
@@ -506,9 +507,11 @@ static void test_exportar_recordatorio_con_nota(void)
 static int contar(const char *texto, const char *parte)
 {
     int n = 0;
-    for (; (texto = strstr(texto, parte)) != NULL; texto += strlen(parte))
+    const char *p = strstr(texto, parte);
+    while (p)
     {
         n++;
+        p = strstr(p + strlen(parte), parte);
     }
     return n;
 }
@@ -520,8 +523,12 @@ static void test_recurrente_diario_llega_a_hoy_una_vez(void)
     time_t antes = ahora - 5 * 86400;
     char hoy[40];
     char vieja[40];
-    strftime(hoy, sizeof(hoy), "\"fecha\":\"%Y-%m-%d 10:00\"", localtime(&ahora));
-    strftime(vieja, sizeof(vieja), "\"fecha\":\"%Y-%m-%d 10:00\"", localtime(&antes));
+    struct tm tm_hoy;
+    struct tm tm_vieja;
+    TEST_ASSERT_EQUAL_INT(0, localtime_s(&tm_hoy, &ahora));
+    TEST_ASSERT_EQUAL_INT(0, localtime_s(&tm_vieja, &antes));
+    strftime(hoy, sizeof(hoy), "\"fecha\":\"%Y-%m-%d 10:00\"", &tm_hoy);
+    strftime(vieja, sizeof(vieja), "\"fecha\":\"%Y-%m-%d 10:00\"", &tm_vieja);
     char json[300];
     snprintf(json, sizeof(json),
              "[{\"id\":1,%s,\"nota\":\"Correr\",\"tematica\":\"x\",\"periodicidad\":1}]", vieja);

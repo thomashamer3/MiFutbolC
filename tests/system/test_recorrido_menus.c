@@ -121,6 +121,7 @@ static void recorrer(const char *corrida, MonoModo modo, unsigned semilla, int f
 
 void setUp(void)
 {
+    /* Unity exige que exista. */
 }
 
 void tearDown(void)

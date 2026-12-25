@@ -26,6 +26,7 @@ void setUp(void)
 
 void tearDown(void)
 {
+    /* Unity exige que exista. */
 }
 
 static void assert_contiene(const char *texto)
@@ -97,7 +98,11 @@ static void test_opciones_y_textos(void)
 
 static void test_fechas_y_dia(void)
 {
-    int a = 0, m = 0, d = 0, h = 0, mi = 0;
+    int a = 0;
+    int m = 0;
+    int d = 0;
+    int h = 0;
+    int mi = 0;
     TEST_ASSERT_EQUAL_INT(1, partido_parsear_fecha_hora("2026-05-25 15:30", &a, &m, &d, &h, &mi));
     TEST_ASSERT_EQUAL_INT(15, h);
     TEST_ASSERT_EQUAL_INT(30, mi);
@@ -109,7 +114,7 @@ static void test_fechas_y_dia(void)
     TEST_ASSERT_EQUAL_INT(0, partido_parsear_fecha_hora(NULL, &a, &m, &d, &h, &mi));
     TEST_ASSERT_EQUAL_INT(0, partido_parsear_fecha_hora("2026-05-25", NULL, &m, &d, &h, &mi));
     int dia = -1;
-    /* Invierno (mayo): tarde_fin=17, atardecer_fin=19 */
+    /* Invierno (mayo): la tarde termina a las 17 y el atardecer a las 19. */
     TEST_ASSERT_EQUAL_INT(1, calcular_dia_desde_fecha_hora("2026-05-25 03:00", &dia));
     TEST_ASSERT_EQUAL_INT(1, dia);
     TEST_ASSERT_EQUAL_INT(1, calcular_dia_desde_fecha_hora("2026-05-25 10:00", &dia));
@@ -122,14 +127,14 @@ static void test_fechas_y_dia(void)
     TEST_ASSERT_EQUAL_INT(5, dia);
     TEST_ASSERT_EQUAL_INT(1, calcular_dia_desde_fecha_hora("2026-05-25 21:00", &dia));
     TEST_ASSERT_EQUAL_INT(6, dia);
-    /* Verano (enero): tarde_fin=19, atardecer_fin=21 */
+    /* Verano (enero): la tarde termina a las 19 y el atardecer a las 21. */
     TEST_ASSERT_EQUAL_INT(1, calcular_dia_desde_fecha_hora("2026-01-15 16:00", &dia));
     TEST_ASSERT_EQUAL_INT(4, dia);
     TEST_ASSERT_EQUAL_INT(1, calcular_dia_desde_fecha_hora("2026-01-15 20:00", &dia));
     TEST_ASSERT_EQUAL_INT(5, dia);
     TEST_ASSERT_EQUAL_INT(1, calcular_dia_desde_fecha_hora("2026-01-15 22:00", &dia));
     TEST_ASSERT_EQUAL_INT(6, dia);
-    /* Otono (marzo): tarde_fin=18, atardecer_fin=20 */
+    /* Otono (marzo): la tarde termina a las 18 y el atardecer a las 20. */
     TEST_ASSERT_EQUAL_INT(1, calcular_dia_desde_fecha_hora("2026-03-15 19:30", &dia));
     TEST_ASSERT_EQUAL_INT(5, dia);
     TEST_ASSERT_EQUAL_INT(0, calcular_dia_desde_fecha_hora("invalida", &dia));

@@ -294,13 +294,15 @@ static void test_agenda_larga_y_en_orden(void)
     TEST_ASSERT_NOT_NULL(futuros);
     char anterior[20] = "";
     int cuantos = 0;
-    for (const char *p = futuros; (p = strstr(p, " | Partido - ")) != NULL; p++)
+    const char *p = strstr(futuros, " | Partido - ");
+    while (p)
     {
         char fecha[20];
         snprintf(fecha, sizeof(fecha), "%.16s", p - 16);
         TEST_ASSERT_TRUE_MESSAGE(strcmp(anterior, fecha) <= 0, fecha);
         snprintf(anterior, sizeof(anterior), "%s", fecha);
         cuantos++;
+        p = strstr(p + 1, " | Partido - ");
     }
     TEST_ASSERT_EQUAL_INT(40, cuantos);
     const char *medio = strstr(futuros, "Medio");

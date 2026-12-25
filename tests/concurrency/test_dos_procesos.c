@@ -30,6 +30,7 @@ void setUp(void)
 
 void tearDown(void)
 {
+    /* Unity exige que exista. */
 }
 
 /* Proceso hijo: altas de a una, cada una en su transaccion. */
@@ -38,12 +39,14 @@ static int escribir_como_otro_proceso(const char *ruta, int numero)
     sqlite3 *otra = NULL;
     int ok = sqlite3_open(ruta, &otra) == SQLITE_OK;
     sqlite3_busy_timeout(otra, 20000);
-    for (int i = 0; ok && i < ALTAS; i++)
+    int i = 0;
+    while (ok && i < ALTAS)
     {
         char sql[200];
         snprintf(sql, sizeof(sql), "BEGIN IMMEDIATE; INSERT INTO camiseta(id, nombre) "
                  "VALUES(%d, 'P%d-%d'); COMMIT;", 1000 * numero + i, numero, i);
         ok = sqlite3_exec(otra, sql, NULL, NULL, NULL) == SQLITE_OK;
+        i++;
     }
     sqlite3_close(otra);
     return ok ? 0 : 1;
@@ -64,7 +67,7 @@ static void test_tres_procesos_escriben_a_la_vez(void)
         snprintf(orden, sizeof(orden), "\"%s\" escribir \"%s\" %d", g_programa, entorno_ruta_db(),
                  i + 1);
 #endif
-        hijos[i] = popen(orden, "r");
+        hijos[i] = popen(orden, "r"); /* Flawfinder: ignore */
         TEST_ASSERT_NOT_NULL(hijos[i]);
     }
     /* Mientras tanto, esta conexion tambien escribe y lee. */
@@ -164,15 +167,14 @@ int main(int argc, char **argv)
         return escribir_como_otro_proceso(argv[2], atoi(argv[3]));
     }
     static char programa[1200];
-    char *entero =
 #ifdef _WIN32
-        _fullpath(programa, argv[0], sizeof(programa));
+    const char *entero = _fullpath(programa, argv[0], sizeof(programa));
     if (entero && !strstr(programa, ".exe"))
     {
         strcat_s(programa, sizeof(programa), ".exe");
     }
 #else
-        realpath(argv[0], NULL);
+    char *entero = realpath(argv[0], NULL); /* Flawfinder: ignore */
     snprintf(programa, sizeof(programa), "%s", entero ? entero : argv[0]);
     free(entero);
 #endif

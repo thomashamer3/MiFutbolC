@@ -244,9 +244,8 @@ void test_modificar_agregar_segundo_arquero(void)
 
 void test_modificar_agregar_jugador_limite(void)
 {
-    int i;
     sembrar_equipo(1, "Lleno", 3, 11, 1);
-    for (i = 1; i <= 11; i++)
+    for (int i = 1; i <= 11; i++)
     {
         sembrar_jugador(1, i, "Jugador", 3, 0);
     }
@@ -518,6 +517,7 @@ void setUp(void)
 
 void tearDown(void)
 {
+    /* Unity exige que exista. */
 }
 
 /* No estan en equipo.h: las usan los menus de equipos momentaneos. */
@@ -554,7 +554,7 @@ static void test_gol_simulado_suma_gol_y_asistencia_de_otro(void)
     for (int lado = 0; lado < 2; lado++)
     {
         int (*gol)(const Equipo *, int, int *, int[], int[]) =
-            lado ? manejar_gol_visitante : manejar_gol_local;
+            lado ? &manejar_gol_visitante : &manejar_gol_local;
         int total = 0;
         int goles[11] = {0};
         int asistencias[11] = {0};

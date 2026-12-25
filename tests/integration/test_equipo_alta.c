@@ -60,6 +60,7 @@ void setUp(void)
 
 void tearDown(void)
 {
+    /* Unity exige que exista. */
 }
 
 static void test_nombres_posicion_y_tipo_futbol(void)

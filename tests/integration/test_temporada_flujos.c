@@ -57,15 +57,6 @@ static void ins_torneo(int id, const char *nombre)
     entorno_sql(sql);
 }
 
-static void ins_jugador(int id, int equipo_id, const char *nombre, int numero)
-{
-    char sql[256];
-    snprintf(sql, sizeof(sql),
-             "INSERT INTO jugador (id, equipo_id, nombre, numero, posicion, es_capitan) "
-             "VALUES (%d, %d, '%s', %d, 1, 0);", id, equipo_id, nombre, numero);
-    entorno_sql(sql);
-}
-
 /* Wrappers void(void) para mono_guion. */
 static void envolver_asociar_1(void) { asociar_torneo_temporada(1); }
 static void envolver_mostrar_mensual_05(void) { mostrar_resumen_mensual(1, "2024-05"); }
@@ -78,6 +69,7 @@ void setUp(void)
 
 void tearDown(void)
 {
+    /* Unity exige que exista. */
 }
 
 static void test_crear_fases_defecto(void)
@@ -223,7 +215,7 @@ static void test_modificar_temporada_descripcion(void)
     entorno_sql("INSERT INTO temporada (id, nombre, anio, fecha_inicio, fecha_fin, "
                 "estado, descripcion) "
                 "VALUES (1, 'T24', 2024, '2024-01-01', '2024-12-31', 'Activa', 'old');");
-    /* listar(1) + id(1) + opcion(3) + descripcion(1) + pause final(1) = 5 lineas */
+    /* Son 5 respuestas, contando las pausas. */
     MonoFin fin = mono_guion(modificar_temporada,
                              "\n1\n3\nNueva descripcion del torneo\n\n");
     TEST_ASSERT_EQUAL_INT(MONO_OK, fin);
@@ -235,7 +227,7 @@ static void test_modificar_temporada_estado_invalido(void)
 {
     entorno_sql("INSERT INTO temporada (id, nombre, anio, fecha_inicio, fecha_fin, estado) "
                 "VALUES (1, 'T24', 2024, '2024-01-01', '2024-12-31', 'Finalizada');");
-    /* listar(1) + id(1) + opcion(4) + estado(9) + pause interno(1) = 5 lineas */
+    /* Son 5 respuestas, contando las pausas. */
     MonoFin fin = mono_guion(modificar_temporada, "\n1\n4\n9\n\n");
     TEST_ASSERT_EQUAL_INT(MONO_OK, fin);
     TEST_ASSERT_EQUAL_STRING("Finalizada", entorno_texto(
@@ -246,7 +238,7 @@ static void test_eliminar_temporada_cancelado(void)
 {
     entorno_sql("INSERT INTO temporada (id, nombre, anio, fecha_inicio, fecha_fin, estado) "
                 "VALUES (1, 'T24', 2024, '2024-01-01', '2024-12-31', 'Activa');");
-    /* listar(1) + id(1) + confirmar(1) + pause en else(1) = 4 lineas */
+    /* Son 4 respuestas, contando las pausas. */
     MonoFin fin = mono_guion(eliminar_temporada, "\n1\nn\n\n");
     TEST_ASSERT_EQUAL_INT(MONO_OK, fin);
     TEST_ASSERT_EQUAL_INT(1, (int)entorno_entero(

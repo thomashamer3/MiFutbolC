@@ -33,10 +33,9 @@ static void insertar_partido(int id, const char *fecha, int cancha_id, int camis
 static void insertar_partidos_basicos(int cantidad)
 {
     char fecha[32];
-    int i;
 
     preparar_cancha_y_camiseta();
-    for (i = 1; i <= cantidad; i++)
+    for (int i = 1; i <= cantidad; i++)
     {
         snprintf(fecha, sizeof(fecha), "2024-01-%02d 10:00", i);
         insertar_partido(i, fecha, 1, 1, 0, 0);
@@ -394,6 +393,7 @@ void setUp(void)
 
 void tearDown(void)
 {
+    /* Unity exige que exista. */
 }
 
 int main(void)

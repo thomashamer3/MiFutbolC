@@ -85,6 +85,7 @@ void setUp(void)
 
 void tearDown(void)
 {
+    /* Unity exige que exista. */
 }
 
 /* 1. El snapshot JSON contiene los valores de la fila */

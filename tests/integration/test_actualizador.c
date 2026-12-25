@@ -10,11 +10,13 @@
 #include <stdio.h>
 #include <string.h>
 #include <time.h>
+#ifdef _WIN32
+#include <windows.h> // NOSONAR: Windows no distingue mayusculas
+#endif
 
 void menu_update(void);
 
 #ifdef _WIN32
-#include <windows.h>
 
 /* SHA-256 de "instalador". */
 #define DIGEST "sha256:3cd492e850ae757a18f455783b25fe60f15354d84c1002fe987a15b18531c5c6"
@@ -43,7 +45,7 @@ static const char *descargar(const char *url)
 /* Arma el JSON con el digest de "instalador". */
 static const char *con_digest(const char *formato)
 {
-    snprintf(g_json, sizeof(g_json), formato, DIGEST);
+    snprintf(g_json, sizeof(g_json), formato, DIGEST); // NOSONAR: el formato siempre es un literal de esta prueba
     return g_json;
 }
 

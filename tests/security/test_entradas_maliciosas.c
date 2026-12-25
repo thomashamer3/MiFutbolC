@@ -239,6 +239,7 @@ static void ensuciar(const char *valor)
 
 static void nada([[maybe_unused]] const char *camino, [[maybe_unused]] MonoFin fin)
 {
+    /* Solo interesa recorrer el menu. */
 }
 
 static void exportar_todo(void)

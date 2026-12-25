@@ -68,6 +68,7 @@ void setUp(void)
 
 void tearDown(void)
 {
+    /* Unity exige que exista. */
 }
 
 static void test_canchas_muestra_y_ordena(void)

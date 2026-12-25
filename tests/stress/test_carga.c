@@ -1,6 +1,6 @@
 /*
  * Estres: muchos datos, muchas repeticiones y textos largos. No mide tiempos
- * (eso es de performance/): comprueba que todo termina bien.
+ * (eso es de performance/): comprueba que cada recorrido termina bien.
  */
 #include "helpers/entorno.h"
 #include "helpers/mono.h"
@@ -22,6 +22,7 @@ void setUp(void)
 
 void tearDown(void)
 {
+    /* Unity exige que exista. */
 }
 
 static void sembrar_partidos(int cuantos)

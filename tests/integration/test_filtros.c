@@ -15,6 +15,7 @@
 #include "unity/unity.h"
 #include "filtros.h"
 #include "helpers/entorno.h"
+#include "compat_port.h"
 #include "helpers/mono.h"
 #include "mocks/mock_sistema.h"
 
@@ -63,6 +64,7 @@ void setUp(void)
 
 void tearDown(void)
 {
+    /* Unity exige que exista. */
 }
 
 static void test_filtro_vacio_devuelve_todos(void)
@@ -114,7 +116,7 @@ static void test_filtro_fecha_desde(void)
 {
     sembrar_partidos_base();
     g_filtro.usar_fecha_desde = 1;
-    strcpy(g_filtro.fecha_desde, "2024-02-15");
+    strcpy_s(g_filtro.fecha_desde, sizeof(g_filtro.fecha_desde), "2024-02-15");
     mono_guion(envoltura_aplicar, "\n");
     TEST_ASSERT_EQUAL_INT(3, g_retorno);
     TEST_ASSERT_TRUE(salida_contiene("Total: 3 partidos encontrados."));
@@ -124,7 +126,7 @@ static void test_filtro_fecha_hasta(void)
 {
     sembrar_partidos_base();
     g_filtro.usar_fecha_hasta = 1;
-    strcpy(g_filtro.fecha_hasta, "2024-02-28");
+    strcpy_s(g_filtro.fecha_hasta, sizeof(g_filtro.fecha_hasta), "2024-02-28");
     mono_guion(envoltura_aplicar, "\n");
     TEST_ASSERT_EQUAL_INT(2, g_retorno);
     TEST_ASSERT_TRUE(salida_contiene("Total: 2 partidos encontrados."));
@@ -135,8 +137,8 @@ static void test_filtro_rango_fechas(void)
     sembrar_partidos_base();
     g_filtro.usar_fecha_desde = 1;
     g_filtro.usar_fecha_hasta = 1;
-    strcpy(g_filtro.fecha_desde, "2024-02-01");
-    strcpy(g_filtro.fecha_hasta, "2024-03-31");
+    strcpy_s(g_filtro.fecha_desde, sizeof(g_filtro.fecha_desde), "2024-02-01");
+    strcpy_s(g_filtro.fecha_hasta, sizeof(g_filtro.fecha_hasta), "2024-03-31");
     mono_guion(envoltura_aplicar, "\n");
     TEST_ASSERT_EQUAL_INT(2, g_retorno);
 }
@@ -146,8 +148,8 @@ static void test_filtro_rango_invertido_devuelve_cero(void)
     sembrar_partidos_base();
     g_filtro.usar_fecha_desde = 1;
     g_filtro.usar_fecha_hasta = 1;
-    strcpy(g_filtro.fecha_desde, "2024-06-01");
-    strcpy(g_filtro.fecha_hasta, "2024-05-01");
+    strcpy_s(g_filtro.fecha_desde, sizeof(g_filtro.fecha_desde), "2024-06-01");
+    strcpy_s(g_filtro.fecha_hasta, sizeof(g_filtro.fecha_hasta), "2024-05-01");
     mono_guion(envoltura_aplicar, "\n");
     TEST_ASSERT_EQUAL_INT(0, g_retorno);
 }
@@ -158,7 +160,7 @@ static void test_filtro_combinado_resultado_y_fecha(void)
     g_filtro.usar_resultado = 1;
     g_filtro.resultado = 1;
     g_filtro.usar_fecha_desde = 1;
-    strcpy(g_filtro.fecha_desde, "2024-04-01");
+    strcpy_s(g_filtro.fecha_desde, sizeof(g_filtro.fecha_desde), "2024-04-01");
     mono_guion(envoltura_aplicar, "\n");
     TEST_ASSERT_EQUAL_INT(1, g_retorno);
     TEST_ASSERT_TRUE(salida_contiene("Total: 1 partidos encontrados."));
