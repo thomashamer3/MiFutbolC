@@ -24,6 +24,7 @@
 #include "import.h"
 #include "lang.h"
 #include "logros.h"
+#include "notificaciones.h"
 #include "partido.h"
 #include "progresion.h"
 #include "recordatorios.h"
@@ -199,6 +200,23 @@ static void test_un_solo_capitan_por_equipo(void)
     TEST_ASSERT_EQUAL_INT(1, entorno_entero("SELECT es_capitan FROM jugador WHERE id = 50"));
     modificar_jugador("2\n4\n\n\n\n");
     TEST_ASSERT_EQUAL_INT(0, entorno_entero("SELECT COUNT(*) FROM jugador WHERE equipo_id = 1 AND es_capitan"));
+}
+
+static void test_cumpleanos_de_un_jugador(void)
+{
+    char guion[60];
+    time_t ahora = time(NULL);
+    struct tm hoy;
+    localtime_s(&hoy, &ahora);
+    snprintf(guion, sizeof(guion), "1\n6\n%02d/%02d/1990\n\n\n\n", hoy.tm_mday, hoy.tm_mon + 1);
+
+    sembrar_equipo(2);
+    modificar_jugador("1\n6\n31/13/1990\n\n\n\n");
+    TEST_ASSERT_EQUAL_STRING("", entorno_texto("SELECT fecha_nacimiento FROM jugador WHERE id = 1"));
+    modificar_jugador(guion);
+    mono_guion(menu_notificaciones, "10\n\n0\n");
+    muestra("J1: 1990-");
+    muestra("HOY!");
 }
 
 static void test_jugador_sin_nombre_se_rechaza(void)
@@ -1067,6 +1085,7 @@ int main(void)
     RUN_TEST(test_importar_partidos_desde_una_ruta_completa);
     RUN_TEST(test_direccion_de_un_video);
     RUN_TEST(test_un_solo_capitan_por_equipo);
+    RUN_TEST(test_cumpleanos_de_un_jugador);
     RUN_TEST(test_jugador_sin_nombre_se_rechaza);
     RUN_TEST(test_nombres_de_los_dos_equipos);
     RUN_TEST(test_resultado_de_torneo_se_carga_una_vez);

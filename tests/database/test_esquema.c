@@ -208,7 +208,7 @@ static void test_claves_foraneas_activadas(void)
  * bases que ya existen se quedan sin el cambio. */
 static void test_un_cambio_de_esquema_sube_la_version(void)
 {
-    static const char *const FIRMA = "18:242906986";
+    static const char *const FIRMA = "18:3753420505";
     unsigned firma = 2166136261u;
     sqlite3_stmt *stmt = NULL;
     TEST_ASSERT_EQUAL_INT(SQLITE_OK, sqlite3_prepare_v2(

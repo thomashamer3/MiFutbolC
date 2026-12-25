@@ -44,10 +44,10 @@ static char g_sql_invalido[400];
  * existe): la pantalla puede disimularlo, pero esa consulta nunca funciono. */
 static void registro_sqlite([[maybe_unused]] void *nada, int codigo, const char *mensaje)
 {
-    /* Las migraciones prueban agregar la columna y siguen si ya estaba. Las
-     * otras dos pantallas piden datos que la app no guarda (fecha de nacimiento
-     * del jugador, fin del torneo): ver TESTING_AUDIT.md. */
-    static const char *const conocidos[] = {"duplicate column name", "no such column: fecha_nacimiento",
+    /* Las migraciones prueban agregar la columna y siguen si ya estaba. La otra
+     * pantalla pide un dato que la app no guarda (el fin del torneo): ver
+     * TESTING_AUDIT.md. */
+    static const char *const conocidos[] = {"duplicate column name",
                                             "no such column: fecha_fin in \"SELECT nombre, fecha_fin FROM torneo"
                                            };
     for (size_t i = 0; i < sizeof(conocidos) / sizeof(conocidos[0]); i++)

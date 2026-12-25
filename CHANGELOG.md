@@ -8,6 +8,7 @@ La última versión publicada es la 4.8.1.
 
 ### Agregado
 - **La lista de usuarios tiene copia de seguridad.** Al entrar se copia junto a las demás, en `Documentos\MiFutbolC\Backups\users.db`. Si la lista se pierde, la app ofrece recuperarla. Una cuenta eliminada a pedido no vuelve.
+- **Fecha de nacimiento de cada jugador,** en Equipos → Modificar → jugadores, opción 6. Con ella funciona el aviso "Cumpleaños de jugadores" de Notificaciones, que siempre salía vacío.
 
 ### Cambiado
 - **Borrar algo ya no deja restos.** Al eliminar una temporada, un equipo, un jugador, un plan de entrenamiento o un control médico se va también lo que dependía de él; lo que se puede conservar, como la progresión de un plan, se conserva. Un equipo que participa en un torneo no se elimina: hay que eliminar antes el torneo o desactivar el equipo.

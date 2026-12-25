@@ -367,6 +367,7 @@ inventario_item.tipo INTEGER NOT NULL
 inventario_item.valor REAL DEFAULT 0
 jugador.equipo_id INTEGER NOT NULL
 jugador.es_capitan INTEGER NOT NULL
+jugador.fecha_nacimiento TEXT DEFAULT ''
 jugador.id INTEGER PK
 jugador.nombre TEXT NOT NULL
 jugador.numero INTEGER NOT NULL

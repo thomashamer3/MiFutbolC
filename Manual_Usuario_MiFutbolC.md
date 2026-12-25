@@ -545,7 +545,7 @@ Selecciona "5" en el menú principal para acceder al menú de gestión de equipo
 
 - **1. Crear**: crear equipos fijos o momentáneos.
 - **2. Listar**: consultar planteles.
-- **3. Modificar**: editar datos del equipo y jugadores.
+- **3. Modificar**: editar datos del equipo y jugadores, incluida la fecha de nacimiento que usa el aviso de cumpleaños.
 - **4. Eliminar**: borrar equipos.
 - **5. Cargar Imagen**: asociar imagen al equipo.
 - **6. Ver Imagen**: abrir la imagen del equipo.

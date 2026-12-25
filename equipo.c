@@ -387,6 +387,33 @@ int update_player_position(int player_id, Posicion new_position)
     return ejecutar_update_int(sql, new_position, player_id);
 }
 
+static void modificar_nacimiento_jugador(int jugador_id)
+{
+    char entrada[32];
+    char fecha[16] = "";
+    ui_printf("Fecha de nacimiento (DD/MM/AAAA, Enter para borrarla): ");
+    app_leer_linea(entrada, sizeof(entrada));
+    entrada[strcspn(entrada, "\r\n")] = '\0';
+    if (feof(stdin))
+    {
+        return;
+    }
+    if (entrada[0] && !convertir_fecha_iso(entrada, fecha, sizeof(fecha)))
+    {
+        ui_error("Fecha invalida. Use formato DD/MM/AAAA.\n");
+        return;
+    }
+    if (ejecutar_update_text("UPDATE jugador SET fecha_nacimiento = ? WHERE id = ?;", fecha,
+                             jugador_id))
+    {
+        mostrar_alerta_operacion("Jugador", "Fecha de Nacimiento Actualizada", NULL);
+    }
+    else
+    {
+        ui_error("No se pudo guardar la fecha: %s\n", sqlite3_errmsg(db));
+    }
+}
+
 int update_player_captain_status(int player_id, int is_captain)
 {
     /* Un equipo tiene un solo capitan: elegir a uno se lo quita al anterior. */
@@ -1476,6 +1503,7 @@ void modificar_jugador_existente(const int *jugadores_ids, char jugadores_nombre
     printf("3. Posicion: %s\n", get_nombre_posicion(jugadores_posiciones[jugador_idx]));
     printf("4. Capitan: %s\n", jugadores_capitanes[jugador_idx] ? "Si" : "No");
     printf("5. Volver\n");
+    printf("6. Fecha de nacimiento\n");
 
     int campo_modificar = input_int("Seleccione el campo a modificar: ");
 
@@ -1496,6 +1524,9 @@ void modificar_jugador_existente(const int *jugadores_ids, char jugadores_nombre
         handle_toggle_player_captain(jugadores_ids[jugador_idx]);
         break;
     case 5:
+        break;
+    case 6:
+        modificar_nacimiento_jugador(jugadores_ids[jugador_idx]);
         break;
     default:
         ui_error("Opcion invalida.\n");

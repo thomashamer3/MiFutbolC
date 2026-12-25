@@ -1093,6 +1093,7 @@ static int create_database_schema(void)
         " numero INTEGER NOT NULL,"
         " posicion INTEGER NOT NULL,"
         " es_capitan INTEGER NOT NULL,"
+        " fecha_nacimiento TEXT DEFAULT '',"
         " FOREIGN KEY(equipo_id) REFERENCES equipo(id));",
 
         "CREATE TABLE IF NOT EXISTS torneo ("
@@ -1666,6 +1667,7 @@ static void add_cancha_columns(void)
         "ALTER TABLE cancha ADD COLUMN " COL_CANCHA_TIENE_GRABACION ";",
         "ALTER TABLE equipo ADD COLUMN imagen_ruta TEXT DEFAULT '';",
         "ALTER TABLE equipo ADD COLUMN activa INTEGER DEFAULT 1;",
+        "ALTER TABLE jugador ADD COLUMN fecha_nacimiento TEXT DEFAULT '';",
         NULL
     };
     ejecutar_alter_table_group(alter_statements, "cancha");
