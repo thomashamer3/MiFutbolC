@@ -64,7 +64,7 @@ sanitizers van con llvm-mingw.
 | Herramienta | Motivo |
 |---|---|
 | CMock | Necesita Ruby. Lo que hay que simular son funciones del sistema, y alcanza con el enlazador. |
-| Mull | Sin paquetes para MinGW. La reemplaza `tests/qa/mutacion.go`. |
+| Mull | Sin paquetes para MinGW: en Windows la reemplaza `tests/qa/mutacion.go`. Hay un piloto manual en `calidad.yml` con `financiamiento.c`; se queda solo si encuentra errores que el ejecutor propio no ve. |
 | Google Benchmark | Es C++ y no mide operaciones con base nueva en cada vuelta mejor que `test_rendimiento.c`. |
 | gcovr, lcov, llvm-cov | `tests/qa` lee el JSON de `gcov` directamente: da los mismos números que gcovr 8.3 en menos de un segundo por suite, contra unos 45. |
 | clang-tidy | Opcional: hay `.clang-tidy` para usarlo desde el editor, pero `tests/qa` no lo corre. |

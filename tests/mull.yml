@@ -1,0 +1,11 @@
+# Piloto de Mull (.github/workflows/calidad.yml). Se busca lo que mutacion.go no
+# prueba, como quitar una llamada; los operadores estan para poder comparar.
+mutators:
+  - cxx_default
+  - cxx_logical
+  - cxx_remove_void_call
+includePaths:
+  - .*/financiamiento\.c
+# Cada prueba usa su sandbox: dos mutantes de la misma prueba a la vez se pisan.
+parallelization:
+  executionWorkers: 1
