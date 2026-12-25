@@ -13,7 +13,7 @@
 #include <string.h>
 
 #ifdef _WIN32
-#include <windows.h>
+#include <windows.h> // NOSONAR: Windows no distingue mayusculas
 #endif
 
 #define FILAS 24
@@ -35,15 +35,17 @@ static unsigned long long direccion(const void *donde)
 {
 #ifdef _WIN32
     const char *base = (const char *)(void *)GetModuleHandleA(NULL);
-    return 0x140000000ull + (unsigned long long)((const char *)donde - base);
+    return 0x140000000ULL + (unsigned long long)((const char *)donde - base);
 #else
     return (unsigned long long)(size_t)donde;
 #endif
 }
 
-static void ver(size_t bytes, void *donde, void *camino)
+static const char *g_camino;
+
+static void ver(size_t bytes, void *donde, [[maybe_unused]] void *nada)
 {
-    fprintf(stderr, "%s: %zu bytes, pedidos en 0x%llx\n", (const char *)camino, bytes,
+    fprintf(stderr, "%s: %zu bytes, pedidos en 0x%llx\n", g_camino, bytes,
             direccion(donde));
 }
 
@@ -60,7 +62,8 @@ static void despues_de_accion(const char *camino, [[maybe_unused]] MonoFin fin)
     if (camino && mock_memoria_vivos(NULL, NULL) > 0)
     {
         g_fugas++;
-        mock_memoria_listar(ver, (void *)camino);
+        g_camino = camino;
+        mock_memoria_listar(ver, NULL);
     }
     preparar_datos();
     mock_memoria_vigilar(1);
@@ -94,10 +97,12 @@ static void sin_fugas(MonoModo modo, unsigned semilla)
 
 void setUp(void)
 {
+    /* Unity exige que exista. */
 }
 
 void tearDown(void)
 {
+    /* Unity exige que exista. */
 }
 
 static void test_entrada_valida_no_pierde_memoria(void)

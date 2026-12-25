@@ -83,6 +83,7 @@ void setUp(void)
 
 void tearDown(void)
 {
+    /* Unity exige que exista. */
 }
 
 /* ---------- tests ---------- */
@@ -113,7 +114,7 @@ static void test_auth_build_password_hash_formato_pbkdf2(void)
 {
     char hash[AUTH_HASH_SIZE];
     auth_build_password_hash("Pass1234", "0123456789abcdef0123456789abcdef", hash, sizeof(hash));
-    /* "pbkdf2-sha256$" (14) + "600000$" (7) + 64 hex = 85 */
+    /* El prefijo ocupa 14, las vueltas 7 y el resumen 64: 85 en total. */
     TEST_ASSERT_EQUAL_INT(85, (int)strlen(hash));
     TEST_ASSERT_TRUE(strncmp(hash, "pbkdf2-sha256$600000$", 21) == 0);
 }

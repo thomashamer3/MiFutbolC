@@ -1,3 +1,4 @@
+#include "entorno.h"
 #include "mono.h"
 
 #include "compat_port.h"
@@ -11,7 +12,7 @@
 
 #ifdef _WIN32
 #include <io.h>
-#include <windows.h>
+#include <windows.h> // NOSONAR: Windows no distingue mayusculas
 #define fd_dup _dup
 #define fd_dup2 _dup2
 #define fd_close _close
@@ -115,16 +116,11 @@ static void leer_pregunta(char *out, size_t tam)
     {
         out[i] = (char)tolower((unsigned char)out[i]);
     }
-    char *ultima = strrchr(out, '\n');
+    const char *ultima = strrchr(out, '\n');
     if (ultima && ultima[1] != '\0')
     {
         memmove(out, ultima + 1, strlen(ultima + 1) + 1);
     }
-}
-
-static int hay(const char *texto, const char *parte)
-{
-    return strstr(texto, parte) != NULL;
 }
 
 static void respuesta_hostil(char *out, size_t tam)
@@ -146,61 +142,96 @@ static void respuesta_hostil(char *out, size_t tam)
     snprintf(out, tam, "%s", basura[azar(sizeof(basura) / sizeof(basura[0]))]);
 }
 
-static void respuesta_valida(const char *p, char *out, size_t tam)
+/* Devuelve 0 si la pregunta no pide una fecha. */
+static int respuesta_fecha(const char *p, char *out, size_t tam)
 {
     static const char *const fechas[] = {"15/03/2025", "01/12/2024", "28/02/2023", "29/02/2024"};
 
-    if (hay(p, "enter para") || hay(p, "press enter"))
+    if (entorno_contiene_alguna(p, "yyyy-mm-dd|aaaa-mm-dd"))
     {
-        out[0] = '\0';
+        snprintf(out, tam, "2025-03-15%s", strstr(p, "hh") ? " 18:30" : "");
     }
-    else if (hay(p, "s/n") || hay(p, "y/n"))
-    {
-        snprintf(out, tam, "%s", azar(4) ? "s" : "n");
-    }
-    else if (hay(p, "yyyy-mm-dd") || hay(p, "aaaa-mm-dd"))
-    {
-        snprintf(out, tam, "2025-03-15%s", hay(p, "hh") ? " 18:30" : "");
-    }
-    else if (hay(p, "yyyy-mm") || hay(p, "aaaa-mm"))
+    else if (entorno_contiene_alguna(p, "yyyy-mm|aaaa-mm"))
     {
         snprintf(out, tam, "2025-03");
     }
-    else if (hay(p, "mm/yyyy") || hay(p, "mm/aaaa"))
+    else if (entorno_contiene_alguna(p, "mm/yyyy|mm/aaaa"))
     {
-        snprintf(out, tam, "%s", "03/2025");
+        snprintf(out, tam, "03/2025");
     }
-    else if (hay(p, "fecha") || hay(p, "dd/mm"))
+    else if (entorno_contiene_alguna(p, "fecha|dd/mm"))
     {
-        snprintf(out, tam, "%s%s", fechas[azar(4)], hay(p, "hora") || hay(p, "hh") ? " 18:30" : "");
-    }
-    else if (hay(p, "hh:mm") || hay(p, "hora"))
-    {
-        snprintf(out, tam, "18:30");
-    }
-    else if (hay(p, "precio") || hay(p, "monto") || hay(p, "costo") || hay(p, "presupuesto") ||
-             hay(p, "limite") || hay(p, "valor"))
-    {
-        snprintf(out, tam, "%u", 100 + azar(5000));
-    }
-    else if (hay(p, "anio") || hay(p, "a\xC3\xB1o"))
-    {
-        snprintf(out, tam, "%u", 2023 + azar(3));
-    }
-    else if (hay(p, "contrase"))
-    {
-        snprintf(out, tam, "clave1234");
-    }
-    else if (hay(p, "nombre") || hay(p, "descrip") || hay(p, "coment") || hay(p, "nota") ||
-             hay(p, "texto") || hay(p, "jugador:") || hay(p, "marca") || hay(p, "modelo") ||
-             hay(p, "rival") || hay(p, "titulo") || hay(p, "tag") || hay(p, "etiqueta"))
-    {
-        snprintf(out, tam, "Dato %u", azar(50));
+        snprintf(out, tam, "%s%s", fechas[azar(4)],
+                 entorno_contiene_alguna(p, "hora|hh") ? " 18:30" : "");
     }
     else
     {
-        snprintf(out, tam, "%u", azar(9) ? 1 + azar(6) : azar(25));
+        return 0;
     }
+    return 1;
+}
+
+static void respuesta_valida(const char *p, char *out, size_t tam)
+{
+    /* Texto fijo y, si hay tope, un numero desde @c base. Gana la primera que coincide. */
+    static const struct
+    {
+        const char *partes;
+        const char *texto;
+        unsigned base;
+        unsigned tope;
+    } reglas[] =
+    {
+        {"hh:mm|hora", "18:30", 0, 0},
+        {"precio|monto|costo|presupuesto|limite|valor", "", 100, 5000},
+        {"anio|a\xC3\xB1o", "", 2023, 3},
+        {"contrase", "clave1234", 0, 0},
+        {"nombre|descrip|coment|nota|texto|jugador:|marca|modelo|rival|titulo|tag|etiqueta", "Dato ", 0, 50}
+    };
+
+    if (entorno_contiene_alguna(p, "enter para|press enter"))
+    {
+        out[0] = '\0';
+        return;
+    }
+    if (entorno_contiene_alguna(p, "s/n|y/n"))
+    {
+        snprintf(out, tam, "%s", azar(4) ? "s" : "n");
+        return;
+    }
+    if (respuesta_fecha(p, out, tam))
+    {
+        return;
+    }
+    for (size_t i = 0; i < sizeof(reglas) / sizeof(reglas[0]); i++)
+    {
+        if (entorno_contiene_alguna(p, reglas[i].partes))
+        {
+            int n = snprintf(out, tam, "%s", reglas[i].texto);
+            if (reglas[i].tope)
+            {
+                snprintf(out + n, tam - (size_t)n, "%u", reglas[i].base + azar(reglas[i].tope));
+            }
+            return;
+        }
+    }
+    snprintf(out, tam, "%u", azar(9) ? 1 + azar(6) : azar(25));
+}
+
+/* Con MONO_TRAZA muestra cada pregunta con la respuesta que recibe. */
+static void trazar(const char *respuesta)
+{
+    if (!getenv("MONO_TRAZA"))
+    {
+        return;
+    }
+    char pregunta[80];
+    leer_pregunta(pregunta, sizeof(pregunta));
+    for (char *p = pregunta; *p; p++)
+    {
+        *p = (char)(*p == '\n' || *p == '\r' ? '/' : *p);
+    }
+    fprintf(stderr, "    %s => \"%s\"\n", pregunta, respuesta);
 }
 
 /* Devuelve la proxima respuesta, o NULL si la entrada ya esta cerrada. */
@@ -219,16 +250,7 @@ static const char *proxima_respuesta(void)
             size_t largo = strcspn(g.guion, "\n");
             snprintf(out, sizeof(out), "%.*s", (int)largo, g.guion);
             g.guion += largo + (g.guion[largo] == '\n');
-            if (getenv("MONO_TRAZA"))
-            {
-                char pregunta[80];
-                leer_pregunta(pregunta, sizeof(pregunta));
-                for (char *p = pregunta; *p; p++)
-                {
-                    *p = (char)(*p == '\n' || *p == '\r' ? '/' : *p);
-                }
-                fprintf(stderr, "    %s => \"%s\"\n", pregunta, out);
-            }
+            trazar(out);
             return out;
         }
     }
@@ -314,7 +336,7 @@ static int __cdecl mock_getch(void)
     /* Sin consola, _getch devuelve EOF para siempre. */
     return leer_linea(c, 2, stdin) ? (unsigned char)c[0] : EOF;
 }
-void *__imp__getch = (void *)mock_getch;
+void *__imp__getch = (void *)&mock_getch;
 #else
 int __real_getc(FILE *f);
 
@@ -382,7 +404,7 @@ static MonoFin ejecutar_accion(void (*accion)(void), int respuestas)
 {
     jmp_buf aqui;
     jmp_buf *anterior = g.salto;
-    volatile MonoFin fin = MONO_OK;
+    volatile MonoFin fin = MONO_OK; // NOSONAR: se cambia entre setjmp y longjmp
 
     g.quedan = g.modo == MONO_EOF ? 0 : respuestas;
     g.tras_eof = 0;
@@ -446,7 +468,7 @@ static MonoFin correr(const char *nombre, void (*accion)(void), int respuestas)
     fflush(stdout);
     int entrada = fd_dup(fd_fileno(stdin));
     int salida = fd_dup(fd_fileno(stdout));
-    if (!freopen(DISPOSITIVO_NULO, "r", stdin) || !freopen(SALIDA, "w", stdout))
+    if (!freopen(DISPOSITIVO_NULO, "r", stdin) || !freopen(SALIDA, "w", stdout)) // NOSONAR: estandar; el aviso es solo de MSVC
     {
         fprintf(stderr, "mono: no se pudo redirigir la consola\n");
         abort();

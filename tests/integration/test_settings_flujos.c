@@ -37,6 +37,7 @@ void setUp(void)
 
 void tearDown(void)
 {
+    /* Unity exige que exista. */
 }
 
 /* ---- settings_init / settings_save ---- */
@@ -44,7 +45,7 @@ void tearDown(void)
 static void test_init_carga_valores_guardados(void)
 {
     preparar_settings(3, 1, 1, 2, 0);
-    AppSettings *s = settings_get();
+    const AppSettings *s = settings_get();
     TEST_ASSERT_TRUE(s->theme == THEME_GREEN);
     TEST_ASSERT_TRUE(s->language == LANGUAGE_ENGLISH);
     TEST_ASSERT_TRUE(s->mode == MODE_ADVANCED);

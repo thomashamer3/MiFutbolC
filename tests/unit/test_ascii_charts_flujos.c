@@ -14,11 +14,8 @@
 #define BLOCK_U5 "\xe2\x96\x85"
 
 static const double *g_valores = NULL;
-static const char **g_etiquetas = NULL;
 static int g_cantidad = 0;
-static const char *g_titulo = NULL;
 static int g_param1 = 0;
-static int g_param2 = 0;
 
 static void ejecutar_minigrafico(void)
 {
@@ -157,6 +154,7 @@ void setUp(void)
 
 void tearDown(void)
 {
+    /* Unity exige que exista. */
 }
 
 int main(void)

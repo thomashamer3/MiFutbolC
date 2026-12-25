@@ -10,6 +10,7 @@
  */
 #include "unity/unity.h"
 #include "helpers/entorno.h"
+#include "compat_port.h"
 #include "helpers/mono.h"
 #include "mocks/mock_sistema.h"
 #include "utils.h"
@@ -128,8 +129,8 @@ static int exportar_equipo(void *ctx)
 static int reconfigurar_uno(void *ctx)
 {
     (void)ctx;
-    strcpy(g_sql_conteo, "SELECT COUNT(*) FROM equipo WHERE id = 1");
-    strcpy(g_sql_pagina, "SELECT id, nombre FROM equipo WHERE id = 1 LIMIT ? OFFSET ?");
+    strcpy_s(g_sql_conteo, sizeof(g_sql_conteo), "SELECT COUNT(*) FROM equipo WHERE id = 1");
+    strcpy_s(g_sql_pagina, sizeof(g_sql_pagina), "SELECT id, nombre FROM equipo WHERE id = 1 LIMIT ? OFFSET ?");
     return 1;
 }
 
@@ -635,6 +636,7 @@ void setUp(void)
 
 void tearDown(void)
 {
+    /* Unity exige que exista. */
 }
 
 int main(void)

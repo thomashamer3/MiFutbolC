@@ -12,7 +12,7 @@
 typedef struct
 {
     int bloquear;         /* 1: no se lanza ningun programa ni se duerme */
-    int abrir_ok;         /* respuesta de ShellExecuteA con bloquear en 1 */
+    int abrir_ok;         /* respuesta de ShellExecuteA o xdg-open con bloquear en 1 */
     int abiertos;         /* cuantas veces se pidio abrir algo */
     int procesos;         /* cuantos procesos se quisieron lanzar */
     int carpeta_falla;    /* 1: SHGetFolderPathA devuelve error */
@@ -34,5 +34,9 @@ const char *mock_sandbox(void);
 /* Cambia el sandbox a @p dir (ya creada): cada test usa el suyo y pueden correr
  * en paralelo. */
 void mock_sandbox_fijar(const char *dir);
+
+/* Linux: hace que exista un "xdg-open", que con bloquear y abrir_ok en 1 se cuenta en
+ * `abiertos` sin abrir nada. En Windows ya lo hace el reemplazo de ShellExecuteA. */
+void mock_visor_instalar(void);
 
 #endif

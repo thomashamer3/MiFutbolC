@@ -1,10 +1,10 @@
 /*
  * import.c - Pruebas de importacion desde JSON, sincronizacion de partidos
- * pendientes, marcador de auto-sync e importacion completa ("todo") via menu.
+ * pendientes, marcador de auto-sync e importacion completa via menu.
  * Cubre: importar_camisetas_json, importar_partidos_json,
  * importar_partidos_desde_ruta, sincronizacion_automatica_activa,
  * alternar_sincronizacion_automatica, sincronizar_partidos_pendientes,
- * importar_estadisticas_json y menu_importar (opcion 5, importar todo JSON).
+ * importar_estadisticas_json y menu_importar (opcion 5, importar completo desde JSON).
  *
  */
 
@@ -349,7 +349,7 @@ static void test_estadisticas_json_sin_archivo_no_inserta(void)
     TEST_ASSERT_TRUE(strstr(mono_salida(), "No se pudo abrir") != NULL);
 }
 
-/* ===================== IMPORTAR TODO DESDE MENU ===================== */
+/* ===================== IMPORTACION COMPLETA DESDE MENU ===================== */
 
 static void test_menu_importar_todo_json_rapido_importa_las_entidades(void)
 {
@@ -362,7 +362,7 @@ static void test_menu_importar_todo_json_rapido_importa_las_entidades(void)
                     "[{\"camiseta\":\"Negra\",\"goles\":4,\"asistencias\":2,"
                     "\"partidos\":6,\"victorias\":3,\"empates\":1,\"derrotas\":2}]");
 
-    /* Opcion 5: importar todo (JSON). El "" responde el pause_console final. */
+    /* Opcion 5: importacion completa (JSON). El "" responde el pause_console final. */
     TEST_ASSERT_EQUAL_INT(MONO_OK, mono_guion(menu_importar, "5\n\n0\n"));
 
     TEST_ASSERT_EQUAL_STRING("Negra", entorno_texto("SELECT nombre FROM camiseta WHERE id = 7"));
@@ -382,6 +382,7 @@ void setUp(void)
 
 void tearDown(void)
 {
+    /* Unity exige que exista. */
 }
 
 int main(void)

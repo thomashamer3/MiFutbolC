@@ -57,6 +57,7 @@ void setUp(void)
 
 void tearDown(void)
 {
+    /* Unity exige que exista. */
 }
 
 /* ---------- el esquema no cambia sin querer ---------- */
@@ -89,7 +90,7 @@ static char g_esquema[65536];
 static void test_esquema_igual_al_guardado(void)
 {
     size_t largo = escribir_esquema(g_esquema, sizeof(g_esquema));
-    if (getenv("ACTUALIZAR_ESQUEMA"))
+    if (getenv("ACTUALIZAR_ESQUEMA")) // NOSONAR: estandar; el aviso es solo de MSVC
     {
         entorno_escribir(TESTS_DIR "/database/esquema.txt", g_esquema, largo);
     }
@@ -347,7 +348,9 @@ static void test_migrar_base_antigua_conserva_los_datos(void)
         app_log_close();
         snprintf(strrchr(ruta, '.'), 5, ".log");
         char *log = entorno_leer(ruta, NULL);
-        printf("%s\n", log ? log + (strlen(log) > 1500 ? strlen(log) - 1500 : 0) : "sin registro");
+        size_t largo = log ? strlen(log) : 0;
+        size_t desde = largo > 1500 ? largo - 1500 : 0;
+        printf("%s\n", log ? log + desde : "sin registro");
         free(log);
         TEST_FAIL_MESSAGE("no abre una base antigua");
     }

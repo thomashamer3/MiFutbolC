@@ -147,10 +147,12 @@ static void recorrer(const char *pragma, unsigned semilla)
 
 void setUp(void)
 {
+    /* Unity exige que exista. */
 }
 
 void tearDown(void)
 {
+    /* Unity exige que exista. */
 }
 
 static void test_base_de_solo_lectura(void)

@@ -159,6 +159,7 @@ static int sq_init([[maybe_unused]] void *ctx)
 
 static void sq_shutdown([[maybe_unused]] void *ctx)
 {
+    /* No hay nada que cerrar. */
 }
 
 void mock_memoria_iniciar(void)

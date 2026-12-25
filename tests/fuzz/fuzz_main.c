@@ -9,7 +9,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/stat.h>
 
 #define MAX_ENTRADAS 4000
 #define MAX_LARGO 65536
@@ -29,17 +28,11 @@ static uint32_t azar(uint32_t tope)
 
 static void cargar(const char *ruta)
 {
-    struct stat st;
-    if (stat(ruta, &st) != 0)
+    DIR *d = opendir(ruta);
+    if (d)
     {
-        fprintf(stderr, "no existe: %s\n", ruta);
-        exit(2);
-    }
-    if (S_ISDIR(st.st_mode))
-    {
-        DIR *d = opendir(ruta);
         struct dirent const *e;
-        while (d && (e = readdir(d)) != NULL)
+        while ((e = readdir(d)) != NULL)
         {
             char hijo[1200];
             if (e->d_name[0] != '.')
@@ -48,10 +41,7 @@ static void cargar(const char *ruta)
                 cargar(hijo);
             }
         }
-        if (d)
-        {
-            closedir(d);
-        }
+        closedir(d);
         return;
     }
     FILE *f = fopen(ruta, "rb"); // NOSONAR: corpus del repositorio

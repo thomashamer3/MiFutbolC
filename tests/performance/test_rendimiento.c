@@ -12,6 +12,7 @@
  *   MIFUTBOLC_PERF_GUARDAR  1: escribe la linea de base en lugar de comparar
  */
 #include "helpers/entorno.h"
+#include "compat_port.h"
 #include "helpers/mono.h"
 #include "mocks/mock_memoria.h"
 #include "estadisticas_generales.h"
@@ -26,8 +27,8 @@
 #include <time.h>
 
 #ifdef _WIN32
-#include <windows.h>
-#include <psapi.h>
+#include <windows.h> // NOSONAR: Windows no distingue mayusculas
+#include <psapi.h> // NOSONAR: Windows no distingue mayusculas
 #else
 #include <sys/resource.h>
 #endif
@@ -131,9 +132,11 @@ static void sql_paso(const char *sql, int parametro)
         sqlite3_bind_int(g_stmt, 1, parametro);
     }
     int rc;
-    while ((rc = sqlite3_step(g_stmt)) == SQLITE_ROW)
+    do
     {
+        rc = sqlite3_step(g_stmt);
     }
+    while (rc == SQLITE_ROW);
     sqlite3_finalize(g_stmt);
     TEST_ASSERT_EQUAL_INT(SQLITE_DONE, rc);
 }
@@ -316,13 +319,10 @@ static double relacion_guardada(const char *tamano, const char *operacion)
     return valor;
 }
 
-static void medir(const Tamano *t, int n, double umbral)
+/* Llena @p ms y devuelve cuantas muestras tomo. */
+static int tomar_muestras(const Operacion *op, double *ms, double *total, long *reservas)
 {
-    static double ms[MAX_MUESTRAS];
-    const Operacion *op = &g_operaciones[n];
     int cuantas = op->muestras;
-    double total = 0;
-    long reservas = 0;
     for (int i = -1; i < cuantas; i++)
     {
         if (op->antes)
@@ -338,32 +338,44 @@ static void medir(const Tamano *t, int n, double umbral)
             continue; /* la primera calienta la cache */
         }
         ms[i] = tardo;
-        total += tardo;
-        reservas = mock_memoria_reservas();
+        *total += tardo;
+        *reservas = mock_memoria_reservas();
         /* En los tamanos grandes, menos muestras si ya junto bastante tiempo. */
-        if (total > 5000 && i >= 2)
+        if (*total > 5000 && i >= 2)
         {
             cuantas = i + 1;
         }
     }
+    return cuantas;
+}
+
+/* P95 y P99 solo con muestras suficientes para que digan algo. */
+static void percentil(char *out, size_t tam, const double *ms, int cuantas, int cual, int minimo)
+{
+    out[0] = '\0';
+    if (cuantas >= minimo)
+    {
+        snprintf(out, tam, "%.3f", ms[(cuantas * cual) / 100]);
+    }
+}
+
+static void medir(const Tamano *t, int n, double umbral)
+{
+    static double ms[MAX_MUESTRAS];
+    const Operacion *op = &g_operaciones[n];
+    double total = 0;
+    long reservas = 0;
+    int cuantas = tomar_muestras(op, ms, &total, &reservas);
     qsort(ms, (size_t)cuantas, sizeof(double), comparar);
     double mediana = ms[cuantas / 2];
-    double p95 = ms[(cuantas * 95) / 100];
     double relacion = mediana / g_calibracion;
     double crece = g_medianas_previas[n] > 0 ? mediana / g_medianas_previas[n] : 0;
     g_medianas_previas[n] = mediana;
 
-    /* P95 y P99 solo con muestras suficientes para que digan algo. */
-    char s95[24] = "";
-    char s99[24] = "";
-    if (cuantas >= 20)
-    {
-        snprintf(s95, sizeof(s95), "%.3f", p95);
-    }
-    if (cuantas >= 100)
-    {
-        snprintf(s99, sizeof(s99), "%.3f", ms[(cuantas * 99) / 100]);
-    }
+    char s95[24];
+    char s99[24];
+    percentil(s95, sizeof(s95), ms, cuantas, 95, 20);
+    percentil(s99, sizeof(s99), ms, cuantas, 99, 100);
     fprintf(g_informe, "%s,%d,%s,%d,%.3f,%.3f,%s,%s,%.1f,%ld,%ld,%.1f,%.3f\n", t->nombre, t->filas,
             op->nombre, cuantas, total / cuantas, mediana, s95, s99, 1000.0 * cuantas / total, reservas,
             pico_kb(), crece, relacion);
@@ -384,16 +396,18 @@ static void medir(const Tamano *t, int n, double umbral)
 
 void setUp(void)
 {
+    /* Unity exige que exista. */
 }
 
 void tearDown(void)
 {
+    /* Unity exige que exista. */
 }
 
 static void test_rendimiento_contra_la_linea_de_base(void)
 {
-    const char *hasta = getenv("MIFUTBOLC_PERF_TAMANO");
-    const char *umbral = getenv("MIFUTBOLC_PERF_UMBRAL");
+    const char *hasta = getenv("MIFUTBOLC_PERF_TAMANO"); // NOSONAR: estandar; el aviso es solo de MSVC
+    const char *umbral = getenv("MIFUTBOLC_PERF_UMBRAL"); // NOSONAR: estandar; el aviso es solo de MSVC
     g_calibracion = calibrar();
     TEST_ASSERT_TRUE(g_calibracion > 0);
     fprintf(g_informe, "tamano,partidos,operacion,muestras,media_ms,mediana_ms,p95_ms,p99_ms,"
@@ -463,13 +477,12 @@ int main(void)
     {
         return 1;
     }
-    const char *guardar = getenv("MIFUTBOLC_PERF_GUARDAR");
+    const char *guardar = getenv("MIFUTBOLC_PERF_GUARDAR"); // NOSONAR: estandar; el aviso es solo de MSVC
     if (guardar && guardar[0] == '1')
     {
         g_nueva_base = fopen(BASE, "w");
     }
-    g_informe = fopen("rendimiento.csv", "w");
-    if (!g_informe || (guardar && guardar[0] == '1' && !g_nueva_base))
+    if (fopen_s(&g_informe, "rendimiento.csv", "w") != 0 || !g_informe || (guardar && guardar[0] == '1' && !g_nueva_base))
     {
         return 1;
     }

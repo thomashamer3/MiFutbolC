@@ -112,6 +112,9 @@ static void test_funciones_seguras_de_texto(void)
     TEST_ASSERT_EQUAL_INT(0, strcpy_s(chico, sizeof(chico), "a"));
     TEST_ASSERT_EQUAL_INT(0, strcat_s(chico, sizeof(chico), "b"));
     TEST_ASSERT_EQUAL_STRING("ab", chico);
+    TEST_ASSERT_EQUAL_INT(0, strncat_s(chico, sizeof(chico), "c", _TRUNCATE));
+    TEST_ASSERT_NOT_EQUAL(0, strncat_s(chico, sizeof(chico), "d", _TRUNCATE));
+    TEST_ASSERT_EQUAL_STRING("abc", chico);
 }
 
 static void test_acentos_en_utf8(void)

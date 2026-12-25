@@ -9,10 +9,12 @@
 /* Unity los pide aunque aca no se use su runner. */
 void setUp(void)
 {
+    /* Unity exige que exista. */
 }
 
 void tearDown(void)
 {
+    /* Unity exige que exista. */
 }
 
 static sqlite3 *g_original;
@@ -46,7 +48,7 @@ void fuzz_preparar(const char *nombre)
 #else
     const char *nulo = "/dev/null";
 #endif
-    if (!freopen(nulo, "r", stdin) || !freopen(nulo, "w", stdout))
+    if (!freopen(nulo, "r", stdin) || !freopen(nulo, "w", stdout)) // NOSONAR: estandar; el aviso es solo de MSVC
     {
         abort();
     }

@@ -30,6 +30,7 @@ void setUp(void)
 
 void tearDown(void)
 {
+    /* Unity exige que exista. */
 }
 
 /* --- crear_camiseta --- */
@@ -241,12 +242,19 @@ static void test_menu_cargar_informacion_completa(void)
 
 /* --- Ajustes Imagen: guardar visor preferido (opcion 8, submenu 1) --- */
 
-static void test_menu_ajustes_visor_guarda_mspaint(void)
-{
-    /* En Windows solo se aceptan 'auto' o 'mspaint'. */
-    mono_guion(envoltorio_menu_camisetas, "8\n1\nmspaint\n\n0\n0\n");
+/* Windows solo acepta 'auto' o 'mspaint'; Linux, cualquier programa instalado. */
+#ifdef _WIN32
+#define VISOR "mspaint"
+#else
+#define VISOR "xdg-open"
+#endif
 
-    TEST_ASSERT_EQUAL_STRING("mspaint",
+static void test_menu_ajustes_visor_guarda_el_elegido(void)
+{
+    mock_visor_instalar();
+    mono_guion(envoltorio_menu_camisetas, "8\n1\n" VISOR "\n\n0\n0\n");
+
+    TEST_ASSERT_EQUAL_STRING(VISOR,
         entorno_texto("SELECT image_viewer FROM settings WHERE id=1"));
 }
 
@@ -307,6 +315,7 @@ static void test_ver_imagen_con_imagen_auto_llama_a_abrir(void)
     entorno_sql("INSERT OR REPLACE INTO settings(id, image_viewer) "
                 "VALUES(1, 'auto')");
 
+    mock_visor_instalar();
     mock_sistema.abrir_ok = 1;
 
     mono_guion(ver_imagen_camiseta, "1\n\n");
@@ -316,17 +325,18 @@ static void test_ver_imagen_con_imagen_auto_llama_a_abrir(void)
     TEST_ASSERT_EQUAL_INT(1, mock_sistema.abiertos);
 }
 
-static void test_ver_imagen_con_imagen_mspaint(void)
+static void test_ver_imagen_con_visor_elegido(void)
 {
     char ruta[1024];
-    snprintf(ruta, sizeof(ruta), "%s/test_cam_mspaint.jpg", get_images_dir());
+    snprintf(ruta, sizeof(ruta), "%s/test_cam_visor.jpg", get_images_dir());
     entorno_escribir(ruta, "jpgdata", 7);
 
     entorno_sql("INSERT INTO camiseta(id, nombre, imagen_ruta) "
-                "VALUES(1, 'C1', 'test_cam_mspaint.jpg')");
+                "VALUES(1, 'C1', 'test_cam_visor.jpg')");
     entorno_sql("INSERT OR REPLACE INTO settings(id, image_viewer) "
-                "VALUES(1, 'mspaint')");
+                "VALUES(1, '" VISOR "')");
 
+    mock_visor_instalar();
     mock_sistema.abrir_ok = 1;
 
     mono_guion(ver_imagen_camiseta, "1\n\n");
@@ -338,21 +348,22 @@ static void test_ver_imagen_con_imagen_mspaint(void)
 static void test_ver_imagen_con_visor_no_soportado(void)
 {
     char ruta[1024];
-    snprintf(ruta, sizeof(ruta), "%s/test_cam_gedit.jpg", get_images_dir());
+    snprintf(ruta, sizeof(ruta), "%s/test_cam_ausente.jpg", get_images_dir());
     entorno_escribir(ruta, "jpgdata", 7);
 
     entorno_sql("INSERT INTO camiseta(id, nombre, imagen_ruta) "
-                "VALUES(1, 'C1', 'test_cam_gedit.jpg')");
+                "VALUES(1, 'C1', 'test_cam_ausente.jpg')");
     entorno_sql("INSERT OR REPLACE INTO settings(id, image_viewer) "
-                "VALUES(1, 'gedit')");
+                "VALUES(1, 'visor-ausente')");
 
+    mock_visor_instalar();
     mock_sistema.abrir_ok = 1;
 
     mono_guion(ver_imagen_camiseta, "1\n\n");
 
     /* Aparece el aviso con el nombre del visor no soportado y luego se abre
      * con la aplicacion por defecto. */
-    TEST_ASSERT_NOT_NULL(strstr(mono_salida(), "gedit"));
+    TEST_ASSERT_NOT_NULL(strstr(mono_salida(), "visor-ausente"));
     TEST_ASSERT_NOT_NULL(strstr(mono_salida(), "Abriendo imagen"));
     TEST_ASSERT_EQUAL_INT(1, mock_sistema.abiertos);
 }
@@ -379,13 +390,13 @@ int main(void)
     RUN_TEST(test_menu_reactivar_reactiva);
     RUN_TEST(test_menu_ver_informacion_muestra_datos);
     RUN_TEST(test_menu_cargar_informacion_completa);
-    RUN_TEST(test_menu_ajustes_visor_guarda_mspaint);
+    RUN_TEST(test_menu_ajustes_visor_guarda_el_elegido);
     RUN_TEST(test_menu_ajustes_visor_auto_guarda_vacio);
     RUN_TEST(test_menu_ajustes_visor_rechaza_gedit_en_windows);
     RUN_TEST(test_menu_sortear_marca_camiseta);
     RUN_TEST(test_ver_imagen_sin_imagen);
     RUN_TEST(test_ver_imagen_con_imagen_auto_llama_a_abrir);
-    RUN_TEST(test_ver_imagen_con_imagen_mspaint);
+    RUN_TEST(test_ver_imagen_con_visor_elegido);
     RUN_TEST(test_ver_imagen_con_visor_no_soportado);
 
     int fallos = UNITY_END();

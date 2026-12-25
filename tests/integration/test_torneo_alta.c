@@ -63,6 +63,7 @@ void setUp(void)
 
 void tearDown(void)
 {
+    /* Unity exige que exista. */
 }
 
 /* ---------- crear_torneo: seleccion de tipo/formato por cantidad ---------- */
@@ -81,7 +82,7 @@ static void test_crear_torneo_4_6_opcion_1_ida_y_vuelta_round_robin(void)
 
 static void test_crear_torneo_4_6_opcion_2_grupos_con_final(void)
 {
-    /* cantidad 6: MINI_GRUPO_CON_FINAL(1), GRUPOS_Y_ELIMINACION(3) */
+    /* cantidad 6: MINI_GRUPO_CON_FINAL vale 1 y GRUPOS_Y_ELIMINACION vale 3. */
     mono_guion(crear_torneo, "Mini Grupo\nno\n6\n2\n\n0\n\n");
     TEST_ASSERT_EQUAL_INT(3, (int)entorno_entero("SELECT tipo_torneo FROM torneo WHERE id = 1;"));
     TEST_ASSERT_EQUAL_INT(1, (int)entorno_entero("SELECT formato_torneo FROM torneo WHERE id = 1;"));
@@ -98,7 +99,7 @@ static void test_crear_torneo_7_12_opcion_1_default_solo_ida(void)
 
 static void test_crear_torneo_7_12_opcion_2_liga_doble(void)
 {
-    /* cantidad 10: LIGA_DOBLE(3), IDA_Y_VUELTA(0) */
+    /* cantidad 10: LIGA_DOBLE vale 3 y IDA_Y_VUELTA vale 0. */
     mono_guion(crear_torneo, "Liga Doble\nno\n10\n2\n\n0\n\n");
     TEST_ASSERT_EQUAL_INT(0, (int)entorno_entero("SELECT tipo_torneo FROM torneo WHERE id = 1;"));
     TEST_ASSERT_EQUAL_INT(3, (int)entorno_entero("SELECT formato_torneo FROM torneo WHERE id = 1;"));
@@ -106,7 +107,7 @@ static void test_crear_torneo_7_12_opcion_2_liga_doble(void)
 
 static void test_crear_torneo_7_12_opcion_3_grupos_con_final(void)
 {
-    /* cantidad 7 (limite inferior): GRUPOS_CON_FINAL(4), GRUPOS_Y_ELIMINACION(3) */
+    /* cantidad 7 (limite inferior): GRUPOS_CON_FINAL vale 4 y GRUPOS_Y_ELIMINACION vale 3. */
     mono_guion(crear_torneo, "Grupos Siete\nno\n7\n3\n\n0\n\n");
     TEST_ASSERT_EQUAL_INT(3, (int)entorno_entero("SELECT tipo_torneo FROM torneo WHERE id = 1;"));
     TEST_ASSERT_EQUAL_INT(4, (int)entorno_entero("SELECT formato_torneo FROM torneo WHERE id = 1;"));
@@ -114,7 +115,7 @@ static void test_crear_torneo_7_12_opcion_3_grupos_con_final(void)
 
 static void test_crear_torneo_7_12_opcion_4_copa_simple(void)
 {
-    /* cantidad 12 (limite superior): COPA_SIMPLE(5), ELIMINACION_DIRECTA(2) */
+    /* cantidad 12 (limite superior): COPA_SIMPLE vale 5 y ELIMINACION_DIRECTA vale 2. */
     mono_guion(crear_torneo, "Copa Doce\nno\n12\n4\n\n0\n\n");
     TEST_ASSERT_EQUAL_INT(2, (int)entorno_entero("SELECT tipo_torneo FROM torneo WHERE id = 1;"));
     TEST_ASSERT_EQUAL_INT(5, (int)entorno_entero("SELECT formato_torneo FROM torneo WHERE id = 1;"));
@@ -122,7 +123,7 @@ static void test_crear_torneo_7_12_opcion_4_copa_simple(void)
 
 static void test_crear_torneo_13_20_opcion_1_default_grupos_eliminacion(void)
 {
-    /* opcion 1 no cambia: GRUPOS_ELIMINACION(6), GRUPOS_Y_ELIMINACION(3) */
+    /* opcion 1 no cambia: GRUPOS_ELIMINACION vale 6 y GRUPOS_Y_ELIMINACION vale 3. */
     mono_guion(crear_torneo, "Grupos Trece\nno\n13\n1\n\n0\n\n");
     TEST_ASSERT_EQUAL_INT(3, (int)entorno_entero("SELECT tipo_torneo FROM torneo WHERE id = 1;"));
     TEST_ASSERT_EQUAL_INT(6, (int)entorno_entero("SELECT formato_torneo FROM torneo WHERE id = 1;"));
@@ -130,7 +131,7 @@ static void test_crear_torneo_13_20_opcion_1_default_grupos_eliminacion(void)
 
 static void test_crear_torneo_13_20_opcion_2_copa_repechaje(void)
 {
-    /* cantidad 20 (limite superior): COPA_REPECHAJE(7), ELIMINACION_DIRECTA(2) */
+    /* cantidad 20 (limite superior): COPA_REPECHAJE vale 7 y ELIMINACION_DIRECTA vale 2. */
     mono_guion(crear_torneo, "Repechaje\nno\n20\n2\n\n0\n\n");
     TEST_ASSERT_EQUAL_INT(2, (int)entorno_entero("SELECT tipo_torneo FROM torneo WHERE id = 1;"));
     TEST_ASSERT_EQUAL_INT(7, (int)entorno_entero("SELECT formato_torneo FROM torneo WHERE id = 1;"));
@@ -146,7 +147,7 @@ static void test_crear_torneo_13_20_opcion_3_liga_grande(void)
 
 static void test_crear_torneo_21_opcion_1_multiples_grupos(void)
 {
-    /* cantidad 21 (limite inferior): MULTIPLES_GRUPOS(9), GRUPOS_Y_ELIMINACION(3) */
+    /* cantidad 21 (limite inferior): MULTIPLES_GRUPOS vale 9 y GRUPOS_Y_ELIMINACION vale 3. */
     mono_guion(crear_torneo, "Multiples\nno\n21\n1\n\n0\n\n");
     TEST_ASSERT_EQUAL_INT(3, (int)entorno_entero("SELECT tipo_torneo FROM torneo WHERE id = 1;"));
     TEST_ASSERT_EQUAL_INT(9, (int)entorno_entero("SELECT formato_torneo FROM torneo WHERE id = 1;"));
@@ -285,7 +286,7 @@ static void test_modificar_torneo_equipo_fijo_cancelado(void)
 
 static void test_modificar_tipo_formato_cantidad_4_opcion_2(void)
 {
-    /* 4 equipos, opcion 2: MINI_GRUPO_CON_FINAL(1), GRUPOS_Y_ELIMINACION(3) */
+    /* 4 equipos, opcion 2: MINI_GRUPO_CON_FINAL vale 1 y GRUPOS_Y_ELIMINACION vale 3. */
     insertar_torneo(1, "Base", 4, 0, 0);
     mono_guion(modificar_torneo, "1\n4\n2\n\n\n");
     TEST_ASSERT_EQUAL_INT(3, (int)entorno_entero("SELECT tipo_torneo FROM torneo WHERE id = 1;"));
@@ -294,7 +295,7 @@ static void test_modificar_tipo_formato_cantidad_4_opcion_2(void)
 
 static void test_modificar_tipo_formato_cantidad_10_opcion_4(void)
 {
-    /* 10 equipos, opcion 4: COPA_SIMPLE(5), ELIMINACION_DIRECTA(2) */
+    /* 10 equipos, opcion 4: COPA_SIMPLE vale 5 y ELIMINACION_DIRECTA vale 2. */
     insertar_torneo(1, "Base", 10, 0, 0);
     mono_guion(modificar_torneo, "1\n4\n4\n\n\n");
     TEST_ASSERT_EQUAL_INT(2, (int)entorno_entero("SELECT tipo_torneo FROM torneo WHERE id = 1;"));
@@ -303,7 +304,7 @@ static void test_modificar_tipo_formato_cantidad_10_opcion_4(void)
 
 static void test_modificar_tipo_formato_cantidad_15_opcion_1(void)
 {
-    /* 13-20, opcion 1: GRUPOS_ELIMINACION(6), GRUPOS_Y_ELIMINACION(3) */
+    /* 13-20, opcion 1: GRUPOS_ELIMINACION vale 6 y GRUPOS_Y_ELIMINACION vale 3. */
     insertar_torneo(1, "Base", 15, 0, 0);
     mono_guion(modificar_torneo, "1\n4\n1\n\n\n");
     TEST_ASSERT_EQUAL_INT(3, (int)entorno_entero("SELECT tipo_torneo FROM torneo WHERE id = 1;"));
@@ -312,7 +313,7 @@ static void test_modificar_tipo_formato_cantidad_15_opcion_1(void)
 
 static void test_modificar_tipo_formato_cantidad_15_opcion_2(void)
 {
-    /* 13-20, opcion 2: COPA_REPECHAJE(7), ELIMINACION_DIRECTA(2) */
+    /* 13-20, opcion 2: COPA_REPECHAJE vale 7 y ELIMINACION_DIRECTA vale 2. */
     insertar_torneo(1, "Base", 15, 0, 0);
     mono_guion(modificar_torneo, "1\n4\n2\n\n\n");
     TEST_ASSERT_EQUAL_INT(2, (int)entorno_entero("SELECT tipo_torneo FROM torneo WHERE id = 1;"));
@@ -321,7 +322,7 @@ static void test_modificar_tipo_formato_cantidad_15_opcion_2(void)
 
 static void test_modificar_tipo_formato_cantidad_25_opcion_2(void)
 {
-    /* 21+, opcion 2: ELIMINACION_FASES(10), ELIMINACION_DIRECTA(2) */
+    /* 21+, opcion 2: ELIMINACION_FASES vale 10 y ELIMINACION_DIRECTA vale 2. */
     insertar_torneo(1, "Base", 25, 0, 0);
     mono_guion(modificar_torneo, "1\n4\n2\n\n\n");
     TEST_ASSERT_EQUAL_INT(2, (int)entorno_entero("SELECT tipo_torneo FROM torneo WHERE id = 1;"));

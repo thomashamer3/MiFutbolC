@@ -9,6 +9,10 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#ifndef _WIN32
+#include <fcntl.h>
+#include <unistd.h>
+#endif
 #include <time.h>
 #ifdef _WIN32
 #include <ShlObj.h>
@@ -257,8 +261,14 @@ static int asegurar_directorio(const char *path, const char *nombre)
 #ifndef _WIN32
     if (already_exists)
     {
-        /* Las versiones anteriores las creaban legibles para todos. */
-        (void)chmod(path, 0700);
+        /* Las versiones anteriores las creaban legibles para todos. Se cambia la
+         * carpeta ya abierta y no por su nombre, que podria apuntar a otra. */
+        int carpeta = open(path, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+        if (carpeta >= 0)
+        {
+            (void)fchmod(carpeta, 0700);
+            close(carpeta);
+        }
     }
 #endif
     if (!already_exists)
@@ -2936,6 +2946,69 @@ static int conexion_tiene_tabla_partido(sqlite3 *conn)
     return existe;
 }
 
+/* Abre el origen y lo valida antes de tocar la base actual. NULL si no sirve. */
+static sqlite3 *abrir_origen_valido(const char *source_path, char *detalle, size_t detalle_size,
+                                    DbRestaurarResultado *motivo)
+{
+    *motivo = DB_RESTAURAR_ORIGEN_NO_ABRE;
+    if (!source_path || source_path[0] == '\0')
+    {
+        snprintf(detalle, detalle_size, "Ruta de origen vacia");
+        return NULL;
+    }
+
+    /* El origen se abre solo lectura: no se modifica ni se crea si no existe. */
+    sqlite3 *origen = NULL;
+    if (sqlite3_open_v2(source_path, &origen, SQLITE_OPEN_READONLY, NULL) != SQLITE_OK)
+    {
+        snprintf(detalle, detalle_size, "%s", origen ? sqlite3_errmsg(origen) : "sin memoria");
+        sqlite3_close(origen);
+        return NULL;
+    }
+
+    *motivo = DB_RESTAURAR_ORIGEN_INVALIDO;
+    if (!verificar_integridad_conexion(origen, detalle, detalle_size))
+    {
+        sqlite3_close(origen);
+        return NULL;
+    }
+    if (!conexion_tiene_tabla_partido(origen))
+    {
+        snprintf(detalle, detalle_size, "El origen no tiene la tabla partido");
+        sqlite3_close(origen);
+        return NULL;
+    }
+    return origen;
+}
+
+/* El archivo puede traer la sesion de otra persona. La abierta sigue solo si es de
+ * la misma cuenta y de los mismos servidores: el token se envia a esas direcciones. */
+static int dejar_solo_la_sesion_propia(int hay_sesion)
+{
+    int rc = buscar_tabla_sync(db);
+    if (rc == SQLITE_OK)
+    {
+        rc = sqlite3_exec(db, "DELETE FROM main.sync_config WHERE clave = 'token'", NULL, NULL, NULL);
+        if (rc == SQLITE_OK && hay_sesion)
+        {
+            rc = sqlite3_exec(db, "INSERT INTO main.sync_config SELECT * FROM temp.sesion"
+                              " WHERE clave = 'token'"
+                              " AND EXISTS (SELECT 1 FROM temp.sesion s JOIN main.sync_config c"
+                              " ON c.clave = s.clave AND c.valor = s.valor WHERE s.clave = 'user_id')"
+                              " AND NOT EXISTS (SELECT clave, valor FROM main.sync_config"
+                              " WHERE clave IN ('url_local', 'url_remota') AND valor <> ''"
+                              " EXCEPT SELECT clave, valor FROM temp.sesion)",
+                              NULL, NULL, NULL);
+        }
+    }
+    else if (rc == SQLITE_ERROR)
+    {
+        rc = SQLITE_OK;
+    }
+    sqlite3_exec(db, "DROP TABLE IF EXISTS temp.sesion", NULL, NULL, NULL);
+    return rc == SQLITE_OK;
+}
+
 DbRestaurarResultado db_restaurar_desde_archivo(const char *source_path, char *detalle,
         size_t detalle_size)
 {
@@ -2952,32 +3025,11 @@ DbRestaurarResultado db_restaurar_desde_archivo(const char *source_path, char *d
         snprintf(detalle, detalle_size, "No hay conexion abierta");
         return DB_RESTAURAR_SIN_CONEXION;
     }
-    if (!source_path || source_path[0] == '\0')
+    DbRestaurarResultado motivo;
+    sqlite3 *origen = abrir_origen_valido(source_path, detalle, detalle_size, &motivo);
+    if (!origen)
     {
-        snprintf(detalle, detalle_size, "Ruta de origen vacia");
-        return DB_RESTAURAR_ORIGEN_NO_ABRE;
-    }
-
-    /* El origen se abre solo lectura: no se modifica ni se crea si no existe. */
-    sqlite3 *origen = NULL;
-    if (sqlite3_open_v2(source_path, &origen, SQLITE_OPEN_READONLY, NULL) != SQLITE_OK)
-    {
-        snprintf(detalle, detalle_size, "%s", origen ? sqlite3_errmsg(origen) : "sin memoria");
-        sqlite3_close(origen);
-        return DB_RESTAURAR_ORIGEN_NO_ABRE;
-    }
-
-    /* Validar antes de tocar la base actual. */
-    if (!verificar_integridad_conexion(origen, detalle, detalle_size))
-    {
-        sqlite3_close(origen);
-        return DB_RESTAURAR_ORIGEN_INVALIDO;
-    }
-    if (!conexion_tiene_tabla_partido(origen))
-    {
-        snprintf(detalle, detalle_size, "El origen no tiene la tabla partido");
-        sqlite3_close(origen);
-        return DB_RESTAURAR_ORIGEN_INVALIDO;
+        return motivo;
     }
 
     int hay_sesion = buscar_tabla_sync(db) == SQLITE_OK &&
@@ -3009,30 +3061,7 @@ DbRestaurarResultado db_restaurar_desde_archivo(const char *source_path, char *d
         return DB_RESTAURAR_FALLO_COPIA;
     }
 
-    /* El archivo puede traer la sesion de otra persona. La abierta sigue solo si es de
-     * la misma cuenta y de los mismos servidores: el token se envia a esas direcciones. */
-    rc = buscar_tabla_sync(db);
-    if (rc == SQLITE_OK)
-    {
-        rc = sqlite3_exec(db, "DELETE FROM main.sync_config WHERE clave = 'token'", NULL, NULL, NULL);
-        if (rc == SQLITE_OK && hay_sesion)
-        {
-            rc = sqlite3_exec(db, "INSERT INTO main.sync_config SELECT * FROM temp.sesion"
-                              " WHERE clave = 'token'"
-                              " AND EXISTS (SELECT 1 FROM temp.sesion s JOIN main.sync_config c"
-                              " ON c.clave = s.clave AND c.valor = s.valor WHERE s.clave = 'user_id')"
-                              " AND NOT EXISTS (SELECT clave, valor FROM main.sync_config"
-                              " WHERE clave IN ('url_local', 'url_remota') AND valor <> ''"
-                              " EXCEPT SELECT clave, valor FROM temp.sesion)",
-                              NULL, NULL, NULL);
-        }
-    }
-    else if (rc == SQLITE_ERROR)
-    {
-        rc = SQLITE_OK;
-    }
-    sqlite3_exec(db, "DROP TABLE IF EXISTS temp.sesion", NULL, NULL, NULL);
-    if (rc != SQLITE_OK)
+    if (!dejar_solo_la_sesion_propia(hay_sesion))
     {
         return DB_RESTAURAR_FALLO_MIGRACION;
     }

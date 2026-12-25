@@ -21,6 +21,7 @@ void setUp(void)
 
 void tearDown(void)
 {
+    /* Unity exige que exista. */
 }
 
 static void insertar_cancha(int id, const char *nombre, int activa)

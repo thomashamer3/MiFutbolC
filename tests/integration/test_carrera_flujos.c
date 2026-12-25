@@ -34,8 +34,22 @@ static void obtener_fecha_hoy(void)
     g_anio = (int)entorno_entero("SELECT CAST(strftime('%Y','now','localtime') AS INTEGER)");
 }
 
-static void insertar_partido(int id, int anio, int goles, int asist, int rend,
-                             int resultado, int goles_eq, int goles_riv, const char *rival)
+typedef struct
+{
+    int id;
+    int anio;
+    int goles;
+    int asist;
+    int rend;
+    int resultado;
+    int goles_eq;
+    int goles_riv;
+    const char *rival;
+} FilaPartido;
+
+#define insertar_partido(...) insertar_fila(&(FilaPartido){__VA_ARGS__})
+
+static void insertar_fila(const FilaPartido *p)
 {
     char sql[640];
     snprintf(sql, sizeof(sql),
@@ -43,7 +57,8 @@ static void insertar_partido(int id, int anio, int goles, int asist, int rend,
              "camiseta_id, resultado, rendimiento_general, goles_equipo, goles_rival, "
              "rival_nombre) "
              "VALUES (%d, 1, '%04d-%02d-%02d 10:00', %d, %d, 1, %d, %d, %d, %d, '%s')",
-             id, anio, g_mes, g_dia, goles, asist, resultado, rend, goles_eq, goles_riv, rival);
+             p->id, p->anio, g_mes, g_dia, p->goles, p->asist, p->resultado, p->rend, p->goles_eq,
+             p->goles_riv, p->rival);
     entorno_sql(sql);
 }
 
@@ -64,6 +79,7 @@ void setUp(void)
 
 void tearDown(void)
 {
+    /* Unity exige que exista. */
 }
 
 static void test_menu_carrera_abre_y_sale(void)

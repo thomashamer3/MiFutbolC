@@ -38,6 +38,7 @@ void setUp(void)
 
 void tearDown(void)
 {
+    /* Unity exige que exista. */
 }
 
 static void test_crear_objetivo_guarda_fechas_iso(void)

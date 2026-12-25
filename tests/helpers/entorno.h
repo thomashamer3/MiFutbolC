@@ -47,6 +47,9 @@ void entorno_fijar_descriptores(void);
 /* PRAGMA integrity_check. */
 int entorno_base_integra(void);
 
+/* Si @p texto contiene alguna de las partes, separadas por '|'. */
+int entorno_contiene_alguna(const char *texto, const char *partes);
+
 /* Crea un archivo con ese contenido. */
 void entorno_escribir(const char *ruta, const void *datos, size_t largo);
 

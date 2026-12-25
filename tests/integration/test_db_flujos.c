@@ -32,6 +32,7 @@ void setUp(void)
 
 void tearDown(void)
 {
+    /* Unity exige que exista. */
 }
 
 /* ------------------------------------------------------------------ */
@@ -64,7 +65,7 @@ static void test_active_user_null_o_vacio(void)
 static void test_get_user_name_vacio(void)
 {
     entorno_sql("DELETE FROM usuario;");
-    char *n = get_user_name();
+    const char *n = get_user_name();
     TEST_ASSERT_NULL(n);
 }
 
@@ -274,9 +275,11 @@ static int archivo_contiene(const char *ruta, const char *texto)
     char *datos = entorno_leer(ruta, &largo);
     TEST_ASSERT_NOT_NULL_MESSAGE(datos, ruta);
     int esta = 0;
-    for (size_t i = 0; !esta && i + n <= largo; i++)
+    size_t i = 0;
+    while (!esta && i + n <= largo)
     {
         esta = memcmp(datos + i, texto, n) == 0;
+        i++;
     }
     free(datos);
     return esta;
@@ -348,7 +351,7 @@ static void test_carpetas_solo_para_el_usuario(void)
 {
     struct stat info;
     db_close();
-    TEST_ASSERT_EQUAL_INT(0, chmod("data", 0755));
+    TEST_ASSERT_EQUAL_INT(0, chmod("data", 0755)); /* Flawfinder: ignore */
     TEST_ASSERT_TRUE(db_init());
     TEST_ASSERT_EQUAL_INT(0, stat("data", &info));
     TEST_ASSERT_EQUAL_INT(0, (int)(info.st_mode & 077));

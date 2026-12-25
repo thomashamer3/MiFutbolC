@@ -898,6 +898,16 @@ static Valor parsear_numero(const Campo *c, const cJSON *item)
     }
 }
 
+static Valor parsear_bool(const Campo *c, const cJSON *item)
+{
+    return v_int(cJSON_IsBool(item) ? cJSON_IsTrue(item) : c->defecto);
+}
+
+static Valor parsear_enum(const Campo *c, const char *texto)
+{
+    return v_int(texto ? enum_codigo(c->tabla, texto, c->defecto) : c->defecto);
+}
+
 /** Valor de la clave en el payload, en la representacion local. */
 static Valor parsear(const Campo *c, const cJSON *item, int crear)
 {
@@ -905,7 +915,7 @@ static Valor parsear(const Campo *c, const cJSON *item, int crear)
     switch (c->tipo)
     {
     case C_TEXTO:
-        return v_texto(texto ? texto : "");
+        return v_texto(texto);
     case C_FECHA_HORA:
         return parsear_fecha_hora(texto);
     case C_FORMATO:
@@ -917,11 +927,11 @@ static Valor parsear(const Campo *c, const cJSON *item, int crear)
     case C_PESOS:
         return parsear_numero(c, item);
     case C_BOOL:
-        return v_int(cJSON_IsBool(item) ? cJSON_IsTrue(item) : c->defecto);
+        return parsear_bool(c, item);
     case C_TRI:
         return parsear_tri(item);
     case C_ENUM:
-        return v_int(texto ? enum_codigo(c->tabla, texto, c->defecto) : c->defecto);
+        return parsear_enum(c, texto);
     case C_MASCARA:
         return v_int(mascara_parsear(c, item));
     case C_RELACION:
@@ -930,90 +940,150 @@ static Valor parsear(const Campo *c, const cJSON *item, int crear)
     return v_null();
 }
 
-/** Columna local normalizada como la deja parsear(), para poder compararlas. */
-static Valor leer_local(const Campo *c, sqlite3_stmt *stmt, int col)
+static Valor valor_si_es_nulo(const Campo *c)
 {
-    int nulo = sqlite3_column_type(stmt, col) == SQLITE_NULL;
-    long long i = sqlite3_column_int64(stmt, col);
-    const char *s = (const char *)sqlite3_column_text(stmt, col);
-    char fecha[32];
     switch (c->tipo)
     {
     case C_TEXTO:
     case C_FORMATO:
-        return v_texto(s);
     case C_FECHA_HORA:
-        /* C guarda "YYYY-MM-DD HH:MM" o con segundos; viajan sin segundos. */
-        if (s && strlen(s) >= 16)
-        {
-            snprintf(fecha, sizeof(fecha), "%.10s %.5s:00", s, s + 11);
-            return v_texto(fecha);
-        }
-        return v_texto(s);
-    case C_NUMERO_NULL:
-        return nulo ? v_null() : v_real(sqlite3_column_double(stmt, col));
-    case C_ENTERO_NULL:
-    case C_RELACION:
-        return nulo ? v_null() : v_int(i);
+        return v_texto(NULL);
     case C_ENTERO_NEG:
-        return v_int(nulo || i < 0 ? -1 : i);
-    case C_TRI:
-        return v_int(!nulo && (i == 1 || i == 2) ? i : 0);
+        return v_int(-1);
     case C_BOOL:
-        return v_int(nulo ? c->defecto : i != 0);
     case C_ENTERO:
     case C_ENUM:
-        return v_int(nulo ? c->defecto : i);
+        return v_int(c->defecto);
+    case C_TRI:
     case C_MASCARA:
     case C_PESOS:
-        return v_int(nulo ? 0 : i);
+        return v_int(0);
+    case C_NUMERO_NULL:
+    case C_ENTERO_NULL:
+    case C_RELACION:
+        break;
     }
     return v_null();
+}
+
+/* C guarda "YYYY-MM-DD HH:MM" o con segundos; viajan sin segundos. */
+static Valor leer_fecha_local(const char *s)
+{
+    char fecha[32];
+    if (!s || strlen(s) < 16)
+    {
+        return v_texto(s);
+    }
+    snprintf(fecha, sizeof(fecha), "%.10s %.5s:00", s, s + 11);
+    return v_texto(fecha);
+}
+
+static Valor leer_neg_local(long long i)
+{
+    return v_int(i < 0 ? -1 : i);
+}
+
+static Valor leer_tri_local(long long i)
+{
+    return v_int(i == 1 || i == 2 ? i : 0);
+}
+
+/** Columna local normalizada como la deja parsear(), para poder compararlas. */
+static Valor leer_local(const Campo *c, sqlite3_stmt *stmt, int col)
+{
+    if (sqlite3_column_type(stmt, col) == SQLITE_NULL)
+    {
+        return valor_si_es_nulo(c);
+    }
+    long long i = sqlite3_column_int64(stmt, col);
+    switch (c->tipo)
+    {
+    case C_TEXTO:
+    case C_FORMATO:
+        return v_texto((const char *)sqlite3_column_text(stmt, col));
+    case C_FECHA_HORA:
+        return leer_fecha_local((const char *)sqlite3_column_text(stmt, col));
+    case C_NUMERO_NULL:
+        return v_real(sqlite3_column_double(stmt, col));
+    case C_ENTERO_NEG:
+        return leer_neg_local(i);
+    case C_TRI:
+        return leer_tri_local(i);
+    case C_BOOL:
+        return v_int(i != 0);
+    case C_ENTERO_NULL:
+    case C_RELACION:
+    case C_ENTERO:
+    case C_ENUM:
+    case C_MASCARA:
+    case C_PESOS:
+        return v_int(i);
+    }
+    return v_null();
+}
+
+static cJSON *numero_o_nulo(int es_nulo, double numero)
+{
+    return es_nulo ? cJSON_CreateNull() : cJSON_CreateNumber(numero);
+}
+
+static cJSON *serializar_fecha(const char *fecha)
+{
+    char iso[32];
+    snprintf(iso, sizeof(iso), "%.16s", fecha);
+    if (strlen(iso) > 10)
+    {
+        iso[10] = 'T';
+    }
+    return cJSON_CreateString(iso);
+}
+
+static cJSON *serializar_formato(const Campo *c, const char *formato)
+{
+    char local[32];
+    for (const EnumValor *t = c->tabla; t->texto; t++)
+    {
+        snprintf(local, sizeof(local), "Futbol %d", t->codigo);
+        if (strcmp(local, formato) == 0)
+        {
+            return cJSON_CreateString(t->texto);
+        }
+    }
+    return cJSON_CreateNull();
+}
+
+static cJSON *serializar_enum(const Campo *c, int codigo)
+{
+    const char *t = enum_texto(c->tabla, codigo);
+    t = t ? t : enum_texto(c->tabla, c->defecto);
+    return t ? cJSON_CreateString(t) : cJSON_CreateNull();
 }
 
 /** Valor local en su forma canonica del contrato. */
 static cJSON *serializar_valor(const Campo *c, const Valor *v)
 {
-    char iso[32];
     switch (c->tipo)
     {
     case C_TEXTO:
         return cJSON_CreateString(v_cadena(v));
     case C_FECHA_HORA:
-        snprintf(iso, sizeof(iso), "%.16s", v_cadena(v));
-        if (strlen(iso) > 10)
-        {
-            iso[10] = 'T';
-        }
-        return cJSON_CreateString(iso);
+        return serializar_fecha(v_cadena(v));
     case C_FORMATO:
-        for (const EnumValor *t = c->tabla; t->texto; t++)
-        {
-            snprintf(iso, sizeof(iso), "Futbol %d", t->codigo);
-            if (strcmp(iso, v_cadena(v)) == 0)
-            {
-                return cJSON_CreateString(t->texto);
-            }
-        }
-        return cJSON_CreateNull();
+        return serializar_formato(c, v_cadena(v));
     case C_ENTERO:
         return cJSON_CreateNumber((double)v->i);
     case C_ENTERO_NEG:
-        return v->i < 0 ? cJSON_CreateNull() : cJSON_CreateNumber((double)v->i);
+        return numero_o_nulo(v->i < 0, (double)v->i);
     case C_ENTERO_NULL:
-        return v->tipo == SQLITE_NULL ? cJSON_CreateNull() : cJSON_CreateNumber((double)v->i);
+        return numero_o_nulo(v->tipo == SQLITE_NULL, (double)v->i);
     case C_NUMERO_NULL:
-        return v->tipo == SQLITE_NULL ? cJSON_CreateNull() : cJSON_CreateNumber(v->d);
+        return numero_o_nulo(v->tipo == SQLITE_NULL, v->d);
     case C_BOOL:
         return cJSON_CreateBool(v->i != 0);
     case C_TRI:
         return v->i == 0 ? cJSON_CreateNull() : cJSON_CreateBool(v->i == 1);
     case C_ENUM:
-    {
-        const char *t = enum_texto(c->tabla, (int)v->i);
-        t = t ? t : enum_texto(c->tabla, c->defecto);
-        return t ? cJSON_CreateString(t) : cJSON_CreateNull();
-    }
+        return serializar_enum(c, (int)v->i);
     case C_MASCARA:
         return mascara_serializar(c, v->i);
     case C_PESOS:

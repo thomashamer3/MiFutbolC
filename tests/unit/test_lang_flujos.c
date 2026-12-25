@@ -32,9 +32,8 @@ static void borrar_archivos_idioma(void)
         "langs/fr.json",
         "langs/raro.json"
     };
-    size_t i = 0;
 
-    for (i = 0; i < sizeof(archivos) / sizeof(archivos[0]); i++)
+    for (size_t i = 0; i < sizeof(archivos) / sizeof(archivos[0]); i++)
     {
         remove(archivos[i]);
     }
@@ -77,6 +76,7 @@ void setUp(void)
 
 void tearDown(void)
 {
+    /* Unity exige que exista. */
 }
 
 /* Si existe langs/es.json, lang_init lo prefiere y devuelve 1. */

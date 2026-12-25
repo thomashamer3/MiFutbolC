@@ -60,6 +60,7 @@ void setUp(void)
 
 void tearDown(void)
 {
+    /* Unity exige que exista. */
 }
 
 static void test_favorito_marcar_desmarcar(void)

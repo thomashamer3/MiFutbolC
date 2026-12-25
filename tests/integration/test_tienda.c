@@ -21,6 +21,7 @@ void setUp(void)
 
 void tearDown(void)
 {
+    /* Unity exige que exista. */
 }
 
 /* listar_tiendas asegura la existencia de la tabla tienda (asegurar_tabla_tienda).
@@ -81,7 +82,7 @@ void test_crear_tienda_fisica_guarda_direccion(void)
 {
     preparar_tabla();
     mono_guion(crear_tienda,
-        "LocalFisico\n"        /* nombre */
+        "LocalFisico\n"        /* nombre; NOSONAR: una respuesta por linea */
         "2\n"                  /* tipo Fisica */
         "Av. Siempre Viva\n"   /* direccion (tipo 2) */
         "555\n"                /* telefono */
@@ -162,7 +163,7 @@ void test_modificar_tienda_cambia_campos(void)
     preparar_tabla();
     insertar_tienda_basica("Original", 0);
     mono_guion(modificar_tienda,
-        "\n"                 /* pause del listar_tiendas interno */
+        "\n"                 /* pause del listar_tiendas interno; NOSONAR: una respuesta por linea */
         "1\n"                /* id a modificar */
         "Modificada\n"       /* nombre */
         "1\n"                /* tipo Online */

@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -20,19 +21,21 @@ var suitesCobertura = []string{"unit", "integration", "system", "regression", "d
 
 // Lo que se usa del JSON de "gcov --json-format".
 type gcovSalida struct {
-	Files []struct {
-		File      string
-		Functions []struct {
-			Name           string
-			StartLine      int   `json:"start_line"`
-			ExecutionCount int64 `json:"execution_count"`
-		}
-		Lines []struct {
-			LineNumber int `json:"line_number"`
-			Count      int64
-			Branches   []struct {
-				Count int64
-			}
+	Files []gcovArchivo
+}
+
+type gcovArchivo struct {
+	File      string
+	Functions []struct {
+		Name           string
+		StartLine      int   `json:"start_line"`
+		ExecutionCount int64 `json:"execution_count"`
+	}
+	Lines []struct {
+		LineNumber int `json:"line_number"`
+		Count      int64
+		Branches   []struct {
+			Count int64
 		}
 	}
 }
@@ -59,6 +62,58 @@ func veces(n int64) int64 {
 	return n
 }
 
+// notasDe busca en build las notas de gcov de los .c de la app.
+func notasDe(build string) (notas []string, err error) {
+	propios := map[string]bool{}
+	for _, f := range fuentes() {
+		propios[f] = true
+	}
+	err = filepath.WalkDir(build, func(ruta string, d fs.DirEntry, err error) error {
+		if err == nil && propios[strings.TrimSuffix(d.Name(), ".gcno")] {
+			notas = append(notas, ruta)
+		}
+		return err
+	})
+	return notas, err
+}
+
+func leerGcov(gcov, build string, notas []string) (salidas []gcovSalida, err error) {
+	cmd := exec.Command(gcov, append([]string{"--json-format", "--stdout", "--branch-probabilities"}, notas...)...)
+	cmd.Dir = build
+	tubo, err := cmd.StdoutPipe()
+	if err == nil {
+		err = cmd.Start()
+	}
+	if err != nil {
+		return nil, err
+	}
+	for d := json.NewDecoder(tubo); d.More(); {
+		var s gcovSalida
+		if err = d.Decode(&s); err != nil {
+			break
+		}
+		salidas = append(salidas, s)
+	}
+	return salidas, errors.Join(err, cmd.Wait())
+}
+
+func (m *modulo) sumar(f gcovArchivo, suite string) {
+	for _, fn := range f.Functions {
+		if m.funciones[fn.StartLine] == nil {
+			m.funciones[fn.StartLine] = &funcion{fn.Name, map[string]bool{}}
+		}
+		if fn.ExecutionCount != 0 {
+			m.funciones[fn.StartLine].suites[suite] = true
+		}
+	}
+	for _, l := range f.Lines {
+		m.lineas[l.LineNumber] += veces(l.Count)
+		for i, b := range l.Branches {
+			m.ramas[rama{l.LineNumber, i}] += veces(b.Count)
+		}
+	}
+}
+
 // sumar agrega a modulos lo que gcov cuenta en build para una suite. Cada .c se
 // compila dos veces (la app y los tests, con UNIT_TEST): se juntan por linea.
 func (c *corrida) sumar(build, suite string, modulos map[string]*modulo) error {
@@ -66,17 +121,7 @@ func (c *corrida) sumar(build, suite string, modulos map[string]*modulo) error {
 	if err != nil {
 		return err
 	}
-	propios := map[string]bool{}
-	for _, f := range fuentes() {
-		propios[f] = true
-	}
-	var notas []string
-	err = filepath.WalkDir(build, func(ruta string, d fs.DirEntry, err error) error {
-		if err == nil && propios[strings.TrimSuffix(d.Name(), ".gcno")] {
-			notas = append(notas, ruta)
-		}
-		return err
-	})
+	notas, err := notasDe(build)
 	if err != nil {
 		return err
 	}
@@ -84,57 +129,21 @@ func (c *corrida) sumar(build, suite string, modulos map[string]*modulo) error {
 	lotes := (len(notas) + lote - 1) / lote
 	salidas, errores := make([][]gcovSalida, lotes), make([]error, lotes)
 	enParalelo(c.j, lotes, func(i int) {
-		cmd := exec.Command(gcov, append([]string{"--json-format", "--stdout", "--branch-probabilities"},
-			notas[i*lote:min(len(notas), (i+1)*lote)]...)...)
-		cmd.Dir = build
-		tubo, err := cmd.StdoutPipe()
-		if err == nil {
-			err = cmd.Start()
-		}
-		if err != nil {
-			errores[i] = err
-			return
-		}
-		for d := json.NewDecoder(tubo); d.More(); {
-			var s gcovSalida
-			if err := d.Decode(&s); err != nil {
-				errores[i] = err
-				break
-			}
-			salidas[i] = append(salidas[i], s)
-		}
-		errores[i] = errors.Join(errores[i], cmd.Wait())
+		salidas[i], errores[i] = leerGcov(gcov, build, notas[i*lote:min(len(notas), (i+1)*lote)])
 	})
 	if err := errors.Join(errores...); err != nil {
 		return fmt.Errorf("gcov: %w", err)
 	}
-	for _, s := range salidas {
-		for _, salida := range s {
-			for _, f := range salida.Files {
-				rel, err := filepath.Rel(raiz, filepath.FromSlash(f.File))
-				if err != nil || strings.ContainsAny(rel, `/\`) || terceros.MatchString(rel) {
-					continue
-				}
-				m := modulos[rel]
-				if m == nil {
-					m = &modulo{map[int]int64{}, map[rama]int64{}, map[int]*funcion{}}
-					modulos[rel] = m
-				}
-				for _, fn := range f.Functions {
-					if m.funciones[fn.StartLine] == nil {
-						m.funciones[fn.StartLine] = &funcion{fn.Name, map[string]bool{}}
-					}
-					if fn.ExecutionCount != 0 {
-						m.funciones[fn.StartLine].suites[suite] = true
-					}
-				}
-				for _, l := range f.Lines {
-					m.lineas[l.LineNumber] += veces(l.Count)
-					for i, b := range l.Branches {
-						m.ramas[rama{l.LineNumber, i}] += veces(b.Count)
-					}
-				}
+	for _, salida := range slices.Concat(salidas...) {
+		for _, f := range salida.Files {
+			rel, err := filepath.Rel(raiz, filepath.FromSlash(f.File))
+			if err != nil || strings.ContainsAny(rel, `/\`) || terceros.MatchString(rel) {
+				continue
 			}
+			if modulos[rel] == nil {
+				modulos[rel] = &modulo{map[int]int64{}, map[rama]int64{}, map[int]*funcion{}}
+			}
+			modulos[rel].sumar(f, suite)
 		}
 	}
 	return nil
@@ -260,8 +269,8 @@ var (
 	reAncla   = regexp.MustCompile(`[^a-z0-9_-]`)
 )
 
-// matriz escribe que suites ejecutan cada funcion, segun lo medido.
-func matriz(modulos map[string]*modulo, por map[string]resumen, total resumen) error {
+// inclusiones dice que tests incluyen el .h de cada modulo.
+func inclusiones() (map[string][]string, error) {
 	incluyen := map[string][]string{}
 	err := filepath.WalkDir(filepath.Join(raiz, "tests"), func(ruta string, d fs.DirEntry, err error) error {
 		if err != nil || !strings.HasSuffix(ruta, ".c") {
@@ -273,6 +282,28 @@ func matriz(modulos map[string]*modulo, por map[string]resumen, total resumen) e
 		}
 		return err
 	})
+	return incluyen, err
+}
+
+// marcar devuelve la fila de una funcion en la matriz.
+func (f *funcion) marcar() string {
+	fila := "| `" + f.nombre + "` |"
+	if len(f.suites) == 0 {
+		fila = "| **sin test** `" + f.nombre + "` |"
+	}
+	for _, suite := range suitesCobertura {
+		if f.suites[suite] {
+			fila += " X |"
+		} else {
+			fila += "  |"
+		}
+	}
+	return fila + "\n"
+}
+
+// matriz escribe que suites ejecutan cada funcion, segun lo medido.
+func matriz(modulos map[string]*modulo, por map[string]resumen, total resumen) error {
+	incluyen, err := inclusiones()
 	if err != nil {
 		return err
 	}
@@ -315,20 +346,7 @@ pruebas de mutación. Las suites `+"`stress` y `performance`"+` recorren las mis
 		}
 		sort.Ints(inicios)
 		for _, l := range inicios {
-			f := modulos[n].funciones[l]
-			if len(f.suites) == 0 {
-				s.WriteString("| **sin test** `" + f.nombre + "` |")
-			} else {
-				s.WriteString("| `" + f.nombre + "` |")
-			}
-			for _, suite := range suitesCobertura {
-				if f.suites[suite] {
-					s.WriteString(" X |")
-				} else {
-					s.WriteString("  |")
-				}
-			}
-			s.WriteString("\n")
+			s.WriteString(modulos[n].funciones[l].marcar())
 		}
 	}
 	return os.WriteFile(filepath.Join(carpeta(), "TEST_COVERAGE_MATRIX.md"), []byte(s.String()), 0o644)

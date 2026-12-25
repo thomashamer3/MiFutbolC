@@ -45,9 +45,8 @@ static void limpiar_exportados(void)
         "recordatorios.html"
     };
     char ruta[1024];
-    size_t i;
 
-    for (i = 0; i < sizeof(nombres) / sizeof(nombres[0]); i++)
+    for (size_t i = 0; i < sizeof(nombres) / sizeof(nombres[0]); i++)
     {
         ruta_exportacion(ruta, sizeof(ruta), nombres[i]);
         (void)remove(ruta);
@@ -94,6 +93,7 @@ void setUp(void)
 
 void tearDown(void)
 {
+    /* Unity exige que exista. */
 }
 
 /* Item sin fecha: se exportan tematica y nota tal cual, con fecha vacia. */

@@ -278,6 +278,35 @@ func leerRevisados(nombre string) map[string]bool {
 var reAviso = regexp.MustCompile(
 	`(?m)^([\w.]+\.[ch]):(\d+):(?:\d+:)? (?:warning|error): (.*?)(?: \[([^\]\[]+)\])?\r?$`)
 
+type analizador struct {
+	nombre string
+	args   []string
+	final  []string
+}
+
+// avisos corre el analizador en cada archivo. La clave es donde y que; el valor, la
+// forma en que se lo acepta en estatico_aceptados.txt.
+func (c *corrida) avisos(a analizador, exe string, archivos []string) map[string]string {
+	salidas := make([][]byte, len(archivos))
+	enParalelo(c.j, len(archivos), func(i int) {
+		cmd := exec.Command(exe, append(append(append([]string{}, a.args...), archivos[i]), a.final...)...)
+		cmd.Dir = raiz
+		salidas[i], _ = cmd.CombinedOutput()
+	})
+	vistos := map[string]string{}
+	for _, s := range salidas {
+		c.registro.Write(s)
+		for _, m := range reAviso.FindAllStringSubmatch(string(s), -1) {
+			regla := m[4]
+			if regla == "" {
+				regla = m[3]
+			}
+			vistos[m[1]+":"+m[2]+" "+m[3]] = a.nombre + " " + m[1] + " " + strings.TrimLeft(regla, "-")
+		}
+	}
+	return vistos
+}
+
 // estatico corre gcc, el analizador de clang y cppcheck. Falla con avisos que no
 // esten en tests/estatico_aceptados.txt (revisados a mano, con el porque).
 func (c *corrida) estatico() error {
@@ -286,11 +315,7 @@ func (c *corrida) estatico() error {
 		plataforma = []string{"--library=windows", "--platform=win64", "-D_WIN32",
 			"-Dlocaltime_s(t,s)=(memset(t,0,sizeof(*(t))),0)"}
 	}
-	analizadores := []struct {
-		nombre string
-		args   []string
-		final  []string
-	}{
+	analizadores := []analizador{
 		{"gcc", []string{"-std=c23", "-I.", "-O1", "-fanalyzer", "-Wall", "-Wextra", "-Wshadow", "-Wformat=2",
 			"-Wno-format-nonliteral", "-c"}, []string{"-o", os.DevNull}},
 		{"clang", []string{"--analyze", "-std=c23", "-I.", "-Xclang",
@@ -309,23 +334,7 @@ func (c *corrida) estatico() error {
 			faltan = append(faltan, a.nombre)
 			continue
 		}
-		salidas := make([][]byte, len(archivos))
-		enParalelo(c.j, len(archivos), func(i int) {
-			cmd := exec.Command(exe, append(append(append([]string{}, a.args...), archivos[i]), a.final...)...)
-			cmd.Dir = raiz
-			salidas[i], _ = cmd.CombinedOutput()
-		})
-		vistos := map[string]string{}
-		for _, s := range salidas {
-			c.registro.Write(s)
-			for _, m := range reAviso.FindAllStringSubmatch(string(s), -1) {
-				regla := m[4]
-				if regla == "" {
-					regla = m[3]
-				}
-				vistos[m[1]+":"+m[2]+" "+m[3]] = a.nombre + " " + m[1] + " " + strings.TrimLeft(regla, "-")
-			}
-		}
+		vistos := c.avisos(a, exe, archivos)
 		sinRevisar := 0
 		for _, donde := range ordenadas(vistos) {
 			if !aceptados[vistos[donde]] {
@@ -447,7 +456,7 @@ func carpeta(partes ...string) string {
 }
 
 func commit() string {
-	b, err := exec.Command("git", "-C", raiz, "rev-parse", "--short", "HEAD").Output()
+	b, err := exec.Command("git", "-C", raiz, "rev-parse", "--short", "HEAD").Output() // NOSONAR: el git de quien corre las pruebas
 	if err != nil {
 		return "?"
 	}

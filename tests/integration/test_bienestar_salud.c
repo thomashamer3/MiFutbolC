@@ -24,6 +24,7 @@ void setUp(void)
 
 void tearDown(void)
 {
+    /* Unity exige que exista. */
 }
 
 /* ---------- SALUD: perfil ---------- */
@@ -157,6 +158,13 @@ static void test_salud_eliminar_control_medico(void)
 
 /* ---------- SALUD: estudios adjuntos ---------- */
 
+/* En Windows el archivo sale del dialogo; en Linux se escribe la ruta. */
+#ifdef _WIN32
+#define ESCRIBIR_RUTA(ruta) ""
+#else
+#define ESCRIBIR_RUTA(ruta) ruta "\n"
+#endif
+
 static void test_salud_adjuntar_documento(void)
 {
     entorno_sql("INSERT INTO bienestar_control_medico(fecha, tipo) VALUES('2025-01-01', 'Clinico')");
@@ -166,7 +174,7 @@ static void test_salud_adjuntar_documento(void)
     entorno_escribir("estudio_prueba.txt", "contenido del estudio", 21);
     mock_sistema.dialogo = "estudio_prueba.txt";
 
-    mono_guion(menu_bienestar, "8\n7\n1\n\n0\n0\n");
+    mono_guion(menu_bienestar, "8\n7\n1\n" ESCRIBIR_RUTA("estudio_prueba.txt") "\n0\n0\n");
     mock_sistema.dialogo = NULL;
 
     TEST_ASSERT_EQUAL_INT(1, (int)entorno_entero(
@@ -196,7 +204,7 @@ static void test_salud_adjuntar_formato_no_soportado(void)
     entorno_escribir("estudio_malo.exe", "MZ", 2);
     mock_sistema.dialogo = "estudio_malo.exe";
 
-    mono_guion(menu_bienestar, "8\n7\n1\n\n0\n0\n");
+    mono_guion(menu_bienestar, "8\n7\n1\n" ESCRIBIR_RUTA("estudio_malo.exe") "\n0\n0\n");
     mock_sistema.dialogo = NULL;
 
     TEST_ASSERT_NOT_NULL(strstr(mono_salida(), "Formato no soportado"));

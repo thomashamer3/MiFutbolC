@@ -85,49 +85,60 @@ func seCompila(condicion string) (rama, siNo bool) {
 	return true, true
 }
 
+// tapar deja en blanco el texto, con los mismos saltos de linea.
+func tapar(b []byte) []byte {
+	s := bytes.Repeat([]byte(" "), len(b))
+	for i, c := range b {
+		if c == '\n' {
+			s[i] = c
+		}
+	}
+	return s
+}
+
+type condicional struct {
+	desde int // donde empieza lo que no se compila, o -1
+	siNo  bool
+}
+
+func desde(compila bool, pos int) int {
+	if compila {
+		return -1
+	}
+	return pos
+}
+
+// aplicarDirectiva sigue los #if anidados y tapa en codigo cada rama que no se
+// compila cuando termina, en pos.
+func aplicarDirectiva(codigo []byte, pila []condicional, d string, pos int) []condicional {
+	if strings.HasPrefix(d, "if") {
+		rama, siNo := seCompila(d)
+		return append(pila, condicional{desde(rama, pos), siNo})
+	}
+	fin := strings.HasPrefix(d, "endif")
+	if len(pila) == 0 || !fin && !strings.HasPrefix(d, "el") {
+		return pila
+	}
+	tope := &pila[len(pila)-1]
+	if tope.desde >= 0 {
+		copy(codigo[tope.desde:pos], tapar(codigo[tope.desde:pos]))
+	}
+	if fin {
+		return pila[:len(pila)-1]
+	}
+	tope.desde = desde(tope.siNo, pos)
+	return pila
+}
+
 // soloCodigo devuelve el texto con el mismo largo, pero en blanco los comentarios,
 // las cadenas, las directivas y lo que no se compila en la app de este sistema.
 func soloCodigo(texto []byte) []byte {
-	tapar := func(b []byte) []byte {
-		s := bytes.Repeat([]byte(" "), len(b))
-		for i, c := range b {
-			if c == '\n' {
-				s[i] = c
-			}
-		}
-		return s
-	}
 	codigo := reNoCodigo.ReplaceAllFunc(texto, tapar)
-	type condicional struct {
-		desde int // donde empieza lo que no se compila, o -1
-		siNo  bool
-	}
 	var pila []condicional
-	desde := func(compila bool, pos int) int {
-		if compila {
-			return -1
-		}
-		return pos
-	}
 	pos := 0
 	for _, linea := range bytes.SplitAfter(texto, []byte("\n")) {
-		d := strings.Join(strings.Fields(strings.TrimPrefix(strings.TrimSpace(string(linea)), "#")), " ")
-		if bytes.HasPrefix(bytes.TrimSpace(linea), []byte("#")) {
-			switch {
-			case strings.HasPrefix(d, "if"):
-				rama, siNo := seCompila(d)
-				pila = append(pila, condicional{desde(rama, pos), siNo})
-			case len(pila) > 0 && (strings.HasPrefix(d, "endif") || strings.HasPrefix(d, "el")):
-				tope := &pila[len(pila)-1]
-				if tope.desde >= 0 {
-					copy(codigo[tope.desde:pos], tapar(codigo[tope.desde:pos]))
-				}
-				if strings.HasPrefix(d, "endif") {
-					pila = pila[:len(pila)-1]
-				} else {
-					tope.desde = desde(tope.siNo, pos)
-				}
-			}
+		if d, ok := strings.CutPrefix(strings.TrimSpace(string(linea)), "#"); ok {
+			pila = aplicarDirectiva(codigo, pila, strings.Join(strings.Fields(d), " "), pos)
 		}
 		pos += len(linea)
 	}
@@ -324,41 +335,28 @@ func (b *banco) probar(m mutante, dir string) (string, string) {
 	return sobrevive, ""
 }
 
-func (c *corrida) mutacion() error {
-	modulos := strings.Split(c.modulos, ",")
-	b, err := c.prepararBanco(modulos)
-	if err != nil {
-		return err
-	}
-	// En la carpeta temporal: suele estar en el disco mas rapido, y cada mutante
-	// enlaza de nuevo todos sus tests.
-	temporal, err := os.MkdirTemp("", "mifutbolc-mutacion-")
-	if err != nil {
-		return err
-	}
-	defer os.RemoveAll(temporal)
-	libres := make(chan string, c.j)
-	for i := 0; i < c.j; i++ {
+// obreros prepara n carpetas de trabajo.
+func obreros(temporal string, n int) (chan string, error) {
+	libres := make(chan string, n)
+	for i := 0; i < n; i++ {
 		dir := filepath.Join(temporal, fmt.Sprintf("obrero%d", i))
 		// test_utils supone que corre en la carpeta de compilacion.
 		if err := errors.Join(os.MkdirAll(filepath.Join(dir, "CMakeFiles"), 0o755),
 			os.CopyFS(filepath.Join(dir, "langs"), os.DirFS(filepath.Join(raiz, "langs")))); err != nil {
-			return err
+			return nil, err
 		}
 		libres <- dir
 	}
-	probar := func(m *mutante) {
-		dir := <-libres
-		m.Estado, m.Test = b.probar(*m, dir)
-		libres <- dir
-	}
+	return libres, nil
+}
 
+// elegirMutantes sortea los mutantes de cada modulo. base son los modulos sin cambiar.
+func (c *corrida) elegirMutantes(b *banco, modulos []string) (elegidos, base []mutante, err error) {
 	azar := rand.New(rand.NewPCG(c.semilla, 0))
-	var elegidos, base []mutante
 	for _, nombre := range modulos {
 		texto, err := os.ReadFile(filepath.Join(raiz, nombre))
 		if err != nil {
-			return err
+			return nil, nil, err
 		}
 		todos := mutar(nombre, texto)
 		if len(b.tests[nombre]) == 0 {
@@ -375,23 +373,10 @@ func (c *corrida) mutacion() error {
 		elegidos = append(elegidos, todos[:cuantos]...)
 		base = append(base, mutante{Modulo: nombre, texto: texto})
 	}
-	// Sin cambios tienen que pasar; si no, todos los mutantes "mueren".
-	enParalelo(c.j, len(base), func(i int) { probar(&base[i]) })
-	for _, m := range base {
-		if m.Estado != sobrevive {
-			return fmt.Errorf("%s: los tests ya fallan sin mutar (%s: %s)", m.Modulo, m.Estado, m.Test)
-		}
-	}
-	equivalentes := leerRevisados("mutantes_equivalentes.txt")
-	enParalelo(c.j, len(elegidos), func(i int) {
-		m := &elegidos[i]
-		probar(m)
-		if m.Estado == sobrevive && equivalentes[m.Clave] {
-			m.Estado = equivalente
-		}
-		m.texto = nil
-	})
+	return elegidos, base, nil
+}
 
+func (c *corrida) informarMutacion(modulos []string, elegidos []mutante) {
 	cuentas := map[string]map[string]int{"TOTAL": {}}
 	for _, m := range elegidos {
 		if cuentas[m.Modulo] == nil {
@@ -413,6 +398,53 @@ func (c *corrida) mutacion() error {
 	c.anotar("%d mutantes, %d muertos, %d sobreviven, %d equivalentes, %d no compilan, puntaje %v %%",
 		len(elegidos), k[muerto], k[sobrevive], k[equivalente], k[noCompila],
 		cuenta{k[muerto], k[muerto] + k[sobrevive]})
+}
+
+func (c *corrida) mutacion() error {
+	modulos := strings.Split(c.modulos, ",")
+	b, err := c.prepararBanco(modulos)
+	if err != nil {
+		return err
+	}
+	// En la carpeta temporal: suele estar en el disco mas rapido, y cada mutante
+	// enlaza de nuevo todos sus tests.
+	temporal, err := os.MkdirTemp("", "mifutbolc-mutacion-")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(temporal)
+	libres, err := obreros(temporal, c.j)
+	if err != nil {
+		return err
+	}
+	probar := func(m *mutante) {
+		dir := <-libres
+		m.Estado, m.Test = b.probar(*m, dir)
+		libres <- dir
+	}
+
+	elegidos, base, err := c.elegirMutantes(b, modulos)
+	if err != nil {
+		return err
+	}
+	// Sin cambios tienen que pasar; si no, todos los mutantes "mueren".
+	enParalelo(c.j, len(base), func(i int) { probar(&base[i]) })
+	for _, m := range base {
+		if m.Estado != sobrevive {
+			return fmt.Errorf("%s: los tests ya fallan sin mutar (%s: %s)", m.Modulo, m.Estado, m.Test)
+		}
+	}
+	equivalentes := leerRevisados("mutantes_equivalentes.txt")
+	enParalelo(c.j, len(elegidos), func(i int) {
+		m := &elegidos[i]
+		probar(m)
+		if m.Estado == sobrevive && equivalentes[m.Clave] {
+			m.Estado = equivalente
+		}
+		m.texto = nil
+	})
+
+	c.informarMutacion(modulos, elegidos)
 	texto, _ := json.MarshalIndent(map[string]any{"semilla": c.semilla, "mutantes": elegidos}, "", " ")
 	return os.WriteFile(filepath.Join(carpeta(), "mutacion.json"), texto, 0o644)
 }

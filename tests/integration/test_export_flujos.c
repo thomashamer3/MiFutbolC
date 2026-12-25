@@ -10,6 +10,7 @@
  */
 #include "unity/unity.h"
 #include "helpers/entorno.h"
+#include "compat_port.h"
 #include "helpers/mono.h"
 #include "mocks/mock_sistema.h"
 #include "db.h"
@@ -53,15 +54,29 @@ static void insertar_base(void)
     entorno_sql("INSERT INTO camiseta (id, nombre) VALUES (1, 'Camiseta Uno')");
 }
 
-static void insertar_partido(const char *fecha, int goles, int asistencias, int resultado,
-                             int rendimiento, int cansancio, int animo, int clima)
+typedef struct
+{
+    const char *fecha;
+    int goles;
+    int asistencias;
+    int resultado;
+    int rendimiento;
+    int cansancio;
+    int animo;
+    int clima;
+} FilaPartido;
+
+#define insertar_partido(...) insertar_fila(&(FilaPartido){__VA_ARGS__})
+
+static void insertar_fila(const FilaPartido *p)
 {
     char sql[512];
     snprintf(sql, sizeof(sql),
              "INSERT INTO partido (cancha_id, camiseta_id, fecha_hora, goles, asistencias, "
              "resultado, rendimiento_general, cansancio, estado_animo, clima) "
              "VALUES (1, 1, '%s', %d, %d, %d, %d, %d, %d, %d)",
-             fecha, goles, asistencias, resultado, rendimiento, cansancio, animo, clima);
+             p->fecha, p->goles, p->asistencias, p->resultado, p->rendimiento, p->cansancio, p->animo,
+             p->clima);
     entorno_sql(sql);
 }
 
@@ -93,7 +108,7 @@ static void test_get_export_path_arma_ruta_en_directorio_export(void)
     const char *sep = "/";
 #endif
     snprintf(esperado, sizeof(esperado), "%s%s%s", get_export_dir(), sep, "prueba_ruta.txt");
-    char *ruta = get_export_path("prueba_ruta.txt");
+    const char *ruta = get_export_path("prueba_ruta.txt");
     TEST_ASSERT_NOT_NULL(ruta);
     TEST_ASSERT_EQUAL_STRING(esperado, ruta);
 }
@@ -102,8 +117,8 @@ static void test_export_write_html_begin_y_footer_cierran_documento(void)
 {
     const char *ruta = ruta_export("html_begin_test.html");
     remove(ruta);
-    FILE *f = fopen(ruta, "w");
-    TEST_ASSERT_NOT_NULL(f);
+    FILE *f = NULL;
+    TEST_ASSERT_EQUAL_INT(0, fopen_s(&f, ruta, "w"));
     export_write_html_begin(f, "Pagina de Prueba");
     export_write_html_footer(f, NULL);
     TEST_ASSERT_EQUAL_INT(0, fclose(f));
@@ -126,8 +141,8 @@ static void test_export_write_html_table_footer_cierra_tabla_y_anio(void)
 {
     const char *ruta = ruta_export("html_table_footer_test.html");
     remove(ruta);
-    FILE *f = fopen(ruta, "w");
-    TEST_ASSERT_NOT_NULL(f);
+    FILE *f = NULL;
+    TEST_ASSERT_EQUAL_INT(0, fopen_s(&f, ruta, "w"));
     fputs("<table><tr><td>x</td></tr>", f);
     export_write_html_table_footer(f, NULL);
     TEST_ASSERT_EQUAL_INT(0, fclose(f));
@@ -486,6 +501,7 @@ void setUp(void)
 
 void tearDown(void)
 {
+    /* Unity exige que exista. */
 }
 
 int main(void)

@@ -8,6 +8,7 @@
 #include "undo.h"
 #include <ctype.h>
 #include <dirent.h>
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -146,7 +147,7 @@ int entorno_abrir(const char *nombre)
     mock_sistema.bloquear = 1;
     /* Una pantalla llamada sin mono no puede quedarse esperando el teclado. */
 #ifdef _WIN32
-    FILE const *nulo = freopen("NUL", "r", stdin);
+    FILE const *nulo = freopen("NUL", "r", stdin); // NOSONAR: estandar; el aviso es solo de MSVC
 #else
     FILE const *nulo = freopen("/dev/null", "r", stdin);
 #endif
@@ -263,82 +264,97 @@ long long entorno_entero(const char *sql)
     return texto[0] ? strtoll(texto, NULL, 10) : -1;
 }
 
-static int contiene(const char *nombre, const char *parte)
+int entorno_contiene_alguna(const char *texto, const char *partes)
 {
-    return strstr(nombre, parte) != NULL;
+    while (*partes)
+    {
+        char parte[32];
+        size_t largo = strcspn(partes, "|");
+        snprintf(parte, sizeof(parte), "%.*s", (int)largo, partes);
+        if (strstr(texto, parte))
+        {
+            return 1;
+        }
+        partes += largo + (partes[largo] == '|');
+    }
+    return 0;
+}
+
+static void texto_columna(const char *tabla, const char *col, int i, char *out, size_t tam)
+{
+    if (entorno_contiene_alguna(col, "mes_anio"))
+    {
+        snprintf(out, tam, "'2025-%02d'", i % 12 + 1);
+    }
+    else if (entorno_contiene_alguna(col, "fecha|_en|_at|periodo|proximo"))
+    {
+        /* Fechas repartidas en tres anios, como un historial real. */
+        snprintf(out, tam, "'%d-%02d-%02d %02d:30'", 2023 + i % 3, i % 12 + 1, i % 28 + 1,
+                 10 + i % 12);
+    }
+    else if (entorno_contiene_alguna(col, "uuid"))
+    {
+        snprintf(out, tam, "'%s-%08d'", tabla, i);
+    }
+    else if (entorno_contiene_alguna(col, "sync_|remoto_|ruta"))
+    {
+        snprintf(out, tam, "''");
+    }
+    else
+    {
+        snprintf(out, tam, "'%s %d'", col, i);
+    }
+}
+
+static int numero_columna(const char *tabla, const char *col, int i)
+{
+    /* Vale base + (i * por - menos) % modulo. Gana la primera fila que coincide. */
+    static const struct
+    {
+        const char *partes;
+        int base;
+        int por;
+        int menos;
+        int modulo;
+    } reglas[] =
+    {
+        {"numero|orden", 0, 1, 0, INT_MAX},
+        {"_id", 1, 1, 1, 5},
+        {"anio", 2023, 1, 0, 3},
+        {"monto|precio|costo|presupuesto|limite", 0, 100, 0, INT_MAX},
+        {"rendimiento|cansancio|animo|rating", 1, 7, 0, 10},
+        {"minutos|duracion", 30, 1, 0, 60},
+        {"activa|activo|habilitad", 1, 0, 0, 1},
+        {"sorteada|borrado|eliminado", 0, 0, 0, 1},
+        {"", 1, 1, 0, 3}
+    };
+    if (strcmp(col, "id") == 0)
+    {
+        return i;
+    }
+    if (strcmp(tabla, "inventario_item") == 0 && strcmp(col, "estado") == 0)
+    {
+        return i % 2; /* CHECK(estado IN (0, 1)) */
+    }
+    size_t r = 0;
+    while (reglas[r].partes[0] && !entorno_contiene_alguna(col, reglas[r].partes))
+    {
+        r++;
+    }
+    return reglas[r].base + (i * reglas[r].por - reglas[r].menos) % reglas[r].modulo;
 }
 
 /* Valor creible para la columna, en SQL. @p i arranca en 1. */
 static void valor_columna(const char *tabla, const char *col, const char *tipo, int i, char *out,
                           size_t tam)
 {
-    int es_texto = strncmp(tipo, "TEXT", 4) == 0;
-    int n = i % 3 + 1;
-
-    if (es_texto && (contiene(col, "mes_anio")))
+    if (strncmp(tipo, "TEXT", 4) == 0)
     {
-        snprintf(out, tam, "'2025-%02d'", i % 12 + 1);
-    }
-    else if (es_texto && (contiene(col, "fecha") || contiene(col, "_en") || contiene(col, "_at") ||
-                          contiene(col, "periodo") || contiene(col, "proximo")))
-    {
-        /* Fechas repartidas en tres anios, como un historial real. */
-        snprintf(out, tam, "'%d-%02d-%02d %02d:30'", 2023 + i % 3, i % 12 + 1, i % 28 + 1,
-                 10 + i % 12);
-    }
-    else if (es_texto && contiene(col, "uuid"))
-    {
-        snprintf(out, tam, "'%s-%08d'", tabla, i);
-    }
-    else if (es_texto && (contiene(col, "sync_") || contiene(col, "remoto_") || contiene(col, "ruta")))
-    {
-        snprintf(out, tam, "''");
-    }
-    else if (es_texto)
-    {
-        snprintf(out, tam, "'%s %d'", col, i);
-    }
-    else if (strcmp(col, "id") == 0 || contiene(col, "numero") || contiene(col, "orden"))
-    {
-        snprintf(out, tam, "%d", i);
-    }
-    else if (contiene(col, "_id"))
-    {
-        snprintf(out, tam, "%d", (i - 1) % 5 + 1);
-    }
-    else if (contiene(col, "anio"))
-    {
-        snprintf(out, tam, "%d", 2023 + i % 3);
-    }
-    else if (contiene(col, "monto") || contiene(col, "precio") || contiene(col, "costo") ||
-             contiene(col, "presupuesto") || contiene(col, "limite"))
-    {
-        snprintf(out, tam, "%d", 100 * i);
-    }
-    else if (contiene(col, "rendimiento") || contiene(col, "cansancio") || contiene(col, "animo") ||
-             contiene(col, "rating"))
-    {
-        snprintf(out, tam, "%d", i * 7 % 10 + 1);
-    }
-    else if (contiene(col, "minutos") || contiene(col, "duracion"))
-    {
-        snprintf(out, tam, "%d", 30 + i % 60);
-    }
-    else if (contiene(col, "activa") || contiene(col, "activo") || contiene(col, "habilitad"))
-    {
-        snprintf(out, tam, "1");
-    }
-    else if (strcmp(tabla, "inventario_item") == 0 && strcmp(col, "estado") == 0)
-    {
-        snprintf(out, tam, "%d", i % 2); /* CHECK(estado IN (0, 1)) */
-    }
-    else if (contiene(col, "sorteada") || contiene(col, "borrado") || contiene(col, "eliminado"))
-    {
-        snprintf(out, tam, "0");
+        texto_columna(tabla, col, i, out, tam);
     }
     else
     {
-        snprintf(out, tam, "%d", n);
+        snprintf(out, tam, "%d", numero_columna(tabla, col, i));
     }
 }
 
@@ -484,6 +500,22 @@ void entorno_escribir(const char *ruta, const void *datos, size_t largo)
     fclose(f);
 }
 
+/* Los exportadores escriben en modo texto: en Windows sale CRLF. Se devuelve LF
+ * para que los tests comparen igual en todos lados. */
+static size_t crlf_a_lf(char *datos, size_t largo)
+{
+    size_t n = 0;
+    for (size_t i = 0; i < largo; i++)
+    {
+        if (datos[i] != '\r' || datos[i + 1] != '\n')
+        {
+            datos[n++] = datos[i];
+        }
+    }
+    datos[n] = '\0';
+    return n;
+}
+
 char *entorno_leer(const char *ruta, size_t *largo)
 {
     FILE *f = NULL;
@@ -494,25 +526,14 @@ char *entorno_leer(const char *ruta, size_t *largo)
     fseek(f, 0, SEEK_END);
     long total = ftell(f);
     fseek(f, 0, SEEK_SET);
-    char *datos = malloc((size_t)total + 1);
+    char *datos = total >= 0 ? malloc((size_t)total + 1) : NULL;
     if (datos)
     {
         size_t leidos = fread(datos, 1, (size_t)total, f);
         datos[leidos] = '\0';
-        /* Los exportadores escriben en modo texto: en Windows sale CRLF. Se
-         * devuelve LF para que los tests comparen igual en todos lados. */
         if (!memchr(datos, 0, leidos))
         {
-            size_t n = 0;
-            for (size_t i = 0; i < leidos; i++)
-            {
-                if (datos[i] != '\r' || datos[i + 1] != '\n')
-                {
-                    datos[n++] = datos[i];
-                }
-            }
-            datos[n] = '\0';
-            leidos = n;
+            leidos = crlf_a_lf(datos, leidos);
         }
         if (largo)
         {

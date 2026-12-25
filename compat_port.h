@@ -51,6 +51,11 @@ struct tm *localtime_r(const time_t *timep, struct tm *result);
 #define _TRUNCATE ((size_t)-1)
 #endif
 
+/* Valor de Windows: el texto entro cortado. */
+#ifndef STRUNCATE
+#define STRUNCATE 80
+#endif
+
 #ifndef _countof
 #define _countof(arr) (sizeof(arr) / sizeof((arr)[0]))
 #endif
@@ -133,7 +138,7 @@ static inline int strncpy_s(char *dest, size_t destsz, const char *src, size_t c
 
     memcpy(dest, src, copy_len);
     dest[copy_len] = '\0';
-    return 0;
+    return count == _TRUNCATE && src[copy_len] != '\0' ? STRUNCATE : 0;
 }
 
 static inline int strncat_s(char *dest, size_t destsz, const char *src, size_t count)
@@ -166,7 +171,7 @@ static inline int strncat_s(char *dest, size_t destsz, const char *src, size_t c
 
     memcpy(dest + dlen, src, to_copy);
     dest[dlen + to_copy] = '\0';
-    return 0;
+    return count == _TRUNCATE && src[to_copy] != '\0' ? STRUNCATE : 0;
 }
 
 static inline int strerror_s(char *buffer, size_t numberOfElements, int errnum)

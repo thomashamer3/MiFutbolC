@@ -72,10 +72,25 @@ static void insertar_stats_jugador(int jugador_id, int torneo_id, int equipo_id,
     entorno_sql(sql);
 }
 
-static void insertar_stats(int torneo_id, int equipo_id, int pj, int pg, int pe, int pp, int gf, int gc, int pts)
+typedef struct
+{
+    int torneo_id;
+    int equipo_id;
+    int pj;
+    int pg;
+    int pe;
+    int pp;
+    int gf;
+    int gc;
+    int pts;
+} FilaStats;
+
+#define insertar_stats(...) insertar_fila_stats(&(FilaStats){__VA_ARGS__})
+
+static void insertar_fila_stats(const FilaStats *f)
 {
     char sql[300];
-    snprintf(sql, sizeof(sql), "INSERT INTO equipo_torneo_estadisticas (torneo_id, equipo_id, partidos_jugados, partidos_ganados, partidos_empatados, partidos_perdidos, goles_favor, goles_contra, puntos) VALUES (%d, %d, %d, %d, %d, %d, %d, %d, %d);", torneo_id, equipo_id, pj, pg, pe, pp, gf, gc, pts);
+    snprintf(sql, sizeof(sql), "INSERT INTO equipo_torneo_estadisticas (torneo_id, equipo_id, partidos_jugados, partidos_ganados, partidos_empatados, partidos_perdidos, goles_favor, goles_contra, puntos) VALUES (%d, %d, %d, %d, %d, %d, %d, %d, %d);", f->torneo_id, f->equipo_id, f->pj, f->pg, f->pe, f->pp, f->gf, f->gc, f->pts);
     entorno_sql(sql);
 }
 
@@ -114,6 +129,7 @@ void setUp(void)
 
 void tearDown(void)
 {
+    /* Unity exige que exista. */
 }
 
 void test_fixture_ida_y_vuelta_dos_equipos(void)

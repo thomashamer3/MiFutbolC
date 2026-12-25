@@ -7,6 +7,7 @@
 
 #include "unity/unity.h"
 #include "helpers/entorno.h"
+#include "compat_port.h"
 #include "helpers/mono.h"
 #include "mocks/mock_sistema.h"
 #include "utils.h"
@@ -27,6 +28,7 @@ void setUp(void)
 
 void tearDown(void)
 {
+    /* Unity exige que exista. */
 }
 
 static void test_build_path_y_nombre_archivo(void)
@@ -228,8 +230,7 @@ static void test_cerrar_escritura_y_sha256(void)
         "sha256:ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ae";
 
     ruta_export("sha.txt", ruta, sizeof(ruta));
-    f = fopen(ruta, "wb");
-    TEST_ASSERT_NOT_NULL(f);
+    TEST_ASSERT_EQUAL_INT(0, fopen_s(&f, ruta, "wb"));
     TEST_ASSERT_EQUAL_INT(3, (int)fwrite("abc", 1, 3, f));
     TEST_ASSERT_EQUAL_INT(1, app_fclose_escritura(f));
     TEST_ASSERT_EQUAL_INT(0, app_fclose_escritura(NULL));
@@ -263,7 +264,8 @@ static void test_ruta_temporal(void)
 
 static void test_command_exists_y_executar_captura(void)
 {
-    char *salida = (char *)"basura";
+    char basura[] = "basura";
+    char *salida = basura;
     const char *argv_inexistente[] = {"programa_inexistente_xyz_987", NULL};
 
     TEST_ASSERT_EQUAL_INT(0, app_command_exists(NULL));
@@ -398,7 +400,7 @@ static void test_abrir_exportacion_y_cerrar(void)
 static void test_exportacion_fallida_incrementa(void)
 {
     int antes = app_exportaciones_fallidas();
-    FILE *f = abrir_archivo_exportacion("subdir_inexistente_xyz/archivo.csv",
+    FILE const *f = abrir_archivo_exportacion("subdir_inexistente_xyz/archivo.csv",
                                         "fallo esperado");
 
     TEST_ASSERT_NULL(f);
@@ -441,8 +443,7 @@ static void test_write_partido_csv_row_trim(void)
     TEST_ASSERT_EQUAL_INT(SQLITE_ROW, sqlite3_step(stmt));
 
     ruta_export("fila_partido.csv", ruta, sizeof(ruta));
-    f = fopen(ruta, "wb");
-    TEST_ASSERT_NOT_NULL(f);
+    TEST_ASSERT_EQUAL_INT(0, fopen_s(&f, ruta, "wb"));
     write_partido_csv_row(f, stmt);
     fclose(f);
     db_stmt_release(stmt);
