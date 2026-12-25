@@ -323,7 +323,8 @@ static double relacion_guardada(const char *tamano, const char *operacion)
 static int tomar_muestras(const Operacion *op, double *ms, double *total, long *reservas)
 {
     int cuantas = op->muestras;
-    for (int i = -1; i < cuantas; i++)
+    int i = -1; /* la primera calienta la cache y no cuenta */
+    while (i < cuantas)
     {
         if (op->antes)
         {
@@ -333,17 +334,17 @@ static int tomar_muestras(const Operacion *op, double *ms, double *total, long *
         double t0 = ahora_ms();
         op->una(i + 1);
         double tardo = ahora_ms() - t0;
-        if (i < 0)
+        if (i >= 0)
         {
-            continue; /* la primera calienta la cache */
+            ms[i] = tardo;
+            *total += tardo;
+            *reservas = mock_memoria_reservas();
         }
-        ms[i] = tardo;
-        *total += tardo;
-        *reservas = mock_memoria_reservas();
+        i++;
         /* En los tamanos grandes, menos muestras si ya junto bastante tiempo. */
-        if (*total > 5000 && i >= 2)
+        if (*total > 5000 && i >= 3)
         {
-            cuantas = i + 1;
+            cuantas = i;
         }
     }
     return cuantas;

@@ -542,6 +542,7 @@ void ejecutar_menu(const char *titulo, const MenuItem *items, int cantidad)
 
     while (menu_paso(titulo, items, cantidad))
     {
+        /* menu_paso muestra, lee y ejecuta: aca no queda nada por hacer. */
     }
 }
 

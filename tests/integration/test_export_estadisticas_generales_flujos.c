@@ -15,7 +15,7 @@
  * dejan un centinela y verifican que el archivo quede intacto. En Windows los
  * archivos se escriben en modo texto (CRLF), asi que las busquedas no incluyen
  * el '\n' final de linea. La cabecera de export_write_html_begin embebe CSS y
- * fecha de generacion, por eso no se busca "999" suelto en todo el HTML.
+ * fecha de generacion, por eso no se busca "999" suelto en el HTML entero.
  *
  * Datos base (calculados a mano):
  *   Azul (id 1): 3 partidos -> goles 5, asist 2, g+a 7, vict 1, emp 1, der 1,

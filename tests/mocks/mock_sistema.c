@@ -214,6 +214,7 @@ void *__imp_FlushFileBuffers = (void *)&mock_FlushFileBuffers;
 
 void mock_visor_instalar(void)
 {
+    /* En Windows abre ShellExecuteA, que ya esta simulada. */
 }
 
 #else
