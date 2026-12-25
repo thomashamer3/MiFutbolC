@@ -10,6 +10,7 @@ target_compile_options(mifutbolc_core_test PRIVATE
     $<TARGET_PROPERTY:mifutbolc_core,COMPILE_OPTIONS>)
 target_compile_definitions(mifutbolc_core_test PRIVATE UNIT_TEST)
 
+# Unity 2.7.0 sin cambios: para actualizarlo se copian los tres archivos de src/.
 # Unity, mocks y ayudas. OBJECT y no STATIC: los reemplazos del sistema tienen
 # que enlazarse siempre, antes que las bibliotecas de Windows.
 add_library(mifutbolc_test_soporte OBJECT
@@ -20,7 +21,7 @@ add_library(mifutbolc_test_soporte OBJECT
     helpers/entorno.c
     helpers/mono.c
 )
-target_compile_definitions(mifutbolc_test_soporte PRIVATE UNIT_TEST)
+target_compile_definitions(mifutbolc_test_soporte PRIVATE UNIT_TEST PUBLIC UNITY_INCLUDE_DOUBLE)
 target_include_directories(mifutbolc_test_soporte PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(mifutbolc_test_soporte PUBLIC mifutbolc_vendor)
 

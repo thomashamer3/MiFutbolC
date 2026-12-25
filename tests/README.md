@@ -34,4 +34,5 @@ TEST_ASSERT_NOT_NULL(capture.titulo);
 TEST_ASSERT_TRUE(capture.last_item.accion == NULL);   /* el último ítem siempre es "Volver" */
 ```
 
-El Unity incluido es un subconjunto sin precisión `double`: comparar promedios con `fabs`.
+`tests/unity` es Unity 2.7.0 tal como se publica: no se modifica. Los promedios se comparan con
+`TEST_ASSERT_DOUBLE_WITHIN`.

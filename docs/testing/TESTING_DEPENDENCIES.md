@@ -26,7 +26,7 @@ Versión: la que se usó para los resultados de [TESTING_REPORT.md](TESTING_REPO
 
 | Herramienta | Versión | Para qué | Sitio | Alternativa |
 |---|---|---|---|---|
-| Unity | subconjunto en `tests/unity` | aserciones | https://github.com/ThrowTheSwitch/Unity | — |
+| Unity | 2.7.0, sin cambios, en `tests/unity` | aserciones | https://github.com/ThrowTheSwitch/Unity | — |
 | GCC (MinGW-Builds) | 16.2.0 | compilar, `-fanalyzer` | https://gcc.gnu.org | GCC 14 o más |
 | CMake y CTest | 3.31.5 | compilar y correr suites | https://cmake.org | — |
 | Ninja | 1.12.1 | compilar | https://ninja-build.org | Make |
