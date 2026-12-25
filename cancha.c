@@ -2430,6 +2430,34 @@ static int procesar_opcion_texto_cancha(int id, int opcion, int *actualizado)
     return 1;
 }
 
+static int procesar_opcion_si_no_cancha(int id, int opcion, int *actualizado)
+{
+    static const struct
+    {
+        int opcion;
+        const char *campo;
+        const char *pregunta;
+    } servicios[] =
+    {
+        {8, "tiene_iluminacion", "Tiene iluminacion?"},
+        {13, "tiene_vestuarios", "Tiene vestuarios?"},
+        {14, "tiene_duchas", "Tiene duchas?"},
+        {15, "tiene_buffet", "Tiene buffet?"},
+        {16, "tiene_estacionamiento", "Tiene estacionamiento?"},
+        {21, "tiene_grabacion", "Grabacion de partido?"}
+    };
+    for (size_t i = 0; i < sizeof(servicios) / sizeof(servicios[0]); i++)
+    {
+        if (servicios[i].opcion == opcion)
+        {
+            *actualizado = actualizar_campo_entero_cancha(id, servicios[i].campo,
+                           solicitar_si_no(servicios[i].pregunta));
+            return 1;
+        }
+    }
+    return 0;
+}
+
 static int procesar_opcion_entero_cancha(int id, int opcion, int *actualizado)
 {
     if (!actualizado)
@@ -2451,10 +2479,6 @@ static int procesar_opcion_entero_cancha(int id, int opcion, int *actualizado)
         *actualizado = actualizar_campo_entero_cancha(id, "techada_estado_codigo",
                        solicitar_estado_techada_codigo());
         return 1;
-    case 8:
-        *actualizado = actualizar_campo_entero_cancha(id, "tiene_iluminacion",
-                       solicitar_si_no("Tiene iluminacion?"));
-        return 1;
     case 9:
         *actualizado = actualizar_campo_entero_cancha(
                            id, "horario_apertura_min", solicitar_hora_minutos("Horario de apertura (HH:MM): "));
@@ -2472,33 +2496,13 @@ static int procesar_opcion_entero_cancha(int id, int opcion, int *actualizado)
             actualizar_campo_entero_cancha(id, "precio_hora_noche_centavos",
                                            input_centavos("Precio por hora (Noche): "));
         return 1;
-    case 13:
-        *actualizado = actualizar_campo_entero_cancha(id, "tiene_vestuarios",
-                       solicitar_si_no("Tiene vestuarios?"));
-        return 1;
-    case 14:
-        *actualizado =
-            actualizar_campo_entero_cancha(id, "tiene_duchas", solicitar_si_no("Tiene duchas?"));
-        return 1;
-    case 15:
-        *actualizado =
-            actualizar_campo_entero_cancha(id, "tiene_buffet", solicitar_si_no("Tiene buffet?"));
-        return 1;
-    case 16:
-        *actualizado = actualizar_campo_entero_cancha(id, "tiene_estacionamiento",
-                       solicitar_si_no("Tiene estacionamiento?"));
-        return 1;
-    case 21:
-        *actualizado = actualizar_campo_entero_cancha(id, "tiene_grabacion",
-                       solicitar_si_no("Grabacion de partido?"));
-        return 1;
     case 22:
         /* tiene_marcador guarda 1=SI y 2=NO. */
         *actualizado = actualizar_campo_entero_cancha(id, "tiene_marcador",
                        solicitar_si_no("Tiene marcador?") ? 1 : 2);
         return 1;
     default:
-        return 0;
+        return procesar_opcion_si_no_cancha(id, opcion, actualizado);
     }
 }
 

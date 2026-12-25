@@ -1827,6 +1827,69 @@ static void encolar_clima_partido_creado(long long id)
     }
 }
 
+static int recopilar_datos_modalidad(int modalidad, DatosPartido *datos)
+{
+    if (modalidad == 1)
+    {
+        return recopilar_datos_partido(datos);
+    }
+    if (modalidad == 2)
+    {
+        return recopilar_datos_partido_formal(datos);
+    }
+    return recopilar_datos_partido_entrenamiento(datos);
+}
+
+static void completar_dia_partido(DatosPartido *datos, char *fecha, size_t tam)
+{
+    if (calcular_dia_desde_fecha_hora(fecha, &datos->dia))
+    {
+        return;
+    }
+    char fecha_actual[64];
+    get_datetime(fecha_actual, sizeof(fecha_actual));
+    convert_display_date_to_storage(fecha_actual, fecha, (int)tam);
+    if (!calcular_dia_desde_fecha_hora(fecha, &datos->dia))
+    {
+        datos->dia = 6;
+    }
+    ui_error("No se pudo interpretar la hora ingresada. Se uso fecha/hora "
+             "actual: %s\n",
+             fecha);
+}
+
+/* Guarda el partido y su pago juntos. Devuelve el id, o 0 si no se guardo. */
+static long long guardar_partido_nuevo(const DatosPartido *datos, const char *fecha)
+{
+    if (sqlite3_exec(db, "BEGIN IMMEDIATE;", NULL, NULL, NULL) != SQLITE_OK)
+    {
+        ui_error("No se pudo guardar el partido: %s\n", sqlite3_errmsg(db));
+        return 0;
+    }
+    /* El id se calcula dentro de la transaccion para que nadie mas tome el
+     * mismo valor entre la consulta y el INSERT. */
+    long long id = partido_siguiente_id();
+    insertar_partido(id, datos, fecha);
+
+    /* Con el disco lleno o sin memoria SQLite deshace la transaccion sola: el pago
+     * no puede quedar guardado sin su partido. */
+    if (datos->precio > 0 && !sqlite3_get_autocommit(db) && existe_id("partido", (int)id))
+    {
+        crear_transaccion_partido(id, datos->precio);
+    }
+    if (sqlite3_get_autocommit(db) ||
+            sqlite3_exec(db, "COMMIT;", NULL, NULL, NULL) != SQLITE_OK)
+    {
+        ui_error("No se pudo guardar el partido.\n");
+        if (!sqlite3_get_autocommit(db))
+        {
+            sqlite3_exec(db, "ROLLBACK;", NULL, NULL, NULL);
+        }
+        return 0;
+    }
+    return id;
+}
+
 void crear_partido(void)
 {
     // Activar IA antes de crear partido
@@ -1844,68 +1907,20 @@ void crear_partido(void)
     }
 
     DatosPartido datos;
-    int datos_ok = 0;
-    if (modalidad == 1)
-    {
-        datos_ok = recopilar_datos_partido(&datos);
-    }
-    else if (modalidad == 2)
-    {
-        datos_ok = recopilar_datos_partido_formal(&datos);
-    }
-    else
-    {
-        datos_ok = recopilar_datos_partido_entrenamiento(&datos);
-    }
-
-    if (!datos_ok)
+    if (!recopilar_datos_modalidad(modalidad, &datos))
     {
         return;
     }
 
     char fecha[32];
     solicitar_fecha_hora_partido(fecha, sizeof(fecha));
-
-    if (!calcular_dia_desde_fecha_hora(fecha, &datos.dia))
-    {
-        char fecha_actual[64];
-        get_datetime(fecha_actual, sizeof(fecha_actual));
-        convert_display_date_to_storage(fecha_actual, fecha, (int)sizeof(fecha));
-        if (!calcular_dia_desde_fecha_hora(fecha, &datos.dia))
-        {
-            datos.dia = 6;
-        }
-        ui_error("No se pudo interpretar la hora ingresada. Se uso fecha/hora "
-                 "actual: %s\n",
-                 fecha);
-    }
+    completar_dia_partido(&datos, fecha, sizeof(fecha));
 
     printf("Franja horaria calculada automaticamente: %s\n", dia_to_text(datos.dia));
 
-    if (sqlite3_exec(db, "BEGIN IMMEDIATE;", NULL, NULL, NULL) != SQLITE_OK)
+    long long id = guardar_partido_nuevo(&datos, fecha);
+    if (id == 0)
     {
-        ui_error("No se pudo guardar el partido: %s\n", sqlite3_errmsg(db));
-        return;
-    }
-    /* El id se calcula dentro de la transaccion para que nadie mas tome el
-     * mismo valor entre la consulta y el INSERT. */
-    long long id = partido_siguiente_id();
-    insertar_partido(id, &datos, fecha);
-
-    /* Con el disco lleno o sin memoria SQLite deshace todo por su cuenta: el pago
-     * no puede quedar guardado sin su partido. */
-    if (datos.precio > 0 && !sqlite3_get_autocommit(db) && existe_id("partido", (int)id))
-    {
-        crear_transaccion_partido(id, datos.precio);
-    }
-    if (sqlite3_get_autocommit(db) ||
-            sqlite3_exec(db, "COMMIT;", NULL, NULL, NULL) != SQLITE_OK)
-    {
-        ui_error("No se pudo guardar el partido.\n");
-        if (!sqlite3_get_autocommit(db))
-        {
-            sqlite3_exec(db, "ROLLBACK;", NULL, NULL, NULL);
-        }
         return;
     }
 

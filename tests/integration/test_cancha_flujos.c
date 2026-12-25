@@ -26,6 +26,7 @@ void setUp(void)
 
 void tearDown(void)
 {
+    /* Unity exige que exista. */
 }
 
 static char *leer_exportacion(const char *nombre, size_t *largo)
@@ -209,6 +210,31 @@ static void test_modificar_cancha_iluminacion(void)
     TEST_ASSERT_TRUE(fin == MONO_OK);
     TEST_ASSERT_EQUAL_INT(1, (int)entorno_entero(
                               "SELECT tiene_iluminacion FROM cancha WHERE id=1"));
+}
+
+static void test_modificar_cancha_servicios(void)
+{
+    static const struct
+    {
+        int opcion;
+        const char *campo;
+    } servicios[] =
+    {
+        {13, "tiene_vestuarios"}, {14, "tiene_duchas"}, {15, "tiene_buffet"},
+        {16, "tiene_estacionamiento"}, {21, "tiene_grabacion"}
+    };
+    entorno_sql("INSERT INTO cancha(id, nombre) VALUES(1, 'X')");
+    for (size_t i = 0; i < sizeof(servicios) / sizeof(servicios[0]); i++)
+    {
+        char teclas[40];
+        char sql[100];
+        snprintf(teclas, sizeof(teclas), "1\n%d\n1\n\n0\n", servicios[i].opcion);
+        TEST_ASSERT_TRUE(mono_guion(modificar_cancha, teclas) == MONO_OK);
+        snprintf(sql, sizeof(sql), "SELECT %s FROM cancha WHERE id=1", servicios[i].campo);
+        TEST_ASSERT_EQUAL_INT_MESSAGE(1, (int)entorno_entero(sql), servicios[i].campo);
+    }
+    /* Cada opcion cambio solo la suya: la iluminacion sigue sin marcar. */
+    TEST_ASSERT_EQUAL_INT(0, (int)entorno_entero("SELECT IFNULL(tiene_iluminacion, 0) FROM cancha"));
 }
 
 static void test_modificar_cancha_horario_corto(void)
@@ -506,6 +532,7 @@ int main(void)
     RUN_TEST(test_modificar_cancha_cancelar);
     RUN_TEST(test_modificar_cancha_id_inexistente);
     RUN_TEST(test_modificar_cancha_iluminacion);
+    RUN_TEST(test_modificar_cancha_servicios);
     RUN_TEST(test_modificar_cancha_horario_corto);
     RUN_TEST(test_eliminar_cancha_sin_partidos_cancelar);
     RUN_TEST(test_eliminar_cancha_sin_partidos_confirmacion_incorrecta);

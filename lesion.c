@@ -291,6 +291,37 @@ static int solicitar_partido_id(int permitir_omitir)
     return partido_id;
 }
 
+/* Devuelve 0 si se corto la entrada. */
+static int elegir_camiseta_nueva_lesion(int *camiseta_id)
+{
+    while (1)
+    {
+        listar_camisetas();
+        *camiseta_id = input_int("ID de la Camiseta Asociada: ");
+        if (existe_id("camiseta", *camiseta_id))
+        {
+            return 1;
+        }
+        if (*camiseta_id == -1 && feof(stdin))
+        {
+            return 0;
+        }
+        ui_error("La camiseta no existe. Intente nuevamente.\n");
+    }
+}
+
+static void vincular_partido_opcional(sqlite3_stmt *stmt, int columna, int partido_id)
+{
+    if (partido_id > 0)
+    {
+        sqlite3_bind_int(stmt, columna, partido_id);
+    }
+    else
+    {
+        sqlite3_bind_null(stmt, columna);
+    }
+}
+
 void crear_lesion(void)
 {
     clear_screen();
@@ -303,19 +334,9 @@ void crear_lesion(void)
 
     solicitar_texto_no_vacio("Tipo de lesion: ", tipo, sizeof(tipo));
     solicitar_texto_no_vacio("Descripcion: ", descripcion, sizeof(descripcion));
-    while (1)
+    if (!elegir_camiseta_nueva_lesion(&camiseta_id))
     {
-        listar_camisetas();
-        camiseta_id = input_int("ID de la Camiseta Asociada: ");
-        if (existe_id("camiseta", camiseta_id))
-        {
-            break;
-        }
-        if (camiseta_id == -1 && feof(stdin))
-        {
-            return;
-        }
-        ui_error("La camiseta no existe. Intente nuevamente.\n");
+        return;
     }
 
     // Asociar a un partido (opcional)
@@ -363,14 +384,7 @@ void crear_lesion(void)
     sqlite3_bind_text(stmt, 5, fecha, -1, DB_TRANSIENT);
     sqlite3_bind_int(stmt, 6, camiseta_id);
     sqlite3_bind_text(stmt, 7, estado, -1, DB_TRANSIENT);
-    if (partido_id > 0)
-    {
-        sqlite3_bind_int(stmt, 8, partido_id);
-    }
-    else
-    {
-        sqlite3_bind_null(stmt, 8);
-    }
+    vincular_partido_opcional(stmt, 8, partido_id);
     int guardada = db_stmt_ejecutar(stmt);
 
     if (strcmp(jugador, "Usuario Desconocido") != 0)
@@ -585,14 +599,7 @@ static void modificar_partido_lesion(void)
         return;
     }
 
-    if (partido_id > 0)
-    {
-        sqlite3_bind_int(stmt, 1, partido_id);
-    }
-    else
-    {
-        sqlite3_bind_null(stmt, 1);
-    }
+    vincular_partido_opcional(stmt, 1, partido_id);
     sqlite3_bind_int(stmt, 2, current_lesion_id);
     if (!ejecutar_y_finalizar(stmt))
     {
