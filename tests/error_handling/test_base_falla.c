@@ -62,7 +62,11 @@ static const char *dice_que_guardo(const char *camino, const char *salida)
             /* El cartel dice abajo que se hizo; exportar a un archivo si se puede. */
             char cartel[200];
             snprintf(cartel, sizeof(cartel), "%s", donde);
-            if (!strstr(cartel, "Exportado"))
+            /* La copia previa a un VACUUM es otro archivo: esa si se pudo crear. */
+            static const char copia[] = "Backup creado ";
+            size_t n = sizeof(copia) - 1;
+            int es_copia = (size_t)(donde - salida) >= n && memcmp(donde - n, copia, n) == 0;
+            if (!es_copia && !strstr(cartel, "Exportado"))
             {
                 return donde;
             }
