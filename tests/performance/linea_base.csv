@@ -17,6 +17,7 @@ small,importar_csv,0.4527
 small,pantalla_listar,0.2110
 small,pantalla_estadisticas,0.1556
 small,pantalla_analisis,0.1754
+small,importar_csv_nuevos,1.5250
 medium,select_por_id,0.0044
 medium,select_por_indice,0.0017
 medium,select_sin_indice,0.0102
@@ -35,6 +36,7 @@ medium,importar_csv,4.1683
 medium,pantalla_listar,0.2658
 medium,pantalla_estadisticas,0.1634
 medium,pantalla_analisis,0.1752
+medium,importar_csv_nuevos,24.5245
 large,select_por_id,0.0044
 large,select_por_indice,0.0031
 large,select_sin_indice,0.0915
@@ -53,6 +55,7 @@ large,importar_csv,31.2033
 large,pantalla_listar,0.8345
 large,pantalla_estadisticas,0.1524
 large,pantalla_analisis,0.1731
+large,importar_csv_nuevos,162.1139
 extreme,select_por_id,0.0044
 extreme,select_por_indice,0.0086
 extreme,select_sin_indice,0.5847
@@ -71,3 +74,4 @@ extreme,importar_csv,160.2412
 extreme,pantalla_listar,4.6006
 extreme,pantalla_estadisticas,0.1333
 extreme,pantalla_analisis,0.1817
+extreme,importar_csv_nuevos,374.2696

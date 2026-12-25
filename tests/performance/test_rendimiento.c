@@ -54,6 +54,7 @@ typedef struct
     void (*una)(int i);
     int muestras;
     int disco; /* espera al disco: varia mucho entre corridas, triple margen */
+    void (*antes)(void); /* preparacion que no se mide */
 } Operacion;
 
 static double g_calibracion;
@@ -230,6 +231,19 @@ static void op_importar_csv([[maybe_unused]] int i)
     mono_guion(importar_partidos_csv, "\n");
 }
 
+/* Todos nuevos: lo que pasa al traer un historial a una base vacia. */
+static void sin_partidos(void)
+{
+    entorno_sql("DELETE FROM partido");
+}
+
+static void op_importar_csv_nuevos([[maybe_unused]] int i)
+{
+    mono_guion(importar_partidos_csv, "\n");
+    /* sembrar() repite cancha, camiseta y fecha cada 9000, y los repetidos no se importan. */
+    TEST_ASSERT_EQUAL_INT(g_filas < 9000 ? g_filas : 9000, entorno_entero("SELECT COUNT(*) FROM partido"));
+}
+
 static void op_copia([[maybe_unused]] int i)
 {
     TEST_ASSERT_EQUAL_INT(SQLITE_OK, db_backup_a_archivo("copia_rendimiento.db"));
@@ -261,6 +275,8 @@ static const Operacion g_operaciones[] =
     {"pantalla_listar", op_listar, 10, 0},
     {"pantalla_estadisticas", op_estadisticas, 10, 0},
     {"pantalla_analisis", op_analisis, 10, 0},
+    /* Al final: reemplaza los partidos sembrados. */
+    {"importar_csv_nuevos", op_importar_csv_nuevos, 3, 1, sin_partidos},
 };
 #define OPERACIONES ((int)(sizeof(g_operaciones) / sizeof(g_operaciones[0])))
 
@@ -309,6 +325,10 @@ static void medir(const Tamano *t, int n, double umbral)
     long reservas = 0;
     for (int i = -1; i < cuantas; i++)
     {
+        if (op->antes)
+        {
+            op->antes();
+        }
         mock_memoria_fallar(0, 0);
         double t0 = ahora_ms();
         op->una(i + 1);
