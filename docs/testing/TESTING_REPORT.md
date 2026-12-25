@@ -82,8 +82,14 @@ Se leyeron los 117:
 - **El resto** son sobre todo valores de retorno al fallar, mensajes de «no hay registros», topes al copiar textos
   largos y límites de `if` y `for`.
 
-`financiamiento.c` y `equipo.c` son donde más conviene agregar comprobaciones: las pruebas los recorren, pero miran
-poco del resultado.
+`financiamiento.c` y `equipo.c` eran los más flojos y el 2026-12-25 recibieron más comprobaciones. La muestra de la tabla
+subió a 23 y 20 de 25, pero las pruebas se escribieron mirando esos mutantes. El número justo es el de una muestra nueva
+de 75 por módulo (`-semilla 23 -mutantes 75`):
+
+| Módulo | Antes | Ahora |
+|---|---|---|
+| `financiamiento.c` | 36 (48 %) | 51 (68 %) |
+| `equipo.c` | 27 (36 %) | 38 (51 %) |
 
 ## Defectos
 

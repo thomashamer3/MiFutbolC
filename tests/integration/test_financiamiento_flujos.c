@@ -19,6 +19,7 @@
 #include "helpers/entorno.h"
 #include "helpers/mono.h"
 #include "mocks/mock_sistema.h"
+#include "estilo.h"
 #include "financiamiento.h"
 #include "db.h"
 #include <stdio.h>
@@ -243,6 +244,14 @@ static void test_eliminar_confirmando(void)
     TEST_ASSERT_EQUAL_INT(0, (int)entorno_entero("SELECT COUNT(*) FROM financiamiento;"));
 }
 
+static void test_eliminar_informa_el_resultado(void)
+{
+    insert_fin(1, "2024-05-10", 0, 0, "Test", 1000);
+    mono_guion(eliminar_transaccion, "1\ns\n\n");
+    TEST_ASSERT_NOT_NULL(strstr(mono_salida(), "Operacion: Eliminada"));
+    TEST_ASSERT_NULL(strstr(mono_salida(), "Error al eliminar"));
+}
+
 static void test_eliminar_cancelando(void)
 {
     insert_fin(1, "2024-05-10", 0, 0, "Test", 1000);
@@ -395,6 +404,301 @@ static void test_modificar_descripcion_solo_cambia_ese_campo(void)
         "substr(fecha, 1, 10) FROM financiamiento"));
 }
 
+static int contar(const char *texto, const char *buscado)
+{
+    int veces = 0;
+    for (const char *p = strstr(texto, buscado); p; p = strstr(p + 1, buscado))
+    {
+        veces++;
+    }
+    return veces;
+}
+
+/* 1 si hay un archivo exportado con esa extension que tenga los dos textos. */
+static int exportado_tiene(const char *extension, const char *marca, const char *texto)
+{
+    DIR *d = opendir(get_export_dir());
+    TEST_ASSERT_NOT_NULL(d);
+    struct dirent const *e;
+    int esta = 0;
+    while (!esta && (e = readdir(d)) != NULL)
+    {
+        if (strncmp(e->d_name, "financiamiento_", 15) == 0 && strstr(e->d_name, extension))
+        {
+            char ruta[1200];
+            size_t largo = 0;
+            snprintf(ruta, sizeof(ruta), "%s/%s", get_export_dir(), e->d_name);
+            char *contenido = entorno_leer(ruta, &largo);
+            esta = contenido && strstr(contenido, marca) && strstr(contenido, texto);
+            free(contenido);
+        }
+    }
+    closedir(d);
+    return esta;
+}
+
+static void test_exportar_pone_balance_cantidad_e_item_en_cada_formato(void)
+{
+    insert_fin(1, "2024-05-10", 0, 2, "MARCA_BALANCE", 5000);
+    insert_fin(2, "2024-05-11", 1, 0, "Viaje", 7000);
+    entorno_sql("UPDATE financiamiento SET item_especifico = 'Colectivo 60' WHERE id = 2");
+    mono_guion(exportar_financiamiento, "\n");
+    TEST_ASSERT_TRUE(exportado_tiene(".csv", "MARCA_BALANCE", "7000,Colectivo 60"));
+    TEST_ASSERT_TRUE(exportado_tiene(".txt", "MARCA_BALANCE", "Item Especifico: Colectivo 60"));
+    TEST_ASSERT_TRUE(exportado_tiene(".html", "MARCA_BALANCE", "<td>Colectivo 60</td>"));
+    TEST_ASSERT_TRUE(exportado_tiene(".json", "MARCA_BALANCE", "\"Colectivo 60\""));
+    TEST_ASSERT_TRUE(exportado_tiene(".csv", "MARCA_BALANCE", "Total Transacciones:,2"));
+    TEST_ASSERT_TRUE(exportado_tiene(".csv", "MARCA_BALANCE", "Balance Neto:,$-2000"));
+    TEST_ASSERT_TRUE(exportado_tiene(".txt", "MARCA_BALANCE", "Balance Neto: $-2.000"));
+    TEST_ASSERT_TRUE(exportado_tiene(".html", "MARCA_BALANCE",
+                                     "<th>Balance Neto</th><td>$-2.000</td>"));
+    TEST_ASSERT_TRUE(exportado_tiene(".json", "MARCA_BALANCE", "\"balance_neto\":\t-2000"));
+}
+
+static void test_agregar_corta_en_la_primera_opcion_invalida(void)
+{
+    const char *const tipos[] = {"0\n\n", "3\n\n"};
+    for (int i = 0; i < 2; i++)
+    {
+        mono_guion(agregar_transaccion, tipos[i]);
+        TEST_ASSERT_NULL(strstr(mono_salida(), "Seleccione la categoria"));
+    }
+    mono_guion(agregar_transaccion, "1\n9\n\n");
+    TEST_ASSERT_NOT_NULL(strstr(mono_salida(), "Seleccione la categoria"));
+    TEST_ASSERT_NULL(strstr(mono_salida(), "Descripcion:"));
+}
+
+static void test_monto_cero_vale_sin_volver_a_preguntar(void)
+{
+    insert_fin(1, "2024-05-10", 0, 0, "Test", 1000);
+    mono_guion(modificar_transaccion, "1\n5\n0\n\n");
+    TEST_ASSERT_EQUAL_INT(0, (int)entorno_entero("SELECT monto FROM financiamiento WHERE id=1;"));
+    TEST_ASSERT_NULL(strstr(mono_salida(), "Monto invalido"));
+}
+
+static void test_modificar_categoria_y_tipo_respetan_los_limites(void)
+{
+    insert_fin(1, "2024-05-10", 0, 0, "Test", 1000);
+    mono_guion(modificar_transaccion, "1\n3\n8\n\n");
+    TEST_ASSERT_EQUAL_INT(OTROS, (int)entorno_entero("SELECT categoria FROM financiamiento;"));
+    mono_guion(modificar_transaccion, "1\n3\n1\n\n");
+    TEST_ASSERT_EQUAL_INT(TRANSPORTE, (int)entorno_entero("SELECT categoria FROM financiamiento;"));
+    mono_guion(modificar_transaccion, "1\n3\n9\n\n");
+    mono_guion(modificar_transaccion, "1\n3\n0\n\n");
+    TEST_ASSERT_EQUAL_INT(TRANSPORTE, (int)entorno_entero("SELECT categoria FROM financiamiento;"));
+
+    mono_guion(modificar_transaccion, "1\n2\n2\n\n");
+    mono_guion(modificar_transaccion, "1\n2\n3\n\n");
+    mono_guion(modificar_transaccion, "1\n2\n0\n\n");
+    TEST_ASSERT_EQUAL_INT(GASTO, (int)entorno_entero("SELECT tipo FROM financiamiento;"));
+    mono_guion(modificar_transaccion, "1\n2\n1\n\n");
+    TEST_ASSERT_EQUAL_INT(INGRESO, (int)entorno_entero("SELECT tipo FROM financiamiento;"));
+}
+
+static void test_modificar_muestra_recortados_los_textos_largos(void)
+{
+    insert_fin(1, "2024-05-10", 0, 0, "x", 1000);
+    entorno_sql("UPDATE financiamiento SET item_especifico = 'item' || hex(zeroblob(300)), "
+                "descripcion = 'desc' || hex(zeroblob(300))");
+    mono_guion(modificar_transaccion, "1\n7\n");
+    TEST_ASSERT_NOT_NULL(strstr(mono_salida(), "Descripcion: desc000"));
+    TEST_ASSERT_NOT_NULL(strstr(mono_salida(), "Item Especifico: item000"));
+}
+
+static void sembrar_partido(int precio)
+{
+    char sql[300];
+    entorno_sql("INSERT INTO cancha (id, nombre) VALUES (1, 'Cancha X');");
+    entorno_sql("INSERT INTO camiseta (id, nombre) VALUES (1, 'Roja');");
+    snprintf(sql, sizeof(sql),
+             "INSERT INTO partido (id, cancha_id, fecha_hora, goles, asistencias, camiseta_id, "
+             "resultado, clima, dia, precio) VALUES (1, 1, '2024-03-15 20:00', 2, 5, 1, 1, 0, 0, %d);",
+             precio);
+    entorno_sql(sql);
+}
+
+static void test_solo_el_gasto_de_cancha_pide_partido(void)
+{
+    mono_guion(agregar_transaccion, "1\n6\nAlquiler\n8000\nItem\ns\n\n");
+    TEST_ASSERT_NULL(strstr(mono_salida(), "PARTIDOS DISPONIBLES"));
+    mono_guion(agregar_transaccion, "2\n1\nViaje\n8000\nItem\ns\n\n");
+    TEST_ASSERT_NULL(strstr(mono_salida(), "PARTIDOS DISPONIBLES"));
+    TEST_ASSERT_EQUAL_INT(2, (int)entorno_entero("SELECT COUNT(*) FROM financiamiento;"));
+}
+
+static void test_un_partido_se_cobra_una_sola_vez(void)
+{
+    /* tipo, categoria, descripcion, monto, listado, partido, pausa y un "si" de mas */
+    const char *gasto = "2\n6\nCancha\n8000\n0\n1\n\ns\ns\n\n";
+    sembrar_partido(9999);
+    mono_guion(agregar_transaccion, gasto);
+    TEST_ASSERT_NOT_NULL(strstr(mono_salida(), "ya tiene un precio asignado ($9.999)"));
+    TEST_ASSERT_EQUAL_INT(0, (int)entorno_entero("SELECT COUNT(*) FROM financiamiento;"));
+
+    entorno_sql("UPDATE partido SET precio = 0");
+    mono_guion(agregar_transaccion, "2\n6\nCancha\n8000\n0\n1\ns\n\n");
+    TEST_ASSERT_EQUAL_INT(1, (int)entorno_entero("SELECT COUNT(*) FROM financiamiento;"));
+    entorno_sql("UPDATE partido SET precio = 0");
+    mono_guion(agregar_transaccion, gasto);
+    TEST_ASSERT_NOT_NULL(strstr(mono_salida(), "ya tiene una transaccion financiera asociada"));
+    TEST_ASSERT_EQUAL_INT(1, (int)entorno_entero("SELECT COUNT(*) FROM financiamiento;"));
+}
+
+static void test_listar_corta_el_item_despues_del_resultado(void)
+{
+    const char *const resultados[] = {"VICTORIA", "EMPATE", "DERROTA"};
+    for (int i = 0; i < 3; i++)
+    {
+        char sql[300];
+        char esperado[100];
+        snprintf(sql, sizeof(sql),
+                 "INSERT INTO financiamiento (fecha, tipo, categoria, descripcion, monto, "
+                 "item_especifico) VALUES ('2024-05-1%d', 1, 5, 'Cancha', 100, "
+                 "'(%d |Camiseta:Roja | %s |Clima:Sol |Dia:Tarde)');", i, i, resultados[i]);
+        entorno_sql(sql);
+        mono_guion(listar_transacciones, "\n\n");
+        snprintf(esperado, sizeof(esperado), "(%d |Camiseta:Roja | %s", i, resultados[i]);
+        TEST_ASSERT_NOT_NULL_MESSAGE(strstr(mono_salida(), esperado), esperado);
+        TEST_ASSERT_NULL(strstr(mono_salida(), "Clima:"));
+    }
+}
+
+static void test_el_balance_negativo_va_en_rojo(void)
+{
+    char rojo[80];
+    insert_fin(1, "2024-05-10", 0, 2, "Cuota", 5000);
+    insert_fin(2, "2024-05-11", 1, 0, "Viaje", 7000);
+    estilo_test_forzar(1, 1);
+    snprintf(rojo, sizeof(rojo), "Balance: %s$-2.000", estilo(ESTILO_ERROR));
+    mono_guion(listar_transacciones, "\n\n");
+    int en_listado = strstr(mono_salida(), rojo) != NULL;
+    snprintf(rojo, sizeof(rojo), "Balance Neto: $%s-2.000", estilo(ESTILO_ERROR));
+    mono_guion(mostrar_resumen_financiero, "\n");
+    int en_resumen = strstr(mono_salida(), rojo) != NULL;
+    estilo_test_forzar(-1, -1);
+    TEST_ASSERT_TRUE(en_listado);
+    TEST_ASSERT_TRUE(en_resumen);
+}
+
+static void test_resumen_separa_ingresos_gastos_y_equipamiento(void)
+{
+    char fecha[16];
+    snprintf(fecha, sizeof(fecha), "%s-01", mes_actual());
+    mono_guion(mostrar_resumen_financiero, "\n");
+    TEST_ASSERT_NOT_NULL(strstr(mono_salida(), "Total de transacciones: 0"));
+    TEST_ASSERT_NULL(strstr(mono_salida(), "=== INGRESOS POR CATEGORIA ==="));
+
+    insert_fin(1, fecha, 0, CUOTAS, "Cuota", 5000);
+    mono_guion(mostrar_resumen_financiero, "\n");
+    TEST_ASSERT_NOT_NULL(strstr(mono_salida(), "No hay gastos registrados."));
+    TEST_ASSERT_NOT_NULL(strstr(mono_salida(), "No hay compras de equipamiento"));
+
+    insert_fin(2, fecha, 1, EQUIPAMIENTO, "Botines", 3000);
+    insert_fin(3, fecha, 1, EQUIPAMIENTO, "Botines", 4000);
+    entorno_sql("UPDATE financiamiento SET item_especifico = 'Botines Nike' WHERE tipo = 1");
+    mono_guion(mostrar_resumen_financiero, "\n");
+    const char *s = mono_salida();
+    TEST_ASSERT_NOT_NULL(strstr(s, "Cuotas: $5.000"));
+    TEST_ASSERT_NOT_NULL(strstr(s, "Equipamiento: $7.000"));
+    TEST_ASSERT_NOT_NULL(strstr(s, "Botines Nike: $7.000"));
+    TEST_ASSERT_NOT_NULL(strstr(s, "(2 compras)"));
+    TEST_ASSERT_NULL(strstr(s, "No hay "));
+    TEST_ASSERT_EQUAL_INT(2, contar(s, "$-2.000")); /* el balance neto y el del mes */
+}
+
+static void test_balance_de_gastos_calcula_porcentajes_y_promedio(void)
+{
+    char fecha[16];
+    snprintf(fecha, sizeof(fecha), "%s-01", mes_actual());
+    mono_guion(ver_balance_gastos, "\n");
+    TEST_ASSERT_NOT_NULL(strstr(mono_salida(), "No hay gastos registrados."));
+    TEST_ASSERT_NULL(strstr(mono_salida(), "RESUMEN EJECUTIVO"));
+
+    insert_fin(1, fecha, 1, TRANSPORTE, "Colectivo", 1000);
+    insert_fin(2, fecha, 1, EQUIPAMIENTO, "Botines", 3000);
+    mono_guion(ver_balance_gastos, "\n");
+    const char *s = mono_salida();
+    TEST_ASSERT_NOT_NULL(strstr(s, "25.0"));
+    TEST_ASSERT_NOT_NULL(strstr(s, "75.0"));
+    TEST_ASSERT_NOT_NULL(strstr(s, "\n1. $3.000"));
+    TEST_ASSERT_NOT_NULL(strstr(s, "\n2. $1.000"));
+    TEST_ASSERT_NULL(strstr(s, "No hay "));
+    TEST_ASSERT_NOT_NULL(strstr(s, "Promedio por gasto: $2000.00"));
+}
+
+static void test_estado_del_presupuesto_en_cada_tramo(void)
+{
+    static const struct
+    {
+        int gasto;
+        const char *uso;
+        int advierte;
+        int alerta;
+    } casos[] = {{800, "Uso del limite de gasto: 80.0%", 0, 0},
+        {810, "Uso del limite de gasto: 81.0%", 1, 0},
+        {1000, "Uso del limite de gasto: 100.0%", 1, 0},
+        {1001, "Uso del limite de gasto: 100.1%", 0, 1}
+    };
+    char fecha[16];
+    snprintf(fecha, sizeof(fecha), "%s-01", mes_actual());
+    insert_presupuesto(mes_actual(), 2000, 1000, 1);
+    insert_fin(1, fecha, 0, CUOTAS, "Cuota", 200);
+    insert_fin(2, fecha, 1, TRANSPORTE, "Viaje", 0);
+    for (size_t i = 0; i < sizeof(casos) / sizeof(casos[0]); i++)
+    {
+        char sql[100];
+        snprintf(sql, sizeof(sql), "UPDATE financiamiento SET monto = %d WHERE id = 2", casos[i].gasto);
+        entorno_sql(sql);
+        mono_guion(ver_estado_presupuesto, "\n");
+        const char *s = mono_salida();
+        TEST_ASSERT_NOT_NULL_MESSAGE(strstr(s, casos[i].uso), casos[i].uso);
+        TEST_ASSERT_EQUAL_INT_MESSAGE(casos[i].advierte, strstr(s, "ADVERTENCIA") != NULL, casos[i].uso);
+        TEST_ASSERT_EQUAL_INT_MESSAGE(casos[i].alerta, strstr(s, "ALERTA DE GASTO") != NULL, casos[i].uso);
+        if (casos[i].gasto == 800) /* (200 - 800) / 2000 */
+        {
+            TEST_ASSERT_NOT_NULL(strstr(s, "Balance del mes: $-600"));
+            TEST_ASSERT_NOT_NULL(strstr(s, "Cumplimiento del presupuesto: -30.0%"));
+        }
+    }
+}
+
+static void test_alertas_en_cada_tramo_y_deshabilitadas(void)
+{
+    static const struct
+    {
+        int gasto;
+        const char *mensaje;
+    } casos[] = {{750, "Ha utilizado el 75.0% del limite"},
+        {751, "Gastos actuales: 75.1% del limite"},
+        {900, "Gastos actuales: 90.0% del limite"},
+        {901, "Ha gastado el 90.1% del limite"},
+        {1000, "Ha gastado el 100.0% del limite"},
+        {1001, "ALERTA DE GASTO"}
+    };
+    char fecha[16];
+    snprintf(fecha, sizeof(fecha), "%s-01", mes_actual());
+    insert_presupuesto(mes_actual(), 2000, 1000, 1);
+    insert_fin(1, fecha, 1, TRANSPORTE, "Viaje", 0);
+    for (size_t i = 0; i < sizeof(casos) / sizeof(casos[0]); i++)
+    {
+        char sql[100];
+        snprintf(sql, sizeof(sql), "UPDATE financiamiento SET monto = %d", casos[i].gasto);
+        entorno_sql(sql);
+        mono_guion(verificar_alertas_presupuesto, "\n");
+        TEST_ASSERT_NOT_NULL_MESSAGE(strstr(mono_salida(), casos[i].mensaje), casos[i].mensaje);
+    }
+    entorno_sql("UPDATE presupuesto_mensual SET alertas_habilitadas = 0");
+    mono_guion(verificar_alertas_presupuesto, "\n");
+    TEST_ASSERT_NOT_NULL(strstr(mono_salida(), "deshabilitadas"));
+    TEST_ASSERT_NULL(strstr(mono_salida(), "ALERTA DE GASTO"));
+}
+
+static void test_configurar_alerta_invalida_queda_habilitada(void)
+{
+    mono_guion(configurar_presupuesto_mensual, "2000\n1000\n5\n\n");
+    TEST_ASSERT_EQUAL_INT(1, (int)entorno_entero("SELECT alertas_habilitadas FROM presupuesto_mensual;"));
+}
+
 int main(void)
 {
     if (!entorno_abrir("financiamiento_flujos")) return 1;
@@ -419,6 +723,7 @@ int main(void)
     RUN_TEST(test_modificar_monto);
     RUN_TEST(test_modificar_id_inexistente);
     RUN_TEST(test_eliminar_confirmando);
+    RUN_TEST(test_eliminar_informa_el_resultado);
     RUN_TEST(test_eliminar_cancelando);
     RUN_TEST(test_eliminar_id_cero);
     RUN_TEST(test_verificar_alertas_sin_presupuesto);
@@ -432,6 +737,20 @@ int main(void)
     RUN_TEST(test_exportar_genera_csv_con_resumen);
     RUN_TEST(test_listar_muestra_el_balance_y_el_item);
     RUN_TEST(test_modificar_descripcion_solo_cambia_ese_campo);
+    RUN_TEST(test_exportar_pone_balance_cantidad_e_item_en_cada_formato);
+    RUN_TEST(test_agregar_corta_en_la_primera_opcion_invalida);
+    RUN_TEST(test_monto_cero_vale_sin_volver_a_preguntar);
+    RUN_TEST(test_modificar_categoria_y_tipo_respetan_los_limites);
+    RUN_TEST(test_modificar_muestra_recortados_los_textos_largos);
+    RUN_TEST(test_solo_el_gasto_de_cancha_pide_partido);
+    RUN_TEST(test_un_partido_se_cobra_una_sola_vez);
+    RUN_TEST(test_listar_corta_el_item_despues_del_resultado);
+    RUN_TEST(test_el_balance_negativo_va_en_rojo);
+    RUN_TEST(test_resumen_separa_ingresos_gastos_y_equipamiento);
+    RUN_TEST(test_balance_de_gastos_calcula_porcentajes_y_promedio);
+    RUN_TEST(test_estado_del_presupuesto_en_cada_tramo);
+    RUN_TEST(test_alertas_en_cada_tramo_y_deshabilitadas);
+    RUN_TEST(test_configurar_alerta_invalida_queda_habilitada);
     int fallos = UNITY_END();
     entorno_cerrar();
     return fallos;
