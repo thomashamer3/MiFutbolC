@@ -64,28 +64,6 @@ void exportar_estadisticas_txt(void);
 void exportar_estadisticas_json(void);
 
 /**
- * @brief Exporta las estadísticas a formato HTML
- *
- * Genera una página HTML con una tabla interactiva mostrando las estadísticas.
- * Ideal para visualización web o informes visuales.
- *
- * @pre La base de datos debe contener registros en la tabla 'partido'
- * @post Crea el archivo 'estadisticas.html' en el directorio de exportación
- */
-void exportar_estadisticas_html(void);
-
-/**
- * @brief Exporta las estadisticas a formato Markdown (GitHub Flavored Markdown)
- *
- * Genera un archivo .md con tabla GFM de estadisticas por camiseta.
- * Ideal para incluir en README o wikis de GitHub.
- *
- * @pre La base de datos debe contener registros en la tabla 'partido'
- * @post Crea el archivo 'estadisticas.md' en el directorio de exportacion
- */
-void exportar_estadisticas_md(void);
-
-/**
  * @brief Exporta las estadisticas a los 5 formatos con una sola consulta SQL.
  */
 void exportar_estadisticas_all(void);

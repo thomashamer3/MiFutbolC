@@ -4,6 +4,7 @@
 #include "utils.h"
 #include <ctype.h>
 #include <errno.h>
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -33,7 +34,7 @@ static int directorio_existe(const char *path)
     return (attrs != INVALID_FILE_ATTRIBUTES) && (attrs & FILE_ATTRIBUTE_DIRECTORY);
 }
 #else
-#define MKDIR(path) mkdir(path, 0755)
+#define MKDIR(path) mkdir(path, 0700)
 #define DB_PATH_SEP "/"
 
 static int directorio_existe(const char *path)
@@ -58,23 +59,6 @@ static void sanitize_filename_token(char *token)
             token[i] = '_';
         }
     }
-}
-
-static int generate_salt_hex(char *salt_out, size_t out_size)
-{
-    char hex_buf[33];
-    if (!salt_out || out_size == 0 || !auth_generate_salt_hex(hex_buf, sizeof(hex_buf)))
-    {
-        return 0;
-    }
-    strncpy_s(salt_out, out_size, hex_buf, _TRUNCATE);
-    return 1;
-}
-
-static void build_password_hash(const char *plain_password, const char *salt_hex, char *hash_out,
-                                size_t out_size)
-{
-    auth_build_password_hash(plain_password, salt_hex, hash_out, out_size);
 }
 
 #ifdef _WIN32
@@ -200,7 +184,13 @@ static void app_log_write(const char *level, const char *component, const char *
 
     char timestamp[32] = {0};
     build_timestamp(timestamp, sizeof(timestamp));
-    fprintf(g_log_fp, "[%s] [%s] [%s] %s\n", timestamp, level, component, message);
+    fprintf(g_log_fp, "[%s] [%s] [%s] ", timestamp, level, component);
+    /* Una linea por evento: un dato con saltos no puede inventar otra. */
+    for (const char *p = message; *p; p++)
+    {
+        fputc(*p == '\n' || *p == '\r' ? ' ' : *p, g_log_fp);
+    }
+    fputc('\n', g_log_fp);
 }
 
 void app_log_event(const char *component, const char *message)
@@ -264,6 +254,13 @@ static int asegurar_directorio(const char *path, const char *nombre)
 #endif
         return 0;
     }
+#ifndef _WIN32
+    if (already_exists)
+    {
+        /* Las versiones anteriores las creaban legibles para todos. */
+        (void)chmod(path, 0700);
+    }
+#endif
     if (!already_exists)
     {
         snprintf(log_buf_, sizeof(log_buf_), "Directorio disponible: %.120s (%.860s)", nombre,
@@ -591,6 +588,19 @@ static int setup_database_paths(void)
     return 1;
 }
 
+/* Las estadisticas usan SQRT, que SQLite solo trae si se compila con
+ * SQLITE_ENABLE_MATH_FUNCTIONS. Registrarla aca sirve para todos los builds. */
+static void sql_raiz(sqlite3_context *ctx, [[maybe_unused]] int total, sqlite3_value **valores)
+{
+    double x = sqlite3_value_double(valores[0]);
+    if (sqlite3_value_type(valores[0]) == SQLITE_NULL || x < 0)
+    {
+        sqlite3_result_null(ctx);
+        return;
+    }
+    sqlite3_result_double(ctx, sqrt(x));
+}
+
 static int create_database_connection(void)
 {
     if (sqlite3_open(DB_PATH, &db) != SQLITE_OK)
@@ -601,6 +611,8 @@ static int create_database_connection(void)
         app_log_write("ERROR", "DB", log_buf_);
         return 0;
     }
+    sqlite3_create_function(db, "sqrt", 1, SQLITE_UTF8 | SQLITE_DETERMINISTIC, NULL, sql_raiz, NULL,
+                            NULL);
     snprintf(log_buf_, sizeof(log_buf_), "Conexion SQLite abierta en %.996s", DB_PATH);
     app_log_write("INFO", "DB", log_buf_);
     return 1;
@@ -685,7 +697,10 @@ enum
     DB_VERSION_BOTIN_SORTEADA = 15,
     DB_VERSION_DROP_MUSIC_COLS = 16,
     DB_VERSION_DROP_REMOVED_MODULES = 17,
-    DB_VERSION_CURRENT = 17
+    DB_VERSION_RELACIONES = 18,
+    /* Subirla con cada cambio de esquema: una base que ya esta en esta version no
+     * se vuelve a revisar al abrir. test_esquema falla si se olvida. */
+    DB_VERSION_CURRENT = 18
 };
 
 static int get_user_version(int *out_version)
@@ -1041,7 +1056,7 @@ static int create_database_schema(void)
         " tipo TEXT NOT NULL,"
         " descripcion TEXT NOT NULL,"
         " fecha TEXT NOT NULL,"
-        " camiseta_id INTEGER NOT NULL,"
+        " camiseta_id INTEGER,"
         " estado TEXT DEFAULT 'Activa',"
         " FOREIGN KEY(camiseta_id) REFERENCES camiseta(id));",
 
@@ -1068,6 +1083,7 @@ static int create_database_schema(void)
         " numero INTEGER NOT NULL,"
         " posicion INTEGER NOT NULL,"
         " es_capitan INTEGER NOT NULL,"
+        " fecha_nacimiento TEXT DEFAULT '',"
         " FOREIGN KEY(equipo_id) REFERENCES equipo(id));",
 
         "CREATE TABLE IF NOT EXISTS torneo ("
@@ -1641,6 +1657,7 @@ static void add_cancha_columns(void)
         "ALTER TABLE cancha ADD COLUMN " COL_CANCHA_TIENE_GRABACION ";",
         "ALTER TABLE equipo ADD COLUMN imagen_ruta TEXT DEFAULT '';",
         "ALTER TABLE equipo ADD COLUMN activa INTEGER DEFAULT 1;",
+        "ALTER TABLE jugador ADD COLUMN fecha_nacimiento TEXT DEFAULT '';",
         NULL
     };
     ejecutar_alter_table_group(alter_statements, "cancha");
@@ -1685,6 +1702,10 @@ static void add_partido_columns(void)
         "ALTER TABLE partido ADD COLUMN " COL_PARTIDO_TAGS ";",
         "ALTER TABLE partido ADD COLUMN " COL_PARTIDO_GOLES_DETALLE ";",
         "ALTER TABLE partido ADD COLUMN " COL_PARTIDO_ASISTENCIAS_DETALLE ";",
+        /* Sin estas dos no se puede crear el indice de lesion y la base de una
+         * version 2.x no abre. */
+        "ALTER TABLE lesion ADD COLUMN camiseta_id INTEGER;",
+        "ALTER TABLE lesion ADD COLUMN estado TEXT DEFAULT 'Activa';",
         "ALTER TABLE lesion ADD COLUMN partido_id INTEGER DEFAULT NULL;",
         "ALTER TABLE settings ADD COLUMN image_viewer TEXT DEFAULT '';",
         "ALTER TABLE usuario ADD COLUMN password_salt TEXT DEFAULT '';",
@@ -2090,11 +2111,120 @@ static int create_performance_indexes(void)
     return 1;
 }
 
+/* Una lesion puede no tener camiseta. Se guardaba un 0, que no es ninguna: con las
+ * relaciones activadas tiene que ser NULL. SQLite documenta este camino para sacar un
+ * NOT NULL sin copiar la tabla (lang_altertable.html, seccion 7). */
+static int permitir_lesion_sin_camiseta(void)
+{
+    int version = 0;
+    int ok = 0;
+    sqlite3_stmt *stmt = NULL;
+    char sql[80];
+
+    if (sqlite3_exec(db, "BEGIN IMMEDIATE;", NULL, NULL, NULL) != SQLITE_OK)
+    {
+        return 0;
+    }
+    if (sqlite3_prepare_v2(db, "PRAGMA schema_version;", -1, &stmt, NULL) == SQLITE_OK &&
+            sqlite3_step(stmt) == SQLITE_ROW)
+    {
+        version = sqlite3_column_int(stmt, 0);
+        ok = 1;
+    }
+    sqlite3_finalize(stmt);
+    snprintf(sql, sizeof(sql), "PRAGMA schema_version = %d;", version + 1);
+    ok = ok && sqlite3_exec(db, "PRAGMA writable_schema = ON;", NULL, NULL, NULL) == SQLITE_OK &&
+         sqlite3_exec(db,
+                      "UPDATE sqlite_master SET sql = replace(sql, 'camiseta_id INTEGER NOT NULL', "
+                      "'camiseta_id INTEGER') WHERE type = 'table' AND name = 'lesion';",
+                      NULL, NULL, NULL) == SQLITE_OK &&
+         sqlite3_exec(db, sql, NULL, NULL, NULL) == SQLITE_OK;
+    ok = sqlite3_exec(db, ok ? "COMMIT;" : "ROLLBACK;", NULL, NULL, NULL) == SQLITE_OK && ok;
+    sqlite3_exec(db, "PRAGMA writable_schema = RESET;", NULL, NULL, NULL);
+    return ok;
+}
+
+/* Deja en NULL lo que apunta a algo que no existe, en las columnas que lo permiten.
+ * No borra filas: las que no pueden quedar en NULL se conservan y se anotan. */
+static int soltar_referencias_rotas(void)
+{
+    sqlite3_stmt *stmt = NULL;
+    int ok = sqlite3_prepare_v2(
+                 db,
+                 "SELECT m.name, f.\"from\", f.\"table\", f.\"to\" FROM sqlite_master m, "
+                 "pragma_foreign_key_list(m.name) f, pragma_table_info(m.name) c "
+                 "WHERE m.type = 'table' AND c.name = f.\"from\" AND c.\"notnull\" = 0 AND c.pk = 0;",
+                 -1, &stmt, NULL) == SQLITE_OK;
+    while (ok && sqlite3_step(stmt) == SQLITE_ROW)
+    {
+        const unsigned char *tabla = sqlite3_column_text(stmt, 0);
+        const unsigned char *columna = sqlite3_column_text(stmt, 1);
+        char *sql = sqlite3_mprintf(
+                        "UPDATE \"%w\" SET \"%w\" = NULL WHERE \"%w\" IS NOT NULL AND "
+                        "\"%w\" NOT IN (SELECT \"%w\" FROM \"%w\");",
+                        tabla, columna, columna, columna, sqlite3_column_text(stmt, 3),
+                        sqlite3_column_text(stmt, 2));
+        ok = sql && sqlite3_exec(db, sql, NULL, NULL, NULL) == SQLITE_OK;
+        sqlite3_free(sql);
+    }
+    sqlite3_finalize(stmt);
+
+    if (ok && sqlite3_prepare_v2(db, "SELECT COUNT(*) FROM pragma_foreign_key_check;", -1, &stmt,
+                                 NULL) == SQLITE_OK)
+    {
+        if (sqlite3_step(stmt) == SQLITE_ROW && sqlite3_column_int(stmt, 0) > 0)
+        {
+            snprintf(log_buf_, sizeof(log_buf_), "%d registros apuntan a datos que ya no existen",
+                     sqlite3_column_int(stmt, 0));
+            app_log_write("WARN", "DB", log_buf_);
+        }
+        sqlite3_finalize(stmt);
+    }
+    return ok;
+}
+
+static int db_tiene_datos_usuario(sqlite3 *conn);
+
+/* Copia aparte de la de cada inicio, que se reemplaza al dia siguiente. */
+static int copiar_antes_de_migrar(void)
+{
+    const char *dir = get_backups_dir();
+    char nombre[260] = {0};
+    char archivo[300];
+    char ruta[1024];
+    if (!db_tiene_datos_usuario(db))
+    {
+        return 1;
+    }
+    if (!dir || !app_get_file_name_from_path(DB_PATH, nombre, sizeof(nombre)))
+    {
+        return 0;
+    }
+    snprintf(archivo, sizeof(archivo), "antes_v%d_%s", DB_VERSION_RELACIONES, nombre);
+    app_build_path(ruta, sizeof(ruta), dir, archivo);
+    return db_backup_a_archivo(ruta) == SQLITE_OK;
+}
+
+static int activar_relaciones(int activar)
+{
+    return sqlite3_exec(db, activar ? "PRAGMA foreign_keys = ON;" : "PRAGMA foreign_keys = OFF;",
+                        NULL, NULL, NULL) == SQLITE_OK;
+}
+
 /* Esquema, migraciones, backfills e indices sobre la conexion abierta `db`.
  * Lo usan db_init y la restauracion (una base restaurada puede tener un
  * esquema mas viejo). Cada paso es idempotente. */
 static int aplicar_esquema_y_migraciones(void)
 {
+    int version = 0;
+    get_user_version(&version);
+    activar_relaciones(0);
+    /* Sin copia se sigue igual: la actualizacion no borra nada y no abrir seria peor. */
+    if (version < DB_VERSION_RELACIONES && !copiar_antes_de_migrar())
+    {
+        app_log_write("WARN", "DB", "No se pudo copiar la base antes de actualizarla");
+    }
+
     if (!create_database_schema())
     {
         app_log_write("ERROR", "APP", "Fallo create_database_schema");
@@ -2112,8 +2242,23 @@ static int aplicar_esquema_y_migraciones(void)
         return 0;
     }
 
+    if (version < DB_VERSION_RELACIONES &&
+            (!permitir_lesion_sin_camiseta() || !soltar_referencias_rotas()))
+    {
+        snprintf(log_buf_, sizeof(log_buf_), "Fallo al preparar las relaciones: %s",
+                 sqlite3_errmsg(db));
+        app_log_write("ERROR", "DB", log_buf_);
+        return 0;
+    }
+
     marcar_version_actual();
-    return 1;
+    return activar_relaciones(1);
+}
+
+static int esquema_al_dia(void)
+{
+    int version = 0;
+    return get_user_version(&version) && version == DB_VERSION_CURRENT;
 }
 
 static void backup_al_iniciar(void);
@@ -2141,7 +2286,7 @@ int db_init(void)
         return 0;
     }
 
-    if (!aplicar_esquema_y_migraciones())
+    if (esquema_al_dia() ? !activar_relaciones(1) : !aplicar_esquema_y_migraciones())
     {
         return 0;
     }
@@ -2163,6 +2308,13 @@ void db_close(void)
     if (db)
     {
         app_log_write("INFO", "DB", "Cerrando conexion SQLite");
+        /* Si se cierra en medio de una pantalla puede quedar una consulta: con
+         * ella abierta sqlite3_close no cierra nada y el archivo queda tomado. */
+        for (sqlite3_stmt *stmt; (stmt = sqlite3_next_stmt(db, NULL)) != NULL;)
+        {
+            sqlite3_finalize(stmt);
+        }
+        sqlite3_exec(db, "PRAGMA optimize;", NULL, NULL, NULL);
         sqlite3_close(db);
         db = NULL;
         app_log_write("INFO", "DB", "Conexion SQLite cerrada");
@@ -2199,104 +2351,6 @@ int set_user_name(const char *nombre)
     }
 
     return ejecutar_stmt_texto(sql_insert, insert_params, 1, NULL);
-}
-
-int user_has_password(void)
-{
-    const char *sql = "SELECT password_hash FROM usuario WHERE id = 1;";
-    char hash_tmp[128] = {0};
-
-    return db_query_single_text(sql, hash_tmp, sizeof(hash_tmp)) && hash_tmp[0] != '\0';
-}
-
-int set_user_password(const char *plain_password)
-{
-    char salt_hex[33];
-    char hash_hex[AUTH_HASH_SIZE];
-    int updated_rows = 0;
-    char *nombre = NULL;
-    const char *sql_update =
-        "UPDATE usuario SET password_salt = ?, password_hash = ? WHERE id = 1;";
-    const char *sql_insert = "INSERT INTO usuario (id, nombre, password_salt, "
-                             "password_hash) VALUES (1, ?, ?, ?);";
-
-    if (!plain_password || plain_password[0] == '\0')
-    {
-        return 0;
-    }
-
-    if (!generate_salt_hex(salt_hex, sizeof(salt_hex)))
-    {
-        return 0;
-    }
-    build_password_hash(plain_password, salt_hex, hash_hex, sizeof(hash_hex));
-    if (hash_hex[0] == '\0')
-    {
-        return 0;
-    }
-
-    const char *update_params[] = {salt_hex, hash_hex};
-    if (ejecutar_stmt_texto(sql_update, update_params, 2, &updated_rows) && updated_rows > 0)
-    {
-        return 1;
-    }
-
-    nombre = get_user_name();
-    if (!nombre)
-    {
-        nombre = strdup("Usuario");
-    }
-
-    if (!nombre)
-    {
-        return 0;
-    }
-
-    const char *insert_params[] = {nombre, salt_hex, hash_hex};
-    int result = ejecutar_stmt_texto(sql_insert, insert_params, 3, NULL);
-
-    free(nombre);
-    return result;
-}
-
-int verify_user_password(const char *plain_password)
-{
-    const char *sql_salt = "SELECT password_salt FROM usuario WHERE id = 1;";
-    const char *sql_hash = "SELECT password_hash FROM usuario WHERE id = 1;";
-    char salt[128] = {0};
-    char stored_hash[128] = {0};
-
-    if (!plain_password || plain_password[0] == '\0')
-    {
-        return 0;
-    }
-
-    if (!db_query_single_text(sql_salt, salt, sizeof(salt)) ||
-            !db_query_single_text(sql_hash, stored_hash, sizeof(stored_hash)))
-    {
-        return 0;
-    }
-
-    if (salt[0] == '\0' || stored_hash[0] == '\0')
-    {
-        return 0;
-    }
-
-    int rehash = 0;
-    int ok = auth_password_matches(plain_password, salt, stored_hash, &rehash);
-    /* Migra el hash viejo a PBKDF2. Si falla, el login vale igual y se
-     * reintenta en el proximo. */
-    if (ok && rehash && !set_user_password(plain_password))
-    {
-        app_log_write("WARN", "AUTH", "No se pudo migrar el hash de la contrasena");
-    }
-    return ok;
-}
-
-int clear_user_password(void)
-{
-    const char *sql = "UPDATE usuario SET password_salt = '', password_hash = '' WHERE id = 1;";
-    return ejecutar_stmt_texto(sql, NULL, 0, NULL);
 }
 
 const char *get_data_dir(void)
@@ -2693,13 +2747,58 @@ static int copiar_bd_con_backup_api(sqlite3 *destino, sqlite3 *origen)
     return (step_rc == SQLITE_DONE) ? finish_rc : step_rc;
 }
 
-static int copiar_a_ruta(const char *path)
+/* SQLITE_OK si existe y SQLITE_ERROR si no: la base de usuarios, o una sin
+ * sincronizacion, no la tiene. */
+static int buscar_tabla_sync(sqlite3 *conn)
+{
+    return sqlite3_table_column_metadata(conn, "main", "sync_config", "clave", NULL, NULL, NULL,
+                                         NULL, NULL);
+}
+
+/* El token de sincronizacion abre la cuenta: no viaja en backups ni en la base
+ * exportada. DELETE FROM sin WHERE, con secure_delete, pone en cero la pagina
+ * entera: tambien borra lo que quedo de tokens anteriores. */
+static int quitar_sesion_sync(sqlite3 *origen, sqlite3 *copia)
+{
+    int rc = buscar_tabla_sync(origen);
+    if (rc != SQLITE_OK)
+    {
+        return rc == SQLITE_ERROR ? SQLITE_OK : rc;
+    }
+    sqlite3_stmt *stmt = NULL;
+    rc = sqlite3_prepare_v2(origen, "SELECT 1 FROM sync_config WHERE clave = 'token'", -1, &stmt, NULL);
+    if (rc != SQLITE_OK)
+    {
+        return rc;
+    }
+    rc = sqlite3_step(stmt);
+    sqlite3_finalize(stmt);
+    if (rc != SQLITE_ROW)
+    {
+        return rc == SQLITE_DONE ? SQLITE_OK : rc;
+    }
+    return sqlite3_exec(copia,
+                        "PRAGMA secure_delete = ON;"
+                        "PRAGMA temp_store = MEMORY;"
+                        "BEGIN;"
+                        "CREATE TEMP TABLE resto AS SELECT * FROM main.sync_config WHERE clave <> 'token';"
+                        "DELETE FROM main.sync_config;"
+                        "INSERT INTO main.sync_config SELECT * FROM temp.resto;"
+                        "COMMIT;",
+                        NULL, NULL, NULL);
+}
+
+static int copiar_a_ruta(sqlite3 *origen, const char *path)
 {
     sqlite3 *dest_db = NULL;
     int rc = sqlite3_open(path, &dest_db);
     if (rc == SQLITE_OK)
     {
-        rc = copiar_bd_con_backup_api(dest_db, db);
+        rc = copiar_bd_con_backup_api(dest_db, origen);
+    }
+    if (rc == SQLITE_OK)
+    {
+        rc = quitar_sesion_sync(origen, dest_db);
     }
     sqlite3_close(dest_db);
     return rc;
@@ -2742,11 +2841,11 @@ static void borrar_auxiliares(sqlite3_vfs *vfs, const char *path)
 
 /* Escribe un temporal y lo renombra: es mas rapido que pisar la copia anterior
  * y, si se corta a mitad de camino, esa copia queda intacta. */
-int db_backup_a_archivo(const char *dest_path)
+int db_backup_de(sqlite3 *origen, const char *dest_path)
 {
     char tmp[1100];
     sqlite3_vfs *vfs = sqlite3_vfs_find(NULL);
-    if (!db || !vfs || !dest_path || dest_path[0] == '\0')
+    if (!origen || !vfs || !dest_path || dest_path[0] == '\0')
     {
         return SQLITE_MISUSE;
     }
@@ -2758,7 +2857,7 @@ int db_backup_a_archivo(const char *dest_path)
 
     borrar_con_sufijo(vfs, tmp, "");
     borrar_auxiliares(vfs, tmp);
-    int rc = copiar_a_ruta(tmp);
+    int rc = copiar_a_ruta(origen, tmp);
     if (rc == SQLITE_OK)
     {
         borrar_auxiliares(vfs, dest_path);
@@ -2769,10 +2868,26 @@ int db_backup_a_archivo(const char *dest_path)
         /* Otro programa (OneDrive, antivirus) tiene abierta la copia anterior.
          * shortcut: este camino pisa la copia anterior; reintentar el renombrado
          * si aparece seguido en la practica. */
-        rc = copiar_a_ruta(dest_path);
+        rc = copiar_a_ruta(origen, dest_path);
     }
     borrar_con_sufijo(vfs, tmp, "");
     borrar_auxiliares(vfs, tmp);
+    return rc;
+}
+
+int db_backup_a_archivo(const char *dest_path)
+{
+    if (db)
+    {
+        return db_backup_de(db, dest_path);
+    }
+    sqlite3 *origen = NULL;
+    int rc = sqlite3_open_v2(DB_PATH, &origen, SQLITE_OPEN_READWRITE, NULL);
+    if (rc == SQLITE_OK)
+    {
+        rc = db_backup_de(origen, dest_path);
+    }
+    sqlite3_close(origen);
     return rc;
 }
 
@@ -2865,6 +2980,12 @@ DbRestaurarResultado db_restaurar_desde_archivo(const char *source_path, char *d
         return DB_RESTAURAR_ORIGEN_INVALIDO;
     }
 
+    int hay_sesion = buscar_tabla_sync(db) == SQLITE_OK &&
+                     sqlite3_exec(db, "DROP TABLE IF EXISTS temp.sesion;"
+                                  "CREATE TEMP TABLE sesion AS SELECT * FROM main.sync_config"
+                                  " WHERE clave IN ('token', 'user_id', 'url_local', 'url_remota')"
+                                  " AND valor <> '';", NULL, NULL, NULL) == SQLITE_OK;
+
     int rc = copiar_bd_con_backup_api(db, origen);
     if (rc == SQLITE_READONLY)
     {
@@ -2886,6 +3007,34 @@ DbRestaurarResultado db_restaurar_desde_archivo(const char *source_path, char *d
     if (!verificar_integridad_conexion(db, detalle, detalle_size))
     {
         return DB_RESTAURAR_FALLO_COPIA;
+    }
+
+    /* El archivo puede traer la sesion de otra persona. La abierta sigue solo si es de
+     * la misma cuenta y de los mismos servidores: el token se envia a esas direcciones. */
+    rc = buscar_tabla_sync(db);
+    if (rc == SQLITE_OK)
+    {
+        rc = sqlite3_exec(db, "DELETE FROM main.sync_config WHERE clave = 'token'", NULL, NULL, NULL);
+        if (rc == SQLITE_OK && hay_sesion)
+        {
+            rc = sqlite3_exec(db, "INSERT INTO main.sync_config SELECT * FROM temp.sesion"
+                              " WHERE clave = 'token'"
+                              " AND EXISTS (SELECT 1 FROM temp.sesion s JOIN main.sync_config c"
+                              " ON c.clave = s.clave AND c.valor = s.valor WHERE s.clave = 'user_id')"
+                              " AND NOT EXISTS (SELECT clave, valor FROM main.sync_config"
+                              " WHERE clave IN ('url_local', 'url_remota') AND valor <> ''"
+                              " EXCEPT SELECT clave, valor FROM temp.sesion)",
+                              NULL, NULL, NULL);
+        }
+    }
+    else if (rc == SQLITE_ERROR)
+    {
+        rc = SQLITE_OK;
+    }
+    sqlite3_exec(db, "DROP TABLE IF EXISTS temp.sesion", NULL, NULL, NULL);
+    if (rc != SQLITE_OK)
+    {
+        return DB_RESTAURAR_FALLO_MIGRACION;
     }
 
     /* Una base restaurada puede venir con un esquema mas viejo. */
@@ -2913,58 +3062,7 @@ void exportar_base_datos(void)
         return;
     }
 
-    if (!db)
-    {
-        // Fallback cuando no hay conexion abierta.
-        const char *source_path = DB_PATH;
-        CopyResult result = copiar_archivo(source_path, dest_path);
-        if (result == COPY_SRC_ERROR)
-        {
-            LOG_ERROR_CONSOLE_LOG_FMT("EXPORT", "Error: No se encontro la base de datos en:\n%s",
-                                      "No se encontro DB origen para exportar: %.980s",
-                                      source_path);
-            pause_console();
-            return;
-        }
-
-        if (result == COPY_DST_ERROR)
-        {
-            LOG_ERROR_CONSOLE_LOG_FMT("EXPORT", "Error creando archivo destino:\n%s",
-                                      "No se pudo abrir DB destino para exportar: %.977s",
-                                      dest_path);
-            pause_console();
-            return;
-        }
-
-        printf("Base de datos exportada a:\n%s\n", dest_path);
-        snprintf(log_buf_, sizeof(log_buf_), "Exportacion finalizada (copia directa): %.983s",
-                 dest_path);
-        app_log_write("INFO", "EXPORT", log_buf_);
-        pause_console();
-        return;
-    }
-
-    // Exportacion segura con SQLite backup API (evita errores por archivo en
-    // uso).
-    sqlite3 *dest_db = NULL;
-    if (sqlite3_open(dest_path, &dest_db) != SQLITE_OK)
-    {
-        ui_error("Error abriendo base de datos destino:\n%s\n", dest_path);
-        snprintf(log_buf_, sizeof(log_buf_), "Error abriendo DB destino (%.700s): %.260s",
-                 dest_path, sqlite3_errmsg(dest_db));
-        app_log_write("ERROR", "EXPORT", log_buf_);
-        if (dest_db)
-        {
-            sqlite3_close(dest_db);
-        }
-        pause_console();
-        return;
-    }
-
-    int final_rc = copiar_bd_con_backup_api(dest_db, db);
-
-    sqlite3_close(dest_db);
-
+    int final_rc = db_backup_a_archivo(dest_path);
     if (final_rc != SQLITE_OK)
     {
         ui_error("Error exportando base de datos (SQLite backup): %s\n", sqlite3_errstr(final_rc));
@@ -3053,15 +3151,8 @@ static int construir_ruta_backup(char *dest_path, size_t tam, const char *backup
     return 1;
 }
 
-/* Copia la base a @p dest_path. Con la conexion abierta se usa la API de
- * backup: copiar el archivo crudo dejaria afuera lo que todavia esta en el WAL. */
-static int copiar_base_a_backup(const char *source_path, const char *dest_path)
+static int copiar_base_a_backup(const char *dest_path)
 {
-    if (!db)
-    {
-        return copiar_archivo(source_path, dest_path) == COPY_OK;
-    }
-
     int rc = db_backup_a_archivo(dest_path);
     if (rc != SQLITE_OK)
     {
@@ -3089,7 +3180,7 @@ int backup_base_datos_automatico(const char *motivo)
         return 0;
     }
 
-    if (!copiar_base_a_backup(source_path, dest_path))
+    if (!copiar_base_a_backup(dest_path))
     {
         LOG_ERROR_CONSOLE_MSG_LOG_FMT("BACKUP", get_text("backup_failed"),
                                       "Fallo copia de backup desde %.470s hacia %.470s",

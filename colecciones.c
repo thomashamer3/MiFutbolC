@@ -243,8 +243,10 @@ static int guardar_coleccion_importada(const char *nombre, const char *descripci
     sqlite3_bind_text(stmt_insert, 1, nombre, -1, DB_TRANSIENT);
     sqlite3_bind_text(stmt_insert, 2, descripcion ? descripcion : "", -1, DB_TRANSIENT);
     sqlite3_bind_text(stmt_insert, 3, fecha ? fecha : "", -1, DB_TRANSIENT);
-    sqlite3_step(stmt_insert);
-    sqlite3_finalize(stmt_insert);
+    if (!db_stmt_ejecutar(stmt_insert))
+    {
+        return 0;
+    }
 
     if (!preparar_stmt(&stmt_update, "UPDATE coleccion SET descripcion = ? WHERE nombre = ?"))
     {
@@ -253,8 +255,10 @@ static int guardar_coleccion_importada(const char *nombre, const char *descripci
 
     sqlite3_bind_text(stmt_update, 1, descripcion ? descripcion : "", -1, DB_TRANSIENT);
     sqlite3_bind_text(stmt_update, 2, nombre, -1, DB_TRANSIENT);
-    sqlite3_step(stmt_update);
-    sqlite3_finalize(stmt_update);
+    if (!db_stmt_ejecutar(stmt_update))
+    {
+        return 0;
+    }
 
     return obtener_id_coleccion_por_nombre(nombre);
 }
@@ -435,6 +439,10 @@ static void crear_item_inventario(void)
     int tipo = input_int_rango("Tipo (1=Camiseta, 2=Botines, 3=Accesorio): ", 1, 3);
     int estado = input_int_rango("Estado (0=Nuevo, 1=Usado): ", 0, 1);
     double valor = input_double("Valor estimado: ");
+    if (valor < 0)
+    {
+        valor = 0;
+    }
 
     char fecha_compra[24] = {0};
     input_string("Fecha compra (YYYY-MM-DD, opcional): ", fecha_compra, (int)sizeof(fecha_compra));
@@ -1155,8 +1163,10 @@ static int guardar_item_camiseta_importado(int estado, double valor, const char 
     sqlite3_bind_double(stmt, 2, valor);
     sqlite3_bind_text(stmt, 3, texto_seguro(fecha_compra), -1, DB_TRANSIENT);
     sqlite3_bind_int(stmt, 4, camiseta_id);
-    sqlite3_step(stmt);
-    sqlite3_finalize(stmt);
+    if (!db_stmt_ejecutar(stmt))
+    {
+        return 0;
+    }
 
     return obtener_id_inventario_por_camiseta(camiseta_id);
 }
@@ -1421,7 +1431,14 @@ static void importar_backup_colecciones_json(void)
         return;
     }
 
-    sqlite3_exec(db, "BEGIN IMMEDIATE TRANSACTION", NULL, NULL, NULL);
+    if (!db_transaccion_iniciar())
+    {
+        free(coleccion_map);
+        free(inventario_map);
+        cJSON_Delete(root);
+        pause_console();
+        return;
+    }
 
     int coleccion_map_count = importar_colecciones_desde_json(colecciones, coleccion_map, colecciones_size);
     int inventario_map_count = importar_inventario_desde_json(inventario, inventario_map, inventario_size);
@@ -1431,11 +1448,16 @@ static void importar_backup_colecciones_json(void)
                                inventario_map,
                                inventario_map_count);
 
-    sqlite3_exec(db, "COMMIT", NULL, NULL, NULL);
+    int guardado = db_transaccion_confirmar();
 
     free(coleccion_map);
     free(inventario_map);
     cJSON_Delete(root);
+    if (!guardado)
+    {
+        pause_console();
+        return;
+    }
 
     printf("Importacion completada. Colecciones procesadas: %d | Items procesados: %d | Relaciones nuevas: %d\n",
            coleccion_map_count,

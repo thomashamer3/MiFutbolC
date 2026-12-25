@@ -69,7 +69,7 @@ static void test_csv_importa_filas_y_crea_canchas(void)
                               "SELECT COUNT(*) FROM partido p JOIN cancha c ON c.id = p.cancha_id "
                               "WHERE c.nombre = 'Club Norte' AND p.fecha_hora = '2025-03-10 20:00' "
                               "AND p.goles = 2 AND p.asistencias = 1 AND p.camiseta_id = 1 "
-                              "AND p.resultado = 1 AND p.clima = 1 AND p.dia = 3 "
+                              "AND p.resultado = 1 AND p.clima = 1 AND p.dia = 6 "
                               "AND p.rendimiento_general = 8 AND p.cansancio = 4 "
                               "AND p.estado_animo = 7 AND p.mes_anio = '2025-03' "
                               "AND p.comentario_personal = 'Buen partido';"));
@@ -157,7 +157,7 @@ static void test_txt_importa_y_omite_lineas_invalidas(void)
     TEST_ASSERT_EQUAL_INT(1, import_test_partidos_txt_desde_ruta(g_archivo_path));
     TEST_ASSERT_EQUAL_INT(1, contar_partidos());
     TEST_ASSERT_EQUAL_INT(1, consultar_int("SELECT COUNT(*) FROM partido WHERE goles = 2 "
-                                           "AND resultado = 1 AND clima = 1 AND dia = 3 "
+                                           "AND resultado = 1 AND clima = 1 AND dia = 6 "
                                            "AND comentario_personal = 'Buen partido';"));
 }
 
@@ -232,7 +232,7 @@ static void test_json_entradas_malformadas(void)
     TEST_ASSERT_TRUE(sqlite3_get_autocommit(db));
 }
 
-/* Fija el parseo de camisetas: el nombre es la primera palabra, como con %s. */
+/* El nombre llega entero: antes se cortaba en el primer espacio. */
 static void test_parse_camiseta_txt_y_csv(void)
 {
     int id = 0;
@@ -244,7 +244,7 @@ static void test_parse_camiseta_txt_y_csv(void)
 
     TEST_ASSERT_EQUAL_INT(1, import_test_parse_camiseta("3 - Azul Titular", 0, &id, nombre, (int)sizeof(nombre)));
     TEST_ASSERT_EQUAL_INT(3, id);
-    TEST_ASSERT_EQUAL_STRING("Azul", nombre);
+    TEST_ASSERT_EQUAL_STRING("Azul Titular", nombre);
 
     TEST_ASSERT_EQUAL_INT(1, import_test_parse_camiseta("12,River\r\n", 1, &id, nombre, (int)sizeof(nombre)));
     TEST_ASSERT_EQUAL_INT(12, id);

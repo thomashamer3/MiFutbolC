@@ -2,6 +2,7 @@
 #include "db.h"
 #include "export_pdf.h"
 #include "menu.h"
+#include "undo.h"
 #include "utils.h"
 #include <math.h>
 #include <ctype.h>
@@ -322,7 +323,13 @@ static void finalizar_ejecucion(sqlite3_stmt *stmt, const char *ok_msg, const ch
     pause_console();
 }
 
-static void pedir_fecha(const char *prompt, char *buffer, int size);
+static void borrar_fila_e_informar(const char *tabla, int id, const char *descripcion,
+                                   const char *ok_msg, const char *err_msg)
+{
+    ui_printf("%s\n", undo_borrar_fila(tabla, id, descripcion) ? ok_msg : err_msg);
+    pause_console();
+}
+
 static int input_bool(const char *prompt);
 static int input_rango(const char *prompt, int min, int max);
 
@@ -413,94 +420,6 @@ static void actualizar_campo_texto(const char *tabla, int ent_id, const char *ca
     sqlite3_bind_int(stmt, 2, ent_id);
 
     finalizar_ejecucion(stmt, ok_msg, err_msg);
-}
-
-static int validar_fecha(const char *fecha)
-{
-    if (!fecha || safe_strnlen(fecha, 11) != 10)
-    {
-        return 0;
-    }
-
-    for (int i = 0; i < 10; i++)
-    {
-        if (i == 2 || i == 5)
-        {
-            if (fecha[i] != '/')
-            {
-                return 0;
-            }
-        }
-        else if (!isdigit((unsigned char)fecha[i]))
-        {
-            return 0;
-        }
-    }
-    return 1;
-}
-
-static void fecha_hoy(char *buffer, int size)
-{
-    time_t ahora = time(NULL);
-    struct tm tm_info;
-#ifdef _WIN32
-    if (localtime_s(&tm_info, &ahora) != 0)
-    {
-        buffer[0] = '\0';
-        return;
-    }
-#else
-    if (!localtime_r(&ahora, &tm_info))
-    {
-        buffer[0] = '\0';
-        return;
-    }
-#endif
-    strftime(buffer, (size_t)size, "%Y-%m-%d", &tm_info);
-}
-
-static int convertir_fecha_iso(const char *entrada, char *salida, int size)
-{
-    if (!validar_fecha(entrada) || size < 11)
-    {
-        return 0;
-    }
-
-    char dia[3] = {entrada[0], entrada[1], '\0'};
-    char mes[3] = {entrada[3], entrada[4], '\0'};
-    char yyyy[5] = {entrada[6], entrada[7], entrada[8], entrada[9], '\0'};
-
-    snprintf(salida, (size_t)size, "%s-%s-%s", yyyy, mes, dia);
-    return 1;
-}
-
-static void pedir_fecha(const char *prompt, char *buffer, int size)
-{
-    while (1)
-    {
-        char entrada[32];
-        ui_printf("%s", prompt);
-        if (!fgets(entrada, sizeof(entrada), stdin))
-        {
-            continue;
-        }
-        entrada[strcspn(entrada, "\r\n")] = '\0';
-
-        if (safe_strnlen(entrada, sizeof(entrada)) == 0)
-        {
-            fecha_hoy(buffer, size);
-            if (safe_strnlen(buffer, (size_t)size) > 0)
-            {
-                return;
-            }
-        }
-
-        if (convertir_fecha_iso(entrada, buffer, size))
-        {
-            return;
-        }
-        ui_error("Fecha invalida. Use formato DD/MM/AAAA o Enter para hoy.\n");
-    }
 }
 
 static int input_bool(const char *prompt)
@@ -1075,16 +994,8 @@ static void eliminar_habito(void)
         return;
     }
 
-    const char *sql = "DELETE FROM bienestar_habito WHERE id = ?";
-    sqlite3_stmt *stmt;
-    if (!preparar_stmt_con_mensaje(&stmt, sql, "Error preparando eliminacion."))
-    {
-        return;
-    }
-
-    sqlite3_bind_int(stmt, 1, habito_id);
-
-    finalizar_ejecucion(stmt, "Registro eliminado.", "Error eliminando registro.");
+    borrar_fila_e_informar("bienestar_habito", habito_id, "Registro de habitos",
+                           "Registro eliminado.", "Error eliminando registro.");
 }
 
 static void mostrar_mentalidad_habitos(void)
@@ -1658,16 +1569,8 @@ static void eliminar_sesion_mental(void)
         return;
     }
 
-    const char *sql = "DELETE FROM bienestar_sesion_mental WHERE id = ?";
-    sqlite3_stmt *stmt;
-    if (!preparar_stmt_con_mensaje(&stmt, sql, "Error preparando eliminacion."))
-    {
-        return;
-    }
-
-    sqlite3_bind_int(stmt, 1, sesion_id);
-
-    finalizar_ejecucion(stmt, "Sesion mental eliminada.", "Error eliminando sesion mental.");
+    borrar_fila_e_informar("bienestar_sesion_mental", sesion_id, "Sesion mental",
+                           "Sesion mental eliminada.", "Error eliminando sesion mental.");
 }
 
 static void sesiones_antes_despues_partido(void)
@@ -1733,11 +1636,11 @@ static void tendencias_mentales(void)
     const char *sql =
         "SELECT "
         "(SELECT AVG(p.rendimiento_general) FROM partido p "
-        " WHERE p.fecha IN "
-        " (SELECT DISTINCT fecha FROM bienestar_sesion_mental WHERE confianza >= 8)) AS avg_alta, "
+        " WHERE " SQL_FECHA_ORD("p.fecha_hora") " IN "
+        " (SELECT DISTINCT " SQL_FECHA_ORD("fecha") " FROM bienestar_sesion_mental WHERE confianza >= 8)) AS avg_alta, "
         "(SELECT AVG(p.rendimiento_general) FROM partido p "
-        " WHERE p.fecha IN "
-        " (SELECT DISTINCT fecha FROM bienestar_sesion_mental WHERE confianza <= 4)) AS avg_baja";
+        " WHERE " SQL_FECHA_ORD("p.fecha_hora") " IN "
+        " (SELECT DISTINCT " SQL_FECHA_ORD("fecha") " FROM bienestar_sesion_mental WHERE confianza <= 4)) AS avg_baja";
 
     sqlite3_stmt *stmt;
     if (!preparar_consulta(&stmt, sql, "Error consultando tendencias.", 1))
@@ -1831,7 +1734,7 @@ static void pedir_mes_anio(char *salida, int size)
     {
         char entrada[16];
         ui_printf("Mes y anio (MM/AAAA, ej: 03/2026, Enter=actual): ");
-        if (!fgets(entrada, sizeof(entrada), stdin))
+        if (!app_leer_linea(entrada, sizeof(entrada)))
         {
             continue;
         }
@@ -2149,11 +2052,11 @@ static void comparar_entrenamiento_vs_rendimiento(void)
         "dias_entrenamiento, "
         "(SELECT COUNT(*) FROM partido) AS total_partidos, "
         "(SELECT AVG(rendimiento_general) FROM partido "
-        " WHERE fecha IN "
-        " (SELECT fecha FROM bienestar_entrenamiento WHERE omitido = 0)) AS avg_con_entrenamiento, "
+        " WHERE " SQL_FECHA_ORD("fecha_hora") " IN "
+        " (SELECT " SQL_FECHA_ORD("fecha") " FROM bienestar_entrenamiento WHERE omitido = 0)) AS avg_con_entrenamiento, "
         "(SELECT AVG(rendimiento_general) FROM partido "
-        " WHERE fecha NOT IN "
-        " (SELECT fecha FROM bienestar_entrenamiento WHERE omitido = 0)) AS avg_sin_entrenamiento";
+        " WHERE " SQL_FECHA_ORD("fecha_hora") " NOT IN "
+        " (SELECT " SQL_FECHA_ORD("fecha") " FROM bienestar_entrenamiento WHERE omitido = 0)) AS avg_sin_entrenamiento";
 
     sqlite3_stmt *stmt;
     if (!preparar_consulta(&stmt, sql, "Error consultando comparacion.", 1))
@@ -2507,11 +2410,11 @@ static void comparacion_alimentacion_vs_rendimiento(void)
     const char *sql =
         "SELECT "
         "(SELECT AVG(rendimiento_general) FROM partido "
-        " WHERE fecha IN "
-        " (SELECT DISTINCT fecha FROM bienestar_comida WHERE calidad = 'Buena')) AS avg_buena, "
+        " WHERE " SQL_FECHA_ORD("fecha_hora") " IN "
+        " (SELECT DISTINCT " SQL_FECHA_ORD("fecha") " FROM bienestar_comida WHERE calidad = 'Buena')) AS avg_buena, "
         "(SELECT AVG(rendimiento_general) FROM partido "
-        " WHERE fecha IN "
-        " (SELECT DISTINCT fecha FROM bienestar_comida WHERE calidad = 'Mala')) AS avg_mala";
+        " WHERE " SQL_FECHA_ORD("fecha_hora") " IN "
+        " (SELECT DISTINCT " SQL_FECHA_ORD("fecha") " FROM bienestar_comida WHERE calidad = 'Mala')) AS avg_mala";
 
     sqlite3_stmt *stmt;
     if (!preparar_consulta(&stmt, sql, "Error consultando comparacion.", 1))
@@ -2543,7 +2446,7 @@ static void flags_alimentacion(void)
 
     const char *sql = "SELECT p.fecha_hora, p.rendimiento_general "
                       "FROM partido p "
-                      "JOIN bienestar_comida c ON c.fecha = strftime('%%Y-%%m-%%d', p.fecha_hora) "
+                      "JOIN bienestar_comida c ON " SQL_FECHA_ORD("c.fecha") " = " SQL_FECHA_ORD("p.fecha_hora") " "
                       "WHERE c.calidad = 'Mala' "
                       "ORDER BY p.fecha_hora DESC LIMIT 10";
 
@@ -2843,16 +2746,14 @@ static void eliminar_control_medico(void)
         return;
     }
 
-    const char *sql = "DELETE FROM bienestar_control_medico WHERE id = ?";
-    sqlite3_stmt *stmt;
-    if (!preparar_stmt_con_mensaje(&stmt, sql, "Error preparando eliminacion."))
+    static const char *const sqls[] = {"DELETE FROM bienestar_estudio_archivo WHERE control_id = ?;",
+                                       "DELETE FROM bienestar_control_medico WHERE id = ?;", NULL
+                                      };
+    if (db_ejecutar_todas_por_id(sqls, ctrl_id))
     {
-        return;
+        ui_printf_centered_line("Control medico eliminado.");
     }
-
-    sqlite3_bind_int(stmt, 1, ctrl_id);
-
-    finalizar_ejecucion(stmt, "Control medico eliminado.", "Error eliminando control medico.");
+    pause_console();
 }
 
 /* ========== ARCHIVOS ADJUNTOS A CONTROLES MEDICOS ========== */
@@ -2864,12 +2765,12 @@ static int estudio_arch_es_imagen(const char *ext)
         return 0;
     }
 #ifdef _WIN32
-    return _stricmp(ext, ".jpg") == 0 || _stricmp(ext, ".jpeg") == 0 ||
-           _stricmp(ext, ".png") == 0 || _stricmp(ext, ".bmp") == 0 || _stricmp(ext, ".webp") == 0;
+    return _stricmp(ext, "jpg") == 0 || _stricmp(ext, "jpeg") == 0 ||
+           _stricmp(ext, "png") == 0 || _stricmp(ext, "bmp") == 0 || _stricmp(ext, "webp") == 0;
 #else
-    return strcasecmp(ext, ".jpg") == 0 || strcasecmp(ext, ".jpeg") == 0 ||
-           strcasecmp(ext, ".png") == 0 || strcasecmp(ext, ".bmp") == 0 ||
-           strcasecmp(ext, ".webp") == 0;
+    return strcasecmp(ext, "jpg") == 0 || strcasecmp(ext, "jpeg") == 0 ||
+           strcasecmp(ext, "png") == 0 || strcasecmp(ext, "bmp") == 0 ||
+           strcasecmp(ext, "webp") == 0;
 #endif
 }
 
@@ -2884,13 +2785,13 @@ static int estudio_arch_extension_soportada(const char *ext)
         return 1;
     }
 #ifdef _WIN32
-    return _stricmp(ext, ".pdf") == 0 || _stricmp(ext, ".docx") == 0 ||
-           _stricmp(ext, ".doc") == 0 || _stricmp(ext, ".txt") == 0 ||
-           _stricmp(ext, ".xlsx") == 0 || _stricmp(ext, ".csv") == 0;
+    return _stricmp(ext, "pdf") == 0 || _stricmp(ext, "docx") == 0 ||
+           _stricmp(ext, "doc") == 0 || _stricmp(ext, "txt") == 0 ||
+           _stricmp(ext, "xlsx") == 0 || _stricmp(ext, "csv") == 0;
 #else
-    return strcasecmp(ext, ".pdf") == 0 || strcasecmp(ext, ".docx") == 0 ||
-           strcasecmp(ext, ".doc") == 0 || strcasecmp(ext, ".txt") == 0 ||
-           strcasecmp(ext, ".xlsx") == 0 || strcasecmp(ext, ".csv") == 0;
+    return strcasecmp(ext, "pdf") == 0 || strcasecmp(ext, "docx") == 0 ||
+           strcasecmp(ext, "doc") == 0 || strcasecmp(ext, "txt") == 0 ||
+           strcasecmp(ext, "xlsx") == 0 || strcasecmp(ext, "csv") == 0;
 #endif
 }
 
@@ -2988,8 +2889,8 @@ static void adjuntar_archivo_control(void)
     get_timestamp(sello_tiempo, (int)sizeof(sello_tiempo));
 
     char nombre_destino[300] = {0};
-    snprintf(nombre_destino, sizeof(nombre_destino), "estudio_%d_%s%s", control_id, sello_tiempo,
-             ext[0] ? ext : "");
+    snprintf(nombre_destino, sizeof(nombre_destino), "estudio_%d_%s.%s", control_id, sello_tiempo,
+             ext);
 
     char ruta_destino[1200] = {0};
     app_build_path(ruta_destino, sizeof(ruta_destino), images_dir, nombre_destino);

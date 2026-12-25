@@ -266,7 +266,7 @@ El menú principal ofrece las siguientes opciones:
 - **10. Financiamiento**: registrar transacciones, ver resúmenes, balance, exportar y gestionar presupuestos.
 - **11. Torneos**: crear, listar, modificar y eliminar torneos.
 - **12. Temporada**: crear, listar, modificar, eliminar, administrar y comparar temporadas.
-- **13. Análisis**: usar análisis básico, comparador avanzado, Entrenador IA y química.
+- **13. Análisis**: usar análisis básico, comparador avanzado, Entrenador IA, química y evolución temporal.
 - **14. Bienestar**: registrar planificación, hábitos, entrenamiento, alimentación, mental y salud.
 - **15. Carrera Futbolística**: gestionar trayectoria, identidad, hitos, timeline, Hall of Fame, narrativa y modo retro.
 - **16. Recordatorios**: listar, agregar, editar, eliminar, filtrar, exportar/importar y abrir agenda.
@@ -545,7 +545,7 @@ Selecciona "5" en el menú principal para acceder al menú de gestión de equipo
 
 - **1. Crear**: crear equipos fijos o momentáneos.
 - **2. Listar**: consultar planteles.
-- **3. Modificar**: editar datos del equipo y jugadores.
+- **3. Modificar**: editar datos del equipo y jugadores, incluida la fecha de nacimiento que usa el aviso de cumpleaños.
 - **4. Eliminar**: borrar equipos.
 - **5. Cargar Imagen**: asociar imagen al equipo.
 - **6. Ver Imagen**: abrir la imagen del equipo.
@@ -606,6 +606,7 @@ Selecciona "5" en el menú principal para acceder al menú de gestión de equipo
 - **7. Etiquetas (Tags)**: clasificar partidos con etiquetas.
 - **8. Obtener Clima Histórico**: completar la temperatura y el clima de partidos anteriores.
 - **9. Último**: ver el último partido, victoria, derrota, empate, gol o asistencia.
+- **10. Buscar**: encontrar partidos por camiseta, goles, asistencias, cancha o etiqueta.
 
 ### Crear un Partido
 
@@ -1146,14 +1147,10 @@ Muestra información completa:
 
 #### Estadísticas de Fatiga
 
-Análisis de cansancio:
+Muestra, para cada equipo que jugó torneos de la temporada:
 
-- Fatiga acumulada por equipo
-- Fatiga acumulada por jugador
-- Partidos jugados
-- Rendimiento promedio
-- Lesiones acumuladas
-- Minutos jugados totales
+- Fatiga: 10 % por cada partido jugado en los últimos 7 días, hasta 100 %
+- Total de partidos jugados
 
 #### Resúmenes Mensuales
 
@@ -1172,7 +1169,7 @@ Análisis mensual automático:
 ## Análisis de Rendimiento
 
 Selecciona "13" en el menú principal para ver el análisis de rendimiento.
-Desde este menú puedes acceder a **Análisis Básico**, **Comparador Avanzado**, **Entrenador IA** y **Química Entre Jugadores**.
+Desde este menú puedes acceder a **Análisis Básico**, **Comparador Avanzado**, **Entrenador IA**, **Química Entre Jugadores** y **Evolución Temporal**.
 
 ### Qué puedes hacer en Análisis
 
@@ -1180,6 +1177,7 @@ Desde este menú puedes acceder a **Análisis Básico**, **Comparador Avanzado**
 - **2. Comparador Avanzado**: comparar periodos, camisetas y contexto.
 - **3. Entrenador Virtual (IA)**: recibir consejos inteligentes.
 - **4. Química Entre Jugadores**: medir sinergia y rendimiento combinado.
+- **5. Evolución Temporal**: ver goles, asistencias y rendimiento mes a mes, tu mejor y peor mes, el inicio contra el fin del año, los meses fríos contra los cálidos y tu progreso total.
 
 ### Funcionalidades del Análisis
 
@@ -1690,7 +1688,7 @@ Selecciona "24" en el menú principal para acceder al menú de configuración de
 - **12. Actualizar**: ejecutar flujo de actualización.
 - **13. Backup & Restore**: crear y restaurar copias de seguridad de la base de datos.
 - **14. Integridad BD**: verificar la integridad de la base de datos.
-- **15. Deshacer (Undo)**: revertir operaciones recientes.
+- **15. Deshacer (Undo)**: ver el historial, recuperar lo último que borraste o vaciar el historial. Cubre lesiones, transacciones, tiendas, amigos, media, equipamiento, hábitos, sesiones mentales y estadísticas de química. No cubre partidos, equipos, torneos ni temporadas: para esos, restaura un backup.
 - **16. Notificaciones**: ver las notificaciones del sistema.
 
 ### Cambiar Tema de Interfaz

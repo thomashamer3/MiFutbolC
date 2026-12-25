@@ -440,6 +440,10 @@
 			<Option compilerVar="CC" />
 		</Unit>
 		<Unit filename="undo.h" />
+		<Unit filename="usuarios.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="usuarios.h" />
 		<Unit filename="utils.c">
 			<Option compilerVar="CC" />
 		</Unit>

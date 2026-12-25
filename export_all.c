@@ -103,6 +103,15 @@ DEFINE_EXPORT_TODO(colecciones, "colecciones")
 DEFINE_EXPORT_TODO(recordatorios, "recordatorios")
 DEFINE_EXPORT_TODO(calendario, "calendario")
 
+/* La transaccion es solo para que todos los archivos salgan de los mismos datos. */
+static void terminar_lectura(void)
+{
+    if (!sqlite3_get_autocommit(db) && sqlite3_exec(db, "COMMIT", NULL, NULL, NULL) != SQLITE_OK)
+    {
+        sqlite3_exec(db, "ROLLBACK", NULL, NULL, NULL);
+    }
+}
+
 static void exportar_todo_json(void)
 {
     printf("Exportando todo (JSON)...\n");
@@ -128,7 +137,7 @@ static void exportar_todo_json(void)
     };
     EJECUTAR_PASOS(pasos);
 
-    sqlite3_exec(db, "COMMIT;", NULL, NULL, NULL);
+    terminar_lectura();
 
     app_informar_fin_exportacion(fallidas_antes, "Exportacion JSON completada.");
     pause_console();
@@ -164,7 +173,7 @@ static void exportar_todo_csv(void)
     };
     EJECUTAR_PASOS(pasos);
 
-    sqlite3_exec(db, "COMMIT;", NULL, NULL, NULL);
+    terminar_lectura();
 
     app_informar_fin_exportacion(fallidas_antes, "Exportacion CSV completada.");
     pause_console();
@@ -336,7 +345,9 @@ static void exportar_todo_md(void)
     }
 
     fprintf(file, "# Exportacion Completa - MiFutbolC\n\n");
-    fprintf(file, "*Generado el %s*\n\n", __DATE__);
+    char ahora[64];
+    get_datetime(ahora, sizeof(ahora));
+    fprintf(file, "*Generado el %s*\n\n", ahora);
 
     md_exportar_tabla(
         file, "Partidos",
@@ -356,15 +367,15 @@ static void exportar_todo_md(void)
     }, 4);
 
     md_exportar_tabla(file, "Camisetas",
-                      "SELECT id, nombre, club, temporada FROM camisetas ORDER BY nombre",
+                      "SELECT id, nombre, marca, temporada FROM camiseta ORDER BY nombre",
                       (const char *[])
-    {"ID", "Nombre", "Club", "Temp"
+    {"ID", "Nombre", "Marca", "Temp"
     }, 4);
 
     md_exportar_tabla(file, "Canchas",
-                      "SELECT id, nombre, ciudad, capacidad FROM cancha ORDER BY nombre",
+                      "SELECT id, nombre, localidad, cantidad_canchas FROM cancha ORDER BY nombre",
                       (const char *[])
-    {"ID", "Nombre", "Ciudad", "Capacidad"
+    {"ID", "Nombre", "Localidad", "Canchas"
     }, 4);
 
     md_exportar_tabla(file, "Jugadores",
@@ -401,9 +412,9 @@ static void exportar_todo_md(void)
     }, 4);
 
     md_exportar_tabla(file, "Carrera - Identidad",
-                      "SELECT id, nombre, posiciones, club_inicios FROM carrera_identidad",
+                      "SELECT id, nombre, posiciones, historia FROM carrera_identidad",
                       (const char *[])
-    {"ID", "Nombre", "Posicion", "Club"
+    {"ID", "Nombre", "Posicion", "Historia"
     }, 4);
 
     md_exportar_tabla(file, "Carrera - Hitos",
@@ -414,7 +425,7 @@ static void exportar_todo_md(void)
     }, 3);
 
     md_exportar_tabla(file, "Bienestar - Objetivos",
-                      "SELECT id, descripcion FROM bienestar_objetivo ORDER BY id",
+                      "SELECT id, nombre FROM bienestar_objetivo ORDER BY id",
                       (const char *[])
     {"ID", "Descripcion"
     }, 2);

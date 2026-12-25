@@ -13,7 +13,7 @@ static void escribir_fila_coleccion_csv(FILE *file, sqlite3_stmt *stmt)
                            sizeof(nombre_limpio));
     sanitizar_ascii_basico((const char *)sqlite3_column_text(stmt, 2), desc_limpio,
                            sizeof(desc_limpio));
-    fprintf(file, "%d,%s,%s\n", sqlite3_column_int(stmt, 0), nombre_limpio, desc_limpio);
+    fprintf(file, "%d,%s,%s\n", sqlite3_column_int(stmt, 0), csv_texto(nombre_limpio), csv_texto(desc_limpio));
 }
 
 static void escribir_fila_coleccion_txt(FILE *file, sqlite3_stmt *stmt)
@@ -42,7 +42,7 @@ static void escribir_fila_item_csv(FILE *file, sqlite3_stmt *stmt)
     char nombre_limpio[256];
     sanitizar_ascii_basico((const char *)sqlite3_column_text(stmt, 1), nombre_limpio,
                            sizeof(nombre_limpio));
-    fprintf(file, "%d,%s,%d,%d,%d\n", sqlite3_column_int(stmt, 0), nombre_limpio,
+    fprintf(file, "%d,%s,%d,%d,%d\n", sqlite3_column_int(stmt, 0), csv_texto(nombre_limpio),
             sqlite3_column_int(stmt, 3), sqlite3_column_int(stmt, 2), sqlite3_column_int(stmt, 4));
 }
 
@@ -104,128 +104,6 @@ static const char *SQL_ITEMS =
 static const char *SQL_INVENTARIO =
     "SELECT ROW_NUMBER() OVER () AS id, ci.coleccion_id, ci.inventario_id AS item_id, 1 AS "
     "cantidad FROM coleccion_inventario ci ORDER BY ci.coleccion_id, ci.inventario_id";
-
-void exportar_colecciones_csv(void)
-{
-    if (!hay_registros("coleccion") && !hay_registros("inventario_item") &&
-            !hay_registros("coleccion_inventario"))
-    {
-        printf("No hay datos de colecciones para exportar.\n");
-        return;
-    }
-
-    FILE *file = abrir_archivo_exportacion("colecciones.csv", "Error al crear el archivo CSV");
-    if (!file)
-    {
-        return;
-    }
-
-    fprintf(file, "=== COLECCIONES ===\n");
-    escribir_seccion_csv(file, SQL_COLECCIONES, "id,nombre,descripcion",
-                         escribir_fila_coleccion_csv);
-
-    fprintf(file, "=== ITEMS ===\n");
-    escribir_seccion_csv(file, SQL_ITEMS, "id,nombre,tipo,rareza,coleccion_id",
-                         escribir_fila_item_csv);
-
-    fprintf(file, "=== INVENTARIO ===\n");
-    escribir_seccion_csv(file, SQL_INVENTARIO, "id,coleccion_id,item_id,cantidad",
-                         escribir_fila_inventario_csv);
-
-    app_cerrar_exportacion(file, get_export_path("colecciones.csv"), "Archivo exportado a: ");
-}
-
-void exportar_colecciones_txt(void)
-{
-    if (!hay_registros("coleccion") && !hay_registros("inventario_item") &&
-            !hay_registros("coleccion_inventario"))
-    {
-        printf("No hay datos de colecciones para exportar.\n");
-        return;
-    }
-
-    FILE *file = abrir_archivo_exportacion("colecciones.txt", "Error al crear el archivo TXT");
-    if (!file)
-    {
-        return;
-    }
-
-    fprintf(file, "COLECCIONES E INVENTARIO\n\n");
-    escribir_seccion_txt(file, "COLECCIONES", SQL_COLECCIONES, escribir_fila_coleccion_txt);
-    escribir_seccion_txt(file, "ITEMS", SQL_ITEMS, escribir_fila_item_txt);
-    escribir_seccion_txt(file, "INVENTARIO", SQL_INVENTARIO, escribir_fila_inventario_txt);
-
-    app_cerrar_exportacion(file, get_export_path("colecciones.txt"), "Archivo exportado a: ");
-}
-
-void exportar_colecciones_json(void)
-{
-    if (!hay_registros("coleccion") && !hay_registros("inventario_item") &&
-            !hay_registros("coleccion_inventario"))
-    {
-        printf("No hay datos de colecciones para exportar.\n");
-        return;
-    }
-
-    cJSON *root = cJSON_CreateObject();
-
-    cJSON *colecciones = cJSON_CreateArray();
-    escribir_seccion_json(colecciones, SQL_COLECCIONES, escribir_objeto_coleccion);
-    cJSON_AddItemToObject(root, "colecciones", colecciones);
-
-    cJSON *items = cJSON_CreateArray();
-    escribir_seccion_json(items, SQL_ITEMS, escribir_objeto_item);
-    cJSON_AddItemToObject(root, "items", items);
-
-    cJSON *inventario = cJSON_CreateArray();
-    escribir_seccion_json(inventario, SQL_INVENTARIO, escribir_objeto_inventario);
-    cJSON_AddItemToObject(root, "inventario", inventario);
-
-    FILE *file = abrir_archivo_exportacion("colecciones.json", "Error al crear el archivo JSON.");
-    if (!file)
-    {
-        cJSON_Delete(root);
-        return;
-    }
-
-    char *json_string = cJSON_PrintUnformatted(root);
-    fprintf(file, "%s", json_string);
-    free(json_string);
-    cJSON_Delete(root);
-    app_cerrar_exportacion(file, get_export_path("colecciones.json"), "Archivo exportado a: ");
-}
-
-void exportar_colecciones_html(void)
-{
-    if (!hay_registros("coleccion") && !hay_registros("inventario_item") &&
-            !hay_registros("coleccion_inventario"))
-    {
-        printf("No hay datos de colecciones para exportar.\n");
-        return;
-    }
-
-    FILE *file = abrir_archivo_exportacion("colecciones.html", "Error al crear el archivo HTML");
-    if (!file)
-    {
-        return;
-    }
-
-    export_write_html_begin(file, "Colecciones e Inventario");
-
-    const char *cab_colecciones[] = {"ID", "Nombre", "Descripcion", NULL};
-    escribir_seccion_html(file, "Colecciones", SQL_COLECCIONES, cab_colecciones,
-                          escribir_fila_coleccion_html);
-
-    const char *cab_items[] = {"ID", "Nombre", "Tipo", "Rareza", "Coleccion ID", NULL};
-    escribir_seccion_html(file, "Items", SQL_ITEMS, cab_items, escribir_fila_item_html);
-
-    const char *cab_inv[] = {"ID", "Coleccion ID", "Item ID", "Cantidad", NULL};
-    escribir_seccion_html(file, "Inventario", SQL_INVENTARIO, cab_inv,
-                          escribir_fila_inventario_html);
-
-    export_write_html_footer(file, NULL);
-    app_cerrar_exportacion(file, get_export_path("colecciones.html"), "Archivo exportado a: ");
-}
 
 /* ============================================================================
  * HELPERS BATCH (stmt externo, sin prepare/finalize interno)

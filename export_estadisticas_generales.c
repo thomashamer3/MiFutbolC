@@ -63,14 +63,14 @@ static const stat_def_t STAT_DEFS[] =
  * ============================================================================ */
 
 static int get_top_camiseta(const char *metric, const char *orderDir, char *nombre,
-                            size_t nombre_size, int *valor)
+                            size_t nombre_size, double *valor)
 {
     sqlite3_stmt *stmt = NULL;
     char query[512];
     int result = 0;
 
     snprintf(query, sizeof(query),
-             "SELECT c.nombre, %s FROM partido p "
+             "SELECT c.nombre, ROUND(%s, 2) FROM partido p "
              "JOIN camiseta c ON p.camiseta_id = c.id "
              "GROUP BY c.id ORDER BY 2 %s LIMIT 1",
              metric, orderDir);
@@ -79,8 +79,9 @@ static int get_top_camiseta(const char *metric, const char *orderDir, char *nomb
     {
         if (sqlite3_step(stmt) == SQLITE_ROW)
         {
-            strcpy_s(nombre, nombre_size, (const char *)sqlite3_column_text(stmt, 0));
-            *valor = sqlite3_column_int(stmt, 1);
+            strncpy_s(nombre, nombre_size, (const char *)sqlite3_column_text(stmt, 0),
+                      nombre_size - 1);
+            *valor = sqlite3_column_double(stmt, 1);
             result = 1;
         }
         sqlite3_finalize(stmt);
@@ -100,7 +101,7 @@ static void read_month_stat_row(sqlite3_stmt *stmt, month_stat_row_t *row)
     row->avg_asistencias = sqlite3_column_double(stmt, 6);
 }
 
-static void json_write_stat(cJSON *json, const char *cat, const char *nombre, int valor)
+static void json_write_stat(cJSON *json, const char *cat, const char *nombre, double valor)
 {
     cJSON *stat = cJSON_CreateObject();
     cJSON_AddStringToObject(stat, "camiseta", nombre);
@@ -111,41 +112,20 @@ static void json_write_stat(cJSON *json, const char *cat, const char *nombre, in
 static void write_stats_csv(FILE *file, const stat_def_t *def)
 {
     char nombre[256];
-    int valor;
+    double valor;
     if (get_top_camiseta(def->metric, def->order, nombre, sizeof(nombre), &valor))
     {
-        fprintf(file, "%s,%s,%d\n", def->label, nombre, valor);
+        fprintf(file, "%s,%s,%.10g\n", csv_texto(def->label), csv_texto(nombre), valor);
     }
 }
 
 static void write_stats_txt(FILE *file, const stat_def_t *def)
 {
     char nombre[256];
-    int valor;
+    double valor;
     if (get_top_camiseta(def->metric, def->order, nombre, sizeof(nombre), &valor))
     {
-        fprintf(file, "%s: %s (%d)\n", def->label, nombre, valor);
-    }
-}
-
-static void write_stats_html(FILE *file, const stat_def_t *def)
-{
-    char nombre[256];
-    int valor;
-    if (get_top_camiseta(def->metric, def->order, nombre, sizeof(nombre), &valor))
-    {
-        fprintf(file, "<tr><td>%s</td><td>%s</td><td>%d</td></tr>\n", html_texto(def->label),
-                html_texto(nombre), valor);
-    }
-}
-
-static void write_stats_md(FILE *file, const stat_def_t *def)
-{
-    char nombre[256];
-    int valor;
-    if (get_top_camiseta(def->metric, def->order, nombre, sizeof(nombre), &valor))
-    {
-        fprintf(file, "| %s | %s | %d |\n", def->label, nombre, valor);
+        fprintf(file, "%s: %s (%.10g)\n", def->label, nombre, valor);
     }
 }
 
@@ -158,7 +138,7 @@ static cJSON *json_build_estadisticas(void)
     }
 
     char nombre[256];
-    int valor;
+    double valor;
     for (size_t i = 0; i < STAT_DEFS_COUNT; ++i)
     {
         if (get_top_camiseta(STAT_DEFS[i].metric, STAT_DEFS[i].order, nombre, sizeof(nombre),
@@ -254,61 +234,6 @@ void exportar_estadisticas_generales_json(void)
     app_cerrar_exportacion(file, get_export_path("estadisticas_generales.json"), "Exportado: ");
 }
 
-void exportar_estadisticas_generales_html(void)
-{
-    if (!has_records("partido"))
-    {
-        printf("No hay registros.\n");
-        return;
-    }
-
-    FILE *file = abrir_archivo_exportacion("estadisticas_generales.html", "Error HTML");
-    if (!file)
-    {
-        return;
-    }
-
-    export_write_html_begin(file, "Estadisticas Generales");
-    fprintf(file, "<table>\n");
-    fprintf(file, "<tr><th>Categoria</th><th>Camiseta</th><th>Valor</th></tr>\n");
-    {
-        for (size_t i = 0; i < STAT_DEFS_COUNT; ++i)
-        {
-            write_stats_html(file, &STAT_DEFS[i]);
-        }
-    }
-
-    export_write_html_table_footer(file, NULL);
-    app_cerrar_exportacion(file, get_export_path("estadisticas_generales.html"), "Exportado: ");
-}
-
-void exportar_estadisticas_generales_md(void)
-{
-    if (!has_records("partido"))
-    {
-        printf("No hay registros.\n");
-        return;
-    }
-
-    FILE *file = abrir_archivo_exportacion("estadisticas_generales.md", "Error Markdown");
-    if (!file)
-    {
-        return;
-    }
-
-    fprintf(file, "# Estadisticas Generales\n\n");
-    fprintf(file, "*Generado por MiFutbolC*\n\n");
-    fprintf(file, "| Categoria | Camiseta | Valor |\n");
-    fprintf(file, "|-----------|----------|-------|\n");
-    for (size_t i = 0; i < STAT_DEFS_COUNT; ++i)
-    {
-        write_stats_md(file, &STAT_DEFS[i]);
-        fprintf(file, "\n");
-    }
-
-    app_cerrar_exportacion(file, get_export_path("estadisticas_generales.md"), "Exportado: ");
-}
-
 /* ============================================================================
  * EXPORTACIoN POR MES
  * ============================================================================ */
@@ -391,32 +316,8 @@ void exportar_estadisticas_por_mes_json(void)
     }
 
     stats_mes_json_rows(file, stmt);
+    sqlite3_finalize(stmt);
     app_cerrar_exportacion(file, get_export_path("estadisticas_por_mes.json"), "Exportado: ");
-}
-
-void exportar_estadisticas_por_mes_html(void)
-{
-    if (!has_records("partido"))
-    {
-        printf("No hay registros.\n");
-        return;
-    }
-
-    FILE *file = abrir_archivo_exportacion("estadisticas_por_mes.html", "Error HTML");
-    if (!file)
-    {
-        return;
-    }
-
-    sqlite3_stmt *stmt;
-    if (!preparar_stmt_export(&stmt, SQL_STATS_MONTH))
-    {
-        (void)app_fclose_escritura(file);
-        return;
-    }
-
-    stats_mes_html_rows(file, stmt);
-    app_cerrar_exportacion(file, get_export_path("estadisticas_por_mes.html"), "Exportado: ");
 }
 
 /* ============================================================================
@@ -426,7 +327,7 @@ void exportar_estadisticas_por_mes_html(void)
 static struct
 {
     char nombre[256];
-    int valor;
+    double valor;
     int found;
 } g_cached_stats[STAT_DEFS_COUNT];
 
@@ -447,7 +348,7 @@ static void write_cached_csv(FILE *file)
     {
         if (g_cached_stats[i].found)
         {
-            fprintf(file, "%s,%s,%d\n", STAT_DEFS[i].label, g_cached_stats[i].nombre,
+            fprintf(file, "%s,%s,%.10g\n", csv_texto(STAT_DEFS[i].label), csv_texto(g_cached_stats[i].nombre),
                     g_cached_stats[i].valor);
         }
     }
@@ -460,7 +361,7 @@ static void write_cached_txt(FILE *file)
     {
         if (g_cached_stats[i].found)
         {
-            fprintf(file, "%s: %s (%d)\n", STAT_DEFS[i].label, g_cached_stats[i].nombre,
+            fprintf(file, "%s: %s (%.10g)\n", STAT_DEFS[i].label, g_cached_stats[i].nombre,
                     g_cached_stats[i].valor);
         }
     }
@@ -496,7 +397,7 @@ static void write_cached_html(FILE *file)
     {
         if (g_cached_stats[i].found)
         {
-            fprintf(file, "<tr><td>%s</td><td>%s</td><td>%d</td></tr>\n",
+            fprintf(file, "<tr><td>%s</td><td>%s</td><td>%.10g</td></tr>\n",
                     html_texto(STAT_DEFS[i].label), html_texto(g_cached_stats[i].nombre),
                     g_cached_stats[i].valor);
         }
@@ -512,7 +413,7 @@ static void write_cached_md(FILE *file)
     {
         if (g_cached_stats[i].found)
         {
-            fprintf(file, "| %s | %s | %d |\n", STAT_DEFS[i].label, g_cached_stats[i].nombre,
+            fprintf(file, "| %s | %s | %.10g |\n", STAT_DEFS[i].label, g_cached_stats[i].nombre,
                     g_cached_stats[i].valor);
         }
     }
@@ -524,8 +425,8 @@ static void stats_mes_csv_rows(FILE *file, sqlite3_stmt *stmt)
     fprintf(file, "Mes,Camiseta,Partidos,Goles,Asist,AvgG,AvgA\n");
     while (sqlite3_step(stmt) == SQLITE_ROW)
     {
-        fprintf(file, "%s,%s,%d,%d,%d,%.2f,%.2f\n", sqlite3_column_text(stmt, 0),
-                sqlite3_column_text(stmt, 1), sqlite3_column_int(stmt, 2),
+        fprintf(file, "%s,%s,%d,%d,%d,%.2f,%.2f\n", csv_texto((const char *)sqlite3_column_text(stmt, 0)),
+                csv_texto((const char *)sqlite3_column_text(stmt, 1)), sqlite3_column_int(stmt, 2),
                 sqlite3_column_int(stmt, 3), sqlite3_column_int(stmt, 4),
                 sqlite3_column_double(stmt, 5), sqlite3_column_double(stmt, 6));
     }

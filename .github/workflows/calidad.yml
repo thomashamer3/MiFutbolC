@@ -1,0 +1,137 @@
+name: Calidad
+
+# Lo que en Windows no se puede medir (LeakSanitizer, Valgrind, AFL++) y lo que
+# tarda demasiado para cada PR. Los PR corren las suites rapidas en ci.yml.
+on:
+  schedule:
+    - cron: "0 5 * * 1"
+  workflow_dispatch:
+    inputs:
+      segundos:
+        description: "Segundos de libFuzzer por objetivo"
+        default: "600"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: calidad-${{ github.ref }}
+
+env:
+  CC: gcc-14
+
+jobs:
+  suites:
+    name: Suites largas
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+      - run: sudo apt-get update && sudo apt-get install -y ninja-build gcc-14
+      - run: cmake --preset linux-release -DMIFUTBOLC_BUILD_TESTS=ON -DCMAKE_C_COMPILER=gcc-14
+      - run: cmake --build --preset build-linux-release
+      - run: ctest --test-dir build/linux-release -j "$(nproc)" --output-on-failure -L "^(system|memory|error_handling|stress|performance)$"
+
+  sanitizers:
+    name: ASan, UBSan y LeakSanitizer
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+      # clang 18 de la imagen no acepta todo C23: se usa gcc 14.
+      - run: sudo apt-get update && sudo apt-get install -y ninja-build gcc-14
+      - run: >
+          cmake -S . -B build/asan -G Ninja -DCMAKE_BUILD_TYPE=None -DMIFUTBOLC_BUILD_TESTS=ON
+          -DCMAKE_C_COMPILER=gcc-14
+          "-DCMAKE_C_FLAGS=-g -O1 -fno-omit-frame-pointer -fsanitize=address,undefined -fno-sanitize-recover=undefined"
+      - run: cmake --build build/asan
+      - run: ctest --test-dir build/asan -j "$(nproc)" --output-on-failure -LE "^(stress|performance|error_handling)$"
+        env:
+          ASAN_OPTIONS: detect_leaks=1
+          UBSAN_OPTIONS: print_stacktrace=1:halt_on_error=1
+
+  valgrind:
+    name: Valgrind Memcheck
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - run: sudo apt-get update && sudo apt-get install -y ninja-build gcc-14 valgrind
+      - run: >
+          cmake -S . -B build/valgrind -G Ninja -DCMAKE_BUILD_TYPE=None -DMIFUTBOLC_BUILD_TESTS=ON
+          -DCMAKE_C_COMPILER=gcc-14 "-DCMAKE_C_FLAGS=-g -O1"
+      - run: cmake --build build/valgrind
+      - name: Suites funcionales con memcheck
+        run: |
+          cd build/valgrind
+          ctest -N -L "^(unit|regression)$" | sed -n 's/.*#[0-9]*: //p' |
+            xargs -P "$(nproc)" -I{} valgrind -q --error-exitcode=99 --leak-check=full \
+              --errors-for-leak-kinds=definite --log-file={}.valgrind ./{}
+      - if: failure()
+        run: cat build/valgrind/*.valgrind
+
+  cobertura:
+    name: Cobertura
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+      # Go ya viene en la imagen.
+      - run: sudo apt-get update && sudo apt-get install -y ninja-build gcc-14
+      - run: go run -C tests/qa . -pasos cobertura -j "$(nproc)"
+      - if: always()
+        run: cat build/qa/reporte.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v6
+        with:
+          name: cobertura
+          path: build/qa/cobertura.json
+
+  mutacion:
+    name: Mutación
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v5
+      - run: sudo apt-get update && sudo apt-get install -y ninja-build gcc-14
+      - run: go run -C tests/qa . -pasos compilar,mutacion -mutantes 10 -j "$(nproc)"
+      - if: always()
+        run: cat build/qa/reporte.md >> "$GITHUB_STEP_SUMMARY"
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: mutacion
+          path: build/qa/mutacion.json
+
+  fuzzing:
+    name: AFL++
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        objetivo: [fuzz_clima, fuzz_guardados, fuzz_import_json, fuzz_import_texto, fuzz_sync, fuzz_textos]
+    steps:
+      - uses: actions/checkout@v5
+      - run: sudo apt-get update && sudo apt-get install -y ninja-build gcc-14 gcc-14-plugin-dev afl++
+      - run: >
+          cmake -S . -B build/afl -G Ninja -DCMAKE_BUILD_TYPE=None -DMIFUTBOLC_BUILD_TESTS=ON
+          -DCMAKE_C_COMPILER=afl-gcc-fast "-DCMAKE_C_FLAGS=-g -O1"
+        env:
+          AFL_CC: gcc-14
+      - run: cmake --build build/afl --target ${{ matrix.objetivo }}
+        env:
+          AFL_CC: gcc-14
+      - name: Explorar
+        run: |
+          afl-fuzz -V "${SEGUNDOS:-600}" -i tests/fuzz/corpus/${{ matrix.objetivo }} -o build/hallazgos \
+            -t 5000 -- build/afl/${{ matrix.objetivo }} @@
+          test -z "$(find build/hallazgos/default/crashes build/hallazgos/default/hangs -name 'id:*')"
+        env:
+          SEGUNDOS: ${{ inputs.segundos }}
+          AFL_SKIP_CPUFREQ: 1
+          AFL_I_DONT_CARE_ABOUT_MISSING_CRASHES: 1
+      - if: failure()
+        uses: actions/upload-artifact@v6
+        with:
+          name: caidas-${{ matrix.objetivo }}
+          path: build/hallazgos/default/crashes

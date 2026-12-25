@@ -1632,8 +1632,7 @@ static void resumen_narrativo_guardar(const char *fecha_inicio, const char *fech
         sqlite3_bind_text(stmt, 2, fecha_fin, -1, DB_TRANSIENT);
         sqlite3_bind_text(stmt, 3, perfil, -1, DB_TRANSIENT);
         sqlite3_bind_text(stmt, 4, resumen, -1, DB_TRANSIENT);
-        sqlite3_step(stmt);
-        sqlite3_finalize(stmt);
+        db_stmt_ejecutar(stmt);
     }
 }
 

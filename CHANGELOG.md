@@ -6,6 +6,97 @@ La última versión publicada es la 4.8.1.
 
 ## [Sin publicar]
 
+### Agregado
+- **La lista de usuarios tiene copia de seguridad.** Al entrar se copia junto a las demás, en `Documentos\MiFutbolC\Backups\users.db`. Si la lista se pierde, la app ofrece recuperarla. Una cuenta eliminada a pedido no vuelve.
+- **Deshacer funciona.** En Ajustes → Deshacer puedes recuperar lo último que borraste: lesiones, transacciones, tiendas, amigos, media, equipamiento, hábitos, sesiones mentales y estadísticas de química. Antes esa pantalla siempre estaba vacía. Cada cuenta tiene su propio historial.
+- **Buscar partidos** por camiseta, goles, asistencias, cancha o etiqueta, en Partidos → Buscar.
+- **Evolución temporal,** en Análisis → opción 5: goles, asistencias y rendimiento mes a mes, mejor y peor mes, y tu progreso total. Las dos pantallas ya existían, pero ningún menú las abría.
+- **Fecha de nacimiento de cada jugador,** en Equipos → Modificar → jugadores, opción 6. Con ella funciona el aviso "Cumpleaños de jugadores" de Notificaciones, que siempre salía vacío.
+
+### Cambiado
+- **Importar partidos nuevos tarda cerca de la mitad:** unos 200 ms cada 1.000 partidos, contra 385 de antes, en un disco SSD.
+- **Borrar algo ya no deja restos.** Al eliminar una temporada, un equipo, un jugador, un plan de entrenamiento o un control médico se va también lo que dependía de él; lo que se puede conservar, como la progresión de un plan, se conserva. Un equipo que participa en un torneo no se elimina: hay que eliminar antes el torneo o desactivar el equipo.
+- **La base se actualiza una vez al abrir esta versión.** Antes guarda una copia en `Documentos\MiFutbolC\Backups`, con un nombre que empieza en `antes_v18_`. No borra ningún registro.
+- **La app abre más rápido:** ya no vuelve a revisar toda la base cada vez.
+
+### Corregido
+- **Las copias de tu base ya no incluyen tu sesión de sincronización.** La base exportada y las copias de seguridad llevaban la clave de la sesión: quien recibiera ese archivo podía entrar a tu cuenta. Al restaurar o importar una base tampoco se toma la sesión de otra persona; si la copia es de tu misma cuenta y servidor, tu sesión sigue abierta. Si compartiste un archivo hecho con una versión anterior, cambia la contraseña de la sincronización.
+- **En Linux, tus datos son solo tuyos.** Las carpetas de datos, exportaciones y copias se creaban legibles para cualquier usuario del equipo. Las que ya existen se corrigen al abrir la app.
+- **El actualizador de Windows usa solo el componente de descarga del sistema.** Antes también lo buscaba junto al programa, donde alguien podía dejar uno falso.
+- **La app ya no dice que guardó si no pudo.** Con la base ocupada o el disco lleno, crear una lesión, modificar una transacción o una temporada, marcar un favorito, cambiar el tema, el modo o el idioma y las notificaciones mostraban que había salido bien. Ahora avisan con el motivo.
+- **El resumen mensual de temporada cuenta los partidos de torneo.** Siempre daba 0, porque el resultado se guardaba sin fecha. Ahora, al cargarlo, se pide la fecha (Enter es hoy). Los partidos de torneo ya jugados siguen sin fecha y no entran en ningún mes.
+- **Las estadísticas de fatiga de una temporada muestran datos.** La pantalla siempre estaba vacía. Ahora calcula la fatiga de cada equipo con sus partidos de la última semana. Se quitó la parte de jugadores: la app no guarda cuántos minutos juega cada uno.
+- **Exportar a PDF con poca memoria ya no cierra el programa:** avisa que no pudo.
+- **Las fechas de bienestar no aceptan un día o un mes imposible,** como 40/13/2026.
+- **Importar partidos conserva los datos.** "Atajaste todo el partido" quedaba en SI aunque el archivo no lo dijera; "Noche" volvía como "Mediodia" y "Tarde" como "Manana"; desde JSON se perdían además el resultado y el clima, desde HTML el resultado, y desde TXT el comentario empezaba con "Atajaste:". Los partidos que ya se importaron así hay que corregirlos a mano, porque no se distinguen de los demás.
+- **Torneos y equipos no quedan a medias.** Cargar un resultado, finalizar o eliminar un torneo y eliminar un equipo guardan todos sus pasos o ninguno.
+- **Marcar o eliminar una notificación que no existe lo avisa.**
+- **Cambiar o quitar la contraseña de una cuenta que ya se borró avisa que no se pudo.** Decía que había salido bien sin guardar nada.
+- **El backup automático se hace.** Aunque estuviera activado y ya tocara, no se creaba nunca.
+- **Se puede importar una base externa y el `partidos.json` del móvil.** Las dos opciones pedían la ruta completa del archivo, pero rechazaban `:`, `/` y `\`, así que era imposible escribirla. Lo mismo pasaba con la dirección de un video o una foto en Multimedia.
+- **Si la base está ocupada, importar, crear una temporada y exportar todo avisan y no dejan nada a medias.** Antes el guardado podía quedar abierto y perderse lo que se cargara después, hasta cerrar el programa.
+- **Las coordenadas de una cancha conservan el signo.** Al cargar la latitud y la longitud por separado, "-34,6" se guardaba como "34,6", y con tres o más decimales se rechazaba. Conviene revisar las canchas cargadas de esa manera.
+- **Un precio negativo se vuelve a preguntar.** "-5" se guardaba como 5. Tampoco se acepta un precio de más de 21.474.836, que quedaba guardado como un número sin sentido.
+- **El resumen mensual de temporada ya no intercambia ingresos y gastos.** Para corregir un resumen guardado, hay que generarlo de nuevo.
+- **Los resúmenes de temporada cuentan solo los partidos jugados.** Los pendientes sumaban como empates 0 a 0, y un empate daba un punto también a los equipos que no habían jugado.
+- **Logros no falla con camisetas de nombre muy largo.** Podía cerrarse el programa si el nombre venía de una importación.
+- **Importar un texto demasiado largo lo recorta.** Antes quedaba vacío.
+- **Importar camisetas desde HTML ya no crea camisetas de más.** Las estadísticas de cada fila se tomaban como si fueran otras camisetas.
+- **Importar desde HTML respeta los nombres con `&`, comillas o `<`.** Antes "Norte & Sur" volvía como "Norte &amp;amp; Sur" y se creaba una cancha nueva. Los nombres que ya quedaron mal guardados hay que corregirlos a mano.
+- **Crear un equipo desde un torneo y elegir "Volver" ya no dice "creado exitosamente".** Tampoco muestra un número de equipo equivocado al crearlo.
+- **Las bases de la versión 2.x vuelven a abrirse.** Faltaba agregar dos datos a la tabla de lesiones y el programa se cerraba con error al iniciar. Tus partidos, camisetas y lesiones se conservan.
+- **Las planillas ODS y XLSX se pueden abrir.** Los archivos salían incompletos y ni Excel ni LibreOffice los reconocían. Ahora llevan todas sus partes, y los números quedan como números.
+- **"Generado" muestra la fecha de hoy** en los resúmenes de temporada y en la exportación completa a Markdown; antes mostraba la fecha en que se compiló el programa.
+- **CSV con comas y comillas.** Un nombre o una nota con comas corría las columnas del archivo. Ahora esos textos van entre comillas, y al importar vuelven iguales. Los archivos del partido con más o menos goles y asistencias incluyen el título de la columna "Atajaste".
+- **Importar camisetas conserva el nombre completo.** Desde CSV y TXT se cortaba en el primer espacio: "Roja manga larga" quedaba como "Roja".
+- **Récords en HTML y JSON** muestran bien los nombres con comillas, `<` o `&`.
+- **Muchos recordatorios repetidos a la vez** (más de 16) ya no pueden copiar datos equivocados al generar el siguiente.
+- **Borrar la cuenta borra sus archivos** aunque hubiera una consulta en curso al cerrar.
+- **Eliminar una temporada o crear un partido avisa si no se pudo guardar.** Con la base ocupada o el disco lleno decía que había salido bien.
+- **Se quitó el filtro por formación** de los filtros avanzados: los partidos no guardan la formación y la búsqueda siempre daba error.
+- **El programa ya no queda trabado si se cierra la entrada.** En 43 pantallas (crear partido, registrar comida, comparar camisetas, cambiar la contraseña y otras), si la entrada se cerraba mientras pedían un dato, la pregunta se repetía sin fin. Ahora el programa se cierra solo y no guarda registros a medio cargar.
+- **Al cambiar el idioma, el menú Ajustes muestra bien sus opciones.** Después de pasar a inglés, "Usuario" aparecía como "Tournaments" y otras opciones también cambiaban de nombre hasta volver a entrar.
+- **Exportar las estadísticas por mes a JSON y HTML libera la consulta.** Quedaba abierta hasta cerrar el programa.
+- **Pantallas y exportaciones que siempre fallaban.** Unas 30 consultas pedían datos con un nombre equivocado y mostraban un error o una lista vacía. Funcionan ahora: buscar partidos por camiseta y por cancha, la búsqueda global de equipos, camisetas y bienestar, las estadísticas de lesiones, las correlaciones y partidos fuera de lo común, la comparación de torneos, las alertas de alimentación y de lesiones, la comparación de entrenamiento y alimentación con el rendimiento, y exportar temporadas, equipos, canchas, camisetas, lesiones y torneos a ODS, XLSX y Markdown.
+- **Los recordatorios se guardan siempre.** Se escribían en una carpeta `Importaciones` relativa a donde se abría el programa, y si no existía no se guardaba nada. Ahora van a la carpeta de datos; si ya tenías el archivo anterior, se sigue usando.
+- **Los recordatorios que se repiten ya no saltean días ni se duplican.** Uno diario que llevaba varios días sin abrirse podía no aparecer hoy. Uno mensual del día 31 pasa al último día en los meses más cortos.
+- **Exportar recordatorios incluye la nota y la temática.** Salían vacías si el recordatorio tenía fecha. "Reemplazar" al importar reemplaza de verdad, sin mezclar con los que había.
+- **"Hasta" incluye el último día.** Los filtros de partidos y la comparación entre dos períodos dejaban afuera los partidos jugados en la fecha final.
+- **Se pueden adjuntar estudios a un control médico.** Siempre respondía "Formato no soportado".
+- **Importar lesiones funciona.** Se descartaban todas y decía que ya existían. Al importar estadísticas desde TXT tampoco se reconocía la camiseta si había un espacio después del nombre.
+- **Equipos con más de 11 jugadores no cierran el programa** al modificarlos. Además, elegir un capitán se lo quita al anterior, un jugador puede conservar su propio número y no se acepta un nombre vacío.
+- **Torneos:** el resultado de un partido se carga una sola vez (la segunda volvía a sumar puntos y goles), no acepta goles negativos, cada equipo aparece con su nombre (a veces se mostraba dos veces el mismo) y el torneo necesita un nombre.
+- **El resumen de temporada cuenta bien.** Los goles se multiplicaban por la cantidad de lesiones, y se contaban lesiones de otras temporadas.
+- **El ranking de canchas exportado promedia bien.** Un partido con dos lesiones contaba dos veces en el rendimiento de la cancha.
+- **Los promedios de las estadísticas generales se exportan con decimales.** 7,5 salía como 7.
+- **"Más antiguo primero" y "Más reciente primero"** estaban invertidos en el listado de partidos.
+- **Análisis:** la evolución mensual, el mejor y peor mes y las comparaciones por época del año cuentan los partidos con fecha `dd/mm/aaaa`; "Fin de año" dice Jul-Dic, y sin partidos avisa en lugar de mostrar ceros.
+- **Direcciones web, correos y notas de una tienda** aceptan todos los caracteres, como `:` y `/`.
+- **Deshacer es más seguro.** Un archivo de historial modificado a mano no puede ejecutar órdenes en la base, y un registro muy grande ya no se guarda cortado.
+- **Restablecer los ajustes también vuelve al español**, y una cancha creada con el alta simple guarda 1 cancha en lugar de 0.
+
+### Desarrollo
+- **ASan y UBSan en cada PR,** con las suites rápidas en Linux. Antes corrían solo una vez por semana.
+- **La prueba de rendimiento mide importar partidos nuevos.** Solo importaba partidos que ya existían, diez veces más rápido que el caso real.
+- **Se quitaron unas 2.500 líneas que ningún menú podía ejecutar,** entre ellas un segundo sistema de contraseñas, anterior al actual, y las exportaciones de un solo formato. Las encontró el enlazador (`-ffunction-sections` con `--print-gc-sections`). Las tablas y columnas viejas siguen en la base.
+- **Los usuarios y las contraseñas están en `usuarios.c`.** Salieron de `utils.c`, que pasó de unas 6.100 líneas a 4.400. El código no cambió.
+- **`undo_borrar_fila`** (`undo.h`) borra una fila sin dependientes y la anota para Deshacer.
+- **`foreign_keys` está activado** en todas las conexiones de la app. Un cambio de esquema tiene que subir `DB_VERSION_CURRENT`, porque una base al día no se revisa al abrir; `test_esquema` falla si se olvida.
+- **`db_stmt_ejecutar`, `db_ejecutar_por_id` y `db_ejecutar_todas_por_id`** (`utils.h`) ejecutan, liberan y avisan si no se guardó. `test_base_falla` recorre todos los menús con la base en solo lectura y falla si alguna pantalla dice que guardó.
+- **Una prueba escribía en los datos reales, corregido.** Desde el 23/12, `test_inicio_sesion` vaciaba `users.db` (la lista de usuarios) de quien la corriera en Windows; las bases de partidos no se tocaban. Ahora todas las pruebas quedan encerradas en su carpeta y el ejecutor falla si cambia un archivo personal.
+- **Documentación de pruebas** en `docs/testing/`: arquitectura, guía, auditoría, cuellos de botella, comparación de lenguajes, rendimiento, informe y matriz de cobertura. La revisión semanal suma mutación.
+- **Pruebas donde no había.** El actualizador (`test_actualizador`), los límites de cada rango (`test_casos_limite`), la recuperación de datos y el clima ya jugado (`test_caminos_criticos`), y todos los menús con consultas que fallan (`test_consulta_falla`).
+- **El ejecutor de pruebas** corre una suite sola (`go run -C tests/qa . unit`), se detiene en la primera falla con `-cortar`, informa las pruebas ignoradas y ya no muta código de otra plataforma.
+- **Las herramientas de prueba pasaron de Python a Go.** `go run -C tests/qa . quick|standard|full|nightly` reemplaza a los scripts anteriores. La cobertura se lee directamente de `gcov`: ya no hacen falta Python ni gcovr.
+- **Los números muy grandes o muy chicos en un menú ya no desbordan** al elegir un capitán, un jugador, un tipo de gasto o un dato de la cancha. El resultado no cambia. Los mensajes de error de dos exportaciones a TXT nombran el archivo correcto.
+- **Los números al azar ya no dependen de un desplazamiento sin definir en C.** Lo encontró UBSan en `random_utils.c`; estaba también en el simulador de partidos. El resultado no cambia. También encontró un tipo equivocado en la llamada que descarga las actualizaciones.
+- **Suites de prueba separadas.** `tests/` se organiza por tipo de prueba y cada suite se corre sola con `ctest -L <suite>` o con el objetivo `test-<suite>`. Los tests ya no escriben en AppData ni en Documentos: trabajan en `sandbox/` dentro de la carpeta de compilación.
+- **Recorrido automático de todos los menús.** `test_recorrido_menus` ejecuta más de 500 opciones con entradas válidas, inválidas y cerradas, y comprueba que ninguna deje la base dañada, consultas o archivos abiertos, ni se quede esperando para siempre.
+- **Pruebas por módulo, regresiones y fuzzing.** Cada defecto de esta versión tiene su prueba en `tests/regression/`. Los importadores, la sincronización, el clima y los archivos guardados se prueban además con archivos dañados al azar (`tests/fuzz/`).
+- **Un solo comando para las pruebas.** `go run -C tests/qa . quick|standard|full|nightly` compila, prueba, analiza y deja el reporte en `build/qa/reporte.md`. Suma análisis estático, sanitizers, cobertura, libFuzzer, rendimiento con línea de base y pruebas de mutación. `tests/instalar_herramientas` trae lo que falta. La guía está en `docs/testing/`.
+- **Revisión semanal en GitHub** (`calidad.yml`): suites largas, sanitizers, Valgrind, cobertura y AFL++ en Linux. Cada PR sigue corriendo solo las suites rápidas.
+- **Pruebas de fallas.** Suites nuevas de base dañada o bloqueada, disco lleno, falta de memoria, fugas, varios procesos a la vez, textos maliciosos, mucha carga y diferencias entre sistemas.
+
 ## [4.8.1] - 2026-12-23
 
 ### Corregido

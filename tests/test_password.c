@@ -6,6 +6,7 @@
 #include "test_db_fixture.h"
 #include "pbkdf2_sha256.h"
 #include "random_utils.h"
+#include "usuarios.h"
 #include "utils.h"
 #include <string.h>
 
@@ -162,33 +163,6 @@ static void test_hash_guardado_invalido_no_coincide(void)
     TEST_ASSERT_FALSE(auth_password_matches(CLAVE, SAL, NULL, &rehash));
 }
 
-static void test_set_user_password_guarda_formato_nuevo(void)
-{
-    TEST_ASSERT_TRUE(set_user_password(CLAVE));
-    TEST_ASSERT_EQUAL_INT(1, consultar_int("SELECT password_hash LIKE 'pbkdf2-sha256$600000$%' "
-                                           "AND length(password_hash) = 85 FROM usuario "
-                                           "WHERE id = 1;"));
-    TEST_ASSERT_TRUE(verify_user_password(CLAVE));
-    TEST_ASSERT_FALSE(verify_user_password("Clave124"));
-}
-
-static void test_verificar_migra_el_hash_viejo(void)
-{
-    exec_ok("INSERT OR REPLACE INTO usuario(id, nombre, password_salt, password_hash) "
-            "VALUES(1, 'Test', '" SAL "', '" HASH_VIEJO "');");
-
-    TEST_ASSERT_FALSE(verify_user_password("Clave124"));
-    TEST_ASSERT_EQUAL_INT(1, consultar_int("SELECT password_hash = '" HASH_VIEJO "' FROM usuario "
-                                           "WHERE id = 1;"));
-
-    TEST_ASSERT_TRUE(verify_user_password(CLAVE));
-    TEST_ASSERT_EQUAL_INT(1, consultar_int("SELECT password_hash LIKE 'pbkdf2-sha256$%' "
-                                           "AND password_salt <> '" SAL "' FROM usuario "
-                                           "WHERE id = 1;"));
-    TEST_ASSERT_TRUE(verify_user_password(CLAVE));
-    TEST_ASSERT_FALSE(verify_user_password("Clave124"));
-}
-
 /* Un nombre que no sirve como perfil no inicia sesion: antes se entraba igual
  * con el perfil anterior (al arrancar, la base compartida mifutbol.db). */
 static void test_login_con_perfil_invalido_no_entra(void)
@@ -215,19 +189,14 @@ static void test_sin_aleatoriedad_no_guarda_password(void)
     char sal[33] = "x";
     random_test_fallar = 1;
     int ok_sal = auth_generate_salt_hex(sal, sizeof(sal));
-    int ok_guardar = set_user_password(CLAVE);
     random_test_fallar = 0;
 
     TEST_ASSERT_EQUAL_INT(0, ok_sal);
     TEST_ASSERT_EQUAL_STRING("", sal);
-    TEST_ASSERT_EQUAL_INT(0, ok_guardar);
-    TEST_ASSERT_EQUAL_INT(0, consultar_int("SELECT COUNT(*) FROM usuario"
-                                           " WHERE COALESCE(password_hash, '') <> '';"));
 
-    /* Con generador, la sal sigue siendo de 32 hex y la contrasena se guarda. */
+    /* Con generador, la sal sigue siendo de 32 hex. */
     TEST_ASSERT_EQUAL_INT(1, auth_generate_salt_hex(sal, sizeof(sal)));
     TEST_ASSERT_EQUAL_size_t(32, strlen(sal));
-    TEST_ASSERT_TRUE(set_user_password(CLAVE));
 }
 
 int main(void)
@@ -249,8 +218,6 @@ int main(void)
     RUN_TEST(test_coincide_hash_nuevo);
     RUN_TEST(test_coincide_hash_viejo_y_pide_regenerarlo);
     RUN_TEST(test_hash_guardado_invalido_no_coincide);
-    RUN_TEST(test_set_user_password_guarda_formato_nuevo);
-    RUN_TEST(test_verificar_migra_el_hash_viejo);
     RUN_TEST(test_login_con_perfil_invalido_no_entra);
     RUN_TEST(test_sin_aleatoriedad_no_guarda_password);
 

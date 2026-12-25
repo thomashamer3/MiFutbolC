@@ -46,6 +46,20 @@ typedef struct sqlite3_stmt sqlite3_stmt;
 int input_int(const char *msg);
 
 /**
+ * @brief Lee una linea del teclado (con su salto de linea, como fgets).
+ *
+ * Usarla en lugar de fgets(..., stdin): en EOF deja el texto vacio y, si se
+ * insiste muchas veces con la entrada cerrada, cierra el programa en vez de
+ * repetir la pregunta para siempre.
+ *
+ * @return 1 si leyo algo, 0 en EOF.
+ */
+int app_leer_linea(char *buffer, int size);
+
+/** @brief Igual que app_leer_linea, pero un solo caracter (EOF si no hay). */
+int app_leer_caracter(void);
+
+/**
  * @brief Solicita al usuario un número de punto flotante.
  *
  * Muestra el mensaje proporcionado y lee un double desde la entrada estándar.
@@ -55,6 +69,27 @@ int input_int(const char *msg);
  *         cerró (EOF), igual que input_int.
  */
 double input_double(const char *msg);
+
+/**
+ * @brief Pide un monto y lo devuelve en centavos.
+ *
+ * Repite la pregunta si es negativo o si no entra en un int.
+ *
+ * @return Los centavos ingresados, o 0 si la entrada se cerró (EOF).
+ */
+int input_centavos(const char *msg);
+
+/**
+ * @brief Pide una opción numerada desde 1 y la devuelve como índice desde 0.
+ *
+ * @return El índice, o -1 si el número es menor que 1. El límite superior lo
+ *         comprueba quien llama.
+ */
+static inline int input_indice(const char *msg)
+{
+    int numero = input_int(msg);
+    return numero < 1 ? -1 : numero - 1;
+}
 
 /**
  * @brief Solicita al usuario una cadena de texto.
@@ -111,8 +146,8 @@ void secure_zero(void *ptr, size_t size);
 [[nodiscard]] double texto_a_double(const char *texto, double defecto);
 
 #ifdef UNIT_TEST
-/* Activa @p username como lo hace el login; devuelve lo mismo que el login. */
-int auth_test_activar_usuario(const char *username);
+/* Olvida las lecturas en EOF ya contadas. */
+void app_test_reiniciar_eof(void);
 #endif
 
 /**
@@ -129,9 +164,15 @@ int auth_test_activar_usuario(const char *username);
  */
 void input_date(const char *msg, char *buffer, int size);
 
+/** @brief Fecha de hoy como aaaa-mm-dd. */
+void fecha_hoy(char *buffer, int size);
+/** @brief Pasa dd/mm/aaaa a aaaa-mm-dd. @return 0 si no es una fecha. */
+int convertir_fecha_iso(const char *entrada, char *salida, int size);
+/** @brief Pide dd/mm/aaaa hasta que sea valida y la deja como aaaa-mm-dd; Enter es hoy. */
+void pedir_fecha(const char *prompt, char *buffer, int size);
+
 void input_string_default(const char *msg, const char *default_val, char *buffer, int size);
 double input_double_default(const char *msg, double default_val, double min_val);
-void input_date_default(const char *msg, const char *default_val, char *buffer, int size);
 
 /**
  * @brief Prepara una sentencia SQLite usando la conexion global.
@@ -142,7 +183,31 @@ void input_date_default(const char *msg, const char *default_val, char *buffer, 
  */
 [[nodiscard]] int db_prepare_stmt(sqlite3_stmt **stmt, const char *sql);
 
+/** @brief Empieza una transaccion de escritura. Si no puede, avisa y devuelve 0. */
+[[nodiscard]] int db_transaccion_iniciar(void);
+
+/**
+ * @brief Confirma la transaccion. Si no puede, la deshace, avisa y devuelve 0: una
+ * transaccion que queda abierta se llevaria todo lo que se guarde despues.
+ */
+[[nodiscard]] int db_transaccion_confirmar(void);
+
 void db_stmt_release(sqlite3_stmt *stmt);
+
+/** @brief sqlite3_errmsg(db), con palabras propias para las relaciones entre datos. */
+const char *db_motivo_error(void);
+
+/**
+ * @brief Ejecuta y libera una sentencia que guarda algo. Si falla, avisa y devuelve 0: quien
+ * llama no debe decir que se guardo.
+ */
+int db_stmt_ejecutar(sqlite3_stmt *stmt);
+
+/** @brief Lo mismo para una sentencia cuyo unico parametro es un id. */
+int db_ejecutar_por_id(const char *sql, int id);
+
+/** @brief Ejecuta @p sqls (termina en NULL) con el mismo id: o se guardan todas o ninguna. */
+[[nodiscard]] int db_ejecutar_todas_por_id(const char *const sqls[], int id);
 
 /**
  * @brief Prepara una sentencia SQLite e imprime un mensaje descriptivo si falla.
@@ -176,16 +241,6 @@ int db_actualizar_texto_por_id(const char *sql, const char *texto, int id);
 int utils_get_env_var_copy(const char *name, char *buffer, size_t size);
 
 /**
- * @brief Limita un valor flotante a un rango.
- */
-float utils_clamp_float(float value, float minv, float maxv);
-
-/**
- * @brief Limita un valor entero a un rango.
- */
-int utils_clamp_int(int value, int minv, int maxv);
-
-/**
  * @brief Imprime texto en la UI (stdout).
  */
 int ui_printf(const char *fmt, ...);
@@ -204,18 +259,6 @@ int ui_putchar(int c);
  * @brief Imprime una línea centrada (stdout).
  */
 int ui_printf_centered_line(const char *fmt, ...);
-
-/**
- * @brief Imprime una fila de estadisticas desde una sentencia SQLite con columnas fijas.
- *
- * Se espera el siguiente orden de columnas: id, nombre, activa, partidos, goles, asistencias,
- * victorias, empates, derrotas.
- *
- * @param stmt Sentencia SQLite posicionada en una fila valida.
- * @param sep Separador visual entre columnas (por ejemplo " | " o " │ ").
- * @return 1 si se imprimio la fila correctamente; 0 si los parametros son invalidos.
- */
-int ui_print_stats_row_from_stmt(sqlite3_stmt *stmt, const char *sep);
 
 /**
  * @brief Callback que renderiza una fila de un listado paginado.
@@ -352,9 +395,6 @@ void print_header(const char *titulo);
  */
 void pause_console(void);
 
-/* Fuerza maximizar la consola en Windows y ajusta el buffer de pantalla */
-void ensure_console_maximized_windows(void);
-
 /**
  * @brief Verifica si existe un ID en una tabla de la base de datos.
  *
@@ -376,48 +416,6 @@ int existe_id(const char *tabla, int id);
  * @return 1 si el usuario confirma (sí), 0 en caso contrario.
  */
 int confirmar(const char *msg);
-
-/**
- * @brief Gestiona inicio de sesion/registro multiusuario local
- *
- * Debe ejecutarse antes de inicializar la base principal para definir
- * el perfil activo y enrutar el archivo de datos del usuario.
- *
- * @return 1 si se eligió un usuario válido, 0 si se cancela/sale
- */
-int iniciar_sesion_multiusuario_local(void);
-
-/**
- * @brief Pide el nombre del usuario en la primera ejecución
- */
-void pedir_nombre_usuario(void);
-
-/**
- * @brief Muestra el nombre actual del usuario
- */
-void mostrar_nombre_usuario(void);
-
-/**
- * @brief Permite editar el nombre del usuario
- */
-void editar_nombre_usuario(void);
-
-/**
- * @brief Solicita configurar contraseña opcional al crear usuario
- */
-void configurar_password_inicial_opcional(void);
-
-/**
- * @brief Solicita contraseña al iniciar si existe una configurada
- *
- * @return 1 si la autenticación fue exitosa o no hay contraseña, 0 si falla
- */
-int autenticar_usuario_si_tiene_password(void);
-
-/**
- * @brief Menú de gestión de usuario
- */
-void menu_usuario(void);
 
 /**
  * @brief Formatea una fecha para mostrar en el formato dd/mm/yyyy hh:mm
@@ -536,18 +534,6 @@ const char *get_clima_case_sql(void);
 const char *get_nivel_case_sql(const char *columna);
 
 /**
- * @brief Genera SQL CASE para mapear dolor_fisico a texto descriptivo
- * @return SQL CASE expression
- */
-const char *get_dolor_fisico_case_sql(void);
-
-/**
- * @brief Genera SQL CASE para mapear arbitraje_score a texto descriptivo
- * @return SQL CASE expression
- */
-const char *get_arbitraje_case_sql(void);
-
-/**
  * @brief Obtiene el nombre de una entidad por su ID desde la base de datos
  *
  * Función genérica que obtiene el nombre de cualquier entidad (camiseta, torneo, etc.)
@@ -627,6 +613,18 @@ void html_escape_a(char *dest, size_t tam, const char *src);
  * @return Puntero a un buffer interno con el texto escapado
  */
 const char *html_texto(const char *texto);
+
+/**
+ * @brief Texto listo para un campo CSV
+ *
+ * Agrega comillas solo si el texto tiene comas, comillas o saltos de linea; si
+ * no, devuelve el mismo texto. Con NULL devuelve "". Usa memoria estatica que
+ * rota, igual que html_texto().
+ */
+const char *csv_texto(const char *texto);
+
+/** @brief Texto listo para ir entre comillas en un JSON escrito a mano; misma memoria rotativa. */
+const char *json_texto(const char *texto);
 
 /**
  * @brief Cuenta los registros activos de una tabla
@@ -947,31 +945,7 @@ char *utils_file_read_to_buffer(const char *path, long *out_size);
 
 int app_is_path_safe_for_shell(const char *path);
 
-/** Tamaño de buffer suficiente para cualquier hash guardado (nuevo o viejo). */
-#define AUTH_HASH_SIZE 128
-
-/** Escribe 32 hex aleatorios. Devuelve 0 (y deja la sal vacia) si no hay
- * generador aleatorio o @p out_size < 33: no hay sal de respaldo. */
-[[nodiscard]] int auth_generate_salt_hex(char *salt_out, size_t out_size);
-
-/**
- * @brief Calcula el hash a guardar: "pbkdf2-sha256$<iteraciones>$<64 hex>".
- * Deja @p hash_out vacío si @p out_size no alcanza (usar AUTH_HASH_SIZE).
- */
-void auth_build_password_hash(const char *plain_password, const char *salt_hex,
-                              char *hash_out, size_t out_size);
-
-/**
- * @brief Verifica una contraseña contra el hash guardado, en formato PBKDF2 o en
- * el formato viejo (FNV-1a) de versiones anteriores.
- * @param rehash Si no es NULL, recibe 1 cuando la contraseña coincide pero el hash
- * es viejo o tiene menos iteraciones de las actuales: conviene regenerarlo.
- * @return 1 si coincide.
- */
-[[nodiscard]] int auth_password_matches(const char *plain_password, const char *salt_hex,
-                                        const char *stored_hash, int *rehash);
 int app_validate_file_exists(const char *path);
-const char *app_get_file_extension_simple(const char *filename);
 int app_get_file_extension(const char *filename, char *ext, size_t size);
 int app_seleccionar_y_copiar_imagen(const char *config_file, const char *prefijo, char *ruta_out, size_t ruta_size);
 int app_get_file_name_from_path(const char *path, char *nombre, size_t size);
@@ -991,13 +965,11 @@ int app_cerrar_exportacion(FILE *archivo, const char *ruta, const char *prefijo_
 int app_exportaciones_fallidas(void);
 /** Fin de un menu que exporta varios archivos: muestra @p mensaje_exito solo si ninguno fallo desde @p fallidas_antes. */
 void app_informar_fin_exportacion(int fallidas_antes, const char *mensaje_exito);
-int app_copy_file_binary(const char *source_path, const char *dest_path);
 int app_cargar_imagen_entidad(int id, const char *tabla, const char *config_file);
 int app_select_existing_file(char *ruta, size_t size, const char *prompt,
                              const char *windows_filter,
                              const char *windows_userprofile_subdir);
 int app_command_exists(const char *cmd);
-int app_command_exists_public(const char *cmd);
 int app_open_with_default_app(const char *path);
 int app_open_with_command(const char *command, const char *path);
 

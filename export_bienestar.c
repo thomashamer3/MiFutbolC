@@ -95,8 +95,8 @@ static void write_csv_row(FILE *file, sqlite3_stmt *stmt, [[maybe_unused]] void 
                            sizeof(fecha_limpio));
     sanitizar_ascii_basico((const char *)sqlite3_column_text(stmt, 4), valor_limpio,
                            sizeof(valor_limpio));
-    fprintf(file, "%s,%s,%s,%s,%s\n", tipo_limpio, nombre_limpio, desc_limpio, fecha_limpio,
-            valor_limpio);
+    fprintf(file, "%s,%s,%s,%s,%s\n", csv_texto(tipo_limpio), csv_texto(nombre_limpio), csv_texto(desc_limpio), csv_texto(fecha_limpio),
+            csv_texto(valor_limpio));
 }
 
 static void write_txt_header(FILE *file, [[maybe_unused]] void *context)
@@ -151,15 +151,6 @@ static void write_html_row(FILE *file, sqlite3_stmt *stmt, [[maybe_unused]] void
 
 /** @name Funciones de exportacion de bienestar */
 /** @{ */
-
-EXPORT_FORMAT_ROWS(exportar_bienestar_csv, obtener_datos_bienestar, "bienestar.csv", NULL,
-                   write_csv_header, write_csv_row, NULL)
-EXPORT_FORMAT_ROWS(exportar_bienestar_txt, obtener_datos_bienestar, "bienestar.txt", NULL,
-                   write_txt_header, write_txt_row, NULL)
-EXPORT_FORMAT_ROWS(exportar_bienestar_json, obtener_datos_bienestar, "bienestar.json",
-                   cJSON_CreateArray(), NULL, write_json_row, export_write_json_footer)
-EXPORT_FORMAT_ROWS(exportar_bienestar_html, obtener_datos_bienestar, "bienestar.html", NULL,
-                   write_html_header, write_html_row, export_write_html_table_footer)
 
 void exportar_bienestar_all(void)
 {

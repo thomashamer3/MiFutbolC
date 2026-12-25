@@ -179,8 +179,7 @@ void iniciar_tutorial(void)
     sqlite3_stmt *stmt;
     if (db_prepare_stmt(&stmt, "UPDATE settings SET tutorial_completed = 1 WHERE id = 1;"))
     {
-        sqlite3_step(stmt);
-        sqlite3_finalize(stmt);
+        db_stmt_ejecutar(stmt);
     }
 
     clear_screen();
@@ -214,27 +213,6 @@ void mostrar_paso_tutorial(int paso)
     mostrar_contenido_paso(paso);
 }
 
-int tutorial_completado(void)
-{
-    tutorial_ensure_schema();
-
-    sqlite3_stmt *stmt;
-    if (!db_prepare_stmt(&stmt,
-                         "SELECT tutorial_completed FROM settings WHERE id = 1;"))
-    {
-        return 0;
-    }
-
-    int completed = 0;
-    if (sqlite3_step(stmt) == SQLITE_ROW)
-    {
-        completed = sqlite3_column_int(stmt, 0);
-    }
-    sqlite3_finalize(stmt);
-
-    return completed;
-}
-
 void reiniciar_tutorial(void)
 {
     app_log_event("TUTORIAL", "Reiniciando tutorial");
@@ -252,17 +230,14 @@ void reiniciar_tutorial(void)
     tutorial_ensure_schema();
 
     sqlite3_stmt *stmt;
-    if (db_prepare_stmt(&stmt, "UPDATE settings SET tutorial_completed = 0 WHERE id = 1;"))
+    if (db_prepare_stmt(&stmt, "UPDATE settings SET tutorial_completed = 0 WHERE id = 1;") &&
+            db_stmt_ejecutar(stmt))
     {
-        sqlite3_step(stmt);
-        sqlite3_finalize(stmt);
+        ui_exito("Tutorial reiniciado correctamente.\n");
+        ui_printf("Podras volver a recorrerlo cuando lo desees.\n");
+        app_log_event("TUTORIAL", "Tutorial reiniciado por el usuario");
     }
-
-    ui_exito("Tutorial reiniciado correctamente.\n");
-    ui_printf("Podras volver a recorrerlo cuando lo desees.\n");
     pause_console();
-
-    app_log_event("TUTORIAL", "Tutorial reiniciado por el usuario");
 }
 
 static void accion_ver_paso_especifico(void)

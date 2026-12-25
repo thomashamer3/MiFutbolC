@@ -34,7 +34,6 @@ set(CORE_SOURCES "")
 set(VENDOR_SOURCES "")
 set(BENCH_SOURCES "")
 set(MAIN_SOURCE "")
-set(TEST_SOURCES "")
 
 # Bibliotecas de terceros: van a su propia libreria (ver mifutbolc_vendor).
 set(VENDOR_NAMES sqlite3.c sqlite3_exports.c cJSON.c pdfgen.c)
@@ -50,12 +49,8 @@ foreach(_f ${ALL_C_SOURCES})
     elseif(_rel MATCHES "^bench/")
         list(APPEND BENCH_SOURCES "${_f}")
     elseif(_rel MATCHES "^tests/")
-        # unity.c se agrega a cada ejecutable de prueba, no al core.
-        if(NOT _name STREQUAL "unity.c")
-            list(APPEND TEST_SOURCES "${_f}")
-        endif()
-    elseif(_name MATCHES "^test_.*")
-        list(APPEND TEST_SOURCES "${_f}")
+        # Los arma tests/CMakeLists.txt.
+        continue()
     elseif(_name STREQUAL "main.c")
         set(MAIN_SOURCE "${_f}")
     elseif(_name IN_LIST VENDOR_NAMES)
@@ -210,37 +205,9 @@ if(NOT MSVC)
 endif()
 
 # ---- Tests ----
-if(MIFUTBOLC_BUILD_TESTS AND TEST_SOURCES)
-
+if(MIFUTBOLC_BUILD_TESTS)
     enable_testing()
-
-    # Core aparte con UNIT_TEST: si lo compartiera con MiFutbolC, la app saldria
-    # con pantallas desactivadas (paso en el instalador de la 4.8.0).
-    add_library(mifutbolc_core_test STATIC ${CORE_SOURCES})
-    target_link_libraries(mifutbolc_core_test PUBLIC mifutbolc_vendor)
-    target_compile_options(mifutbolc_core_test PRIVATE
-        $<TARGET_PROPERTY:mifutbolc_core,COMPILE_OPTIONS>)
-    target_compile_definitions(mifutbolc_core_test PRIVATE UNIT_TEST)
-
-    # Build each test file as a separate executable
-    foreach(_test_file ${TEST_SOURCES})
-        get_filename_component(_test_name ${_test_file} NAME_WE)
-        add_executable(${_test_name}
-            ${_test_file}
-            ${CMAKE_SOURCE_DIR}/tests/unity/unity.c
-        )
-        target_compile_definitions(${_test_name} PRIVATE UNIT_TEST)
-        target_link_libraries(${_test_name} PRIVATE
-            mifutbolc_core_test
-        )
-        if(WIN32)
-            target_link_libraries(${_test_name} PRIVATE bcrypt)
-        endif()
-        add_test(NAME ${_test_name}
-            COMMAND ${_test_name}
-            WORKING_DIRECTORY ${CMAKE_BINARY_DIR}
-        )
-    endforeach()
+    add_subdirectory(tests)
 endif()
 
 # ---- Benchmark (opcional): cmake --preset <preset> -DMIFUTBOLC_BUILD_BENCH=ON ----

@@ -215,8 +215,7 @@ int sync_conflict_resolve(int id, int conservar_local)
                                  NULL) == SQLITE_OK)
     {
         sqlite3_bind_int(stmt, 1, id);
-        sqlite3_step(stmt);
-        sqlite3_finalize(stmt);
+        ok = db_stmt_ejecutar(stmt);
     }
     return ok;
 }

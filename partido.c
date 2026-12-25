@@ -182,7 +182,7 @@ int solicitar_fecha_hora_partido(char *fecha, size_t fecha_size)
 
         printf("\nFecha y Hora del partido (dd/mm/yyyy hh:mm):\n");
         printf("(Presione Enter para usar fecha/hora actual): ");
-        if (!fgets(fecha, (int)fecha_size, stdin))
+        if (!app_leer_linea(fecha, (int)fecha_size))
         {
             fecha[0] = '\0';
             return 0;
@@ -486,8 +486,8 @@ static int verificar_prerrequisitos_partido(void)
     {
         return 0;
     }
-    sqlite3_step(stmt_count_canchas);
-    int count_canchas = sqlite3_column_int(stmt_count_canchas, 0);
+    int count_canchas = sqlite3_step(stmt_count_canchas) == SQLITE_ROW
+                        ? sqlite3_column_int(stmt_count_canchas, 0) : 0;
     sqlite3_finalize(stmt_count_canchas);
 
     sqlite3_stmt *stmt_count_camisetas;
@@ -496,8 +496,8 @@ static int verificar_prerrequisitos_partido(void)
     {
         return 0;
     }
-    sqlite3_step(stmt_count_camisetas);
-    int count_camisetas = sqlite3_column_int(stmt_count_camisetas, 0);
+    int count_camisetas = sqlite3_step(stmt_count_camisetas) == SQLITE_ROW
+                          ? sqlite3_column_int(stmt_count_camisetas, 0) : 0;
     sqlite3_finalize(stmt_count_camisetas);
 
     if (count_canchas == 0 || count_camisetas == 0)
@@ -706,8 +706,7 @@ static int contar_botines_activos(void)
     {
         return 0;
     }
-    sqlite3_step(stmt);
-    int count = sqlite3_column_int(stmt, 0);
+    int count = sqlite3_step(stmt) == SQLITE_ROW ? sqlite3_column_int(stmt, 0) : 0;
     sqlite3_finalize(stmt);
     return count;
 }
@@ -1883,18 +1882,32 @@ void crear_partido(void)
 
     printf("Franja horaria calculada automaticamente: %s\n", dia_to_text(datos.dia));
 
-    sqlite3_exec(db, "BEGIN IMMEDIATE;", NULL, NULL, NULL);
+    if (sqlite3_exec(db, "BEGIN IMMEDIATE;", NULL, NULL, NULL) != SQLITE_OK)
+    {
+        ui_error("No se pudo guardar el partido: %s\n", sqlite3_errmsg(db));
+        return;
+    }
     /* El id se calcula dentro de la transaccion para que nadie mas tome el
      * mismo valor entre la consulta y el INSERT. */
     long long id = partido_siguiente_id();
     insertar_partido(id, &datos, fecha);
 
-    // Crear transaccion financiera si el precio es mayor a 0
-    if (datos.precio > 0)
+    /* Con el disco lleno o sin memoria SQLite deshace todo por su cuenta: el pago
+     * no puede quedar guardado sin su partido. */
+    if (datos.precio > 0 && !sqlite3_get_autocommit(db) && existe_id("partido", (int)id))
     {
         crear_transaccion_partido(id, datos.precio);
     }
-    sqlite3_exec(db, "COMMIT;", NULL, NULL, NULL);
+    if (sqlite3_get_autocommit(db) ||
+            sqlite3_exec(db, "COMMIT;", NULL, NULL, NULL) != SQLITE_OK)
+    {
+        ui_error("No se pudo guardar el partido.\n");
+        if (!sqlite3_get_autocommit(db))
+        {
+            sqlite3_exec(db, "ROLLBACK;", NULL, NULL, NULL);
+        }
+        return;
+    }
 
     /* existe_id confirma que el INSERT se guardo antes de encolar el clima. */
     if (settings_get()->mode != MODE_SIMPLE &&
@@ -1991,8 +2004,9 @@ void eliminar_partido(void)
     mostrar_alerta_operacion("Partido", "Eliminado", NULL);
 }
 
+/* @p tabla: a la que apunta el campo, para validar el ID; NULL si es un numero suelto. */
 static void buscar_partidos_generico(const char *header, const char *campo, const char *prompt,
-                                     void (*mostrar_lista)(void), int validar_id)
+                                     void (*mostrar_lista)(void), const char *tabla)
 {
     print_header(header);
 
@@ -2003,9 +2017,9 @@ static void buscar_partidos_generico(const char *header, const char *campo, cons
 
     int valor = input_int(prompt);
 
-    if (validar_id && !existe_id(campo, valor))
+    if (tabla && !existe_id(tabla, valor))
     {
-        ui_error("El %s no existe.\n", campo);
+        ui_error("El ID de %s no existe.\n", tabla);
         pause_console();
         return;
     }
@@ -2035,24 +2049,24 @@ static void buscar_partidos_generico(const char *header, const char *campo, cons
 static void buscar_por_camiseta(void)
 {
     buscar_partidos_generico("BUSCAR PARTIDOS POR CAMISETA", "camiseta_id",
-                             "ID de la camiseta: ", &listar_camisetas, 1);
+                             "ID de la camiseta: ", &listar_camisetas, "camiseta");
 }
 
 static void buscar_por_goles(void)
 {
-    buscar_partidos_generico("BUSCAR PARTIDOS POR GOLES", "goles", "Numero de goles: ", NULL, 0);
+    buscar_partidos_generico("BUSCAR PARTIDOS POR GOLES", "goles", "Numero de goles: ", NULL, NULL);
 }
 
 static void buscar_por_asistencias(void)
 {
     buscar_partidos_generico("BUSCAR PARTIDOS POR ASISTENCIAS", "asistencias",
-                             "Numero de asistencias: ", NULL, 0);
+                             "Numero de asistencias: ", NULL, NULL);
 }
 
 static void buscar_por_cancha(void)
 {
     buscar_partidos_generico("BUSCAR PARTIDOS POR CANCHA", "cancha_id",
-                             "ID de la cancha: ", &listar_canchas_disponibles, 1);
+                             "ID de la cancha: ", &listar_canchas_disponibles, "cancha");
 }
 
 static void buscar_por_tag(void)
@@ -2282,7 +2296,7 @@ typedef struct
     const char *valor_sin_partido;
 } PartidoDependencia;
 
-static int partido_tabla_existe(const char *tabla)
+int partido_tabla_existe(const char *tabla)
 {
     sqlite3_stmt *stmt = NULL;
     int existe = 0;
@@ -2582,10 +2596,11 @@ void menu_partidos(void)
         {7, "Etiquetas (Tags)", &menu_gestion_tags_partido},
         {8, "Obtener Clima Historico", &obtener_clima_partidos_historicos},
         {9, "Ultimo", &menu_ultimo},
+        {10, "Buscar", &buscar_partidos},
         {0, "Volver", NULL}
     };
 
-    ejecutar_menu("PARTIDOS", items, 10);
+    ejecutar_menu("PARTIDOS", items, 11);
 }
 
 int partido_racha_reciente(int *resultados, int maximo)

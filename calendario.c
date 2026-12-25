@@ -412,19 +412,6 @@ void mostrar_eventos_dia(int dia, int mes, int anio)
     pause_console();
 }
 
-void mostrar_calendario(void)
-{
-    time_t ahora = time(NULL);
-    struct tm tm_info = {0};
-    if (!obtener_tiempo_local(ahora, &tm_info))
-    {
-        return;
-    }
-
-    mostrar_calendario_mes(tm_info.tm_mon + 1, tm_info.tm_year + 1900);
-    pause_console();
-}
-
 static void avanzar_mes(int *mes_actual, // NOLINT(bugprone-easily-swappable-parameters)
                         int *anio_actual)
 {

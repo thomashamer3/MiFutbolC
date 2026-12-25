@@ -4,6 +4,7 @@
 #include "cJSON.h"
 #include "db.h"
 #include "utils.h"
+#include "recordatorios.h"
 #include <math.h>
 #include <stdbool.h>
 #include <stdio.h>
@@ -437,14 +438,14 @@ void exportar_ranking_canchas_txt(void)
     sqlite3_stmt *stmt;
     if (preparar_stmt_export(
                 &stmt, "SELECT can.nombre, "
-                "COUNT(DISTINCT p.id) as partidos, "
-                "COALESCE(AVG(p.rendimiento_general), 0), "
-                "COUNT(l.id) as lesiones "
+                "COUNT(p.id), COALESCE(AVG(p.rendimiento_general), 0), "
+                "(SELECT COUNT(*) FROM lesion l JOIN partido j ON l.partido_id = j.id "
+                "WHERE j.cancha_id = can.id) "
                 "FROM cancha can "
                 "LEFT JOIN partido p ON p.cancha_id = can.id "
-                "LEFT JOIN lesion l ON l.partido_id = p.id "
                 "GROUP BY can.id "
-                "ORDER BY COALESCE(AVG(p.rendimiento_general), 0) DESC, COUNT(l.id) ASC"))
+                "ORDER BY 3 DESC, "
+                "4 ASC"))
     {
         while (sqlite3_step(stmt) == SQLITE_ROW)
         {
@@ -524,7 +525,7 @@ void exportar_lesiones_por_tipo_estado_txt(void)
         fprintf(file, "No hay lesiones registradas.\n");
         if (!app_fclose_escritura(file))
         {
-            ui_error("Error: no se pudo escribir el archivo %s\n", get_export_path("partidos_por_clima.txt"));
+            ui_error("Error: no se pudo escribir el archivo %s\n", get_export_path("lesiones_por_tipo_estado.txt"));
         }
         return;
     }
@@ -546,7 +547,7 @@ void exportar_lesiones_por_tipo_estado_txt(void)
 
     if (!app_fclose_escritura(file))
     {
-        ui_error("Error: no se pudo escribir el archivo %s\n", get_export_path("partidos_por_clima.txt"));
+        ui_error("Error: no se pudo escribir el archivo %s\n", get_export_path("lesiones_por_tipo_estado.txt"));
     }
 }
 
@@ -652,7 +653,7 @@ void exportar_estado_animo_cansancio_txt(void)
         fprintf(file, "No hay partidos registrados.\n");
         if (!app_fclose_escritura(file))
         {
-            ui_error("Error: no se pudo escribir el archivo %s\n", get_export_path("rachas_historial.txt"));
+            ui_error("Error: no se pudo escribir el archivo %s\n", get_export_path("estado_animo_cansancio.txt"));
         }
         return;
     }
@@ -911,36 +912,6 @@ void exportar_analisis_json(void)
     write_analisis_json(file, &generales, &ultimos5, mejor_racha_v, peor_racha_d, msg);
 
     app_cerrar_exportacion(file, get_export_path("analisis.json"), "Archivo exportado a: ");
-}
-
-/**
- * Exporta el analisis de rendimiento a un archivo HTML.
- * Usa funciones auxiliares para mantener el codigo conciso y dentro del limite de lineas.
- */
-void exportar_analisis_html(void)
-{
-    if (!has_partido_records())
-    {
-        mostrar_no_hay_registros("registros de partidos para exportar analisis");
-        return;
-    }
-
-    FILE *file =
-        abrir_archivo_exportacion("analisis.html", "Error al crear archivo de analisis HTML");
-    if (!file)
-    {
-        return;
-    }
-
-    Estadisticas generales = {0};
-    Estadisticas ultimos5 = {0};
-    int mejor_racha_v;
-    int peor_racha_d;
-    calcular_todas_estadisticas(&generales, &ultimos5, &mejor_racha_v, &peor_racha_d);
-    const char *msg = mensaje_motivacional(&ultimos5, &generales);
-    write_analisis_html(file, &generales, &ultimos5, mejor_racha_v, peor_racha_d, msg);
-
-    app_cerrar_exportacion(file, get_export_path("analisis.html"), "Archivo exportado a: ");
 }
 
 /**
@@ -1398,19 +1369,8 @@ static cJSON *mm_item_recordatorio(const cJSON *origen)
 static void mm_exportar_recordatorios(cJSON *root)
 {
     cJSON *arr = cJSON_AddArrayToObject(root, "recordatorios");
-    char ruta[1024];
-    const char *import_dir = get_import_dir();
-    if (import_dir)
-    {
-        app_build_path(ruta, sizeof(ruta), import_dir, "recordatorios.json");
-    }
-    else
-    {
-        snprintf(ruta, sizeof(ruta), "Importaciones/recordatorios.json");
-    }
-
     long len = 0;
-    char *buf = utils_file_read_to_buffer(ruta, &len);
+    char *buf = utils_file_read_to_buffer(recordatorios_ruta(), &len);
     if (!buf)
     {
         return;

@@ -12,6 +12,7 @@
 #include <string.h>
 #include <time.h>
 #include "export.h"
+#include "undo.h"
 
 #ifdef _WIN32
 #define PATH_SEP "\\"
@@ -103,28 +104,16 @@ static void obtener_mes_anio_actual(char *mes_anio)
     snprintf(mes_anio, 32, "%04d-%02d", tm.tm_year + 1900, tm.tm_mon + 1);
 }
 
-static void ejecutar_update_int(const char *sql, int valor, int id_transaccion)
+static int ejecutar_update_int(const char *sql, int valor, int id_transaccion)
 {
     sqlite3_stmt *stmt;
-    if (preparar_stmt(sql, &stmt))
+    if (!preparar_stmt(sql, &stmt))
     {
-        sqlite3_bind_int(stmt, 1, valor);
-        sqlite3_bind_int(stmt, 2, id_transaccion);
-        sqlite3_step(stmt);
-        sqlite3_finalize(stmt);
+        return 0;
     }
-}
-
-static void ejecutar_update_texto(const char *sql, const char *valor, int id_transaccion)
-{
-    sqlite3_stmt *stmt;
-    if (preparar_stmt(sql, &stmt))
-    {
-        sqlite3_bind_text(stmt, 1, valor, -1, SQLITE_STATIC);
-        sqlite3_bind_int(stmt, 2, id_transaccion);
-        sqlite3_step(stmt);
-        sqlite3_finalize(stmt);
-    }
+    sqlite3_bind_int(stmt, 1, valor);
+    sqlite3_bind_int(stmt, 2, id_transaccion);
+    return db_stmt_ejecutar(stmt);
 }
 
 static void solicitar_texto_no_vacio(const char *prompt, char *buffer, int size)
@@ -213,33 +202,6 @@ void obtener_fecha_actual(char *fecha)
     struct tm tm;
     localtime_s(&tm, &t);
     strftime(fecha, 11, "%Y-%m-%d", &tm);
-}
-
-int convertir_fecha_ddmmyyyy_a_yyyymmdd(const char *fecha_ddmmyyyy, char *fecha_yyyymmdd)
-{
-    int dia = 0;
-    int mes = 0;
-    int anio = 0;
-
-    // Intentar parsear la fecha en formato DD/MM/YYYY
-#if defined(_WIN32) && defined(_MSC_VER)
-    if (sscanf_s(fecha_ddmmyyyy, "%d/%d/%d", &dia, &mes, &anio) != 3)
-#else
-    if (sscanf(fecha_ddmmyyyy, "%d/%d/%d", &dia, &mes, &anio) != 3)
-#endif
-    {
-        return 0; // Error en el formato
-    }
-
-    // Validar rangos basicos
-    if (dia < 1 || dia > 31 || mes < 1 || mes > 12 || anio < 1900 || anio > 2100)
-    {
-        return 0; // Fecha invalida
-    }
-
-    // Formatear a YYYY-MM-DD
-    snprintf(fecha_yyyymmdd, 11, "%04d-%02d-%02d", anio, mes, dia);
-    return 1; // exito
 }
 
 // FUNCIoN ELIMINADA: ahora usa obtener_siguiente_id("financiamiento") de utils.c
@@ -1427,13 +1389,13 @@ static void procesar_transaccion_exportacion(sqlite3_stmt *stmt, ExportParams *p
     // CSV
     if (params->csv_file)
     {
-        fprintf(params->csv_file, "%d,%s,%s,%s,\"%s\",%d", id, fecha,
-                get_nombre_tipo_transaccion(tipo), get_nombre_categoria(categoria), descripcion,
-                monto);
+        fprintf(params->csv_file, "%d,%s,%s,%s,%s,%d", id, csv_texto(fecha),
+                get_nombre_tipo_transaccion(tipo), get_nombre_categoria(categoria),
+                csv_texto(descripcion), monto);
 
         if (item && safe_strnlen(item, 65536) > 0)
         {
-            fprintf(params->csv_file, ",\"%s\"", item);
+            fprintf(params->csv_file, ",%s", csv_texto(item));
         }
         else
         {
@@ -1719,23 +1681,27 @@ static void modificar_fecha_transaccion(int id_transaccion)
         printf("La fecha no puede estar vacia.\n");
     }
     const char *sql = "UPDATE financiamiento SET fecha = ? WHERE id = ?;";
-    ejecutar_update_texto(sql, nueva_fecha, id_transaccion);
-    mostrar_alerta_operacion("Transacción", "Fecha Actualizada", nueva_fecha);
+    if (db_actualizar_texto_por_id(sql, nueva_fecha, id_transaccion))
+    {
+        mostrar_alerta_operacion("Transacción", "Fecha Actualizada", nueva_fecha);
+    }
 }
 
 static void modificar_tipo_transaccion(int id_transaccion)
 {
     printf("Nuevo tipo:\n1. Ingreso\n2. Gasto\n");
-    int nuevo_tipo = input_int(">") - 1;
+    int nuevo_tipo = input_indice(">");
     if (nuevo_tipo < 0 || nuevo_tipo > 1)
     {
         ui_error("Opcion invalida.\n");
         return;
     }
     const char *sql = "UPDATE financiamiento SET tipo = ? WHERE id = ?;";
-    ejecutar_update_int(sql, nuevo_tipo, id_transaccion);
-    mostrar_alerta_operacion("Transacción", "Tipo Actualizado",
-                             nuevo_tipo == 0 ? "Ingreso" : "Gasto");
+    if (ejecutar_update_int(sql, nuevo_tipo, id_transaccion))
+    {
+        mostrar_alerta_operacion("Transacción", "Tipo Actualizado",
+                                 nuevo_tipo == 0 ? "Ingreso" : "Gasto");
+    }
 }
 
 static void modificar_categoria_transaccion(int id_transaccion)
@@ -1743,15 +1709,17 @@ static void modificar_categoria_transaccion(int id_transaccion)
     printf("Nueva categoria:\n");
     printf("1. Transporte\n2. Equipamiento\n3. Cuotas\n4. Torneos\n");
     printf("5. Arbitraje\n6. Canchas\n7. Medicina\n8. Otros\n");
-    int nueva_categoria = input_int(">") - 1;
+    int nueva_categoria = input_indice(">");
     if (nueva_categoria < 0 || nueva_categoria > 7)
     {
         ui_error("Opcion invalida.\n");
         return;
     }
     const char *sql = "UPDATE financiamiento SET categoria = ? WHERE id = ?;";
-    ejecutar_update_int(sql, nueva_categoria, id_transaccion);
-    mostrar_alerta_operacion("Transacción", "Categoría Actualizada", NULL);
+    if (ejecutar_update_int(sql, nueva_categoria, id_transaccion))
+    {
+        mostrar_alerta_operacion("Transacción", "Categoría Actualizada", NULL);
+    }
 }
 
 static void modificar_descripcion_transaccion(int id_transaccion)
@@ -1760,18 +1728,22 @@ static void modificar_descripcion_transaccion(int id_transaccion)
     char nueva_descripcion[200] = "";
     solicitar_texto_no_vacio("", nueva_descripcion, sizeof(nueva_descripcion));
     const char *sql = "UPDATE financiamiento SET descripcion = ? WHERE id = ?;";
-    ejecutar_update_texto(sql, nueva_descripcion, id_transaccion);
-    mostrar_alerta_operacion("Transacción", "Descripción Actualizada", nueva_descripcion);
+    if (db_actualizar_texto_por_id(sql, nueva_descripcion, id_transaccion))
+    {
+        mostrar_alerta_operacion("Transacción", "Descripción Actualizada", nueva_descripcion);
+    }
 }
 
 static void modificar_monto_transaccion(int id_transaccion)
 {
     int nuevo_monto = solicitar_monto_no_negativo("Nuevo monto: ");
     const char *sql = "UPDATE financiamiento SET monto = ? WHERE id = ?;";
-    ejecutar_update_int(sql, nuevo_monto, id_transaccion);
-    char info[50];
-    snprintf(info, sizeof(info), "$%d", nuevo_monto);
-    mostrar_alerta_operacion("Transacción", "Monto Actualizado", info);
+    if (ejecutar_update_int(sql, nuevo_monto, id_transaccion))
+    {
+        char info[50];
+        snprintf(info, sizeof(info), "$%d", nuevo_monto);
+        mostrar_alerta_operacion("Transacción", "Monto Actualizado", info);
+    }
 }
 
 static void modificar_item_especifico_transaccion(int id_transaccion)
@@ -1780,8 +1752,10 @@ static void modificar_item_especifico_transaccion(int id_transaccion)
     char nuevo_item[100] = "";
     input_string("", nuevo_item, sizeof(nuevo_item));
     const char *sql = "UPDATE financiamiento SET item_especifico = ? WHERE id = ?;";
-    ejecutar_update_texto(sql, nuevo_item, id_transaccion);
-    mostrar_alerta_operacion("Transacción", "Item Actualizado", nuevo_item);
+    if (db_actualizar_texto_por_id(sql, nuevo_item, id_transaccion))
+    {
+        mostrar_alerta_operacion("Transacción", "Item Actualizado", nuevo_item);
+    }
 }
 
 /* Helper: obtener transaccion por ID y llenar estructura TransaccionFinanciera */
@@ -2035,23 +2009,16 @@ void eliminar_transaccion(void)
     }
 
     if (confirmar(
-                "Esta seguro que desea eliminar esta transaccion? Esta accion no se puede deshacer."))
+                "Esta seguro que desea eliminar esta transaccion?"))
     {
-        const char *sql_delete = "DELETE FROM financiamiento WHERE id = ?;";
-        if (preparar_stmt(sql_delete, &stmt))
+        if (undo_borrar_fila("financiamiento", id_transaccion, "Transaccion"))
         {
-            sqlite3_bind_int(stmt, 1, id_transaccion);
-
-            if (sqlite3_step(stmt) == SQLITE_DONE)
-            {
-                mostrar_alerta_operacion("Transacción", "Eliminada", NULL);
-            }
-            else
-            {
-                ui_error("Error al eliminar la transaccion: %s\n", sqlite3_errmsg(db));
-                pause_console();
-            }
-            sqlite3_finalize(stmt);
+            mostrar_alerta_operacion("Transacción", "Eliminada", NULL);
+        }
+        else
+        {
+            ui_error("Error al eliminar la transaccion.\n");
+            pause_console();
         }
     }
     else

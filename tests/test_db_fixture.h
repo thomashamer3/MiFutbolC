@@ -50,7 +50,11 @@ static inline void borrar_base(const char *path)
 
 static inline void exec_ok(const char *sql)
 {
-    TEST_ASSERT_EQUAL_INT(SQLITE_OK, sqlite3_exec(db, sql, NULL, NULL, NULL));
+    /* Los datos de cada prueba traen solo lo que mira: la cancha 1 puede no estar. */
+    sqlite3_exec(db, "PRAGMA foreign_keys = OFF", NULL, NULL, NULL);
+    int rc = sqlite3_exec(db, sql, NULL, NULL, NULL);
+    sqlite3_exec(db, "PRAGMA foreign_keys = ON", NULL, NULL, NULL);
+    TEST_ASSERT_EQUAL_INT(SQLITE_OK, rc);
 }
 
 static inline int consultar_int(const char *sql)

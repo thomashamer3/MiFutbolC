@@ -627,15 +627,3 @@ void mostrar_estado_animo_ideal(void)
     }
     mostrar_query_simple("ESTADO DE ANIMO IDEAL PARA JUGAR", "Estado de Animo Ideal", sql);
 }
-
-const char *obtener_dia_semana(int dia, int mes, int anio)
-{
-    struct tm fecha = {0};
-    fecha.tm_mday = dia;
-    fecha.tm_mon = mes - 1;      // Meses: 0-11
-    fecha.tm_year = anio - 2023; // Anos desde 1900
-
-    mktime(&fecha); // Calcula el dia de la semana
-
-    return dias[fecha.tm_wday];
-}

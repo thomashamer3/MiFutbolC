@@ -419,7 +419,8 @@ int buscar_en_equipos(const char *termino)
     const char *sql_count = "SELECT COUNT(*) FROM equipo "
                             "WHERE nombre COLLATE NOCASE LIKE ?;";
 
-    const char *sql_data = "SELECT id, nombre, modalidad FROM equipo "
+    const char *sql_data = "SELECT id, nombre, CASE tipo_futbol WHEN 0 THEN 5 WHEN 1 THEN 7 "
+                           "WHEN 2 THEN 8 ELSE 11 END FROM equipo "
                            "WHERE nombre COLLATE NOCASE LIKE ? "
                            "ORDER BY nombre LIMIT ? OFFSET ?;";
 
@@ -436,10 +437,10 @@ int buscar_en_equipos(const char *termino)
 int buscar_en_camisetas(const char *termino)
 {
     const char *sql_count = "SELECT COUNT(*) FROM camiseta "
-                            "WHERE nombre COLLATE NOCASE LIKE ? OR color COLLATE NOCASE LIKE ?;";
+                            "WHERE nombre COLLATE NOCASE LIKE ? OR color_principal COLLATE NOCASE LIKE ?;";
 
-    const char *sql_data = "SELECT id, nombre, color FROM camiseta "
-                           "WHERE nombre COLLATE NOCASE LIKE ? OR color COLLATE NOCASE LIKE ? "
+    const char *sql_data = "SELECT id, nombre, color_principal FROM camiseta "
+                           "WHERE nombre COLLATE NOCASE LIKE ? OR color_principal COLLATE NOCASE LIKE ? "
                            "ORDER BY nombre LIMIT ? OFFSET ?;";
 
     char patron_lower[256];
@@ -575,10 +576,10 @@ int buscar_en_financiamiento(const char *termino)
 int buscar_en_bienestar(const char *termino)
 {
     const char *sql_count = "SELECT COUNT(*) FROM bienestar_objetivo "
-                            "WHERE descripcion COLLATE NOCASE LIKE ?;";
+                            "WHERE nombre COLLATE NOCASE LIKE ?1 OR notas COLLATE NOCASE LIKE ?1;";
 
-    const char *sql_data = "SELECT id, descripcion, '' FROM bienestar_objetivo "
-                           "WHERE descripcion COLLATE NOCASE LIKE ? "
+    const char *sql_data = "SELECT id, nombre, notas FROM bienestar_objetivo "
+                           "WHERE nombre COLLATE NOCASE LIKE ?1 OR notas COLLATE NOCASE LIKE ?1 "
                            "ORDER BY id LIMIT ? OFFSET ?;";
 
     char patron_lower[256];

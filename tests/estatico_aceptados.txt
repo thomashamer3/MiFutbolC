@@ -1,0 +1,10 @@
+# Avisos revisados a mano que no son defectos: <herramienta> <archivo> <regla>  # por que
+# Uno nuevo hace fallar "qa -pasos estatico" hasta corregirlo o explicarlo aca.
+gcc notificaciones.c Wanalyzer-use-of-uninitialized-value  # "mes" solo se lee si sscanf devolvio 3
+gcc openmeteo_client.c Wanalyzer-use-of-uninitialized-value  # parse_sun_hora devuelve 1 solo si leyo los dos valores
+gcc sync_http.c Wanalyzer-deref-before-check  # comprobacion de mas, inofensiva
+gcc utils.c Wanalyzer-fd-leak  # _dup2 sobre stdout no crea un descriptor nuevo; se restaura despues
+cppcheck estadisticas_anio.c uninitdata  # resumen_general_calcular_anio llena la estructura cuando devuelve 1
+cppcheck financiamiento.c uselessAssignmentPtrArg  # "= NULL" despues de cerrar cada archivo, inofensivo
+cppcheck import.c nullPointerRedundantCheck  # todos los que llaman ya comprobaron la linea
+cppcheck recordatorios.c bufferAccessOutOfBounds  # strncpy_s se detiene en el cero final de tematica

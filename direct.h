@@ -9,7 +9,7 @@ int _mkdir(const char *path);
 
 static inline int _mkdir(const char *path)
 {
-    return mkdir(path, 0755);
+    return mkdir(path, 0700);
 }
 
 #endif

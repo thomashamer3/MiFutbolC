@@ -119,14 +119,11 @@ static void compactar_cola(void)
     {
         return;
     }
-    if (ejecutar("DELETE FROM sync_dirty WHERE uuid IS NULL OR TRIM(uuid) = '';") &&
-            ejecutar("DELETE FROM sync_dirty WHERE id NOT IN ("
+    if (!ejecutar("DELETE FROM sync_dirty WHERE uuid IS NULL OR TRIM(uuid) = '';") ||
+            !ejecutar("DELETE FROM sync_dirty WHERE id NOT IN ("
                      " SELECT MIN(id) FROM sync_dirty"
-                     " GROUP BY entidad, uuid, operacion, estado);"))
-    {
-        ejecutar("COMMIT;");
-    }
-    else
+                     " GROUP BY entidad, uuid, operacion, estado);") ||
+            !ejecutar("COMMIT;"))
     {
         ejecutar("ROLLBACK;");
     }

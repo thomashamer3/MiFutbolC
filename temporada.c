@@ -39,62 +39,6 @@ static void solicitar_fecha_yyyy_mm_dd(const char *prompt, char *buffer, int siz
     input_date(prompt, buffer, size);
 }
 
-const char *get_nombre_tipo_fase(TipoFaseTemporada tipo)
-{
-    switch (tipo)
-    {
-    case PRETEMPORADA:
-        return "Pretemporada";
-    case TEMPORADA_REGULAR:
-        return "Temporada Regular";
-    case POSTTEMPORADA:
-        return "Postemporada";
-    default:
-        return "Desconocido";
-    }
-}
-
-int get_temporada_actual_id(void)
-{
-    sqlite3_stmt *stmt = NULL;
-    const char *sql =
-        "SELECT id FROM temporada WHERE estado = 'Activa' ORDER BY fecha_inicio DESC LIMIT 1;";
-
-    if (preparar_stmt(sql, &stmt))
-    {
-        if (sqlite3_step(stmt) == SQLITE_ROW)
-        {
-            int temporada_id = sqlite3_column_int(stmt, 0);
-            sqlite3_finalize(stmt);
-            return temporada_id;
-        }
-        sqlite3_finalize(stmt);
-    }
-    return -1;
-}
-
-int fecha_en_temporada(const char *fecha, int temporada_id)
-{
-    sqlite3_stmt *stmt = NULL;
-    const char *sql =
-        "SELECT COUNT(*) FROM temporada WHERE id = ? AND ? BETWEEN fecha_inicio AND fecha_fin;";
-
-    if (preparar_stmt(sql, &stmt))
-    {
-        sqlite3_bind_int(stmt, 1, temporada_id);
-        sqlite3_bind_text(stmt, 2, fecha, -1, SQLITE_STATIC);
-
-        if (sqlite3_step(stmt) == SQLITE_ROW)
-        {
-            int count = sqlite3_column_int(stmt, 0);
-            sqlite3_finalize(stmt);
-            return count;
-        }
-        sqlite3_finalize(stmt);
-    }
-    return 0;
-}
-
 static void obtener_nombre_temporada(int temporada_id, char *nombre_buf, size_t buf_len)
 {
     sqlite3_stmt *stmt = NULL;
@@ -293,12 +237,12 @@ void crear_fases_temporada_defecto(int temporada_id)
             const char *text0 = (const char *)sqlite3_column_text(stmt, 0);
             if (text0)
             {
-                strcpy_s(fecha_inicio, sizeof(fecha_inicio), text0);
+                strncpy_s(fecha_inicio, sizeof(fecha_inicio), text0, sizeof(fecha_inicio) - 1);
             }
             const char *text1 = (const char *)sqlite3_column_text(stmt, 1);
             if (text1)
             {
-                strcpy_s(fecha_fin, sizeof(fecha_fin), text1);
+                strncpy_s(fecha_fin, sizeof(fecha_fin), text1, sizeof(fecha_fin) - 1);
             }
             anio = sqlite3_column_int(stmt, 2);
         }
@@ -314,72 +258,54 @@ void crear_fases_temporada_defecto(int temporada_id)
         return;
     }
 
-    // Calcular fechas de las fases
-    char fecha_pretemporada_inicio[20] = {0};
-    char fecha_pretemporada_fin[20] = {0};
-    char fecha_regular_inicio[20] = {0};
-    char fecha_regular_fin[20] = {0};
-    char fecha_postemporada_inicio[20] = {0};
-    char fecha_postemporada_fin[20] = {0};
-
-    // Pretemporada: primeros 2 meses
-    snprintf(fecha_pretemporada_inicio, sizeof(fecha_pretemporada_inicio), "%04d-01-01", anio);
-    snprintf(fecha_pretemporada_fin, sizeof(fecha_pretemporada_fin), "%04d-02-28", anio);
-
-    // Temporada regular: marzo a noviembre
-    snprintf(fecha_regular_inicio, sizeof(fecha_regular_inicio), "%04d-03-01", anio);
-    snprintf(fecha_regular_fin, sizeof(fecha_regular_fin), "%04d-11-30", anio);
-
-    // Postemporada: diciembre
-    snprintf(fecha_postemporada_inicio, sizeof(fecha_postemporada_inicio), "%04d-12-01", anio);
-    snprintf(fecha_postemporada_fin, sizeof(fecha_postemporada_fin), "%04d-12-31", anio);
-
-    // Insertar fases
+    // Pretemporada: primeros 2 meses. Regular: marzo a noviembre. Postemporada: diciembre.
+    static const struct
+    {
+        const char *nombre;
+        int tipo;
+        const char *inicio;
+        const char *fin;
+        const char *descripcion;
+    } fases[] =
+    {
+        {"Pretemporada", PRETEMPORADA, "01-01", "02-28", "Fase de preparacion y partidos amistosos"},
+        {"Temporada Regular", TEMPORADA_REGULAR, "03-01", "11-30", "Competencia oficial regular"},
+        {"Postemporada", POSTTEMPORADA, "12-01", "12-31", "Fase final y play-offs"}
+    };
     const char *sql_insert = "INSERT INTO temporada_fase (temporada_id, nombre, tipo_fase, "
-                             "fecha_inicio, fecha_fin, descripcion) VALUES (?, ?, ?, ?, ?, ?);";
+                             "fecha_inicio, fecha_fin, descripcion) VALUES (?1, ?2, ?3, "
+                             "printf('%04d-%s', ?4, ?5), printf('%04d-%s', ?4, ?6), ?7);";
 
-    // Pretemporada
-    sqlite3_exec(db, "BEGIN IMMEDIATE;", NULL, NULL, NULL);
-
-    if (preparar_stmt(sql_insert, &stmt))
+    if (!db_transaccion_iniciar())
     {
-        sqlite3_bind_int(stmt, 1, temporada_id);
-        sqlite3_bind_text(stmt, 2, "Pretemporada", -1, SQLITE_STATIC);
-        sqlite3_bind_int(stmt, 3, PRETEMPORADA);
-        sqlite3_bind_text(stmt, 4, fecha_pretemporada_inicio, -1, SQLITE_STATIC);
-        sqlite3_bind_text(stmt, 5, fecha_pretemporada_fin, -1, SQLITE_STATIC);
-        sqlite3_bind_text(stmt, 6, "Fase de preparacion y partidos amistosos", -1, SQLITE_STATIC);
-        sqlite3_step(stmt);
-        sqlite3_finalize(stmt);
+        return;
     }
-
-    // Temporada Regular
-    if (preparar_stmt(sql_insert, &stmt))
+    for (size_t i = 0; i < sizeof(fases) / sizeof(fases[0]); i++)
     {
-        sqlite3_bind_int(stmt, 1, temporada_id);
-        sqlite3_bind_text(stmt, 2, "Temporada Regular", -1, SQLITE_STATIC);
-        sqlite3_bind_int(stmt, 3, TEMPORADA_REGULAR);
-        sqlite3_bind_text(stmt, 4, fecha_regular_inicio, -1, SQLITE_STATIC);
-        sqlite3_bind_text(stmt, 5, fecha_regular_fin, -1, SQLITE_STATIC);
-        sqlite3_bind_text(stmt, 6, "Competencia oficial regular", -1, SQLITE_STATIC);
-        sqlite3_step(stmt);
-        sqlite3_finalize(stmt);
+        int ok = 0;
+        if (preparar_stmt(sql_insert, &stmt))
+        {
+            sqlite3_bind_int(stmt, 1, temporada_id);
+            sqlite3_bind_text(stmt, 2, fases[i].nombre, -1, SQLITE_STATIC);
+            sqlite3_bind_int(stmt, 3, fases[i].tipo);
+            sqlite3_bind_int(stmt, 4, anio);
+            sqlite3_bind_text(stmt, 5, fases[i].inicio, -1, SQLITE_STATIC);
+            sqlite3_bind_text(stmt, 6, fases[i].fin, -1, SQLITE_STATIC);
+            sqlite3_bind_text(stmt, 7, fases[i].descripcion, -1, SQLITE_STATIC);
+            ok = sqlite3_step(stmt) == SQLITE_DONE;
+            sqlite3_finalize(stmt);
+        }
+        if (!ok)
+        {
+            ui_error("No se pudieron crear las fases: %s\n", sqlite3_errmsg(db));
+            sqlite3_exec(db, "ROLLBACK", NULL, NULL, NULL);
+            return;
+        }
     }
-
-    // Postemporada
-    if (preparar_stmt(sql_insert, &stmt))
+    if (!db_transaccion_confirmar())
     {
-        sqlite3_bind_int(stmt, 1, temporada_id);
-        sqlite3_bind_text(stmt, 2, "Postemporada", -1, SQLITE_STATIC);
-        sqlite3_bind_int(stmt, 3, POSTTEMPORADA);
-        sqlite3_bind_text(stmt, 4, fecha_postemporada_inicio, -1, SQLITE_STATIC);
-        sqlite3_bind_text(stmt, 5, fecha_postemporada_fin, -1, SQLITE_STATIC);
-        sqlite3_bind_text(stmt, 6, "Fase final y play-offs", -1, SQLITE_STATIC);
-        sqlite3_step(stmt);
-        sqlite3_finalize(stmt);
+        return;
     }
-
-    sqlite3_exec(db, "COMMIT;", NULL, NULL, NULL);
 
     printf("Fases de temporada creadas automaticamente.\n");
 }
@@ -442,9 +368,10 @@ static void actualizar_nombre_temporada(int temporada_id)
     {
         sqlite3_bind_text(stmt, 1, nuevo_nombre, -1, SQLITE_STATIC);
         sqlite3_bind_int(stmt, 2, temporada_id);
-        sqlite3_step(stmt);
-        sqlite3_finalize(stmt);
-        printf("Nombre actualizado.\n");
+        if (db_stmt_ejecutar(stmt))
+        {
+            printf("Nombre actualizado.\n");
+        }
     }
 }
 
@@ -471,9 +398,10 @@ static void actualizar_fechas_temporada(int temporada_id)
         sqlite3_bind_text(stmt, 1, nueva_fecha_inicio, -1, SQLITE_STATIC);
         sqlite3_bind_text(stmt, 2, nueva_fecha_fin, -1, SQLITE_STATIC);
         sqlite3_bind_int(stmt, 3, temporada_id);
-        sqlite3_step(stmt);
-        sqlite3_finalize(stmt);
-        printf("Fechas actualizadas.\n");
+        if (db_stmt_ejecutar(stmt))
+        {
+            printf("Fechas actualizadas.\n");
+        }
     }
 }
 
@@ -488,9 +416,10 @@ static void actualizar_descripcion_temporada(int temporada_id)
     {
         sqlite3_bind_text(stmt, 1, nueva_descripcion, -1, SQLITE_STATIC);
         sqlite3_bind_int(stmt, 2, temporada_id);
-        sqlite3_step(stmt);
-        sqlite3_finalize(stmt);
-        printf("Descripcion actualizada.\n");
+        if (db_stmt_ejecutar(stmt))
+        {
+            printf("Descripcion actualizada.\n");
+        }
     }
 }
 
@@ -527,9 +456,10 @@ static int actualizar_estado_temporada(int temporada_id)
     {
         sqlite3_bind_text(stmt, 1, nuevo_estado, -1, SQLITE_STATIC);
         sqlite3_bind_int(stmt, 2, temporada_id);
-        sqlite3_step(stmt);
-        sqlite3_finalize(stmt);
-        printf("Estado actualizado.\n");
+        if (db_stmt_ejecutar(stmt))
+        {
+            printf("Estado actualizado.\n");
+        }
     }
 
     return 1;
@@ -610,32 +540,24 @@ void eliminar_temporada(void)
 
     if (confirmar("Esta seguro de eliminar esta temporada? Se perderan todos los datos asociados."))
     {
-        sqlite3_stmt *stmt = NULL;
-
-        sqlite3_exec(db, "BEGIN IMMEDIATE;", NULL, NULL, NULL);
-
         // Eliminar registros relacionados
-        const char *sqls[] = {"DELETE FROM torneo_temporada WHERE temporada_id = ?;",
+        static const char *const sqls[] = {"DELETE FROM torneo_temporada WHERE temporada_id = ?;",
                               "DELETE FROM temporada_fase WHERE temporada_id = ?;",
                               "DELETE FROM equipo_temporada_fatiga WHERE temporada_id = ?;",
                               "DELETE FROM jugador_temporada_fatiga WHERE temporada_id = ?;",
                               "DELETE FROM equipo_temporada_evolucion WHERE temporada_id = ?;",
                               "DELETE FROM temporada_resumen WHERE temporada_id = ?;",
+                              "DELETE FROM mensual_resumen WHERE temporada_id = ?;",
                               "DELETE FROM temporada WHERE id = ?;",
                               NULL
                              };
 
-        for (int i = 0; sqls[i] != NULL; i++)
+        if (!db_ejecutar_todas_por_id(sqls, temporada_id))
         {
-            if (preparar_stmt(sqls[i], &stmt))
-            {
-                sqlite3_bind_int(stmt, 1, temporada_id);
-                sqlite3_step(stmt);
-                sqlite3_finalize(stmt);
-            }
+            ui_error("No se pudo eliminar la temporada.\n");
+            pause_console();
+            return;
         }
-
-        sqlite3_exec(db, "COMMIT;", NULL, NULL, NULL);
 
         mostrar_alerta_operacion("Temporada", "Eliminada", NULL);
     }
@@ -648,217 +570,6 @@ void eliminar_temporada(void)
 
 // ========== FUNCIONES DE FATIGA Y EVOLUCIoN ==========
 
-float calcular_fatiga_equipo(int equipo_id, int dias_recientes)
-{
-    // Calcular fatiga basada en partidos jugados en los ultimos dias
-    sqlite3_stmt *stmt = NULL;
-    char sql_query[500];
-    snprintf(sql_query, sizeof(sql_query),
-             "SELECT COUNT(*) FROM partido_torneo pt "
-             "JOIN equipo_torneo et ON pt.torneo_id = et.torneo_id "
-             "WHERE et.equipo_id = ? AND pt.fecha >= date('now', '-%d days');",
-             dias_recientes);
-
-    float fatiga = 0.0f;
-    if (preparar_stmt(sql_query, &stmt))
-    {
-        sqlite3_bind_int(stmt, 1, equipo_id);
-
-        if (sqlite3_step(stmt) == SQLITE_ROW)
-        {
-            int partidos_recientes = sqlite3_column_int(stmt, 0);
-            // Fatiga aumenta con mas partidos recientes
-            fatiga = (float)(partidos_recientes * 10); // 10% por partido en periodo reciente
-            if (fatiga > 100.0f)
-            {
-                fatiga = 100.0f;
-            }
-        }
-        sqlite3_finalize(stmt);
-    }
-
-    return fatiga;
-}
-
-float calcular_fatiga_jugador(int jugador_id, int dias_recientes)
-{
-    // Similar al calculo de equipo pero considerando minutos jugados
-    sqlite3_stmt *stmt;
-    char sql_query[500];
-    snprintf(sql_query, sizeof(sql_query),
-             "SELECT COALESCE(SUM(je.minutos_jugados), 0) FROM jugador_estadisticas je "
-             "JOIN partido_torneo pt ON je.torneo_id = pt.torneo_id "
-             "WHERE je.jugador_id = ? AND pt.fecha >= date('now', '-%d days');",
-             dias_recientes);
-
-    float fatiga = 0.0f;
-    if (preparar_stmt(sql_query, &stmt))
-    {
-        sqlite3_bind_int(stmt, 1, jugador_id);
-
-        if (sqlite3_step(stmt) == SQLITE_ROW)
-        {
-            int minutos_recientes = sqlite3_column_int(stmt, 0);
-            // Fatiga basada en minutos jugados (90 min = partido completo = 15% fatiga)
-            fatiga = (float)(minutos_recientes * 15) / 90.0f;
-            if (fatiga > 100.0f)
-            {
-                fatiga = 100.0f;
-            }
-        }
-        sqlite3_finalize(stmt);
-    }
-
-    return fatiga;
-}
-
-void actualizar_fatiga_equipo(int equipo_id, int temporada_id, [[maybe_unused]] int partido_id)
-{
-    // Calcular nueva fatiga
-    float fatiga_actual = calcular_fatiga_equipo(equipo_id, 7); // ultima semana
-
-    // Obtener rendimiento promedio del equipo
-    float rendimiento = 5.0f; // Valor por defecto, se podria calcular basado en resultados
-
-    // Insertar o actualizar registro de fatiga
-    sqlite3_stmt *stmt;
-    const char *sql = "INSERT OR REPLACE INTO equipo_temporada_fatiga "
-                      "(equipo_id, temporada_id, fecha, fatiga_acumulada, partidos_jugados, "
-                      "rendimiento_promedio) "
-                      "VALUES (?, ?, date('now'), ?, "
-                      "(SELECT COUNT(*) FROM partido_torneo pt JOIN equipo_torneo et ON "
-                      "pt.torneo_id = et.torneo_id "
-                      " WHERE et.equipo_id = ?), ?);";
-
-    if (preparar_stmt(sql, &stmt))
-    {
-        sqlite3_bind_int(stmt, 1, equipo_id);
-        sqlite3_bind_int(stmt, 2, temporada_id);
-        sqlite3_bind_double(stmt, 3, fatiga_actual);
-        sqlite3_bind_int(stmt, 4, equipo_id);
-        sqlite3_bind_double(stmt, 5, rendimiento);
-        sqlite3_step(stmt);
-        sqlite3_finalize(stmt);
-    }
-}
-
-void actualizar_fatiga_jugador(int jugador_id, int temporada_id,
-                               [[maybe_unused]] int minutos_jugados, int lesion_ocurrida)
-{
-    // Calcular nueva fatiga
-    float fatiga_actual = calcular_fatiga_jugador(jugador_id, 7); // ultima semana
-
-    // Aumentar fatiga si hubo lesion
-    if (lesion_ocurrida)
-    {
-        fatiga_actual += 20.0f;
-        if (fatiga_actual > 100.0f)
-        {
-            fatiga_actual = 100.0f;
-        }
-    }
-
-    // Obtener rendimiento promedio del jugador
-    float rendimiento = 5.0f; // Valor por defecto
-
-    // Contar lesiones acumuladas
-    sqlite3_stmt *stmt;
-    const char *sql_lesiones = "SELECT COUNT(*) FROM lesion l "
-                               "JOIN jugador j ON l.camiseta_id = j.numero " // Simplificacion
-                               "WHERE j.id = ?;";
-
-    int lesiones_count = 0;
-    if (preparar_stmt(sql_lesiones, &stmt))
-    {
-        sqlite3_bind_int(stmt, 1, jugador_id);
-        if (sqlite3_step(stmt) == SQLITE_ROW)
-        {
-            lesiones_count = sqlite3_column_int(stmt, 0);
-        }
-        sqlite3_finalize(stmt);
-    }
-
-    // Insertar o actualizar registro de fatiga
-    const char *sql = "INSERT OR REPLACE INTO jugador_temporada_fatiga "
-                      "(jugador_id, temporada_id, fecha, fatiga_acumulada, minutos_jugados_total, "
-                      "rendimiento_promedio, lesiones_acumuladas) "
-                      "VALUES (?, ?, date('now'), ?, "
-                      "(SELECT COALESCE(SUM(minutos_jugados), 0) FROM jugador_estadisticas WHERE "
-                      "jugador_id = ?), ?, ?);";
-
-    if (preparar_stmt(sql, &stmt))
-    {
-        sqlite3_bind_int(stmt, 1, jugador_id);
-        sqlite3_bind_int(stmt, 2, temporada_id);
-        sqlite3_bind_double(stmt, 3, fatiga_actual);
-        sqlite3_bind_int(stmt, 4, jugador_id);
-        sqlite3_bind_double(stmt, 5, rendimiento);
-        sqlite3_bind_int(stmt, 6, lesiones_count);
-        sqlite3_step(stmt);
-        sqlite3_finalize(stmt);
-    }
-}
-
-void actualizar_evolucion_equipo(int equipo_id, int temporada_id)
-{
-    // Calcular puntuacion de rendimiento basada en resultados recientes
-    sqlite3_stmt *stmt;
-    const char *sql =
-        "SELECT COUNT(*) as partidos_total, "
-        "SUM(CASE WHEN ete.puntos > 0 THEN 1 ELSE 0 END) as partidos_ganados "
-        "FROM equipo_torneo_estadisticas ete "
-        "JOIN torneo t ON ete.torneo_id = t.id "
-        "WHERE ete.equipo_id = ? AND EXISTS "
-        "(SELECT 1 FROM torneo_temporada tt WHERE tt.torneo_id = t.id AND tt.temporada_id = ?);";
-
-    int partidos_total = 0;
-    int partidos_ganados = 0;
-    if (preparar_stmt(sql, &stmt))
-    {
-        sqlite3_bind_int(stmt, 1, equipo_id);
-        sqlite3_bind_int(stmt, 2, temporada_id);
-
-        if (sqlite3_step(stmt) == SQLITE_ROW)
-        {
-            partidos_total = sqlite3_column_int(stmt, 0);
-            partidos_ganados = sqlite3_column_int(stmt, 1);
-        }
-        sqlite3_finalize(stmt);
-    }
-
-    float puntuacion =
-        partidos_total > 0 ? (float)(partidos_ganados * 100) / (float)partidos_total : 0.0f;
-
-    // Determinar tendencia (simplificada)
-    const char *tendencia = "Estable";
-    if (puntuacion > 70.0f)
-    {
-        tendencia = "Mejorando";
-    }
-    else if (puntuacion < 40.0f)
-    {
-        tendencia = "Decayendo";
-    }
-
-    // Insertar registro de evolucion
-    const char *sql_insert = "INSERT INTO equipo_temporada_evolucion "
-                             "(equipo_id, temporada_id, fecha_medicion, puntuacion_rendimiento, "
-                             "tendencia, partidos_ganados, partidos_totales) "
-                             "VALUES (?, ?, date('now'), ?, ?, ?, ?);";
-
-    if (preparar_stmt(sql_insert, &stmt))
-    {
-        sqlite3_bind_int(stmt, 1, equipo_id);
-        sqlite3_bind_int(stmt, 2, temporada_id);
-        sqlite3_bind_double(stmt, 3, puntuacion);
-        sqlite3_bind_text(stmt, 4, tendencia, -1, SQLITE_STATIC);
-        sqlite3_bind_int(stmt, 5, partidos_ganados);
-        sqlite3_bind_int(stmt, 6, partidos_total);
-        sqlite3_step(stmt);
-        sqlite3_finalize(stmt);
-    }
-}
-
 // ========== FUNCIONES DE RESUMEN Y COMPARACIoN ==========
 
 void generar_resumen_temporada(int temporada_id)
@@ -866,14 +577,13 @@ void generar_resumen_temporada(int temporada_id)
     sqlite3_stmt *stmt;
 
     // Contar estadisticas generales
-    const char *sql_stats = "SELECT "
-                            "COUNT(DISTINCT pt.id) as total_partidos, "
-                            "COALESCE(SUM(pt.goles_equipo1 + pt.goles_equipo2), 0) as total_goles, "
-                            "COUNT(DISTINCT l.id) as total_lesiones "
-                            "FROM torneo_temporada tt "
-                            "LEFT JOIN partido_torneo pt ON tt.torneo_id = pt.torneo_id "
-                            "LEFT JOIN lesion l ON 1=1 " // Simplificacion
-                            "WHERE tt.temporada_id = ?;";
+    const char *sql_stats =
+        "SELECT COUNT(*), COALESCE(SUM(goles_equipo1 + goles_equipo2), 0), "
+        "(SELECT COUNT(*) FROM lesion l JOIN temporada t ON t.id = ?1 WHERE "
+        "" SQL_FECHA_ORD("l.fecha") " BETWEEN " SQL_FECHA_ORD("t.fecha_inicio") " AND "
+        "" SQL_FECHA_ORD("t.fecha_fin") ") "
+        "FROM partido_torneo WHERE estado = 'Jugado' AND torneo_id IN "
+        "(SELECT torneo_id FROM torneo_temporada WHERE temporada_id = ?1);";
 
     int total_partidos = 0;
     int total_goles = 0;
@@ -938,7 +648,7 @@ void generar_resumen_temporada(int temporada_id)
                              "(temporada_id, total_partidos, total_goles, promedio_goles_partido, "
                              "equipo_campeon_id, mejor_goleador_jugador_id, mejor_goleador_goles, "
                              "total_lesiones, fecha_generacion) "
-                             "VALUES (?, ?, ?, ?, ?, ?, ?, ?, date('now'));";
+                             "VALUES (?, ?, ?, ?, NULLIF(?, -1), NULLIF(?, -1), ?, ?, date('now'));";
 
     if (preparar_stmt(sql_insert, &stmt))
     {
@@ -950,11 +660,11 @@ void generar_resumen_temporada(int temporada_id)
         sqlite3_bind_int(stmt, 6, mejor_goleador_id);
         sqlite3_bind_int(stmt, 7, mejor_goleador_goles);
         sqlite3_bind_int(stmt, 8, total_lesiones);
-        sqlite3_step(stmt);
-        sqlite3_finalize(stmt);
+        if (db_stmt_ejecutar(stmt))
+        {
+            mostrar_alerta_operacion("Resumen de Temporada", "Generado", NULL);
+        }
     }
-
-    mostrar_alerta_operacion("Resumen de Temporada", "Generado", NULL);
 }
 
 void comparar_temporadas(int temporada1_id, int temporada2_id)
@@ -974,8 +684,8 @@ void comparar_temporadas(int temporada1_id, int temporada2_id)
 
     char nombre1[100] = "";
     char nombre2[100] = "";
-    char campeon1[50] = "";
-    char campeon2[50] = "";
+    char campeon1[128] = "";
+    char campeon2[128] = "";
     int partidos1 = 0;
     int partidos2 = 0;
     int goles1 = 0;
@@ -992,13 +702,13 @@ void comparar_temporadas(int temporada1_id, int temporada2_id)
 
         if (sqlite3_step(stmt) == SQLITE_ROW)
         {
-            strcpy_s(nombre1, sizeof(nombre1), (const char *)sqlite3_column_text(stmt, 0));
+            strncpy_s(nombre1, sizeof(nombre1), (const char *)sqlite3_column_text(stmt, 0), sizeof(nombre1) - 1);
             partidos1 = sqlite3_column_int(stmt, 1);
             goles1 = sqlite3_column_int(stmt, 2);
             promedio1 = (float)sqlite3_column_double(stmt, 3);
             lesiones1 = sqlite3_column_int(stmt, 4);
             const char *campeon = (const char *)sqlite3_column_text(stmt, 5);
-            strcpy_s(campeon1, sizeof(campeon1), campeon ? campeon : "N/A");
+            strncpy_s(campeon1, sizeof(campeon1), campeon ? campeon : "N/A", sizeof(campeon1) - 1);
         }
         sqlite3_finalize(stmt);
     }
@@ -1010,13 +720,13 @@ void comparar_temporadas(int temporada1_id, int temporada2_id)
 
         if (sqlite3_step(stmt) == SQLITE_ROW)
         {
-            strcpy_s(nombre2, sizeof(nombre2), (const char *)sqlite3_column_text(stmt, 0));
+            strncpy_s(nombre2, sizeof(nombre2), (const char *)sqlite3_column_text(stmt, 0), sizeof(nombre2) - 1);
             partidos2 = sqlite3_column_int(stmt, 1);
             goles2 = sqlite3_column_int(stmt, 2);
             promedio2 = (float)sqlite3_column_double(stmt, 3);
             lesiones2 = sqlite3_column_int(stmt, 4);
             const char *campeon = (const char *)sqlite3_column_text(stmt, 5);
-            strcpy_s(campeon2, sizeof(campeon2), campeon ? campeon : "N/A");
+            strncpy_s(campeon2, sizeof(campeon2), campeon ? campeon : "N/A", sizeof(campeon2) - 1);
         }
         sqlite3_finalize(stmt);
     }
@@ -1056,11 +766,11 @@ void mostrar_dashboard_temporada(int temporada_id)
 
         if (sqlite3_step(stmt) == SQLITE_ROW)
         {
-            strcpy_s(nombre, sizeof(nombre), (const char *)sqlite3_column_text(stmt, 0));
-            strcpy_s(estado, sizeof(estado), (const char *)sqlite3_column_text(stmt, 1));
-            strcpy_s(fecha_inicio, sizeof(fecha_inicio),
-                     (const char *)sqlite3_column_text(stmt, 2));
-            strcpy_s(fecha_fin, sizeof(fecha_fin), (const char *)sqlite3_column_text(stmt, 3));
+            strncpy_s(nombre, sizeof(nombre), (const char *)sqlite3_column_text(stmt, 0), sizeof(nombre) - 1);
+            strncpy_s(estado, sizeof(estado), (const char *)sqlite3_column_text(stmt, 1), sizeof(estado) - 1);
+            strncpy_s(fecha_inicio, sizeof(fecha_inicio),
+                     (const char *)sqlite3_column_text(stmt, 2), sizeof(fecha_inicio) - 1);
+            strncpy_s(fecha_fin, sizeof(fecha_fin), (const char *)sqlite3_column_text(stmt, 3), sizeof(fecha_fin) - 1);
         }
         sqlite3_finalize(stmt);
     }
@@ -1137,14 +847,18 @@ void mostrar_estadisticas_fatiga(int temporada_id)
     clear_screen();
     print_header("ESTADiSTICAS DE FATIGA");
 
-    printf("NIVEL DE FATIGA PROMEDIO POR EQUIPO:\n\n");
+    printf("FATIGA POR EQUIPO (partidos de los ultimos 7 dias):\n\n");
 
     sqlite3_stmt *stmt;
-    const char *sql_equipos = "SELECT e.nombre, etf.fatiga_acumulada, etf.partidos_jugados "
-                              "FROM equipo_temporada_fatiga etf "
-                              "JOIN equipo e ON etf.equipo_id = e.id "
-                              "WHERE etf.temporada_id = ? "
-                              "ORDER BY etf.fatiga_acumulada DESC;";
+    /* 10 % por partido jugado en la ultima semana. */
+    const char *sql_equipos =
+        "SELECT e.nombre, "
+        "MIN(100, 10 * SUM(COALESCE(date(pt.fecha) > date('now', 'localtime', '-7 days'), 0))), "
+        "COUNT(*) FROM partido_torneo pt "
+        "JOIN torneo_temporada tt ON tt.torneo_id = pt.torneo_id "
+        "JOIN equipo e ON e.id IN (pt.equipo1_id, pt.equipo2_id) "
+        "WHERE tt.temporada_id = ? AND pt.estado = 'Jugado' "
+        "GROUP BY e.id ORDER BY 2 DESC, 3 DESC, e.nombre;";
 
     if (preparar_stmt(sql_equipos, &stmt))
     {
@@ -1154,51 +868,13 @@ void mostrar_estadisticas_fatiga(int temporada_id)
         while (sqlite3_step(stmt) == SQLITE_ROW)
         {
             found = 1;
-            const char *equipo = (const char *)sqlite3_column_text(stmt, 0);
-            float fatiga = (float)sqlite3_column_double(stmt, 1);
-            int partidos = sqlite3_column_int(stmt, 2);
-
-            printf("🏃 %s: %.1f%% fatiga (%d partidos)\n", equipo, fatiga, partidos);
+            printf("🏃 %s: %d%% fatiga (%d partidos)\n", (const char *)sqlite3_column_text(stmt, 0),
+                   sqlite3_column_int(stmt, 1), sqlite3_column_int(stmt, 2));
         }
 
         if (!found)
         {
-            mostrar_no_hay_registros("datos de fatiga disponibles");
-        }
-        sqlite3_finalize(stmt);
-    }
-
-    printf("\n═══════════════════════════════════════════════════════════════\n\n");
-
-    printf("JUGADORES CON MAYOR FATIGA:\n\n");
-
-    const char *sql_jugadores =
-        "SELECT j.nombre, e.nombre as equipo, jtf.fatiga_acumulada, jtf.lesiones_acumuladas "
-        "FROM jugador_temporada_fatiga jtf "
-        "JOIN jugador j ON jtf.jugador_id = j.id "
-        "JOIN equipo e ON j.equipo_id = e.id "
-        "WHERE jtf.temporada_id = ? "
-        "ORDER BY jtf.fatiga_acumulada DESC LIMIT 10;";
-
-    if (preparar_stmt(sql_jugadores, &stmt))
-    {
-        sqlite3_bind_int(stmt, 1, temporada_id);
-
-        int found = 0;
-        while (sqlite3_step(stmt) == SQLITE_ROW)
-        {
-            found = 1;
-            const char *jugador = (const char *)sqlite3_column_text(stmt, 0);
-            const char *equipo = (const char *)sqlite3_column_text(stmt, 1);
-            float fatiga = (float)sqlite3_column_double(stmt, 2);
-            int lesiones = sqlite3_column_int(stmt, 3);
-
-            printf("⚠️  %s (%s): %.1f%% fatiga, %d lesiones\n", jugador, equipo, fatiga, lesiones);
-        }
-
-        if (!found)
-        {
-            mostrar_no_hay_registros("datos de fatiga de jugadores disponibles");
+            mostrar_no_hay_registros("partidos jugados en los torneos de esta temporada");
         }
         sqlite3_finalize(stmt);
     }
@@ -1219,8 +895,8 @@ void exportar_resumen_temporada(int temporada_id)
 
         if (sqlite3_step(stmt) == SQLITE_ROW)
         {
-            strcpy_s(nombre_temporada, sizeof(nombre_temporada),
-                     (const char *)sqlite3_column_text(stmt, 0));
+            strncpy_s(nombre_temporada, sizeof(nombre_temporada),
+                     (const char *)sqlite3_column_text(stmt, 0), sizeof(nombre_temporada) - 1);
         }
         sqlite3_finalize(stmt);
     }
@@ -1247,7 +923,9 @@ void exportar_resumen_temporada(int temporada_id)
     }
 
     fprintf(file, "RESUMEN DE TEMPORADA: %s\n", nombre_temporada);
-    fprintf(file, "Generado: %s\n\n", __DATE__);
+    char ahora[64];
+    get_datetime(ahora, sizeof(ahora));
+    fprintf(file, "Generado: %s\n\n", ahora);
 
     // Copiar contenido del dashboard al archivo
     const char *sql_resumen =
@@ -1502,7 +1180,7 @@ void generar_resumen_mensual(int temporada_id, const char *mes_anio)
         "COUNT(CASE WHEN pt.goles_equipo1 < pt.goles_equipo2 THEN 1 END) as partidos_perdidos "
         "FROM partido_torneo pt "
         "JOIN torneo_temporada tt ON pt.torneo_id = tt.torneo_id "
-        "WHERE tt.temporada_id = ? AND strftime('%Y-%m', pt.fecha) = ?;";
+        "WHERE tt.temporada_id = ? AND pt.estado = 'Jugado' AND strftime('%Y-%m', pt.fecha) = ?;";
 
     int total_partidos = 0;
     int total_goles = 0;
@@ -1543,8 +1221,8 @@ void generar_resumen_mensual(int temporada_id, const char *mes_anio)
 
     // Calcular gastos e ingresos del mes
     const char *sql_finanzas = "SELECT "
-                               "SUM(CASE WHEN tipo = 0 THEN monto ELSE 0 END) as gastos, "
-                               "SUM(CASE WHEN tipo = 1 THEN monto ELSE 0 END) as ingresos "
+                               "SUM(CASE WHEN tipo = 1 THEN monto ELSE 0 END) as gastos, "
+                               "SUM(CASE WHEN tipo = 0 THEN monto ELSE 0 END) as ingresos "
                                "FROM financiamiento WHERE strftime('%Y-%m', fecha) = ?;";
 
     float total_gastos = 0.0f;
@@ -1574,7 +1252,8 @@ void generar_resumen_mensual(int temporada_id, const char *mes_anio)
         "JOIN equipo_torneo et ON e.id = et.equipo_id "
         "JOIN partido_torneo pt ON et.torneo_id = pt.torneo_id "
         "JOIN torneo_temporada tt ON pt.torneo_id = tt.torneo_id "
-        "WHERE tt.temporada_id = ? AND strftime('%Y-%m', pt.fecha) = ? "
+        "WHERE tt.temporada_id = ? AND pt.estado = 'Jugado' AND strftime('%Y-%m', pt.fecha) = ? "
+        "AND et.equipo_id IN (pt.equipo1_id, pt.equipo2_id) "
         "GROUP BY e.id ORDER BY puntos DESC LIMIT 1;";
 
     if (preparar_stmt(sql_equipos, &stmt))
@@ -1600,7 +1279,8 @@ void generar_resumen_mensual(int temporada_id, const char *mes_anio)
         "JOIN equipo_torneo et ON e.id = et.equipo_id "
         "JOIN partido_torneo pt ON et.torneo_id = pt.torneo_id "
         "JOIN torneo_temporada tt ON pt.torneo_id = tt.torneo_id "
-        "WHERE tt.temporada_id = ? AND strftime('%Y-%m', pt.fecha) = ? "
+        "WHERE tt.temporada_id = ? AND pt.estado = 'Jugado' AND strftime('%Y-%m', pt.fecha) = ? "
+        "AND et.equipo_id IN (pt.equipo1_id, pt.equipo2_id) "
         "GROUP BY e.id ORDER BY puntos ASC LIMIT 1;";
 
     if (preparar_stmt(sql_peor, &stmt))
@@ -1621,7 +1301,7 @@ void generar_resumen_mensual(int temporada_id, const char *mes_anio)
         "(temporada_id, mes_anio, total_partidos, total_goles, promedio_goles_partido, "
         "partidos_ganados, partidos_empatados, partidos_perdidos, total_lesiones, "
         "total_gastos, total_ingresos, mejor_equipo_mes, peor_equipo_mes, fecha_generacion) "
-        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, date('now'));";
+        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULLIF(?, -1), NULLIF(?, -1), date('now'));";
 
     if (preparar_stmt(sql_insert, &stmt))
     {
@@ -1638,11 +1318,11 @@ void generar_resumen_mensual(int temporada_id, const char *mes_anio)
         sqlite3_bind_double(stmt, 11, total_ingresos);
         sqlite3_bind_int(stmt, 12, mejor_equipo_mes);
         sqlite3_bind_int(stmt, 13, peor_equipo_mes);
-        sqlite3_step(stmt);
-        sqlite3_finalize(stmt);
+        if (db_stmt_ejecutar(stmt))
+        {
+            mostrar_alerta_operacion("Resumen Mensual", "Generado", mes_anio);
+        }
     }
-
-    mostrar_alerta_operacion("Resumen Mensual", "Generado", mes_anio);
 }
 
 /* Columnas de mensual_resumen que comparten la vista y la exportacion. */
@@ -1740,8 +1420,8 @@ void listar_resumenes_mensuales(int temporada_id)
 
         if (sqlite3_step(stmt) == SQLITE_ROW)
         {
-            strcpy_s(nombre_temporada, sizeof(nombre_temporada),
-                     (const char *)sqlite3_column_text(stmt, 0));
+            strncpy_s(nombre_temporada, sizeof(nombre_temporada),
+                     (const char *)sqlite3_column_text(stmt, 0), sizeof(nombre_temporada) - 1);
         }
         sqlite3_finalize(stmt);
     }
@@ -1799,8 +1479,8 @@ void exportar_resumen_mensual(int temporada_id, const char *mes_anio)
 
         if (sqlite3_step(stmt) == SQLITE_ROW)
         {
-            strcpy_s(nombre_temporada, sizeof(nombre_temporada),
-                     (const char *)sqlite3_column_text(stmt, 0));
+            strncpy_s(nombre_temporada, sizeof(nombre_temporada),
+                     (const char *)sqlite3_column_text(stmt, 0), sizeof(nombre_temporada) - 1);
         }
         sqlite3_finalize(stmt);
     }
@@ -1827,7 +1507,9 @@ void exportar_resumen_mensual(int temporada_id, const char *mes_anio)
     }
 
     fprintf(file, "RESUMEN MENSUAL: %s - %s\n", nombre_temporada, mes_anio);
-    fprintf(file, "Generado: %s\n\n", __DATE__);
+    char ahora[64];
+    get_datetime(ahora, sizeof(ahora));
+    fprintf(file, "Generado: %s\n\n", ahora);
 
     // Copiar contenido del resumen mensual al archivo
     const char *sql = "SELECT * FROM mensual_resumen WHERE temporada_id = ? AND mes_anio = ?;";

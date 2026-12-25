@@ -1,6 +1,7 @@
 #include "media.h"
 #include "db.h"
 #include "menu.h"
+#include "undo.h"
 #include "utils.h"
 #include <stdbool.h>
 #include <stdio.h>
@@ -55,7 +56,7 @@ void media_crear(void)
         return;
     }
 
-    input_string("URL (YouTube, Drive, etc.): ", url, (int)sizeof(url));
+    input_texto_libre("URL (YouTube, Drive, etc.): ", url, (int)sizeof(url));
     input_string("Descripcion: ", descripcion, (int)sizeof(descripcion));
 
     int partido_id = 0;
@@ -216,7 +217,12 @@ static MediaInput pedir_datos_media(const MediaActual *actual)
     printf("Tipo (1-4) [%d]: ", actual->tipo);
     in.tipo = input_int("");
     if (in.tipo < 1 || in.tipo > 4) in.tipo = actual->tipo;
-    input_string_default("URL", actual->url, in.url, (int)sizeof(in.url));
+    printf("URL [%s]: ", actual->url);
+    input_texto_libre("", in.url, (int)sizeof(in.url));
+    if (in.url[0] == '\0')
+    {
+        strncpy_s(in.url, sizeof(in.url), actual->url, _TRUNCATE);
+    }
     input_string_default("Descripcion", actual->desc, in.desc, (int)sizeof(in.desc));
 
     printf("Partido ID [%d]: ", actual->partido_id);
@@ -320,17 +326,7 @@ void media_eliminar(void)
         return;
     }
 
-    if (!preparar_stmt(&stmt, "DELETE FROM media WHERE id = ?"))
-    {
-        mostrar_error_operacion("Media", "eliminar");
-        return;
-    }
-    sqlite3_bind_int(stmt, 1, id);
-
-    int rc = sqlite3_step(stmt);
-    sqlite3_finalize(stmt);
-
-    if (rc == SQLITE_DONE)
+    if (undo_borrar_fila("media", id, titulo))
     {
         mostrar_alerta_operacion("Referencia", "Eliminada", titulo);
     }

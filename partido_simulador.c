@@ -36,7 +36,7 @@ static int secure_rand(int max)
     if (secure_random_bytes(rand_bytes, sizeof(rand_bytes)) == 0)
     {
         unsigned int r =
-            (rand_bytes[0] << 24) | (rand_bytes[1] << 16) | (rand_bytes[2] << 8) | rand_bytes[3];
+            ((unsigned int)rand_bytes[0] << 24) | (rand_bytes[1] << 16) | (rand_bytes[2] << 8) | rand_bytes[3];
         return (int)(r % max);
     }
     return (int)(((unsigned int)(time(NULL) ^ clock())) % max);
@@ -78,8 +78,7 @@ static int verificar_equipos_disponibles(void)
     {
         return 0;
     }
-    sqlite3_step(stmt_count);
-    int total_equipos = sqlite3_column_int(stmt_count, 0);
+    int total_equipos = sqlite3_step(stmt_count) == SQLITE_ROW ? sqlite3_column_int(stmt_count, 0) : 0;
     sqlite3_finalize(stmt_count);
 
     if (total_equipos < 2)

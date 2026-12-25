@@ -48,14 +48,10 @@ extern int (*sync_test_captura)(const char *const argv[], char **salida, int *co
 /* Utilidades compartidas. */
 int sync_columna_existe(sqlite3 *conexion, const char *tabla, const char *columna);
 const char *sync_json_texto(const cJSON *obj, const char *clave);
-int sync_json_copiar_texto(const cJSON *obj, const char *clave, char *salida,
-                           size_t tam);
 char *sync_json_imprimir(const cJSON *obj);
 void sync_recortar(char *texto);
 int sync_texto_seguro(const char *texto);
 int sync_url_esquema_permitido(const char *url);
-int sync_entero_desde_json(const cJSON *obj, const char *clave, int defecto);
-double sync_double_desde_json(const cJSON *obj, const char *clave, double defecto);
 /* Definidas en sync_queue.c; las comparte sync_entidades.c. */
 void sync_texto_copiar(char *destino, size_t tam, const char *origen);
 [[nodiscard]] int sync_sql_ejecutar(const char *sql, const char *modulo_log);

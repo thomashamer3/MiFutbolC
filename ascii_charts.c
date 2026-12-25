@@ -15,7 +15,6 @@
 
 #define MAX_CHART_WIDTH 200
 #define MAX_CHART_HEIGHT 50
-#define MAX_BINS 40
 #define MAX_SPARKLINE 200
 #define MAX_LABEL 40
 
@@ -267,7 +266,7 @@ static void calcular_rows_grafico_lineas(int *rows, const double *values,
 {
     for (int col = 0; col < width; col++)
     {
-        double interpol_pos = (count > 1) ? (double)col / (width - 1) * (count - 1) : 0.0;
+        double interpol_pos = (count > 1 && width > 1) ? (double)col / (width - 1) * (count - 1) : 0.0;
         int idx = (int)interpol_pos;
         double frac = interpol_pos - idx;
 
@@ -468,233 +467,15 @@ typedef struct
     const char *bar_char;
 } HistogramRowConfig;
 
-/**
- * @brief Imprime una fila del histograma
- */
-static void imprimir_fila_histograma(int index, const HistogramRowConfig *cfg)
-{
-    double bin_lo = cfg->min_val + (index * cfg->bin_width);
-    double bin_hi = bin_lo + cfg->bin_width;
-
-    char range_label[32];
-    if (index == cfg->bins - 1)
-    {
-        snprintf(range_label, sizeof(range_label), "[%.2f, %.2f]", bin_lo, bin_hi);
-    }
-    else
-    {
-        snprintf(range_label, sizeof(range_label), "[%.2f, %.2f)", bin_lo, bin_hi);
-    }
-
-    int bar_len = round_to_int((double)cfg->freq[index] / cfg->max_freq * cfg->bar_max);
-    if (bar_len < 0)
-    {
-        bar_len = 0;
-    }
-
-    ui_printf(" %-26s | %4d ", range_label, cfg->freq[index]);
-    ui_printf("%s", estilo(ESTILO_ACENTO));
-    for (int j = 0; j < bar_len; j++)
-    {
-        ui_printf("%s", cfg->bar_char);
-    }
-    ui_printf("%s\n", estilo_fin());
-}
-
 /* ---------------------------------------------------------------
  * Histograma
  * --------------------------------------------------------------- */
-
-// NOLINTNEXTLINE(bugprone-easily-swappable-parameters)
-static void calcular_bins_histograma(const double *values, int count,
-                                     double min_val, double max_val,
-                                     int bins, int *freq, int *max_freq)
-{
-    double bin_width = (max_val - min_val) / bins;
-
-    memset(freq, 0, sizeof(int) * bins);
-    for (int i = 0; i < count; i++)
-    {
-        int bin = (int)((values[i] - min_val) / bin_width);
-        if (bin >= bins)
-        {
-            bin = bins - 1;
-        }
-        if (bin < 0)
-        {
-            bin = 0;
-        }
-        freq[bin]++;
-    }
-
-    *max_freq = 0;
-    for (int i = 0; i < bins; i++)
-    {
-        if (freq[i] > *max_freq)
-        {
-            *max_freq = freq[i];
-        }
-    }
-
-    if (*max_freq == 0)
-    {
-        *max_freq = 1;
-    }
-}
-
-void dibujar_histograma(const double *values, int count, int bins,
-                        const char *title)
-{
-    if (!values || count <= 0 || !title || bins <= 0)
-    {
-        return;
-    }
-    if (bins > MAX_BINS)
-    {
-        bins = MAX_BINS;
-    }
-
-    int usar_unicode = consola_soporta_unicode();
-    const char *bar_char = usar_unicode ? "\xE2\x96\x88" : "#";
-
-    double min_val = chart_min(values, count);
-    double max_val = chart_max(values, count);
-
-    if (min_val == max_val)
-    {
-        if (max_val == 0.0)
-        {
-            min_val = -1.0;
-            max_val = 1.0;
-        }
-        else
-        {
-            min_val *= 0.9;
-            max_val *= 1.1;
-        }
-    }
-
-    int freq[MAX_BINS];
-    int max_freq;
-    calcular_bins_histograma(values, count, min_val, max_val, bins, freq, &max_freq);
-
-    int bar_max = MAX_CHART_WIDTH / 2;
-    if (bar_max > 60)
-    {
-        bar_max = 60;
-    }
-
-    ui_printf("\n%s%s%s\n\n", estilo(ESTILO_TITULO), title, estilo_fin());
-    ui_printf(" Rango                      | Frecuencia\n");
-    ui_printf("----------------------------+");
-    print_line_char('-', bar_max + 10);
-    ui_printf("\n");
-
-    HistogramRowConfig hcfg =
-    {
-        .bins = bins,
-        .min_val = min_val,
-        .bin_width = (max_val - min_val) / bins,
-        .freq = freq,
-        .max_freq = max_freq,
-        .bar_max = bar_max,
-        .bar_char = bar_char
-    };
-    for (int i = 0; i < bins; i++)
-    {
-        imprimir_fila_histograma(i, &hcfg);
-    }
-
-    ui_printf("\n");
-}
 
 /* ---------------------------------------------------------------
  * Gráfico de pastel
  * --------------------------------------------------------------- */
 
-// NOLINTBEGIN(bugprone-easily-swappable-parameters)
-static void imprimir_fila_pastel(double valor, double total,
-                                 const char *label, int bar_max,
-                                 const char *bar_char, const char *empty_char, Estilo color)
-{
-    double pct = (valor / total) * 100.0;
-    int bar_len = round_to_int(valor / total * bar_max);
-    if (bar_len < 0)
-    {
-        bar_len = 0;
-    }
-    if (bar_len > bar_max)
-    {
-        bar_len = bar_max;
-    }
-
-    char label_buf[MAX_LABEL];
-    snprintf(label_buf, sizeof(label_buf), "%s", label ? label : "");
-
-    ui_printf(" %-*s |%s", MAX_LABEL - 4, label_buf, estilo(color));
-    for (int j = 0; j < bar_len; j++)
-    {
-        ui_printf("%s", bar_char);
-    }
-    ui_printf("%s", estilo_fin());
-    for (int j = bar_len; j < bar_max; j++)
-    {
-        ui_printf("%s", empty_char);
-    }
-    ui_printf("| %5.1f%% (%.2f)\n", pct, valor);
-}
 // NOLINTEND(bugprone-easily-swappable-parameters)
-
-void dibujar_grafico_pastel(const double *values, const char **labels,
-                            int count, const char *title)
-{
-    if (!values || !labels || count <= 0 || !title)
-    {
-        return;
-    }
-
-    int usar_unicode = consola_soporta_unicode();
-    const char *bar_char = usar_unicode ? "\xE2\x96\x88" : "#";
-    const char *empty_char = " ";
-
-    double total = 0.0;
-    for (int i = 0; i < count; i++)
-    {
-        if (values[i] > 0.0)
-        {
-            total += values[i];
-        }
-    }
-
-    if (total == 0.0)
-    {
-        ui_printf("\n%s\n  (sin datos)\n\n", title);
-        return;
-    }
-
-    int bar_max = MAX_CHART_WIDTH / 3;
-    if (bar_max > 40)
-    {
-        bar_max = 40;
-    }
-
-    ui_printf("\n%s%s%s\n\n", estilo(ESTILO_TITULO), title, estilo_fin());
-
-    for (int i = 0; i < count; i++)
-    {
-        if (values[i] <= 0.0)
-        {
-            continue;
-        }
-        imprimir_fila_pastel(values[i], total, labels[i], bar_max,
-                             bar_char, empty_char, estilo_de_serie(i));
-    }
-
-    ui_printf(" %-*s +", MAX_LABEL - 4, "");
-    print_line_char('-', bar_max);
-    ui_printf("+------\n");
-    ui_printf(" %-*s  Total: %.2f\n\n", MAX_LABEL - 4, "", total);
-}
 
 /* ---------------------------------------------------------------
  * Minigráfico (sparkline)
@@ -727,7 +508,7 @@ static void dibujar_sparkline_interpolar(const double *values, int count,
 
     for (int col = 0; col < width; col++)
     {
-        double interpol_pos = (count > 1) ? (double)col / (width - 1) * (count - 1) : 0.0;
+        double interpol_pos = (count > 1 && width > 1) ? (double)col / (width - 1) * (count - 1) : 0.0;
         int idx = (int)interpol_pos;
         double frac = interpol_pos - idx;
 

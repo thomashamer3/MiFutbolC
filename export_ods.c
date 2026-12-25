@@ -189,221 +189,6 @@ static int preparar_stmt(const char *sql, sqlite3_stmt **stmt)
     return sqlite3_prepare_v2(db, sql, -1, stmt, NULL) == SQLITE_OK;
 }
 
-static void ods_escape_xml(FILE *file, const char *texto)
-{
-    if (!texto)
-    {
-        return;
-    }
-    for (const char *p = texto; *p; p++)
-    {
-        switch (*p)
-        {
-        case '&':
-            fprintf(file, "&amp;");
-            break;
-        case '<':
-            fprintf(file, "&lt;");
-            break;
-        case '>':
-            fprintf(file, "&gt;");
-            break;
-        case '"':
-            fprintf(file, "&quot;");
-            break;
-        case '\'':
-            fprintf(file, "&apos;");
-            break;
-        default:
-            fputc(*p, file);
-        }
-    }
-}
-
-static void ods_escribir_fila_texto(FILE *file, const char *celdas[], int num_celdas)
-{
-    fprintf(file, "  <table:table-row>\n");
-    for (int i = 0; i < num_celdas; i++)
-    {
-        fprintf(file, "   <table:table-cell office:value-type=\"string\"><text:p>");
-        ods_escape_xml(file, celdas[i] ? celdas[i] : "");
-        fprintf(file, "</text:p></table:table-cell>\n");
-    }
-    fprintf(file, "  </table:table-row>\n");
-}
-
-static int ods_exportar_tabla(const char *nombre_hoja, const char *sql, const char *encabezados[],
-                              int num_cols)
-{
-    char filename[256];
-    snprintf(filename, sizeof(filename), "%s_%ld.ods", nombre_hoja, (long)time(NULL));
-    char *path = get_export_path(filename);
-
-    if (!path || !path[0])
-    {
-        ui_error("Error al obtener ruta de exportacion.\n");
-        return 0;
-    }
-
-    FILE *file = NULL;
-    if (fopen_s(&file, path, "w") != 0 || !file)
-    {
-        ui_error("Error al crear archivo: %s\n", path);
-        return 0;
-    }
-
-    fprintf(file, "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n");
-    fprintf(file, "<office:document-content "
-            "xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" "
-            "xmlns:table=\"urn:oasis:names:tc:opendocument:xmlns:table:1.0\" "
-            "xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\">\n");
-    fprintf(file, "<office:body><office:spreadsheet>\n");
-    fprintf(file, " <table:table table:name=\"%s\">\n", nombre_hoja);
-
-    ods_escribir_fila_texto(file, encabezados, num_cols);
-
-    sqlite3_stmt *stmt;
-    if (preparar_stmt(sql, &stmt))
-    {
-        while (sqlite3_step(stmt) == SQLITE_ROW)
-        {
-            fprintf(file, "  <table:table-row>\n");
-            for (int i = 0; i < num_cols; i++)
-            {
-                const char *val = (const char *)sqlite3_column_text(stmt, i);
-                fprintf(file, "   <table:table-cell office:value-type=\"string\"><text:p>");
-                ods_escape_xml(file, val ? val : "");
-                fprintf(file, "</text:p></table:table-cell>\n");
-            }
-            fprintf(file, "  </table:table-row>\n");
-        }
-        sqlite3_finalize(stmt);
-    }
-
-    fprintf(file, " </table:table>\n");
-    fprintf(file, "</office:spreadsheet></office:body>\n");
-    fprintf(file, "</office:document-content>\n");
-    app_cerrar_exportacion(file, path, "Exportado a: ");
-    app_log_event("EXPORT_ODS", "Exportacion ODS generada");
-    return 1;
-}
-
-static int exportar_partidos_ods_local(void)
-{
-    const char *headers[] = {"Fecha", "Goles", "Asistencias", "Resultado",
-                             "Clima", "Dia",   "Cancha"
-                            };
-    return ods_exportar_tabla(
-               "Partidos",
-               "SELECT p.fecha_hora, p.goles, p.asistencias, p.resultado, p.clima, p.dia, can.nombre "
-               "FROM partido p LEFT JOIN cancha can ON p.cancha_id = can.id WHERE p.resultado > 0 ORDER "
-               "BY p.fecha_hora DESC",
-               headers, 7);
-}
-static int exportar_equipos_ods_local(void)
-{
-    const char *headers[] = {"Nombre", "Pais", "Ciudad", "Estadio"};
-    return ods_exportar_tabla(
-               "Equipos", "SELECT nombre, pais, ciudad, estadio FROM equipo ORDER BY nombre", headers, 4);
-}
-static int exportar_canchas_ods_local(void)
-{
-    const char *headers[] = {"Nombre", "Ciudad", "Capacidad"};
-    return ods_exportar_tabla(
-               "Canchas", "SELECT nombre, ciudad, capacidad FROM cancha ORDER BY nombre", headers, 3);
-}
-static int exportar_camisetas_ods_local(void)
-{
-    const char *headers[] = {"Nombre", "Club", "Temporada", "Talle"};
-    return ods_exportar_tabla(
-               "Camisetas", "SELECT nombre, club, temporada, talle FROM camisetas ORDER BY nombre",
-               headers, 4);
-}
-static int exportar_lesiones_ods_local(void)
-{
-    const char *headers[] = {"Jugador", "Descripcion", "Fecha", "Gravedad"};
-    return ods_exportar_tabla(
-               "Lesiones",
-               "SELECT j.nombre, l.descripcion, l.fecha, l.gravedad "
-               "FROM lesion l LEFT JOIN jugador j ON l.jugador_id = j.id ORDER BY l.fecha DESC",
-               headers, 4);
-}
-static int exportar_torneo_ods_local(void)
-{
-    const char *headers[] = {"Nombre", "Tipo", "Fecha Inicio", "Fecha Fin", "Estado"};
-    return ods_exportar_tabla(
-               "Torneos",
-               "SELECT nombre, tipo, fecha_inicio, fecha_fin, estado FROM torneo ORDER BY nombre", headers,
-               5);
-}
-
-int exportar_partidos_ods(void)
-{
-    return exportar_partidos_ods_local();
-}
-int exportar_equipos_ods(void)
-{
-    return exportar_equipos_ods_local();
-}
-int exportar_canchas_ods(void)
-{
-    return exportar_canchas_ods_local();
-}
-int exportar_camisetas_ods(void)
-{
-    return exportar_camisetas_ods_local();
-}
-int exportar_lesiones_ods(void)
-{
-    return exportar_lesiones_ods_local();
-}
-int exportar_torneo_ods(void)
-{
-    return exportar_torneo_ods_local();
-}
-
-static void menu_exportar_partidos_ods_fn(void)
-{
-    exportar_partidos_ods_local();
-}
-static void menu_exportar_equipos_ods_fn(void)
-{
-    exportar_equipos_ods_local();
-}
-static void menu_exportar_canchas_ods_fn(void)
-{
-    exportar_canchas_ods_local();
-}
-static void menu_exportar_camisetas_ods_fn(void)
-{
-    exportar_camisetas_ods_local();
-}
-static void menu_exportar_lesiones_ods_fn(void)
-{
-    exportar_lesiones_ods_local();
-}
-static void menu_exportar_torneo_ods_fn(void)
-{
-    exportar_torneo_ods_local();
-}
-
-void menu_exportar_ods(void)
-{
-    MenuItem items[] = {{1, "Exportar Partidos a ODS", &menu_exportar_partidos_ods_fn},
-        {2, "Exportar Equipos a ODS", &menu_exportar_equipos_ods_fn},
-        {3, "Exportar Canchas a ODS", &menu_exportar_canchas_ods_fn},
-        {4, "Exportar Camisetas a ODS", &menu_exportar_camisetas_ods_fn},
-        {5, "Exportar Lesiones a ODS", &menu_exportar_lesiones_ods_fn},
-        {6, "Exportar Torneos a ODS", &menu_exportar_torneo_ods_fn},
-        {0, "Volver", NULL}
-    };
-    ejecutar_menu("EXPORTAR A ODS", items, 7);
-}
-
-//------------------------------------------------------------------------------
-// XLSX export (ZIP-wrapped ODS XML)
-//------------------------------------------------------------------------------
-
 typedef struct
 {
     uint8_t *data;
@@ -479,7 +264,7 @@ static void dynbuf_free(DynBuf *buffer)
     buffer->cap = 0;
 }
 
-static void xlsx_escape_xml_buf(DynBuf *buffer, const char *texto)
+static void escribir_xml(DynBuf *buffer, const char *texto)
 {
     if (!texto)
     {
@@ -505,101 +290,210 @@ static void xlsx_escape_xml_buf(DynBuf *buffer, const char *texto)
             dynbuf_write(buffer, "&apos;", 6);
             break;
         default:
-            dynbuf_write(buffer, p, 1);
+            /* XML no admite caracteres de control. */
+            dynbuf_write(buffer, (unsigned char)*p < 0x20 ? " " : p, 1);
             break;
         }
     }
 }
 
-static void xlsx_write_type_data(DynBuf *buf, sqlite3_stmt *stmt, int col)
+static void dynbuf_texto(DynBuf *buffer, const char *texto)
 {
-    int col_type = sqlite3_column_type(stmt, col);
-    if (col_type == SQLITE_INTEGER)
+    dynbuf_write(buffer, texto, strlen(texto));
+}
+
+/* ---------- partes del ZIP ---------- */
+
+typedef struct
+{
+    const char *nombre;
+    const void *datos;
+    size_t largo;
+} ParteZip;
+
+#define MAX_PARTES 5
+
+/* Guarda las partes sin comprimir, en ese orden, en un archivo nuevo. */
+static int guardar_zip(const char *path, const ParteZip *partes, uint16_t cantidad)
+{
+    uint32_t crc[MAX_PARTES];
+    uint32_t inicio[MAX_PARTES];
+    uint32_t cd_size = 0;
+    uint16_t dtime = dos_time_now();
+    uint16_t ddate = dos_date_now();
+    FILE *file = NULL;
+    if (fopen_s(&file, path, "wb") != 0 || !file)
     {
-        char num[32];
-        snprintf(num, sizeof(num), "%d", sqlite3_column_int(stmt, col));
-        dynbuf_write(buf, num, strnlen_s(num, (size_t)-1));
+        ui_error("Error al crear archivo: %s\n", path);
+        return 0;
     }
-    else if (col_type == SQLITE_FLOAT)
+
+    for (uint16_t i = 0; i < cantidad; i++)
+    {
+        crc[i] = crc32_buf(partes[i].datos, partes[i].largo);
+        zip_write_local_header(file, partes[i].nombre, crc[i], (uint32_t)partes[i].largo, dtime,
+                               ddate, &inicio[i]);
+        fwrite(partes[i].datos, 1, partes[i].largo, file);
+    }
+
+    uint32_t cd_offset = (uint32_t)ftell(file);
+    for (uint16_t i = 0; i < cantidad; i++)
+    {
+        zip_write_central_dir(file, partes[i].nombre, crc[i], (uint32_t)partes[i].largo, dtime,
+                              ddate, inicio[i]);
+        cd_size += 46 + (uint32_t)strlen(partes[i].nombre);
+    }
+    zip_write_end(file, cd_offset, cd_size, cantidad);
+    return app_cerrar_exportacion(file, path, "Exportado a: ");
+}
+
+static ParteZip parte_texto(const char *nombre, const char *texto)
+{
+    return (ParteZip){nombre, texto, strlen(texto)};
+}
+
+/* ---------- tablas ---------- */
+
+typedef struct
+{
+    const char *extension;
+    const char *fila_abre;
+    const char *fila_cierra;
+    const char *numero_abre;
+    const char *numero_repite; /* ODS lleva el valor dos veces: dato y texto visible */
+    const char *numero_cierra;
+    const char *texto_abre;
+    const char *texto_cierra;
+} FormatoTabla;
+
+static const FormatoTabla FORMATO_ODS =
+{
+    "ods", "<table:table-row>", "</table:table-row>\n",
+    "<table:table-cell office:value-type=\"float\" office:value=\"", "\"><text:p>",
+    "</text:p></table:table-cell>",
+    "<table:table-cell office:value-type=\"string\"><text:p>", "</text:p></table:table-cell>"
+};
+
+static const FormatoTabla FORMATO_XLSX =
+{
+    "xlsx", "<row>", "</row>\n", "<c><v>", NULL, "</v></c>",
+    "<c t=\"inlineStr\"><is><t xml:space=\"preserve\">", "</t></is></c>"
+};
+
+static void escribir_celda(DynBuf *buf, const FormatoTabla *formato, sqlite3_stmt *stmt, int col)
+{
+    int tipo = sqlite3_column_type(stmt, col);
+    if (tipo == SQLITE_INTEGER || tipo == SQLITE_FLOAT)
     {
         char num[64];
-        snprintf(num, sizeof(num), "%.2f", sqlite3_column_double(stmt, col));
-        dynbuf_write(buf, num, strnlen_s(num, (size_t)-1));
+        snprintf(num, sizeof(num), "%.10g", sqlite3_column_double(stmt, col));
+        dynbuf_texto(buf, formato->numero_abre);
+        dynbuf_texto(buf, num);
+        if (formato->numero_repite)
+        {
+            dynbuf_texto(buf, formato->numero_repite);
+            dynbuf_texto(buf, num);
+        }
+        dynbuf_texto(buf, formato->numero_cierra);
+        return;
     }
-    else if (col_type != SQLITE_NULL)
-    {
-        const char *txt = (const char *)sqlite3_column_text(stmt, col);
-        xlsx_escape_xml_buf(buf, txt);
-    }
+    const char *texto = (const char *)sqlite3_column_text(stmt, col);
+    dynbuf_texto(buf, formato->texto_abre);
+    escribir_xml(buf, texto ? texto : "");
+    dynbuf_texto(buf, formato->texto_cierra);
 }
 
-static void xlsx_write_cell(DynBuf *buf, sqlite3_stmt *stmt, int col)
+static void escribir_filas(DynBuf *buf, const FormatoTabla *formato, const char *sql,
+                           const char *encabezados[], int num_cols)
 {
-    dynbuf_write(buf, "    <Cell><Data ss:Type=\"", 25);
-    int col_type = sqlite3_column_type(stmt, col);
-    if (col_type == SQLITE_INTEGER || col_type == SQLITE_FLOAT)
-    {
-        dynbuf_write(buf, "Number", 6);
-    }
-    else
-    {
-        dynbuf_write(buf, "String", 6);
-    }
-    dynbuf_write(buf, "\">", 2);
-    xlsx_write_type_data(buf, stmt, col);
-    dynbuf_write(buf, "</Data></Cell>\n", 15);
-}
-
-static int xlsx_generar_xml(const char *nombre_hoja, const char *sql, const char *encabezados[],
-                            int num_cols, DynBuf *buf)
-{
-    dynbuf_write(buf, "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n", 40);
-    dynbuf_write(buf, "<?mso-application progid=\"Excel.Sheet\"?>\n", 43);
-    dynbuf_write(buf,
-                 "<Workbook xmlns=\"urn:schemas-microsoft-com:office:spreadsheet\"\n"
-                 " xmlns:ss=\"urn:schemas-microsoft-com:office:spreadsheet\">\n",
-                 117);
-    dynbuf_printf(buf, " <Worksheet ss:Name=\"%s\">\n", nombre_hoja);
-    dynbuf_write(buf, "  <Table>\n", 10);
-
-    // Header row
-    dynbuf_write(buf, "   <Row>\n", 9);
+    dynbuf_texto(buf, formato->fila_abre);
     for (int i = 0; i < num_cols; i++)
     {
-        dynbuf_write(buf, "    <Cell><Data ss:Type=\"String\">", 34);
-        xlsx_escape_xml_buf(buf, encabezados[i] ? encabezados[i] : "");
-        dynbuf_write(buf, "</Data></Cell>\n", 15);
+        dynbuf_texto(buf, formato->texto_abre);
+        escribir_xml(buf, encabezados[i] ? encabezados[i] : "");
+        dynbuf_texto(buf, formato->texto_cierra);
     }
-    dynbuf_write(buf, "   </Row>\n", 10);
+    dynbuf_texto(buf, formato->fila_cierra);
 
-    // Data rows
     sqlite3_stmt *stmt;
     if (preparar_stmt(sql, &stmt))
     {
         while (sqlite3_step(stmt) == SQLITE_ROW)
         {
-            dynbuf_write(buf, "   <Row>\n", 9);
+            dynbuf_texto(buf, formato->fila_abre);
             for (int i = 0; i < num_cols; i++)
             {
-                xlsx_write_cell(buf, stmt, i);
+                escribir_celda(buf, formato, stmt, i);
             }
-            dynbuf_write(buf, "   </Row>\n", 10);
+            dynbuf_texto(buf, formato->fila_cierra);
         }
         sqlite3_finalize(stmt);
     }
-
-    dynbuf_write(buf, "  </Table>\n", 11);
-    dynbuf_write(buf, " </Worksheet>\n", 14);
-    dynbuf_write(buf, "</Workbook>\n", 12);
-
-    return 1;
 }
 
-static int xlsx_exportar_tabla(const char *nombre_hoja, const char *sql, const char *encabezados[],
-                               int num_cols)
+#define XML_INICIO "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n"
+#define OOXML "http://schemas.openxmlformats.org/"
+#define ODF "urn:oasis:names:tc:opendocument:xmlns:"
+#define TIPO_ODS "application/vnd.oasis.opendocument.spreadsheet"
+
+static int guardar_ods(const char *path, const DynBuf *contenido)
+{
+    /* "mimetype" tiene que ser la primera parte: asi se reconoce un ODS. */
+    ParteZip partes[] =
+    {
+        parte_texto("mimetype", TIPO_ODS),
+        parte_texto("META-INF/manifest.xml",
+                    XML_INICIO "<manifest:manifest xmlns:manifest=\"" ODF "manifest:1.0\" "
+                    "manifest:version=\"1.2\">"
+                    "<manifest:file-entry manifest:full-path=\"/\" manifest:version=\"1.2\" "
+                    "manifest:media-type=\"" TIPO_ODS "\"/>"
+                    "<manifest:file-entry manifest:full-path=\"content.xml\" "
+                    "manifest:media-type=\"text/xml\"/></manifest:manifest>"),
+        {"content.xml", contenido->data, contenido->len}
+    };
+    return guardar_zip(path, partes, 3);
+}
+
+static int guardar_xlsx(const char *path, const char *nombre_hoja, const DynBuf *contenido)
+{
+    char libro[512];
+    snprintf(libro, sizeof(libro),
+             XML_INICIO "<workbook xmlns=\"" OOXML "spreadsheetml/2006/main\" "
+             "xmlns:r=\"" OOXML "officeDocument/2006/relationships\"><sheets>"
+             "<sheet name=\"%s\" sheetId=\"1\" r:id=\"rId1\"/></sheets></workbook>", nombre_hoja);
+    ParteZip partes[] =
+    {
+        parte_texto("[Content_Types].xml",
+                    XML_INICIO "<Types xmlns=\"" OOXML "package/2006/content-types\">"
+                    "<Default Extension=\"rels\" "
+                    "ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/>"
+                    "<Default Extension=\"xml\" ContentType=\"application/xml\"/>"
+                    "<Override PartName=\"/xl/workbook.xml\" ContentType=\"application/"
+                    "vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml\"/>"
+                    "<Override PartName=\"/xl/worksheets/sheet1.xml\" ContentType=\"application/"
+                    "vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\"/></Types>"),
+        parte_texto("_rels/.rels",
+                    XML_INICIO "<Relationships xmlns=\"" OOXML "package/2006/relationships\">"
+                    "<Relationship Id=\"rId1\" Type=\"" OOXML
+                    "officeDocument/2006/relationships/officeDocument\" "
+                    "Target=\"xl/workbook.xml\"/></Relationships>"),
+        parte_texto("xl/workbook.xml", libro),
+        parte_texto("xl/_rels/workbook.xml.rels",
+                    XML_INICIO "<Relationships xmlns=\"" OOXML "package/2006/relationships\">"
+                    "<Relationship Id=\"rId1\" Type=\"" OOXML
+                    "officeDocument/2006/relationships/worksheet\" "
+                    "Target=\"worksheets/sheet1.xml\"/></Relationships>"),
+        {"xl/worksheets/sheet1.xml", contenido->data, contenido->len}
+    };
+    return guardar_zip(path, partes, MAX_PARTES);
+}
+
+static int exportar_tabla(const FormatoTabla *formato, const char *nombre_hoja, const char *sql,
+                          const char *encabezados[], int num_cols)
 {
     char filename[256];
-    snprintf(filename, sizeof(filename), "%s_%ld.xlsx", nombre_hoja, (long)time(NULL));
+    snprintf(filename, sizeof(filename), "%s_%ld.%s", nombre_hoja, (long)time(NULL),
+             formato->extension);
     char *path = get_export_path(filename);
     if (!path || !path[0])
     {
@@ -608,65 +502,136 @@ static int xlsx_exportar_tabla(const char *nombre_hoja, const char *sql, const c
     }
 
     DynBuf buf;
+    int ok;
     dynbuf_init(&buf);
-    if (!xlsx_generar_xml(nombre_hoja, sql, encabezados, num_cols, &buf))
+    if (formato == &FORMATO_ODS)
     {
-        dynbuf_free(&buf);
-        return 0;
+        dynbuf_printf(&buf, XML_INICIO "<office:document-content xmlns:office=\"" ODF "office:1.0\" "
+                      "xmlns:table=\"" ODF "table:1.0\" xmlns:text=\"" ODF "text:1.0\" "
+                      "office:version=\"1.2\"><office:body><office:spreadsheet>"
+                      "<table:table table:name=\"%s\">\n", nombre_hoja);
+        escribir_filas(&buf, formato, sql, encabezados, num_cols);
+        dynbuf_texto(&buf, "</table:table></office:spreadsheet></office:body>"
+                     "</office:document-content>\n");
+        ok = guardar_ods(path, &buf);
     }
-
-    // Write ZIP wrapper
-    FILE *file = NULL;
-    if (fopen_s(&file, path, "wb") != 0 || !file)
+    else
     {
-        ui_error("Error al crear archivo: %s\n", path);
-        dynbuf_free(&buf);
-        return 0;
+        dynbuf_texto(&buf, XML_INICIO "<worksheet xmlns=\"" OOXML "spreadsheetml/2006/main\">"
+                     "<sheetData>\n");
+        escribir_filas(&buf, formato, sql, encabezados, num_cols);
+        dynbuf_texto(&buf, "</sheetData></worksheet>\n");
+        ok = guardar_xlsx(path, nombre_hoja, &buf);
     }
-
-    uint32_t crc = crc32_buf(buf.data, buf.len);
-    uint16_t dtime = dos_time_now();
-    uint16_t ddate = dos_date_now();
-
-    // Write ZIP (1 entry: content.xml inside xl/ folder)
-    const char *entry_name = "xl/content.xml";
-    uint32_t local_offset;
-    zip_write_local_header(file, entry_name, crc, (uint32_t)buf.len, dtime, ddate, &local_offset);
-    fwrite(buf.data, 1, buf.len, file);
-
-    // [Content_Types].xml entry
-    const char *types_name = "[Content_Types].xml";
-    char types_xml[512];
-    snprintf(types_xml, sizeof(types_xml),
-             "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
-             "<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\">"
-             "<Default Extension=\"xml\" ContentType=\"application/xml\"/>"
-             "<Override PartName=\"/xl/content.xml\" "
-             "ContentType=\"application/vnd.ms-excel.sheet.macroEnabled.main+xml\"/>"
-             "</Types>");
-    uint32_t types_crc = crc32_buf((const uint8_t *)types_xml, strnlen_s(types_xml, (size_t)-1));
-    uint32_t types_offset;
-    zip_write_local_header(file, types_name, types_crc, (uint32_t)strnlen_s(types_xml, (size_t)-1),
-                           dtime, ddate, &types_offset);
-    fwrite(types_xml, 1, strnlen_s(types_xml, (size_t)-1), file);
-
-    // Central directory
-    uint32_t cd_offset = (uint32_t)ftell(file);
-    uint32_t cd_size = 0;
-
-    zip_write_central_dir(file, entry_name, crc, (uint32_t)buf.len, dtime, ddate, local_offset);
-    cd_size += 46 + (uint16_t)strnlen_s(entry_name, (size_t)-1);
-    zip_write_central_dir(file, types_name, types_crc, (uint32_t)strnlen_s(types_xml, (size_t)-1),
-                          dtime, ddate, types_offset);
-    cd_size += 46 + (uint16_t)strnlen_s(types_name, (size_t)-1);
-
-    zip_write_end(file, cd_offset, cd_size, 2);
-
     dynbuf_free(&buf);
-    app_cerrar_exportacion(file, path, "Exportado a: ");
-    app_log_event("EXPORT_XLSX", "Exportacion XLSX generada");
-    return 1;
+    app_log_event("EXPORT_TABLA", ok ? "Planilla generada" : "No se pudo generar la planilla");
+    return ok;
 }
+
+static int ods_exportar_tabla(const char *nombre_hoja, const char *sql, const char *encabezados[],
+                              int num_cols)
+{
+    return exportar_tabla(&FORMATO_ODS, nombre_hoja, sql, encabezados, num_cols);
+}
+
+static int xlsx_exportar_tabla(const char *nombre_hoja, const char *sql, const char *encabezados[],
+                               int num_cols)
+{
+    return exportar_tabla(&FORMATO_XLSX, nombre_hoja, sql, encabezados, num_cols);
+}
+
+static int exportar_partidos_ods_local(void)
+{
+    const char *headers[] = {"Fecha", "Goles", "Asistencias", "Resultado",
+                             "Clima", "Dia",   "Cancha"
+                            };
+    return ods_exportar_tabla(
+               "Partidos",
+               "SELECT p.fecha_hora, p.goles, p.asistencias, p.resultado, p.clima, p.dia, can.nombre "
+               "FROM partido p LEFT JOIN cancha can ON p.cancha_id = can.id WHERE p.resultado > 0 ORDER "
+               "BY p.fecha_hora DESC",
+               headers, 7);
+}
+static int exportar_equipos_ods_local(void)
+{
+    const char *headers[] = {"Nombre", "Tipo", "Futbol", "Jugadores"};
+    return ods_exportar_tabla(
+               "Equipos", "SELECT nombre, CASE tipo WHEN 0 THEN 'Fijo' ELSE 'Momentaneo' END, "
+               "CASE tipo_futbol WHEN 0 THEN 5 WHEN 1 THEN 7 WHEN 2 THEN 8 ELSE 11 END, "
+               "num_jugadores FROM equipo ORDER BY nombre", headers, 4);
+}
+static int exportar_canchas_ods_local(void)
+{
+    const char *headers[] = {"Nombre", "Localidad", "Canchas"};
+    return ods_exportar_tabla(
+               "Canchas", "SELECT nombre, localidad, cantidad_canchas FROM cancha ORDER BY nombre", headers, 3);
+}
+static int exportar_camisetas_ods_local(void)
+{
+    const char *headers[] = {"Nombre", "Marca", "Temporada", "Color"};
+    return ods_exportar_tabla(
+               "Camisetas", "SELECT nombre, marca, temporada, color_principal FROM camiseta ORDER BY nombre",
+               headers, 4);
+}
+static int exportar_lesiones_ods_local(void)
+{
+    const char *headers[] = {"Jugador", "Tipo", "Descripcion", "Fecha", "Estado"};
+    return ods_exportar_tabla(
+               "Lesiones",
+               "SELECT jugador, tipo, descripcion, fecha, estado FROM lesion "
+               "ORDER BY " SQL_FECHA_ORD("fecha") " DESC",
+               headers, 5);
+}
+static int exportar_torneo_ods_local(void)
+{
+    const char *headers[] = {"Nombre", "Equipos", "Fase"};
+    return ods_exportar_tabla(
+               "Torneos",
+               "SELECT nombre, cantidad_equipos, fase_actual FROM torneo ORDER BY nombre", headers,
+               3);
+}
+
+static void menu_exportar_partidos_ods_fn(void)
+{
+    exportar_partidos_ods_local();
+}
+static void menu_exportar_equipos_ods_fn(void)
+{
+    exportar_equipos_ods_local();
+}
+static void menu_exportar_canchas_ods_fn(void)
+{
+    exportar_canchas_ods_local();
+}
+static void menu_exportar_camisetas_ods_fn(void)
+{
+    exportar_camisetas_ods_local();
+}
+static void menu_exportar_lesiones_ods_fn(void)
+{
+    exportar_lesiones_ods_local();
+}
+static void menu_exportar_torneo_ods_fn(void)
+{
+    exportar_torneo_ods_local();
+}
+
+void menu_exportar_ods(void)
+{
+    MenuItem items[] = {{1, "Exportar Partidos a ODS", &menu_exportar_partidos_ods_fn},
+        {2, "Exportar Equipos a ODS", &menu_exportar_equipos_ods_fn},
+        {3, "Exportar Canchas a ODS", &menu_exportar_canchas_ods_fn},
+        {4, "Exportar Camisetas a ODS", &menu_exportar_camisetas_ods_fn},
+        {5, "Exportar Lesiones a ODS", &menu_exportar_lesiones_ods_fn},
+        {6, "Exportar Torneos a ODS", &menu_exportar_torneo_ods_fn},
+        {0, "Volver", NULL}
+    };
+    ejecutar_menu("EXPORTAR A ODS", items, 7);
+}
+
+//------------------------------------------------------------------------------
+// XLSX export (ZIP-wrapped ODS XML)
+//------------------------------------------------------------------------------
 
 static int exportar_partidos_xlsx_local(void)
 {
@@ -681,68 +646,45 @@ static int exportar_partidos_xlsx_local(void)
 
 static int exportar_equipos_xlsx_local(void)
 {
-    const char *headers[] = {"Nombre", "Pais", "Ciudad", "Estadio"};
+    const char *headers[] = {"Nombre", "Tipo", "Futbol", "Jugadores"};
     return xlsx_exportar_tabla(
-               "Equipos", "SELECT nombre, pais, ciudad, estadio FROM equipo ORDER BY nombre", headers, 4);
+               "Equipos", "SELECT nombre, CASE tipo WHEN 0 THEN 'Fijo' ELSE 'Momentaneo' END, "
+               "CASE tipo_futbol WHEN 0 THEN 5 WHEN 1 THEN 7 WHEN 2 THEN 8 ELSE 11 END, "
+               "num_jugadores FROM equipo ORDER BY nombre", headers, 4);
 }
 
 static int exportar_canchas_xlsx_local(void)
 {
-    const char *headers[] = {"Nombre", "Ciudad", "Capacidad"};
+    const char *headers[] = {"Nombre", "Localidad", "Canchas"};
     return xlsx_exportar_tabla(
-               "Canchas", "SELECT nombre, ciudad, capacidad FROM cancha ORDER BY nombre", headers, 3);
+               "Canchas", "SELECT nombre, localidad, cantidad_canchas FROM cancha ORDER BY nombre", headers, 3);
 }
 
 static int exportar_camisetas_xlsx_local(void)
 {
-    const char *headers[] = {"Nombre", "Club", "Temporada", "Talle"};
+    const char *headers[] = {"Nombre", "Marca", "Temporada", "Color"};
     return xlsx_exportar_tabla(
-               "Camisetas", "SELECT nombre, club, temporada, talle FROM camisetas ORDER BY nombre",
+               "Camisetas", "SELECT nombre, marca, temporada, color_principal FROM camiseta ORDER BY nombre",
                headers, 4);
 }
 
 static int exportar_lesiones_xlsx_local(void)
 {
-    const char *headers[] = {"Jugador", "Descripcion", "Fecha", "Gravedad"};
+    const char *headers[] = {"Jugador", "Tipo", "Descripcion", "Fecha", "Estado"};
     return xlsx_exportar_tabla(
                "Lesiones",
-               "SELECT j.nombre, l.descripcion, l.fecha, l.gravedad "
-               "FROM lesion l LEFT JOIN jugador j ON l.jugador_id=j.id ORDER BY l.fecha DESC",
-               headers, 4);
+               "SELECT jugador, tipo, descripcion, fecha, estado FROM lesion "
+               "ORDER BY " SQL_FECHA_ORD("fecha") " DESC",
+               headers, 5);
 }
 
 static int exportar_torneo_xlsx_local(void)
 {
-    const char *headers[] = {"Nombre", "Tipo", "Fecha Inicio", "Fecha Fin", "Estado"};
+    const char *headers[] = {"Nombre", "Equipos", "Fase"};
     return xlsx_exportar_tabla(
                "Torneos",
-               "SELECT nombre, tipo, fecha_inicio, fecha_fin, estado FROM torneo ORDER BY nombre", headers,
-               5);
-}
-
-int exportar_partidos_xlsx(void)
-{
-    return exportar_partidos_xlsx_local();
-}
-int exportar_equipos_xlsx(void)
-{
-    return exportar_equipos_xlsx_local();
-}
-int exportar_canchas_xlsx(void)
-{
-    return exportar_canchas_xlsx_local();
-}
-int exportar_camisetas_xlsx(void)
-{
-    return exportar_camisetas_xlsx_local();
-}
-int exportar_lesiones_xlsx(void)
-{
-    return exportar_lesiones_xlsx_local();
-}
-int exportar_torneo_xlsx(void)
-{
-    return exportar_torneo_xlsx_local();
+               "SELECT nombre, cantidad_equipos, fase_actual FROM torneo ORDER BY nombre", headers,
+               3);
 }
 
 static void menu_exportar_partidos_xlsx_fn(void)

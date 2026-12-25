@@ -799,16 +799,16 @@ static void configurar_visor_preferido_imagen(void)
     if (preparar_stmt(&stmt, "INSERT OR IGNORE INTO settings(id, theme, language, mode, text_size, "
                       "image_viewer) VALUES(1, 0, 0, 0, 1, '')"))
     {
-        sqlite3_step(stmt);
-        sqlite3_finalize(stmt);
+        db_stmt_ejecutar(stmt);
     }
 
     if (preparar_stmt(&stmt, "UPDATE settings SET image_viewer = ? WHERE id = 1"))
     {
         sqlite3_bind_text(stmt, 1, nuevo, -1, DB_TRANSIENT);
-        sqlite3_step(stmt);
-        sqlite3_finalize(stmt);
-        printf("Visor guardado: %s\n", nuevo);
+        if (db_stmt_ejecutar(stmt))
+        {
+            printf("Visor guardado: %s\n", nuevo);
+        }
     }
     pause_console();
 }

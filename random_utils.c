@@ -72,7 +72,7 @@ int secure_rand_range(int max)
     {
         return -1;
     }
-    unsigned int r = (rand_bytes[0] << 24) | (rand_bytes[1] << 16) |
+    unsigned int r = ((unsigned int)rand_bytes[0] << 24) | (rand_bytes[1] << 16) |
                      (rand_bytes[2] << 8) | rand_bytes[3];
     return (int)(r % (unsigned int)max);
 }

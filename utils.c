@@ -4,11 +4,10 @@
 #include "db.h"
 #include "export.h"
 #include "export_partidos_helpers.h"
-#include "menu.h"
 #include "pbkdf2_sha256.h"
+#include "random_utils.h"
 #include <ctype.h>
 #include <errno.h>
-#include <inttypes.h>
 #include <limits.h>
 #include <locale.h>
 #include <math.h>
@@ -24,11 +23,9 @@
 #include <windows.h>
 #include <commdlg.h>
 #include <conio.h>
-#include <direct.h>
 #include <io.h>
 #include <process.h>
 #include <shellapi.h>
-#define MKDIR(path) _mkdir(path)
 #else
 #include <fcntl.h>
 #include <signal.h>
@@ -37,28 +34,10 @@
 #include <sys/wait.h>
 #include <termios.h>
 #include <unistd.h>
-#define MKDIR(path) mkdir(path, 0755)
 #endif
 
 #ifndef _WIN32
 extern char **environ;
-#endif
-
-#include "random_utils.h"
-
-#ifdef _WIN32
-/* Funcion deshabilitada: evitar maximizar la consola automaticamente
- * Se deja como no-op para que el usuario pueda cerrar/reducir la ventana.
- */
-void ensure_console_maximized_windows(void)
-{
-    /* Intencionalmente vacio */
-}
-#else
-void ensure_console_maximized_windows(void)
-{
-    /* No-op en otros sistemas */
-}
 #endif
 
 int db_prepare_stmt(sqlite3_stmt **stmt, const char *sql)
@@ -74,9 +53,60 @@ int db_prepare_stmt(sqlite3_stmt **stmt, const char *sql)
     return 1;
 }
 
+int db_transaccion_iniciar(void)
+{
+    if (sqlite3_exec(db, "BEGIN IMMEDIATE", NULL, NULL, NULL) != SQLITE_OK)
+    {
+        ui_error("No se pudo empezar a guardar: %s\n", sqlite3_errmsg(db));
+        return 0;
+    }
+    return 1;
+}
+
+int db_transaccion_confirmar(void)
+{
+    if (sqlite3_exec(db, "COMMIT", NULL, NULL, NULL) != SQLITE_OK)
+    {
+        ui_error("No se guardaron los cambios: %s\n", sqlite3_errmsg(db));
+        sqlite3_exec(db, "ROLLBACK", NULL, NULL, NULL);
+        return 0;
+    }
+    return 1;
+}
+
 void db_stmt_release(sqlite3_stmt *stmt)
 {
     sqlite3_finalize(stmt);
+}
+
+const char *db_motivo_error(void)
+{
+    return sqlite3_extended_errcode(db) == SQLITE_CONSTRAINT_FOREIGNKEY
+           ? "otros datos dependen de este registro, o falta uno que tendria que existir"
+           : sqlite3_errmsg(db);
+}
+
+int db_stmt_ejecutar(sqlite3_stmt *stmt)
+{
+    int ok = sqlite3_step(stmt) == SQLITE_DONE;
+    if (!ok)
+    {
+        ui_error("No se pudo guardar: %s\n", db_motivo_error());
+        app_log_event("DB", sqlite3_errmsg(db));
+    }
+    sqlite3_finalize(stmt);
+    return ok;
+}
+
+int db_ejecutar_por_id(const char *sql, int id)
+{
+    sqlite3_stmt *stmt;
+    if (!db_prepare_stmt_with_error(&stmt, sql, "No se pudo guardar"))
+    {
+        return 0;
+    }
+    sqlite3_bind_int(stmt, 1, id);
+    return db_stmt_ejecutar(stmt);
 }
 
 int db_prepare_stmt_with_error(sqlite3_stmt **stmt, const char *sql, const char *error_message)
@@ -115,221 +145,22 @@ int db_actualizar_texto_por_id(const char *sql, const char *texto, int id)
     return ok;
 }
 
-float utils_clamp_float(float value, float minv, float maxv)
+int db_ejecutar_todas_por_id(const char *const sqls[], int id)
 {
-    if (value < minv)
+    if (!db_transaccion_iniciar())
     {
-        return minv;
+        return 0;
     }
-    if (value > maxv)
+    for (int i = 0; sqls[i]; i++)
     {
-        return maxv;
-    }
-    return value;
-}
-
-int utils_clamp_int(int value, int minv, int maxv)
-{
-    if (value < minv)
-    {
-        return minv;
-    }
-    if (value > maxv)
-    {
-        return maxv;
-    }
-    return value;
-}
-
-static uint64_t auth_fnv1a64_update(uint64_t hash, const unsigned char *data, size_t len)
-{
-    const uint64_t prime = 1099511628211ULL;
-    for (size_t i = 0; i < len; i++)
-    {
-        hash ^= (uint64_t)data[i];
-        hash *= prime;
-    }
-    return hash;
-}
-
-static uint64_t auth_fnv1a64_string(const char *text)
-{
-    const uint64_t offset_basis = 14695981039346656037ULL;
-    if (!text)
-    {
-        return offset_basis;
-    }
-    return auth_fnv1a64_update(offset_basis, (const unsigned char *)text, strlen_s(text, SIZE_MAX));
-}
-
-int auth_generate_salt_hex(char *salt_out, size_t out_size)
-{
-    static const char hex[] = "0123456789abcdef";
-    unsigned char salt[16];
-
-    if (!salt_out || out_size < 33)
-    {
-        if (salt_out && out_size > 0)
+        if (!db_ejecutar_por_id(sqls[i], id))
         {
-            salt_out[0] = '\0';
-        }
-        return 0;
-    }
-
-    /* Una sal de reloj y hora es predecible y se repite: mejor no guardar. */
-    if (secure_random_bytes(salt, sizeof(salt)) != 0)
-    {
-        salt_out[0] = '\0';
-        return 0;
-    }
-
-    for (int i = 0; i < 16; i++)
-    {
-        salt_out[(size_t)i * 2] = hex[(salt[i] >> 4) & 0x0F];
-        salt_out[(size_t)i * 2 + 1] = hex[salt[i] & 0x0F];
-    }
-    salt_out[32] = '\0';
-    return 1;
-}
-
-/* OWASP (2023) pide 600.000 iteraciones para PBKDF2-HMAC-SHA256. Va guardado en
- * cada hash, asi que se puede subir sin romper los hashes existentes. */
-static constexpr unsigned long AUTH_PBKDF2_ITERACIONES = 600000;
-static constexpr unsigned long AUTH_PBKDF2_ITERACIONES_MAX = 10000000;
-#define AUTH_PREFIJO_PBKDF2 "pbkdf2-sha256$"
-
-/* El hash mas largo ("pbkdf2-sha256$" + 8 digitos + "$" + 64 hex + NUL) tiene
- * que entrar en AUTH_HASH_SIZE: si no, recien al guardar quedaria vacio y la
- * contrasena no se podria verificar. */
-static_assert(AUTH_PBKDF2_ITERACIONES <= AUTH_PBKDF2_ITERACIONES_MAX);
-static_assert(AUTH_PBKDF2_ITERACIONES_MAX < 100000000UL);
-static_assert(sizeof(AUTH_PREFIJO_PBKDF2) - 1 + 8 + 1 + 2 * SHA256_DIGEST_LEN + 1 <=
-              AUTH_HASH_SIZE);
-
-/* Hash de las versiones anteriores (dos pasadas de FNV-1a): solo para verificar
- * contrasenas guardadas antes de PBKDF2 y migrarlas. */
-static void auth_legacy_fnv_hash(const char *plain_password, const char *salt_hex,
-                                 char *hash_out, size_t out_size)
-{
-    char round_input[512];
-    uint64_t h1;
-    uint64_t h2;
-
-    snprintf(round_input, sizeof(round_input), "%s:%s", salt_hex, plain_password);
-    h1 = auth_fnv1a64_string(round_input);
-    snprintf(round_input, sizeof(round_input), "%s:%016" PRIx64 ":%s", plain_password, h1,
-             salt_hex);
-    h2 = auth_fnv1a64_string(round_input);
-    secure_zero(round_input, sizeof(round_input));
-    snprintf(hash_out, out_size, "%016" PRIx64, h2);
-}
-
-/* Escribe "pbkdf2-sha256$<iteraciones>$<64 hex>". Devuelve 0 si no entra. */
-static int auth_pbkdf2_hash(const char *plain_password, const char *salt_hex,
-                            unsigned long iteraciones, char *hash_out, size_t out_size)
-{
-    unsigned char derivada[SHA256_DIGEST_LEN];
-    int ok = pbkdf2_hmac_sha256((const unsigned char *)plain_password, strlen(plain_password),
-                                (const unsigned char *)salt_hex, strlen(salt_hex), iteraciones,
-                                derivada, sizeof(derivada));
-    int escrito = ok ? snprintf(hash_out, out_size, AUTH_PREFIJO_PBKDF2 "%lu$", iteraciones) : -1;
-
-    if (escrito < 0 || (size_t)escrito + sizeof(derivada) * 2 >= out_size)
-    {
-        secure_zero(derivada, sizeof(derivada));
-        hash_out[0] = '\0';
-        return 0;
-    }
-    for (size_t i = 0; i < sizeof(derivada); i++)
-    {
-        snprintf(hash_out + escrito + i * 2, 3, "%02x", derivada[i]);
-    }
-    secure_zero(derivada, sizeof(derivada));
-    return 1;
-}
-
-/* Compara sin cortar en el primer byte distinto, para no filtrar por tiempo
- * cuantos caracteres del hash coinciden. */
-static int auth_iguales_tiempo_constante(const char *a, const char *b)
-{
-    size_t largo_a = strlen(a);
-    size_t largo_b = strlen(b);
-    size_t comun = largo_a < largo_b ? largo_a : largo_b;
-    unsigned char diferencia = (unsigned char)(largo_a != largo_b);
-
-    for (size_t i = 0; i < comun; i++)
-    {
-        diferencia |= (unsigned char)(a[i] ^ b[i]);
-    }
-    return diferencia == 0;
-}
-
-void auth_build_password_hash(const char *plain_password, const char *salt_hex, char *hash_out,
-                              size_t out_size)
-{
-    if (!hash_out || out_size == 0)
-    {
-        return;
-    }
-    hash_out[0] = '\0';
-    if (plain_password && salt_hex)
-    {
-        auth_pbkdf2_hash(plain_password, salt_hex, AUTH_PBKDF2_ITERACIONES, hash_out, out_size);
-    }
-}
-
-int auth_password_matches(const char *plain_password, const char *salt_hex,
-                          const char *stored_hash, int *rehash)
-{
-    char calculado[AUTH_HASH_SIZE];
-    size_t largo_prefijo = strlen(AUTH_PREFIJO_PBKDF2);
-    int ok = 0;
-    int viejo = 1;
-
-    if (rehash)
-    {
-        *rehash = 0;
-    }
-    if (!plain_password || !salt_hex || !stored_hash || stored_hash[0] == '\0')
-    {
-        return 0;
-    }
-
-    if (strncmp(stored_hash, AUTH_PREFIJO_PBKDF2, largo_prefijo) == 0)
-    {
-        const char *numero = stored_hash + largo_prefijo;
-        char *fin = NULL;
-        errno = 0;
-        unsigned long iteraciones = isdigit((unsigned char)numero[0])
-                                    ? strtoul(numero, &fin, 10)
-                                    : 0;
-        /* El tope evita que una base modificada a mano cuelgue el login. */
-        if (iteraciones == 0 || errno == ERANGE || *fin != '$' ||
-                iteraciones > AUTH_PBKDF2_ITERACIONES_MAX)
-        {
+            sqlite3_exec(db, "ROLLBACK", NULL, NULL, NULL);
             return 0;
         }
-        ok = auth_pbkdf2_hash(plain_password, salt_hex, iteraciones, calculado,
-                              sizeof(calculado)) &&
-             auth_iguales_tiempo_constante(calculado, stored_hash);
-        viejo = iteraciones < AUTH_PBKDF2_ITERACIONES;
     }
-    else
-    {
-        auth_legacy_fnv_hash(plain_password, salt_hex, calculado, sizeof(calculado));
-        ok = auth_iguales_tiempo_constante(calculado, stored_hash);
-    }
-
-    secure_zero(calculado, sizeof(calculado));
-    if (ok && rehash)
-    {
-        *rehash = viejo;
-    }
-    return ok;
+    return db_transaccion_confirmar();
 }
-
-static int auth_username_exists(sqlite3 *auth_db, const char *username);
-static int auth_upsert_user(sqlite3 *auth_db, const char *username, const char *plain_password);
 
 int utils_get_env_var_copy(const char *name, char *buffer, size_t size)
 {
@@ -365,430 +196,6 @@ int utils_get_env_var_copy(const char *name, char *buffer, size_t size)
     strncpy_s(buffer, size, value, _TRUNCATE);
     return buffer[0] != '\0';
 #endif
-}
-
-static int app_build_local_appdata_path([[maybe_unused]] char *dest,
-                                        [[maybe_unused]] size_t size,
-                                        [[maybe_unused]] const char *suffix)
-{
-#ifdef _WIN32
-    char local_app_data[1024] = {0};
-    if (!dest || size == 0 || !suffix)
-    {
-        return 0;
-    }
-
-    if (!utils_get_env_var_copy("LOCALAPPDATA", local_app_data, sizeof(local_app_data)))
-    {
-        return 0;
-    }
-
-    if (strcpy_s(dest, size, local_app_data) != 0)
-    {
-        return 0;
-    }
-    if (strcat_s(dest, size, "\\MiFutbolC") != 0)
-    {
-        return 0;
-    }
-
-    if (suffix[0] != '\0')
-    {
-        if (strcat_s(dest, size, "\\") != 0)
-        {
-            return 0;
-        }
-        if (strcat_s(dest, size, suffix) != 0)
-        {
-            return 0;
-        }
-    }
-    return 1;
-#else
-    return 0;
-#endif
-}
-
-static void auth_get_db_path(char *path, size_t size)
-{
-#ifdef _WIN32
-    char local_app_data[1024] = {0};
-    if (utils_get_env_var_copy("LOCALAPPDATA", local_app_data, sizeof(local_app_data)) &&
-            strcpy_s(path, size, local_app_data) == 0 &&
-            strcat_s(path, size, "\\MiFutbolC\\data\\users.db") == 0)
-    {
-        return;
-    }
-#endif
-    strcpy_s(path, size, "./data/users.db");
-}
-
-static void build_user_file_path(char *dest, size_t size, const char *base_dir,
-                                 const char *username, const char *ext)
-{
-    char filename[128];
-    snprintf(filename, sizeof(filename), "mifutbol_%s%s", username, ext);
-    app_build_path(dest, size, base_dir, filename);
-}
-
-static void auth_get_user_data_paths(const char *username, char *db_path, size_t db_size,
-                                     char *log_path, size_t log_size)
-{
-    const char *safe_username = username ? username : "";
-    char data_dir[1024] = {0};
-    int found = 0;
-
-#ifdef _WIN32
-    found = app_build_local_appdata_path(data_dir, sizeof(data_dir), "data");
-#endif
-    if (!found)
-    {
-        strcpy_s(data_dir, sizeof(data_dir), "./data");
-        found = 1;
-    }
-
-    if (found)
-    {
-        build_user_file_path(db_path, db_size, data_dir, safe_username, ".db");
-        build_user_file_path(log_path, log_size, data_dir, safe_username, ".log");
-        return;
-    }
-
-    db_path[0] = '\0';
-    log_path[0] = '\0';
-}
-
-static int auth_ensure_parent_dirs(void)
-{
-#ifdef _WIN32
-    char base_dir[1024];
-    char data_dir[1024];
-
-    if (app_build_local_appdata_path(base_dir, sizeof(base_dir), "") &&
-            app_build_local_appdata_path(data_dir, sizeof(data_dir), "data"))
-    {
-        MKDIR(base_dir);
-        MKDIR(data_dir);
-        return 1;
-    }
-#endif
-    MKDIR("./data");
-    return 1;
-}
-
-static int auth_username_valido(const char *username)
-{
-    size_t len;
-
-    if (!username)
-    {
-        return 0;
-    }
-
-    len = safe_strnlen(username, 128);
-    if (len < 3 || len > 32)
-    {
-        return 0;
-    }
-
-    for (size_t i = 0; i < len; i++)
-    {
-        unsigned char c = (unsigned char)username[i];
-        if (!(isalnum(c) || c == '_' || c == '-'))
-        {
-            return 0;
-        }
-    }
-
-    return 1;
-}
-
-static int auth_open(sqlite3 **out_db)
-{
-    char path[1024];
-    const char *schema = "CREATE TABLE IF NOT EXISTS local_users ("
-                         " id INTEGER PRIMARY KEY AUTOINCREMENT,"
-                         " username TEXT NOT NULL UNIQUE,"
-                         " password_salt TEXT DEFAULT '',"
-                         " password_hash TEXT DEFAULT '',"
-                         " created_at TEXT DEFAULT CURRENT_TIMESTAMP);";
-
-    if (!out_db)
-    {
-        return 0;
-    }
-
-    auth_ensure_parent_dirs();
-    auth_get_db_path(path, sizeof(path));
-
-    if (sqlite3_open(path, out_db) != SQLITE_OK)
-    {
-        return 0;
-    }
-
-    if (sqlite3_exec(*out_db, schema, NULL, NULL, NULL) != SQLITE_OK)
-    {
-        sqlite3_close(*out_db);
-        *out_db = NULL;
-        return 0;
-    }
-
-    return 1;
-}
-
-static int auth_user_count(sqlite3 *auth_db)
-{
-    sqlite3_stmt *stmt = NULL;
-    int count = 0;
-
-    if (!auth_db)
-    {
-        return 0;
-    }
-
-    if (sqlite3_prepare_v2(auth_db, "SELECT COUNT(*) FROM local_users;", -1, &stmt, NULL) ==
-            SQLITE_OK)
-    {
-        if (sqlite3_step(stmt) == SQLITE_ROW)
-        {
-            count = sqlite3_column_int(stmt, 0);
-        }
-        db_stmt_release(stmt);
-    }
-    return count;
-}
-
-static int auth_file_exists(const char *path)
-{
-    FILE *f = NULL;
-#ifdef _WIN32
-    if (fopen_s(&f, path, "rb") != 0 || !f)
-    {
-        return 0;
-    }
-#else
-    f = fopen(path, "rb");
-    if (!f)
-    {
-        return 0;
-    }
-#endif
-    fclose(f);
-    return 1;
-}
-
-static void auth_normalizar_username_legado(const char *input, char *output, size_t out_size)
-{
-    size_t j = 0;
-
-    if (!output || out_size == 0)
-    {
-        return;
-    }
-
-    output[0] = '\0';
-    if (!input)
-    {
-        return;
-    }
-
-    const char *p = input;
-    while (*p != '\0' && j + 1 < out_size)
-    {
-        unsigned char c = (unsigned char)*p;
-        if (isalnum(c) || c == '_' || c == '-')
-        {
-            output[j++] = (char)c;
-        }
-        else
-        {
-            output[j++] = '_';
-        }
-        p++;
-    }
-    output[j] = '\0';
-
-    if (j < 3)
-    {
-        strncpy_s(output, out_size, "usuario", out_size - 1);
-    }
-    if (j > 32)
-    {
-        output[32] = '\0';
-    }
-}
-
-static int auth_legacy_open_if_exists(const char *legacy_db_path, sqlite3 **legacy_db)
-{
-    if (!legacy_db || !legacy_db_path || !auth_file_exists(legacy_db_path))
-    {
-        return 0;
-    }
-
-    if (sqlite3_open(legacy_db_path, legacy_db) != SQLITE_OK)
-    {
-        if (*legacy_db)
-        {
-            sqlite3_close(*legacy_db);
-            *legacy_db = NULL;
-        }
-        return 0;
-    }
-
-    return 1;
-}
-
-static int auth_legacy_load_user_with_password(sqlite3 *legacy_db, char *username_raw,
-        size_t username_size, char *salt, size_t salt_size,
-        char *hash, size_t hash_size)
-{
-    sqlite3_stmt *stmt = NULL;
-    int found = 0;
-
-    if (sqlite3_prepare_v2(legacy_db,
-                           "SELECT nombre, password_salt, password_hash FROM "
-                           "usuario WHERE id = 1 LIMIT 1;",
-                           -1, &stmt, NULL) == SQLITE_OK)
-    {
-        if (sqlite3_step(stmt) == SQLITE_ROW)
-        {
-            const char *nombre = (const char *)sqlite3_column_text(stmt, 0);
-            const char *salt_db = (const char *)sqlite3_column_text(stmt, 1);
-            const char *hash_db = (const char *)sqlite3_column_text(stmt, 2);
-            strncpy_s(username_raw, username_size, nombre ? nombre : "", username_size - 1);
-            strncpy_s(salt, salt_size, salt_db ? salt_db : "", salt_size - 1);
-            strncpy_s(hash, hash_size, hash_db ? hash_db : "", hash_size - 1);
-            found = 1;
-        }
-        db_stmt_release(stmt);
-    }
-
-    return found;
-}
-
-static int auth_legacy_load_fallback_user(sqlite3 *legacy_db, char *username_raw,
-        size_t username_size)
-{
-    sqlite3_stmt *stmt = NULL;
-    int found = 0;
-
-    if (sqlite3_prepare_v2(legacy_db, "SELECT nombre FROM usuario LIMIT 1;", -1, &stmt, NULL) ==
-            SQLITE_OK)
-    {
-        if (sqlite3_step(stmt) == SQLITE_ROW)
-        {
-            const char *nombre = (const char *)sqlite3_column_text(stmt, 0);
-            strncpy_s(username_raw, username_size, nombre ? nombre : "", username_size - 1);
-            found = 1;
-        }
-        db_stmt_release(stmt);
-    }
-
-    return found;
-}
-
-static int auth_insert_legacy_user(sqlite3 *auth_db, const char *username_norm, const char *salt,
-                                   const char *hash)
-{
-    int inserted = 0;
-
-    if (salt[0] != '\0' && hash[0] != '\0')
-    {
-        sqlite3_stmt *ins = NULL;
-        if (sqlite3_prepare_v2(auth_db,
-                               "INSERT INTO local_users(username, password_salt, "
-                               "password_hash) VALUES(?, ?, ?);",
-                               -1, &ins, NULL) == SQLITE_OK)
-        {
-            sqlite3_bind_text(ins, 1, username_norm, -1, SQLITE_STATIC);
-            sqlite3_bind_text(ins, 2, salt, -1, SQLITE_STATIC);
-            sqlite3_bind_text(ins, 3, hash, -1, SQLITE_STATIC);
-            inserted = (sqlite3_step(ins) == SQLITE_DONE);
-            db_stmt_release(ins);
-        }
-    }
-    else
-    {
-        inserted = auth_upsert_user(auth_db, username_norm, "");
-    }
-
-    return inserted;
-}
-
-static int auth_import_legacy_from_db(sqlite3 *auth_db, const char *legacy_db_path)
-{
-    sqlite3 *legacy_db = NULL;
-    char username_raw[128] = "";
-    char username_norm[64] = "";
-    char salt[64] = "";
-    char hash[AUTH_HASH_SIZE] = "";
-    int inserted = 0;
-
-    if (!auth_legacy_open_if_exists(legacy_db_path, &legacy_db))
-    {
-        return 0;
-    }
-
-    auth_legacy_load_user_with_password(legacy_db, username_raw, sizeof(username_raw), salt,
-                                        sizeof(salt), hash, sizeof(hash));
-
-    if (username_raw[0] == '\0')
-    {
-        auth_legacy_load_fallback_user(legacy_db, username_raw, sizeof(username_raw));
-    }
-
-    sqlite3_close(legacy_db);
-
-    if (username_raw[0] == '\0')
-    {
-        return 0;
-    }
-
-    auth_normalizar_username_legado(username_raw, username_norm, sizeof(username_norm));
-    if (!auth_username_valido(username_norm) || auth_username_exists(auth_db, username_norm))
-    {
-        return 0;
-    }
-
-    inserted = auth_insert_legacy_user(auth_db, username_norm, salt, hash);
-
-    if (inserted)
-    {
-        ui_printf("Usuario legado detectado e importado: %s\n", username_norm);
-    }
-
-    return inserted;
-}
-
-static int auth_importar_usuario_legado_si_existe(sqlite3 *auth_db)
-{
-    char legacy1[1024];
-    char legacy2[1024];
-#ifdef _WIN32
-    if (app_build_local_appdata_path(legacy1, sizeof(legacy1), "data\\mifutbol.db"))
-    {
-        /* ruta lista */
-    }
-    else
-    {
-        legacy1[0] = '\0';
-    }
-#else
-    legacy1[0] = '\0';
-#endif
-    snprintf(legacy2, sizeof(legacy2), "./data/mifutbol.db");
-
-    if (legacy1[0] != '\0' && auth_import_legacy_from_db(auth_db, legacy1))
-    {
-        return 1;
-    }
-
-    if (auth_import_legacy_from_db(auth_db, legacy2))
-    {
-        return 1;
-    }
-
-    return 0;
 }
 
 static void uppercase_ascii(const char *src, char *dst, size_t size)
@@ -868,29 +275,6 @@ int ui_printf_centered_line(const char *fmt, ...) // NOSONAR
     sqlite3_free(formatted);
 
     return fprintf(stdout, "%s\n", buffer);
-}
-
-int ui_print_stats_row_from_stmt(sqlite3_stmt *stmt, const char *sep)
-{
-    if (!stmt || !sep)
-    {
-        return 0;
-    }
-
-    int id = sqlite3_column_int(stmt, 0);
-    const char *nom = (const char *)sqlite3_column_text(stmt, 1);
-    int partidos = sqlite3_column_int(stmt, 3);
-    int goles = sqlite3_column_int(stmt, 4);
-    int asistencias = sqlite3_column_int(stmt, 5);
-    int victorias = sqlite3_column_int(stmt, 6);
-    int empates = sqlite3_column_int(stmt, 7);
-    int derrotas = sqlite3_column_int(stmt, 8);
-
-    ui_printf_centered_line("%2d - %-24s%sPartidos: %2d%sGoles: %2d%sAsistencias: %2d%sVictorias: "
-                            "%2d%sEmpates: %2d%sDerrotas: %2d",
-                            id, nom ? nom : "(sin nombre)", sep, partidos, sep, goles, sep,
-                            asistencias, sep, victorias, sep, empates, sep, derrotas);
-    return 1;
 }
 
 /* Cantidad de filas mostradas por pagina en los listados paginados. */
@@ -1155,23 +539,60 @@ int listado_paginado_config(const ListadoConfig *cfg)
     return filas_ultima_pagina;
 }
 
-static int ui_readline(char *buffer, int size)
+/* Lecturas seguidas con la entrada cerrada que se toleran. Alcanza para volver
+ * por todos los menus abiertos, que salen solos en EOF. */
+#define MAX_LECTURAS_EOF 50
+static int g_lecturas_eof = 0;
+
+/* Con la entrada cerrada nadie puede contestar: una pantalla que insiste hasta
+ * tener un dato valido no terminaria nunca. En vez de guardar un registro
+ * vacio, se cierra el programa; lo que no se confirmo se descarta. */
+static void registrar_lectura(int leyo)
+{
+    if (leyo)
+    {
+        g_lecturas_eof = 0;
+        return;
+    }
+    if (++g_lecturas_eof < MAX_LECTURAS_EOF)
+    {
+        return;
+    }
+    g_lecturas_eof = 0;
+    app_log_event("APP", "Entrada cerrada (EOF): se cierra el programa");
+    db_close();
+    exit(0);
+}
+
+#ifdef UNIT_TEST
+void app_test_reiniciar_eof(void)
+{
+    g_lecturas_eof = 0;
+}
+#endif
+
+int app_leer_linea(char *buffer, int size)
 {
     if (!buffer || size <= 0)
     {
         return 0;
     }
 
-    return fgets(buffer, size, stdin) != NULL;
-}
-
-/* fgets no toca el buffer en EOF: sin esto el llamador veria el texto anterior. */
-static void vaciar_buffer_entrada(char *buffer, int size)
-{
-    if (buffer && size > 0)
+    int leyo = fgets(buffer, size, stdin) != NULL;
+    if (!leyo)
     {
+        /* fgets no toca el buffer en EOF: el llamador veria el texto anterior. */
         buffer[0] = '\0';
     }
+    registrar_lectura(leyo);
+    return leyo;
+}
+
+int app_leer_caracter(void)
+{
+    int c = getchar();
+    registrar_lectura(c != EOF);
+    return c;
 }
 
 /**
@@ -1189,7 +610,7 @@ int input_int(const char *msg)
     {
         ui_printf("%s", msg);
 
-        if (!ui_readline(buffer, sizeof(buffer)))
+        if (!app_leer_linea(buffer, sizeof(buffer)))
         {
             eof_count++;
             if (eof_count >= 2)
@@ -1314,8 +735,8 @@ static int process_character(char c, char *output, size_t *j, size_t output_size
         return 1;
     }
 
-    // Procesar digitos
-    if (isdigit(c))
+    // Procesar digitos y el signo menos, si va adelante
+    if (isdigit((unsigned char)c) || (c == '-' && *j == 0))
     {
         if (*j >= output_size - 1)
         {
@@ -1377,7 +798,7 @@ double input_double(const char *msg)
     {
         ui_printf("%s", msg);
 
-        if (!ui_readline(buffer, sizeof(buffer)))
+        if (!app_leer_linea(buffer, sizeof(buffer)))
         {
             return -1.0;
         }
@@ -1396,6 +817,32 @@ double input_double(const char *msg)
         }
         ui_error("Entrada invalida. Ingrese un numero valido (ej: 250, 1.500, "
                  "12.500, 250.000): ");
+    }
+}
+
+int input_centavos(const char *msg)
+{
+    while (1)
+    {
+        double monto = input_double(msg);
+        if (monto < 0.0)
+        {
+            if (feof(stdin))
+            {
+                return 0;
+            }
+            printf("El monto no puede ser negativo.\n");
+            continue;
+        }
+
+        // Se guarda en un int: un monto mayor quedaria como un numero sin sentido
+        double centavos = monto * 100.0 + 0.5;
+        if (centavos > (double)INT_MAX)
+        {
+            printf("El monto es demasiado grande (maximo %d).\n", INT_MAX / 100);
+            continue;
+        }
+        return (int)centavos;
     }
 }
 
@@ -1439,9 +886,8 @@ void input_string(const char *msg, char *buffer, int size)
     {
         ui_printf("%s", msg);
 
-        if (!ui_readline(buffer, size))
+        if (!app_leer_linea(buffer, size))
         {
-            vaciar_buffer_entrada(buffer, size);
             return;
         }
         buffer[strcspn(buffer, "\n")] = 0;
@@ -1461,9 +907,8 @@ void input_string_extended(const char *msg, char *buffer, int size)
     {
         ui_printf("%s", msg);
 
-        if (!ui_readline(buffer, size))
+        if (!app_leer_linea(buffer, size))
         {
-            vaciar_buffer_entrada(buffer, size);
             return;
         }
         buffer[strcspn(buffer, "\n")] = 0;
@@ -1479,9 +924,8 @@ void input_string_extended(const char *msg, char *buffer, int size)
 void input_texto_libre(const char *msg, char *buffer, int size)
 {
     ui_printf("%s", msg);
-    if (!ui_readline(buffer, size))
+    if (!app_leer_linea(buffer, size))
     {
-        vaciar_buffer_entrada(buffer, size);
         return;
     }
     buffer[strcspn(buffer, "\r\n")] = 0;
@@ -1616,9 +1060,8 @@ void input_date(const char *msg, char *buffer, int size)
     {
         ui_printf("%s", msg);
 
-        if (!ui_readline(buffer, size))
+        if (!app_leer_linea(buffer, size))
         {
-            vaciar_buffer_entrada(buffer, size);
             return;
         }
         buffer[strcspn(buffer, "\n")] = 0;
@@ -1627,6 +1070,96 @@ void input_date(const char *msg, char *buffer, int size)
         {
             return;
         }
+    }
+}
+
+static int validar_fecha(const char *fecha)
+{
+    if (!fecha || safe_strnlen(fecha, 11) != 10)
+    {
+        return 0;
+    }
+
+    for (int i = 0; i < 10; i++)
+    {
+        if (i == 2 || i == 5)
+        {
+            if (fecha[i] != '/')
+            {
+                return 0;
+            }
+        }
+        else if (!isdigit((unsigned char)fecha[i]))
+        {
+            return 0;
+        }
+    }
+    int dia = (fecha[0] - '0') * 10 + fecha[1] - '0';
+    int mes = (fecha[3] - '0') * 10 + fecha[4] - '0';
+    return dia >= 1 && dia <= 31 && mes >= 1 && mes <= 12;
+}
+
+void fecha_hoy(char *buffer, int size)
+{
+    time_t ahora = time(NULL);
+    struct tm tm_info;
+#ifdef _WIN32
+    if (localtime_s(&tm_info, &ahora) != 0)
+    {
+        buffer[0] = '\0';
+        return;
+    }
+#else
+    if (!localtime_r(&ahora, &tm_info))
+    {
+        buffer[0] = '\0';
+        return;
+    }
+#endif
+    strftime(buffer, (size_t)size, "%Y-%m-%d", &tm_info);
+}
+
+int convertir_fecha_iso(const char *entrada, char *salida, int size)
+{
+    if (!validar_fecha(entrada) || size < 11)
+    {
+        return 0;
+    }
+
+    char dia[3] = {entrada[0], entrada[1], '\0'};
+    char mes[3] = {entrada[3], entrada[4], '\0'};
+    char yyyy[5] = {entrada[6], entrada[7], entrada[8], entrada[9], '\0'};
+
+    snprintf(salida, (size_t)size, "%s-%s-%s", yyyy, mes, dia);
+    return 1;
+}
+
+void pedir_fecha(const char *prompt, char *buffer, int size)
+{
+    while (1)
+    {
+        char entrada[32];
+        ui_printf("%s", prompt);
+        if (!app_leer_linea(entrada, sizeof(entrada)))
+        {
+            continue;
+        }
+        entrada[strcspn(entrada, "\r\n")] = '\0';
+
+        if (safe_strnlen(entrada, sizeof(entrada)) == 0)
+        {
+            fecha_hoy(buffer, size);
+            if (safe_strnlen(buffer, (size_t)size) > 0)
+            {
+                return;
+            }
+        }
+
+        if (convertir_fecha_iso(entrada, buffer, size))
+        {
+            return;
+        }
+        ui_error("Fecha invalida. Use formato DD/MM/AAAA o Enter para hoy.\n");
     }
 }
 
@@ -1919,7 +1452,7 @@ void print_header(const char *titulo)
 void pause_console(void)
 {
     ui_printf("\nPresione ENTER para continuar...");
-    getchar();
+    app_leer_caracter();
 }
 
 /**
@@ -1944,22 +1477,6 @@ int confirmar(const char *msg)
         return 0;
     }
     return (linea[0] == 's' || linea[0] == 'S');
-}
-
-static void leer_nombre_no_vacio(const char *prompt, const char *prompt_vacio, char *nombre,
-                                 int size)
-{
-    ui_printf("%s", prompt);
-
-    ui_readline(nombre, size);
-    nombre[strcspn(nombre, "\n")] = 0;
-
-    while (safe_strnlen(nombre, (size_t)size) == 0)
-    {
-        ui_printf("%s", prompt_vacio);
-        ui_readline(nombre, size);
-        nombre[strcspn(nombre, "\n")] = 0;
-    }
 }
 
 void secure_zero(void *ptr, size_t size)
@@ -2031,6 +1548,7 @@ int leer_contrasena_no_vacia(const char *prompt, char *buffer, int size)
         {
 #ifdef _WIN32
             int ch = _getch();
+            registrar_lectura(ch != EOF);
 #else
             struct termios oldt;
             struct termios newt;
@@ -2043,7 +1561,7 @@ int leer_contrasena_no_vacia(const char *prompt, char *buffer, int size)
             newt = oldt;
             newt.c_lflag &= (unsigned int)~(ECHO | ICANON);
             tcsetattr(STDIN_FILENO, TCSANOW, &newt);
-            ch = getchar();
+            ch = app_leer_caracter();
             tcsetattr(STDIN_FILENO, TCSANOW, &oldt);
 #endif
 
@@ -2073,983 +1591,6 @@ int leer_contrasena_no_vacia(const char *prompt, char *buffer, int size)
 
         ui_printf("La contrasena debe tener al menos 4 caracteres.\n");
     }
-}
-
-static int password_symbols_enabled(void)
-{
-    return 1;
-}
-
-static int es_simbolo_password_permitido(unsigned char c)
-{
-    const char *allowed = "!@#$%^&*()-_=+[]{};:,.?";
-    for (int i = 0; allowed[i] != '\0'; i++)
-    {
-        if ((unsigned char)allowed[i] == c)
-        {
-            return 1;
-        }
-    }
-    return 0;
-}
-
-static int password_es_alfanumerica_con_reglas(const char *password)
-{
-    int has_upper = 0;
-    int has_lower = 0;
-    int has_digit = 0;
-
-    if (!password)
-    {
-        return 0;
-    }
-
-    for (int i = 0; password[i] != '\0'; i++)
-    {
-        unsigned char c = (unsigned char)password[i];
-        if (!isalnum(c) && !(password_symbols_enabled() && es_simbolo_password_permitido(c)))
-        {
-            return 0;
-        }
-        if (isupper(c))
-        {
-            has_upper = 1;
-        }
-        else if (islower(c))
-        {
-            has_lower = 1;
-        }
-        else if (isdigit(c))
-        {
-            has_digit = 1;
-        }
-    }
-
-    return has_upper && has_lower && has_digit;
-}
-
-static const char *fortaleza_password(const char *password)
-{
-    int has_upper = 0;
-    int has_lower = 0;
-    int has_digit = 0;
-    int score = 0;
-    size_t len = safe_strnlen(password, 256);
-
-    for (size_t i = 0; i < len; i++)
-    {
-        unsigned char c = (unsigned char)password[i];
-        if (isupper(c))
-        {
-            has_upper = 1;
-        }
-        else if (islower(c))
-        {
-            has_lower = 1;
-        }
-        else if (isdigit(c))
-        {
-            has_digit = 1;
-        }
-    }
-
-    if (len >= 8)
-    {
-        score++;
-    }
-    if (len >= 12)
-    {
-        score++;
-    }
-    score += has_upper + has_lower + has_digit;
-
-    if (score >= 5)
-    {
-        return "ALTA";
-    }
-    if (score >= 3)
-    {
-        return "MEDIA";
-    }
-    return "BAJA";
-}
-
-static int configurar_password_con_buffers(char *nueva, char *confirmar_pwd, int tam)
-{
-    if (!leer_contrasena_no_vacia("Ingresa tu nueva contrasena: ", nueva, tam))
-    {
-        return 0;
-    }
-
-    if (!password_es_alfanumerica_con_reglas(nueva))
-    {
-        if (password_symbols_enabled())
-        {
-            ui_printf("La contrasena debe incluir mayuscula, minuscula y numero. "
-                      "Puede usar letras, numeros y simbolos permitidos "
-                      "(!@#$%^&*()-_=+[]{};:,.?).\n");
-        }
-        else
-        {
-            ui_printf("La contrasena debe usar solo letras y numeros, e incluir "
-                      "mayuscula, minuscula y numero.\n");
-        }
-        return 0;
-    }
-
-    ui_printf("Fortaleza estimada: %s\n", fortaleza_password(nueva));
-
-    if (!leer_contrasena_no_vacia("Confirma tu nueva contrasena: ", confirmar_pwd, tam))
-    {
-        return 0;
-    }
-
-    if (strcmp(nueva, confirmar_pwd) != 0)
-    {
-        ui_printf("Las contrasenas no coinciden.\n");
-        return 0;
-    }
-
-    if (!set_user_password(nueva))
-    {
-        ui_error("No se pudo guardar la contrasena.\n");
-        return 0;
-    }
-
-    ui_exito("Contrasena guardada correctamente.\n");
-    return 1;
-}
-
-static int flujo_configurar_password([[maybe_unused]] int requiere_actual)
-{
-    char nueva[128];
-    char confirmar_pwd[128];
-
-    int ok = configurar_password_con_buffers(nueva, confirmar_pwd, (int)sizeof(nueva));
-    secure_zero(nueva, sizeof(nueva));
-    secure_zero(confirmar_pwd, sizeof(confirmar_pwd));
-    return ok;
-}
-
-static int auth_username_exists(sqlite3 *auth_db, const char *username)
-{
-    sqlite3_stmt *stmt = NULL;
-    int exists = 0;
-
-    if (sqlite3_prepare_v2(auth_db, "SELECT 1 FROM local_users WHERE username = ? LIMIT 1;", -1,
-                           &stmt, NULL) == SQLITE_OK)
-    {
-        sqlite3_bind_text(stmt, 1, username, -1, SQLITE_STATIC);
-        exists = (sqlite3_step(stmt) == SQLITE_ROW);
-        db_stmt_release(stmt);
-    }
-    return exists;
-}
-
-static int auth_upsert_user(sqlite3 *auth_db, const char *username, const char *plain_password)
-{
-    sqlite3_stmt *stmt = NULL;
-    char salt[33] = "";
-    char hash[AUTH_HASH_SIZE] = "";
-    const char *sql = "INSERT INTO local_users(username, password_salt, "
-                      "password_hash) VALUES(?, ?, ?);";
-
-    if (plain_password && plain_password[0] != '\0')
-    {
-        if (!auth_generate_salt_hex(salt, sizeof(salt)))
-        {
-            return 0;
-        }
-        auth_build_password_hash(plain_password, salt, hash, sizeof(hash));
-    }
-
-    if (sqlite3_prepare_v2(auth_db, sql, -1, &stmt, NULL) != SQLITE_OK)
-    {
-        return 0;
-    }
-
-    sqlite3_bind_text(stmt, 1, username, -1, SQLITE_STATIC);
-    sqlite3_bind_text(stmt, 2, salt, -1, SQLITE_STATIC);
-    sqlite3_bind_text(stmt, 3, hash, -1, SQLITE_STATIC);
-
-    if (sqlite3_step(stmt) != SQLITE_DONE)
-    {
-        db_stmt_release(stmt);
-        return 0;
-    }
-
-    db_stmt_release(stmt);
-    return 1;
-}
-
-static int auth_get_password_fields(sqlite3 *auth_db, const char *username, char *salt_out,
-                                    size_t salt_size, char *hash_out, size_t hash_size)
-{
-    sqlite3_stmt *stmt = NULL;
-    int ok = 0;
-
-    if (sqlite3_prepare_v2(auth_db,
-                           "SELECT password_salt, password_hash FROM local_users "
-                           "WHERE username = ? LIMIT 1;",
-                           -1, &stmt, NULL) != SQLITE_OK)
-    {
-        return 0;
-    }
-
-    sqlite3_bind_text(stmt, 1, username, -1, SQLITE_STATIC);
-    if (sqlite3_step(stmt) == SQLITE_ROW)
-    {
-        const char *salt = (const char *)sqlite3_column_text(stmt, 0);
-        const char *hash = (const char *)sqlite3_column_text(stmt, 1);
-        if (salt_out && salt_size > 0)
-        {
-            strncpy_s(salt_out, salt_size, salt ? salt : "", salt_size - 1);
-        }
-        if (hash_out && hash_size > 0)
-        {
-            strncpy_s(hash_out, hash_size, hash ? hash : "", hash_size - 1);
-        }
-        ok = 1;
-    }
-
-    db_stmt_release(stmt);
-    return ok;
-}
-
-/* Guarda sal y hash nuevos para @p username en local_users. */
-static int auth_guardar_password(sqlite3 *auth_db, const char *username,
-                                 const char *plain_password)
-{
-    sqlite3_stmt *stmt = NULL;
-    char salt[33];
-    char hash[AUTH_HASH_SIZE];
-    int ok = 0;
-
-    if (!auth_generate_salt_hex(salt, sizeof(salt)))
-    {
-        return 0;
-    }
-    auth_build_password_hash(plain_password, salt, hash, sizeof(hash));
-    if (hash[0] == '\0')
-    {
-        return 0;
-    }
-
-    if (sqlite3_prepare_v2(auth_db,
-                           "UPDATE local_users SET password_salt = ?, "
-                           "password_hash = ? WHERE username = ?;",
-                           -1, &stmt, NULL) == SQLITE_OK)
-    {
-        sqlite3_bind_text(stmt, 1, salt, -1, SQLITE_STATIC);
-        sqlite3_bind_text(stmt, 2, hash, -1, SQLITE_STATIC);
-        sqlite3_bind_text(stmt, 3, username, -1, SQLITE_STATIC);
-        ok = sqlite3_step(stmt) == SQLITE_DONE;
-        db_stmt_release(stmt);
-    }
-    return ok;
-}
-
-static int auth_verify_user_password(sqlite3 *auth_db, const char *username,
-                                     const char *plain_password)
-{
-    char salt[64];
-    char hash[AUTH_HASH_SIZE];
-    int rehash = 0;
-
-    if (!auth_get_password_fields(auth_db, username, salt, sizeof(salt), hash, sizeof(hash)))
-    {
-        return 0;
-    }
-
-    if (hash[0] == '\0')
-    {
-        return 1;
-    }
-
-    int ok = auth_password_matches(plain_password, salt, hash, &rehash);
-    if (ok && rehash)
-    {
-        /* Migra el hash viejo a PBKDF2. Si falla, el login vale igual y se
-         * reintenta en el proximo. */
-        auth_guardar_password(auth_db, username, plain_password);
-    }
-    return ok;
-}
-
-static int auth_user_requires_password(sqlite3 *auth_db, const char *username)
-{
-    char salt[64];
-    char hash[AUTH_HASH_SIZE];
-    if (!auth_get_password_fields(auth_db, username, salt, sizeof(salt), hash, sizeof(hash)))
-    {
-        return 0;
-    }
-    return hash[0] != '\0';
-}
-
-static int auth_prompt_password_login(sqlite3 *auth_db, const char *username)
-{
-    char intento[128];
-    int ok = 0;
-
-    if (!auth_user_requires_password(auth_db, username))
-    {
-        return 1;
-    }
-
-    for (int i = 0; i < 3; i++)
-    {
-        if (!leer_contrasena_no_vacia("Contrasena: ", intento, (int)sizeof(intento)))
-        {
-            continue;
-        }
-
-        ok = auth_verify_user_password(auth_db, username, intento);
-        if (ok)
-        {
-            break;
-        }
-        ui_printf("Contrasena incorrecta. Intentos restantes: %d\n", 2 - i);
-    }
-
-    secure_zero(intento, sizeof(intento));
-    return ok;
-}
-
-static int auth_open_for_active_user(sqlite3 **auth_db, const char **username_out)
-{
-    const char *username = db_get_active_user();
-
-    if (!username || username[0] == '\0')
-    {
-        ui_printf("No hay sesion activa.\n");
-        pause_console();
-        return 0;
-    }
-
-    if (!auth_open(auth_db))
-    {
-        ui_error("No se pudo abrir el registro de usuarios.\n");
-        pause_console();
-        return 0;
-    }
-
-    *username_out = username;
-    return 1;
-}
-
-static int auth_confirm_current_password(sqlite3 *auth_db, const char *username, const char *prompt,
-        const char *error_message)
-{
-    char actual[128];
-
-    if (!auth_user_requires_password(auth_db, username))
-    {
-        return 1;
-    }
-
-    int ok = leer_contrasena_no_vacia(prompt, actual, (int)sizeof(actual)) &&
-             auth_verify_user_password(auth_db, username, actual);
-    secure_zero(actual, sizeof(actual));
-    if (!ok)
-    {
-        ui_printf("%s\n", error_message);
-        sqlite3_close(auth_db);
-        pause_console();
-        return 0;
-    }
-
-    return 1;
-}
-
-static int registrar_usuario_con_buffers(sqlite3 *auth_db, char *nueva, char *confirmar_pwd,
-        int tam)
-{
-    char username[64];
-    char respuesta[16];
-
-    leer_nombre_no_vacio("Nuevo usuario (3-32, letras/numeros/_/-): ", "Usuario obligatorio: ",
-                         username, (int)sizeof(username));
-
-    if (!auth_username_valido(username))
-    {
-        ui_error("Usuario invalido. Usa 3-32 caracteres: letras, numeros, '_' o '-'.\n");
-        return 0;
-    }
-
-    if (auth_username_exists(auth_db, username))
-    {
-        ui_printf("Ese usuario ya existe.\n");
-        return 0;
-    }
-
-    ui_printf("Deseas poner contrasena para este usuario? (S/N): ");
-    if (!fgets(respuesta, sizeof(respuesta), stdin))
-    {
-        return 0;
-    }
-
-    if (respuesta[0] == 's' || respuesta[0] == 'S')
-    {
-        if (!leer_contrasena_no_vacia("Ingresa contrasena: ", nueva, tam))
-        {
-            return 0;
-        }
-        if (!password_es_alfanumerica_con_reglas(nueva))
-        {
-            ui_printf("La contrasena debe incluir mayuscula, minuscula y numero.\n");
-            return 0;
-        }
-        ui_printf("Fortaleza estimada: %s\n", fortaleza_password(nueva));
-        if (!leer_contrasena_no_vacia("Confirma contrasena: ", confirmar_pwd, tam))
-        {
-            return 0;
-        }
-        if (strcmp(nueva, confirmar_pwd) != 0)
-        {
-            ui_printf("Las contrasenas no coinciden.\n");
-            return 0;
-        }
-    }
-
-    if (!auth_upsert_user(auth_db, username, nueva))
-    {
-        ui_error("No se pudo crear el usuario.\n");
-        return 0;
-    }
-
-    ui_exito("Usuario '%s' creado correctamente.\n", username);
-    return 1;
-}
-
-static int auth_registrar_usuario_interactivo(sqlite3 *auth_db)
-{
-    char nueva[128] = "";
-    char confirmar_pwd[128] = "";
-
-    int ok = registrar_usuario_con_buffers(auth_db, nueva, confirmar_pwd, (int)sizeof(nueva));
-    secure_zero(nueva, sizeof(nueva));
-    secure_zero(confirmar_pwd, sizeof(confirmar_pwd));
-    return ok;
-}
-
-static int auth_seleccionar_usuario(sqlite3 *auth_db, char *username_out, size_t out_size)
-{
-    sqlite3_stmt *stmt = NULL;
-    char users[64][64];
-    int count = 0;
-
-    if (!username_out || out_size == 0)
-    {
-        return 0;
-    }
-
-    if (sqlite3_prepare_v2(auth_db, "SELECT username FROM local_users ORDER BY username;", -1,
-                           &stmt, NULL) != SQLITE_OK)
-    {
-        return 0;
-    }
-
-    while (sqlite3_step(stmt) == SQLITE_ROW && count < 64)
-    {
-        const char *u = (const char *)sqlite3_column_text(stmt, 0);
-        strncpy_s(users[count], sizeof(users[count]), u ? u : "", sizeof(users[count]) - 1);
-        count++;
-    }
-    db_stmt_release(stmt);
-
-    if (count == 0)
-    {
-        return 0;
-    }
-
-    ui_printf("\nUsuarios locales:\n");
-    for (int i = 0; i < count; i++)
-    {
-        ui_printf("%d. %s\n", i + 1, users[i]);
-    }
-    ui_printf("0. Volver\n");
-
-    int op = input_int("> ");
-    if (op <= 0 || op > count)
-    {
-        return 0;
-    }
-
-    strncpy_s(username_out, out_size, users[op - 1], out_size - 1);
-    return 1;
-}
-
-static int auth_get_single_username(sqlite3 *auth_db, char *username_out, size_t out_size)
-{
-    sqlite3_stmt *stmt = NULL;
-    int ok = 0;
-
-    if (!username_out || out_size == 0)
-    {
-        return 0;
-    }
-
-    if (sqlite3_prepare_v2(auth_db, "SELECT username FROM local_users ORDER BY username LIMIT 1;",
-                           -1, &stmt, NULL) != SQLITE_OK)
-    {
-        return 0;
-    }
-
-    if (sqlite3_step(stmt) == SQLITE_ROW)
-    {
-        const char *u = (const char *)sqlite3_column_text(stmt, 0);
-        strncpy_s(username_out, out_size, u ? u : "", out_size - 1);
-        ok = (username_out[0] != '\0');
-    }
-
-    db_stmt_release(stmt);
-    return ok;
-}
-
-/* Si el nombre no sirve como perfil, no se entra: db_init abriria el perfil
- * anterior (al arrancar, la base compartida mifutbol.db). */
-static int auth_activar_usuario_y_cerrar(sqlite3 *auth_db, const char *username)
-{
-    int ok = db_set_active_user(username);
-    sqlite3_close(auth_db);
-    if (!ok)
-    {
-        ui_error("No se pudo abrir el perfil de ese usuario.\n");
-    }
-    return ok;
-}
-
-static int auth_flujo_sin_usuarios(sqlite3 *auth_db, char *selected_user, size_t selected_user_size)
-{
-    if (auth_importar_usuario_legado_si_existe(auth_db))
-    {
-        return 0;
-    }
-
-    ui_printf("\nNo hay usuarios locales. Crea tu primer usuario para continuar.\n");
-    ui_printf("Con un solo usuario es suficiente; agregar mas usuarios es opcional.\n");
-
-    if (!auth_registrar_usuario_interactivo(auth_db))
-    {
-        return 0;
-    }
-
-    if (!auth_seleccionar_usuario(auth_db, selected_user, selected_user_size))
-    {
-        return 0;
-    }
-
-    return 1;
-}
-
-static int auth_flujo_un_usuario(sqlite3 *auth_db, char *selected_user, size_t selected_user_size)
-{
-    if (!auth_get_single_username(auth_db, selected_user, selected_user_size))
-    {
-        ui_error("No se pudo cargar el usuario local.\n");
-        return 0;
-    }
-
-    if (!auth_prompt_password_login(auth_db, selected_user))
-    {
-        ui_printf("Acceso denegado.\n");
-        return 0;
-    }
-
-    return 1;
-}
-
-static int auth_menu_multiusuario(sqlite3 *auth_db, char *selected_user, size_t selected_user_size)
-{
-    ui_printf("\n=== MULTIUSUARIO LOCAL ===\n");
-    ui_printf("1. Iniciar sesion\n");
-    ui_printf("2. Agregar usuario local (opcional)\n");
-    ui_printf("0. Salir\n");
-
-    int op = input_int("> ");
-    if (op == 0)
-    {
-        return 0;
-    }
-
-    if (op == 2)
-    {
-        auth_registrar_usuario_interactivo(auth_db);
-        return -1;
-    }
-
-    if (op != 1)
-    {
-        ui_error("Opcion invalida.\n");
-        return -1;
-    }
-
-    if (!auth_seleccionar_usuario(auth_db, selected_user, selected_user_size))
-    {
-        return -1;
-    }
-
-    if (!auth_prompt_password_login(auth_db, selected_user))
-    {
-        ui_printf("Acceso denegado.\n");
-        return -1;
-    }
-
-    return 1;
-}
-
-int iniciar_sesion_multiusuario_local(void)
-{
-    sqlite3 *auth_db = NULL;
-    char selected_user[64];
-
-    if (!auth_open(&auth_db))
-    {
-        ui_error("No se pudo abrir el registro local de usuarios.\n");
-        return 0;
-    }
-
-    while (1)
-    {
-        int total = auth_user_count(auth_db);
-        if (total == 0)
-        {
-            if (auth_flujo_sin_usuarios(auth_db, selected_user, sizeof(selected_user)))
-            {
-                return auth_activar_usuario_y_cerrar(auth_db, selected_user);
-            }
-            continue;
-        }
-
-        if (total == 1)
-        {
-            if (auth_flujo_un_usuario(auth_db, selected_user, sizeof(selected_user)))
-            {
-                return auth_activar_usuario_y_cerrar(auth_db, selected_user);
-            }
-            continue;
-        }
-
-        int action = auth_menu_multiusuario(auth_db, selected_user, sizeof(selected_user));
-        if (action == 0)
-        {
-            sqlite3_close(auth_db);
-            return 0;
-        }
-        if (action < 0)
-        {
-            continue;
-        }
-
-        return auth_activar_usuario_y_cerrar(auth_db, selected_user);
-    }
-}
-
-void configurar_password_inicial_opcional(void)
-{
-    char respuesta[16];
-
-    if (user_has_password())
-    {
-        return;
-    }
-
-    ui_printf("\nDeseas configurar una contrasena para tu usuario? (S/N): ");
-    if (!fgets(respuesta, sizeof(respuesta), stdin))
-    {
-        return;
-    }
-
-    if (respuesta[0] == 's' || respuesta[0] == 'S')
-    {
-        flujo_configurar_password(0);
-    }
-    else
-    {
-        ui_printf("Contrasena omitida. Puedes configurarla luego en Ajustes -> "
-                  "Usuario.\n");
-    }
-}
-
-int autenticar_usuario_si_tiene_password(void)
-{
-    char intento[128];
-    int ok = 0;
-
-    if (!user_has_password())
-    {
-        return 1;
-    }
-
-    ui_printf("\nEste perfil tiene contrasena.\n");
-    for (int i = 0; i < 3; i++)
-    {
-        if (!leer_contrasena_no_vacia("Ingresa tu contrasena: ", intento, (int)sizeof(intento)))
-        {
-            continue;
-        }
-
-        ok = verify_user_password(intento);
-        if (ok)
-        {
-            break;
-        }
-        ui_printf("Contrasena incorrecta. Intentos restantes: %d\n", 2 - i);
-    }
-
-    secure_zero(intento, sizeof(intento));
-    return ok;
-}
-
-static void cambiar_password_con_buffers(char *nueva, char *confirmar_pwd, int tam)
-{
-    sqlite3 *auth_db = NULL;
-    const char *username = NULL;
-
-    if (!auth_open_for_active_user(&auth_db, &username) ||
-            !auth_confirm_current_password(
-                auth_db, username, "Ingresa tu contrasena actual: ", "Contrasena actual incorrecta."))
-    {
-        return;
-    }
-
-    if (!leer_contrasena_no_vacia("Ingresa tu nueva contrasena: ", nueva, tam))
-    {
-        sqlite3_close(auth_db);
-        pause_console();
-        return;
-    }
-    if (!password_es_alfanumerica_con_reglas(nueva))
-    {
-        ui_printf("La contrasena debe incluir mayuscula, minuscula y numero.\n");
-        sqlite3_close(auth_db);
-        pause_console();
-        return;
-    }
-    ui_printf("Fortaleza estimada: %s\n", fortaleza_password(nueva));
-    if (!leer_contrasena_no_vacia("Confirma tu nueva contrasena: ", confirmar_pwd, tam) ||
-            strcmp(nueva, confirmar_pwd) != 0)
-    {
-        ui_printf("Las contrasenas no coinciden.\n");
-        sqlite3_close(auth_db);
-        pause_console();
-        return;
-    }
-
-    if (auth_guardar_password(auth_db, username, nueva))
-    {
-        ui_exito("Contrasena actualizada correctamente.\n");
-    }
-    else
-    {
-        ui_error("No se pudo actualizar la contrasena.\n");
-    }
-
-    sqlite3_close(auth_db);
-    pause_console();
-}
-
-static void configurar_o_cambiar_password_usuario(void)
-{
-    char nueva[128];
-    char confirmar_pwd[128];
-
-    cambiar_password_con_buffers(nueva, confirmar_pwd, (int)sizeof(nueva));
-    secure_zero(nueva, sizeof(nueva));
-    secure_zero(confirmar_pwd, sizeof(confirmar_pwd));
-}
-
-static void quitar_password_usuario(void)
-{
-    sqlite3 *auth_db = NULL;
-    sqlite3_stmt *stmt = NULL;
-    const char *username = NULL;
-
-    if (!auth_open_for_active_user(&auth_db, &username) ||
-            !auth_confirm_current_password(
-                auth_db, username,
-                "Para quitarla, ingresa tu contrasena actual: ", "Contrasena incorrecta."))
-    {
-        return;
-    }
-
-    if (sqlite3_prepare_v2(auth_db,
-                           "UPDATE local_users SET password_salt = '', "
-                           "password_hash = '' WHERE username = ?;",
-                           -1, &stmt, NULL) == SQLITE_OK)
-    {
-        sqlite3_bind_text(stmt, 1, username, -1, SQLITE_STATIC);
-        if (sqlite3_step(stmt) == SQLITE_DONE)
-        {
-            ui_exito("Contrasena eliminada correctamente.\n");
-        }
-        else
-        {
-            ui_error("No se pudo eliminar la contrasena.\n");
-        }
-        db_stmt_release(stmt);
-    }
-
-    sqlite3_close(auth_db);
-    pause_console();
-}
-
-/**
- * Recopila la identidad del usuario en el inicio para personalizar la
- * aplicacion y mantener un registro de uso.
- */
-void pedir_nombre_usuario(void)
-{
-    char nombre[100];
-    clear_screen();
-    ui_printf("%s\n", ASCII_BIENVENIDA);
-    leer_nombre_no_vacio("Por favor, ingresa tu Nombre: ",
-                         "El nombre no puede estar vacio. Ingresa tu nombre: ", nombre,
-                         (int)sizeof(nombre));
-
-    if (set_user_name(nombre))
-    {
-        ui_printf("!Bienvenido, %s!\n", nombre);
-    }
-    else
-    {
-        ui_error("Error al guardar el nombre. Intenta nuevamente.\n");
-    }
-    pause_console();
-}
-
-/**
- * Permite al usuario verificar su identidad actual almacenada,
- * facilitando la gestion de su perfil.
- */
-void mostrar_nombre_usuario(void)
-{
-    char *nombre = get_user_name();
-    if (nombre)
-    {
-        ui_printf("Tu nombre actual es: %s\n", nombre);
-        free(nombre);
-    }
-    else
-    {
-        ui_error("No se pudo obtener el nombre del usuario.\n");
-    }
-    pause_console();
-}
-
-/**
- * Habilita la actualizacion de la identidad del usuario para mantener la
- * informacion actualizada y personalizada.
- */
-void editar_nombre_usuario(void)
-{
-    char nombre[100];
-    leer_nombre_no_vacio("Ingresa tu nuevo nombre: ",
-                         "El nombre no puede estar vacio. Ingresa tu nuevo nombre: ", nombre,
-                         (int)sizeof(nombre));
-
-    if (set_user_name(nombre))
-    {
-        ui_exito("Nombre actualizado exitosamente a: %s\n", nombre);
-    }
-    else
-    {
-        ui_error("Error al actualizar el nombre.\n");
-    }
-    pause_console();
-}
-
-static void agregar_usuario_local(void)
-{
-    sqlite3 *auth_db = NULL;
-    if (!auth_open(&auth_db))
-    {
-        ui_error("No se pudo abrir el registro de usuarios.\n");
-        pause_console();
-        return;
-    }
-
-    auth_registrar_usuario_interactivo(auth_db);
-    sqlite3_close(auth_db);
-    pause_console();
-}
-
-static void eliminar_mi_cuenta_local(void)
-{
-    sqlite3 *auth_db = NULL;
-    sqlite3_stmt *stmt = NULL;
-    const char *username = NULL;
-    char user_db_path[1024];
-    char user_log_path[1024];
-
-    if (!db_get_active_user() || db_get_active_user()[0] == '\0')
-    {
-        ui_printf("No hay sesion activa.\n");
-        pause_console();
-        return;
-    }
-
-    ui_aviso("ATENCION: Esta accion es IRREVERSIBLE y eliminara tu cuenta local.\n");
-    if (!confirmar("Estas seguro de continuar"))
-    {
-        ui_aviso("Operacion cancelada.\n");
-        pause_console();
-        return;
-    }
-
-    if (!auth_open_for_active_user(&auth_db, &username) ||
-            !auth_confirm_current_password(auth_db, username,
-                                           "Confirma tu contrasena actual: ", "Contrasena incorrecta."))
-    {
-        return;
-    }
-
-    if (sqlite3_prepare_v2(auth_db, "DELETE FROM local_users WHERE username = ?;", -1, &stmt,
-                           NULL) == SQLITE_OK)
-    {
-        sqlite3_bind_text(stmt, 1, username, -1, SQLITE_STATIC);
-        if (sqlite3_step(stmt) == SQLITE_DONE)
-        {
-            ui_printf("Cuenta eliminada. Cerrando aplicacion...\n");
-        }
-        else
-        {
-            ui_error("No se pudo eliminar la cuenta.\n");
-            db_stmt_release(stmt);
-            sqlite3_close(auth_db);
-            pause_console();
-            return;
-        }
-        db_stmt_release(stmt);
-    }
-
-    sqlite3_close(auth_db);
-
-    auth_get_user_data_paths(username, user_db_path, sizeof(user_db_path), user_log_path,
-                             sizeof(user_log_path));
-    db_close();
-    remove(user_db_path);
-    remove(user_log_path);
-    exit(0);
-}
-
-/**
- * Proporciona una interfaz estructurada para gestionar opciones relacionadas
- * con el perfil del usuario.
- */
-void menu_usuario(void)
-{
-    MenuItem items[] = {{1, "Mostrar Nombre", &mostrar_nombre_usuario},
-        {2, "Editar Nombre Visible", &editar_nombre_usuario},
-        {3, "Agregar Usuario Local", &agregar_usuario_local},
-        {4, "Modificar Mi Contrasena", &configurar_o_cambiar_password_usuario},
-        {5, "Quitar Mi Contrasena", &quitar_password_usuario},
-        {6, "Eliminar Mi Cuenta (Irreversible)", &eliminar_mi_cuenta_local},
-        {0, "Volver", NULL}
-    };
-
-    ejecutar_menu("USUARIO", items, 7);
 }
 
 /**
@@ -3332,6 +1873,58 @@ const char *html_texto(const char *texto)
     return slots[slot];
 }
 
+const char *json_texto(const char *texto)
+{
+    static char slots[HTML_ESCAPE_SLOTS][HTML_ESCAPE_LEN];
+    static unsigned siguiente = 0;
+    char *dest = slots[siguiente];
+    siguiente = (siguiente + 1) % HTML_ESCAPE_SLOTS;
+
+    size_t n = 0;
+    for (const char *p = texto ? texto : ""; *p && n + 3 < HTML_ESCAPE_LEN; p++)
+    {
+        if (*p == '"' || *p == '\\')
+        {
+            dest[n++] = '\\';
+        }
+        dest[n++] = (unsigned char)*p < 0x20 ? ' ' : *p;
+    }
+    dest[n] = '\0';
+    return dest;
+}
+
+const char *csv_texto(const char *texto)
+{
+    static char slots[HTML_ESCAPE_SLOTS][2048];
+    static unsigned siguiente = 0;
+    if (!texto)
+    {
+        return "";
+    }
+    if (!strpbrk(texto, ",\"\r\n"))
+    {
+        return texto;
+    }
+
+    char *dest = slots[siguiente];
+    siguiente = (siguiente + 1) % HTML_ESCAPE_SLOTS;
+    size_t n = 0;
+    dest[n++] = '"';
+    /* Lugar para un caracter doble, la comilla final y el cero. */
+    for (const char *p = texto; *p && n < sizeof(slots[0]) - 4; p++)
+    {
+        if (*p == '"')
+        {
+            dest[n++] = '"';
+        }
+        /* El importador lee un registro por linea. */
+        dest[n++] = *p == '\r' || *p == '\n' ? ' ' : *p;
+    }
+    dest[n++] = '"';
+    dest[n] = '\0';
+    return dest;
+}
+
 /**
  * Convierte un valor de resultado a texto
  *
@@ -3418,19 +2011,6 @@ const char *get_nivel_case_sql(const char *columna)
              "(4-7)' ELSE 'Alto (8-10)' END",
              columna, columna);
     return sql;
-}
-
-const char *get_dolor_fisico_case_sql(void)
-{
-    return "CASE dolor_fisico WHEN 0 THEN '0 Ninguna' WHEN 1 THEN '1 Leve' "
-           "WHEN 2 THEN '2 Moderada' WHEN 3 THEN '3 Fuerte' ELSE 'Sin dato' END";
-}
-
-const char *get_arbitraje_case_sql(void)
-{
-    return "CASE arbitraje_score WHEN 1 THEN '1 Muy malo' WHEN 2 THEN '2 Regular' "
-           "WHEN 3 THEN '3 Normal' WHEN 4 THEN '4 Bueno' WHEN 5 THEN '5 Excelente' "
-           "ELSE 'Sin dato' END";
 }
 
 /**
@@ -3676,8 +2256,7 @@ int sorteo_tomar_pendiente(const char *tabla, char *nombre_out, int nombre_size)
     if (db_prepare_stmt(&stmt, sql))
     {
         sqlite3_bind_int(stmt, 1, id);
-        sqlite3_step(stmt);
-        db_stmt_release(stmt);
+        db_stmt_ejecutar(stmt);
     }
 
     return id;
@@ -3722,7 +2301,16 @@ void listar_entidades(const char *tabla, const char *titulo, const char *mensaje
 
     sqlite3_stmt *stmt;
     char sql[256];
-    snprintf(sql, sizeof(sql), "SELECT id, nombre FROM %s ORDER BY id", tabla);
+    const char *nombre = "nombre";
+    if (strcmp(tabla, "media") == 0)
+    {
+        nombre = "titulo";
+    }
+    else if (strcmp(tabla, "equipamiento_historial") == 0)
+    {
+        nombre = "TRIM(marca || ' ' || modelo)";
+    }
+    snprintf(sql, sizeof(sql), "SELECT id, %s FROM %s ORDER BY id", nombre, tabla);
     if (!db_prepare_stmt(&stmt, sql))
     {
         pause_console();
@@ -3801,16 +2389,6 @@ double input_double_default(const char *msg, double default_val, double min_val)
     printf("%s [%.2f]: ", msg, default_val);
     double v = input_double("");
     return (v < min_val) ? default_val : v;
-}
-
-void input_date_default(const char *msg, const char *default_val, char *buffer, int size)
-{
-    printf("%s [%s]: ", msg, default_val);
-    input_date("", buffer, size);
-    if (buffer[0] == '\0')
-    {
-        strncpy_s(buffer, (size_t)size, default_val, _TRUNCATE);
-    }
 }
 
 void mostrar_no_hay_registros(const char *entidad)
@@ -3956,22 +2534,22 @@ void write_partido_csv_row(FILE *f, sqlite3_stmt *stmt)
     if (sqlite3_column_type(stmt, 12) == SQLITE_NULL || atajaste_raw == 0)
     {
         fprintf(
-            f, "%s,%s,%d,%d,%s,%s,%s,%s,%d,%d,%d,%s,%s\n", cancha_trimmed,
-            sqlite3_column_text(stmt, 1), sqlite3_column_int(stmt, 2), sqlite3_column_int(stmt, 3),
-            sqlite3_column_text(stmt, 4), resultado_to_text(sqlite3_column_int(stmt, 5)),
-            clima_to_text(sqlite3_column_int(stmt, 6)), dia_to_text(sqlite3_column_int(stmt, 7)),
+            f, "%s,%s,%d,%d,%s,%s,%s,%s,%d,%d,%d,%s,%s\n", csv_texto(cancha_trimmed),
+            csv_texto((const char *)sqlite3_column_text(stmt, 1)), sqlite3_column_int(stmt, 2), sqlite3_column_int(stmt, 3),
+            csv_texto((const char *)sqlite3_column_text(stmt, 4)), csv_texto(resultado_to_text(sqlite3_column_int(stmt, 5))),
+            csv_texto(clima_to_text(sqlite3_column_int(stmt, 6))), csv_texto(dia_to_text(sqlite3_column_int(stmt, 7))),
             sqlite3_column_int(stmt, 8), sqlite3_column_int(stmt, 9), sqlite3_column_int(stmt, 10),
-            sqlite3_column_text(stmt, 11), "-");
+            csv_texto((const char *)sqlite3_column_text(stmt, 11)), csv_texto("-"));
     }
     else
     {
         fprintf(
-            f, "%s,%s,%d,%d,%s,%s,%s,%s,%d,%d,%d,%s,%d\n", cancha_trimmed,
-            sqlite3_column_text(stmt, 1), sqlite3_column_int(stmt, 2), sqlite3_column_int(stmt, 3),
-            sqlite3_column_text(stmt, 4), resultado_to_text(sqlite3_column_int(stmt, 5)),
-            clima_to_text(sqlite3_column_int(stmt, 6)), dia_to_text(sqlite3_column_int(stmt, 7)),
+            f, "%s,%s,%d,%d,%s,%s,%s,%s,%d,%d,%d,%s,%d\n", csv_texto(cancha_trimmed),
+            csv_texto((const char *)sqlite3_column_text(stmt, 1)), sqlite3_column_int(stmt, 2), sqlite3_column_int(stmt, 3),
+            csv_texto((const char *)sqlite3_column_text(stmt, 4)), csv_texto(resultado_to_text(sqlite3_column_int(stmt, 5))),
+            csv_texto(clima_to_text(sqlite3_column_int(stmt, 6))), csv_texto(dia_to_text(sqlite3_column_int(stmt, 7))),
             sqlite3_column_int(stmt, 8), sqlite3_column_int(stmt, 9), sqlite3_column_int(stmt, 10),
-            sqlite3_column_text(stmt, 11), atajaste_raw);
+            csv_texto((const char *)sqlite3_column_text(stmt, 11)), atajaste_raw);
     }
     free(cancha_trimmed);
 }
@@ -4104,63 +2682,6 @@ void mostrar_record_simple(const char *titulo, const char *sql)
     db_stmt_release(stmt);
 }
 
-void mostrar_combinacion_simple(const char *titulo, const char *sql)
-{
-    sqlite3_stmt *stmt = execute_query(sql);
-    if (!stmt)
-    {
-        return;
-    }
-
-    printf("\n%s\n", titulo);
-    printf("----------------------------------------\n");
-
-    if (sqlite3_step(stmt) == SQLITE_ROW)
-    {
-        printf("Cancha: %s\n", sqlite3_column_text(stmt, 0));
-        printf("Camiseta: %s\n", sqlite3_column_text(stmt, 1));
-        printf("Rendimiento Promedio: %.2f\n", sqlite3_column_double(stmt, 2));
-        printf("Partidos Jugados: %d\n", sqlite3_column_int(stmt, 3));
-    }
-    else
-    {
-        mostrar_no_hay_registros("datos disponibles");
-    }
-    db_stmt_release(stmt);
-}
-
-void mostrar_temporada_simple(const char *titulo, const char *sql)
-{
-    sqlite3_stmt *stmt = execute_query(sql);
-    if (!stmt)
-    {
-        return;
-    }
-
-    printf("\n%s\n", titulo);
-    printf("----------------------------------------\n");
-
-    if (sqlite3_step(stmt) == SQLITE_ROW)
-    {
-        const char *year = (const char *)sqlite3_column_text(stmt, 0);
-        if (year)
-        {
-            printf("Ano: %s\n", year);
-        }
-        else
-        {
-            printf("Ano: Desconocido\n");
-        }
-        printf("Rendimiento Promedio: %.2f\n", sqlite3_column_double(stmt, 1));
-        printf("Partidos Jugados: %d\n", sqlite3_column_int(stmt, 2));
-    }
-    else
-    {
-        mostrar_no_hay_registros("datos disponibles");
-    }
-    db_stmt_release(stmt);
-}
-
 /* Los menus que exportan varios archivos lo comparan para no informar exito si alguno fallo. */
 static int exportaciones_fallidas = 0;
 
@@ -4207,8 +2728,8 @@ void exportar_record_simple_csv(const char *titulo, const char *sql, const char 
     sqlite3_stmt *stmt = execute_query(sql);
     if (stmt && sqlite3_step(stmt) == SQLITE_ROW)
     {
-        fprintf(file, "%d,%s,%s\n", sqlite3_column_int(stmt, 0), sqlite3_column_text(stmt, 1),
-                sqlite3_column_text(stmt, 2));
+        fprintf(file, "%d,%s,%s\n", sqlite3_column_int(stmt, 0), csv_texto((const char *)sqlite3_column_text(stmt, 1)),
+                csv_texto((const char *)sqlite3_column_text(stmt, 2)));
     }
 
     if (stmt)
@@ -4231,7 +2752,7 @@ void exportar_partido_especifico_csv(const char *order_by, const char *filename)
         return;
     }
     write_csv_header(f, "Cancha,Fecha,Goles,Asistencias,Camiseta,Resultado,Clima,Dia,"
-                     "Rendimiento_General,Cansancio,Estado_Animo,Comentario_Personal");
+                     "Rendimiento_General,Cansancio,Estado_Animo,Comentario_Personal,Atajaste");
     sqlite3_stmt *stmt = prepare_partido_query(order_by);
     if (stmt)
     {
@@ -4266,66 +2787,6 @@ void exportar_partido_especifico_txt(const char *order_by, const char *filename,
         }
         db_stmt_release(stmt);
     }
-    app_cerrar_exportacion(f, get_export_path(filename), "Archivo exportado a: ");
-}
-
-void exportar_partido_especifico_json(const char *order_by, const char *filename)
-{
-    if (!has_records("partido"))
-    {
-        mostrar_no_hay_registros("partidos para exportar");
-        return;
-    }
-    FILE *f = abrir_archivo_exportacion(filename, "Error al crear el archivo");
-    if (!f)
-    {
-        return;
-    }
-    cJSON *root = cJSON_CreateObject();
-    sqlite3_stmt *stmt = prepare_partido_query(order_by);
-    if (stmt)
-    {
-        if (sqlite3_step(stmt) == SQLITE_ROW)
-        {
-            write_partido_json_object(root, stmt);
-        }
-        db_stmt_release(stmt);
-    }
-    char *json_string = cJSON_Print(root);
-    fprintf(f, "%s", json_string);
-    free(json_string);
-    cJSON_Delete(root);
-    app_cerrar_exportacion(f, get_export_path(filename), "Archivo exportado a: ");
-}
-
-void exportar_partido_especifico_html(const char *order_by, const char *filename, const char *title)
-{
-    if (!has_records("partido"))
-    {
-        mostrar_no_hay_registros("partidos para exportar");
-        return;
-    }
-    FILE *f = abrir_archivo_exportacion(filename, "Error al crear el archivo");
-    if (!f)
-    {
-        return;
-    }
-    export_write_html_begin(f, title);
-    fprintf(f, "<div class=\"section-card\"><h2>Partidos</h2><table>\n"
-            "<tr><th>Cancha</th><th>Fecha</th><th>Goles</th><th>Asistencias</"
-            "th><th>Camiseta</th><th>Resultado</th><th>Clima</th><th>Dia</"
-            "th><th>Rendimiento General</th><th>Cansancio</th><th>Estado "
-            "Animo</th><th>Comentario Personal</th></tr>");
-    sqlite3_stmt *stmt = prepare_partido_query(order_by);
-    if (stmt)
-    {
-        if (sqlite3_step(stmt) == SQLITE_ROW)
-        {
-            write_partido_html_row(f, stmt);
-        }
-        db_stmt_release(stmt);
-    }
-    export_write_html_table_footer(f, NULL);
     app_cerrar_exportacion(f, get_export_path(filename), "Archivo exportado a: ");
 }
 
@@ -4493,12 +2954,9 @@ void trim_whitespace(char *str)
     size_t len = (size_t)(end - start);
     if (start != str)
     {
-        memmove(str, start, len + 1);
+        memmove(str, start, len);
     }
-    else
-    {
-        str[len] = '\0';
-    }
+    str[len] = '\0';
 }
 
 void extraer_estadistica_anio(sqlite3_stmt *stmt, EstadisticaAnio *stats)
@@ -4709,11 +3167,6 @@ int app_command_exists(const char *cmd)
 #else
     return app_command_exists_posix(cmd);
 #endif
-}
-
-int app_command_exists_public(const char *cmd)
-{
-    return app_command_exists(cmd);
 }
 
 #ifndef _WIN32
@@ -5690,22 +4143,6 @@ int app_validate_file_exists(const char *path)
 #endif
 }
 
-const char *app_get_file_extension_simple(const char *filename)
-{
-    if (!filename)
-    {
-        return NULL;
-    }
-
-    const char *dot = strrchr(filename, '.');
-    if (!dot || dot == filename)
-    {
-        return "";
-    }
-
-    return dot;
-}
-
 int app_get_file_extension(const char *filename, char *ext, size_t size)
 {
     if (!filename || !ext || size == 0)
@@ -5731,16 +4168,6 @@ int app_optimize_image_file(const char *input_path, const char *output_path)
     }
 
     return app_copy_binary_file(input_path, output_path);
-}
-
-int app_copy_file_binary(const char *source_path, const char *dest_path)
-{
-    if (!source_path || !dest_path)
-    {
-        return 0;
-    }
-
-    return app_copy_binary_file(source_path, dest_path);
 }
 
 int app_select_existing_file(char *ruta, size_t size, [[maybe_unused]] const char *prompt,
@@ -5946,16 +4373,3 @@ void format_double_es(double val, char *buf, size_t size, int precision)
         }
     }
 }
-
-#ifdef UNIT_TEST
-int auth_test_activar_usuario(const char *username)
-{
-    sqlite3 *auth_db = NULL;
-    if (sqlite3_open(":memory:", &auth_db) != SQLITE_OK)
-    {
-        sqlite3_close(auth_db);
-        return -1;
-    }
-    return auth_activar_usuario_y_cerrar(auth_db, username);
-}
-#endif

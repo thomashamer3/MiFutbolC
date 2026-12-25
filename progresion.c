@@ -78,21 +78,14 @@ static void listar_planes_entrenamiento(void)
 static void eliminar_plan_entrenamiento(void)
 {
     int id = input_int("ID del plan a eliminar: ");
-    sqlite3_stmt *stmt;
-    if (!preparar_stmt("DELETE FROM entrenamiento_plan WHERE id = ?", &stmt))
-    {
-        return;
-    }
-    sqlite3_bind_int(stmt, 1, id);
-    if (sqlite3_step(stmt) == SQLITE_DONE)
+    static const char *const sqls[] = {
+        "UPDATE progresion_jugador SET plan_id = NULL WHERE plan_id = ?;",
+        "DELETE FROM entrenamiento_plan WHERE id = ?;", NULL
+    };
+    if (db_ejecutar_todas_por_id(sqls, id))
     {
         printf("Plan eliminado.\n");
     }
-    else
-    {
-        ui_error("Error al eliminar plan: %s\n", sqlite3_errmsg(db));
-    }
-    sqlite3_finalize(stmt);
 }
 
 void menu_entrenamiento_plan(void)
@@ -129,7 +122,7 @@ static void registrar_progresion(void)
 
     sqlite3_stmt *stmt;
     if (!preparar_stmt("INSERT INTO progresion_jugador (jugador_id, plan_id, semana, ataque, "
-                       "defensa, resistencia, velocidad, tecnica) VALUES (?,?,?,?,?,?,?,?)",
+                       "defensa, resistencia, velocidad, tecnica) VALUES (?,NULLIF(?,0),?,?,?,?,?,?)",
                        &stmt))
     {
         return;
@@ -148,7 +141,7 @@ static void registrar_progresion(void)
     }
     else
     {
-        ui_error("Error al registrar progresion: %s\n", sqlite3_errmsg(db));
+        ui_error("Error al registrar progresion: %s\n", db_motivo_error());
     }
     sqlite3_finalize(stmt);
 }

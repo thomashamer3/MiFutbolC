@@ -59,12 +59,16 @@ int backup_base_datos_automatico(const char *motivo);
 /**
  * @brief Copia la base abierta a un archivo con la API de backup de SQLite
  *
- * A diferencia de copiar el archivo, incluye lo que todavia esta en el WAL.
+ * A diferencia de copiar el archivo, incluye lo que todavia esta en el WAL y no
+ * lleva la sesion de sincronizacion. Sin conexion abierta, copia DB_PATH.
  *
  * @param dest_path Ruta del archivo destino (se crea o se reemplaza).
  * @return SQLITE_OK si la copia termino; otro codigo SQLite si fallo.
  */
 [[nodiscard]] int db_backup_a_archivo(const char *dest_path);
+
+/** @brief Igual que db_backup_a_archivo(), para otra base abierta. */
+[[nodiscard]] int db_backup_de(sqlite3 *origen, const char *dest_path);
 
 /** Resultado de db_restaurar_desde_archivo(). */
 typedef enum
@@ -132,38 +136,6 @@ char* get_user_name(void);
  * @return 1 si operación de escritura exitosa, 0 en caso de error de BD
  */
 int set_user_name(const char* nombre);
-
-/**
- * @brief Verifica si el usuario tiene contraseña configurada
- *
- * @return 1 si existe hash de contraseña, 0 si no existe
- */
-int user_has_password(void);
-
-/**
- * @brief Configura o actualiza la contraseña del usuario
- *
- * La contraseña se almacena como hash con salt en la base de datos.
- *
- * @param plain_password Contraseña en texto plano
- * @return 1 si la operación fue exitosa, 0 en caso de error
- */
-[[nodiscard]] int set_user_password(const char *plain_password);
-
-/**
- * @brief Verifica una contraseña contra el hash almacenado
- *
- * @param plain_password Contraseña ingresada en texto plano
- * @return 1 si coincide, 0 si no coincide o no existe contraseña
- */
-int verify_user_password(const char *plain_password);
-
-/**
- * @brief Elimina la contraseña del usuario
- *
- * @return 1 si la operación fue exitosa, 0 en caso de error
- */
-int clear_user_password(void);
 
 /**
  * @brief Proporciona ruta absoluta al directorio de datos internos

@@ -1,6 +1,7 @@
 #include "tienda.h"
 #include "db.h"
 #include "menu.h"
+#include "undo.h"
 #include "utils.h"
 #include <stdio.h>
 
@@ -161,18 +162,18 @@ static int tienda_leer_datos(TiendaDatos *t, const TiendaPrompts *p)
 
     if (t->tipo == 1 || t->tipo == 3)
     {
-        input_string(p->url, t->url, sizeof(t->url));
+        input_texto_libre(p->url, t->url, sizeof(t->url));
     }
 
     if (t->tipo == 2 || t->tipo == 3)
     {
-        input_string(p->direccion, t->direccion, sizeof(t->direccion));
+        input_texto_libre(p->direccion, t->direccion, sizeof(t->direccion));
     }
 
-    input_string(p->telefono, t->telefono, sizeof(t->telefono));
-    input_string(p->whatsapp, t->whatsapp, sizeof(t->whatsapp));
-    input_string(p->instagram, t->instagram, sizeof(t->instagram));
-    input_string(p->email, t->email, sizeof(t->email));
+    input_texto_libre(p->telefono, t->telefono, sizeof(t->telefono));
+    input_texto_libre(p->whatsapp, t->whatsapp, sizeof(t->whatsapp));
+    input_texto_libre(p->instagram, t->instagram, sizeof(t->instagram));
+    input_texto_libre(p->email, t->email, sizeof(t->email));
 
     printf("\nProductos que vende (0=No, 1=Si):\n");
     t->vende_botines = input_int("  Botines: ");
@@ -189,7 +190,7 @@ static int tienda_leer_datos(TiendaDatos *t, const TiendaPrompts *p)
     t->rating = input_int_rango("Rating (1-10): ", 1, 10);
     t->favorito = input_int("Es favorito? (0=No, 1=Si): ");
 
-    input_string(p->notas, t->notas, sizeof(t->notas));
+    input_texto_libre(p->notas, t->notas, sizeof(t->notas));
     return 1;
 }
 
@@ -451,23 +452,13 @@ void eliminar_tienda(void)
     if (!confirmar("Seguro que deseas eliminar esta tienda?"))
         return;
 
-    sqlite3_stmt *stmt = NULL;
-    const char *sql = "DELETE FROM tienda WHERE id = ?";
-
-    if (preparar_stmt(&stmt, sql))
+    if (undo_borrar_fila("tienda", id, "Tienda"))
     {
-        sqlite3_bind_int(stmt, 1, id);
-
-        if (sqlite3_step(stmt) == SQLITE_DONE)
-        {
-            ui_exito("Tienda eliminada correctamente.\n");
-        }
-        else
-        {
-            ui_error("Error al eliminar la tienda: %s\n", sqlite3_errmsg(db));
-        }
-
-        sqlite3_finalize(stmt);
+        ui_exito("Tienda eliminada correctamente.\n");
+    }
+    else
+    {
+        ui_error("Error al eliminar la tienda.\n");
     }
 
     pause_console();

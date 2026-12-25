@@ -315,6 +315,31 @@ static void test_historico_informa_partidos_faltantes(void)
     free(salida);
 }
 
+/* Sol de 06:15 a 19:40: cada franja cambia justo en su minuto. */
+static void test_franja_horaria_en_los_limites(void)
+{
+    static const struct
+    {
+        const char *hora;
+        int franja;
+    } CASOS[] = {{"06:14", 1}, {"06:15", 2}, {"11:59", 2}, {"12:00", 3}, {"14:59", 3},
+        {"15:00", 4}, {"18:39", 4}, {"18:40", 5}, {"20:39", 5}, {"20:40", 6}
+    };
+    crear_canchas();
+    escribir_json(JSON_CON_DATOS);
+    for (int i = 0; i < (int)(sizeof(CASOS) / sizeof(CASOS[0])); i++)
+    {
+        char fecha[32];
+        char sql[96];
+        snprintf(fecha, sizeof(fecha), "%.10s %s", FECHA_VIEJA, CASOS[i].hora);
+        insertar_partido(i + 1, 1, fecha);
+        TEST_ASSERT_TRUE(clima_diferido_encolar(i + 1));
+        clima_diferido_test_aplicar_archivo(i + 1, 1, fecha, g_json_path, 0);
+        snprintf(sql, sizeof(sql), "SELECT dia FROM partido WHERE id = %d;", i + 1);
+        TEST_ASSERT_EQUAL_INT_MESSAGE(CASOS[i].franja, consultar_int(sql), CASOS[i].hora);
+    }
+}
+
 int main(void)
 {
     if (!guion_iniciar(PERFIL_TEST) ||
@@ -333,6 +358,7 @@ int main(void)
     RUN_TEST(test_aplicar_respuesta_guarda_clima);
     RUN_TEST(test_aplicar_respuesta_partido_cambiado_o_fallida);
     RUN_TEST(test_historico_informa_partidos_faltantes);
+    RUN_TEST(test_franja_horaria_en_los_limites);
 
     return fixture_terminar();
 }

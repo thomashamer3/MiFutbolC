@@ -4,6 +4,7 @@
 #include "estadisticas_lesiones.h"
 #include "menu.h"
 #include "partido.h"
+#include "undo.h"
 #include "utils.h"
 #include <stddef.h>
 #include <stdio.h>
@@ -370,12 +371,17 @@ void crear_lesion(void)
     {
         sqlite3_bind_null(stmt, 8);
     }
-    sqlite3_step(stmt);
-    sqlite3_finalize(stmt);
+    int guardada = db_stmt_ejecutar(stmt);
 
     if (strcmp(jugador, "Usuario Desconocido") != 0)
     {
         free(jugador);
+    }
+
+    if (!guardada)
+    {
+        pause_console();
+        return;
     }
 
     char info[200];
@@ -746,15 +752,10 @@ void eliminar_lesion(void)
         return;
     }
 
-    sqlite3_stmt *stmt;
-    if (!preparar_o_informar("DELETE FROM lesion WHERE id=?", &stmt))
+    if (!undo_borrar_fila("lesion", id, "Lesion"))
     {
-        return;
-    }
-
-    sqlite3_bind_int(stmt, 1, id);
-    if (!ejecutar_y_finalizar(stmt))
-    {
+        ui_error("No se pudo eliminar la lesion.\n");
+        pause_console();
         return;
     }
 

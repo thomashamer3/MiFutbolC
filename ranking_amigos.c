@@ -11,6 +11,7 @@
 #include "ranking_amigos.h"
 #include "menu.h"
 #include "db.h"
+#include "undo.h"
 #include "utils.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -570,19 +571,7 @@ void eliminar_amigo(void)
         return;
     }
 
-    sqlite3_stmt *stmt;
-    if (!db_prepare_stmt(&stmt, "DELETE FROM amigo WHERE id = ?"))
-    {
-        ui_error("Error al eliminar el amigo.\n");
-        pause_console();
-        return;
-    }
-
-    sqlite3_bind_int(stmt, 1, id);
-    int result = sqlite3_step(stmt);
-    sqlite3_finalize(stmt);
-
-    if (result == SQLITE_DONE)
+    if (undo_borrar_fila("amigo", id, "Amigo"))
     {
         char log_msg[256];
         snprintf(log_msg, sizeof(log_msg), "Eliminado amigo id=%d", id);

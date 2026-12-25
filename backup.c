@@ -20,7 +20,7 @@
 #define MKDIR_BACKUP(path) _mkdir(path)
 #else
 #define BACKUP_PATH_SEP "/"
-#define MKDIR_BACKUP(path) mkdir(path, 0755)
+#define MKDIR_BACKUP(path) mkdir(path, 0700)
 #endif
 
 #define BACKUP_SUBDIR "backups"
@@ -297,22 +297,12 @@ static int preparar_backup_paths(const char *descripcion, char *backup_dir, char
     return 1;
 }
 
-static int ejecutar_backup_db(const char *dest_path, const char *db_path)
+static int ejecutar_backup_db(const char *dest_path)
 {
-    if (db)
+    if (db_backup_a_archivo(dest_path) != SQLITE_OK)
     {
-        // Ya usaba la API de backup; ahora comparte el helper de db.c.
-        if (db_backup_a_archivo(dest_path) != SQLITE_OK)
-        {
-            ui_error("Error: Fallo la copia de seguridad SQLite.\n");
-            app_log_event("BACKUP", "Fallo backup via SQLite backup API");
-            return 0;
-        }
-    }
-    else if (!app_copy_binary_file(db_path, dest_path))
-    {
-        ui_error("Error: No se pudo copiar la base de datos.\n");
-        app_log_event("BACKUP", "Fallo copia directa del archivo DB");
+        ui_error("Error: Fallo la copia de seguridad SQLite.\n");
+        app_log_event("BACKUP", "Fallo backup via SQLite backup API");
         return 0;
     }
     return 1;
@@ -374,7 +364,7 @@ int crear_backup(const char *descripcion)
         return 0;
     }
 
-    if (!ejecutar_backup_db(dest_path, db_path))
+    if (!ejecutar_backup_db(dest_path))
     {
         return 0;
     }
@@ -865,11 +855,12 @@ static void desactivar_auto_backup(void)
     if (sqlite3_prepare_v2(db, "UPDATE backup_config SET activo = 0 WHERE id = 1", -1, &stmt,
                            NULL) == SQLITE_OK)
     {
-        sqlite3_step(stmt);
-        sqlite3_finalize(stmt);
-        printf("Auto-backup desactivado.\n");
+        if (db_stmt_ejecutar(stmt))
+        {
+            printf("Auto-backup desactivado.\n");
+            app_log_event("BACKUP", "Auto-backup desactivado");
+        }
     }
-    app_log_event("BACKUP", "Auto-backup desactivado");
     pause_console();
 }
 
@@ -898,11 +889,14 @@ int verificar_backup_programado(void)
         return 0;
     }
     int activo = sqlite3_column_int(stmt, 0);
-    const char *proximo = (const char *)sqlite3_column_text(stmt, 1);
+    const char *texto = (const char *)sqlite3_column_text(stmt, 1);
+    char proximo[32] = "";
+    /* Copia: el texto de la columna deja de valer al finalizar. */
+    snprintf(proximo, sizeof(proximo), "%s", texto ? texto : "");
     int intervalo = sqlite3_column_int(stmt, 2);
     sqlite3_finalize(stmt);
 
-    if (!activo || !proximo)
+    if (!activo || !proximo[0])
     {
         return 0;
     }
@@ -938,8 +932,7 @@ int verificar_backup_programado(void)
                    intervalo);
         if (sqlite3_prepare_v2(db, sql_upd, -1, &upd, NULL) == SQLITE_OK)
         {
-            sqlite3_step(upd);
-            sqlite3_finalize(upd);
+            db_stmt_ejecutar(upd);
         }
         app_log_event("BACKUP", "Auto-backup ejecutado");
         printf("[Auto-Backup] Backup creado automaticamente.\n");
@@ -955,7 +948,7 @@ static void importar_db_externa(void)
     printf("  (o cualquier backup SQLite compatible) en este perfil.\n\n");
 
     char ruta[MAX_BUFFER];
-    input_string("Ruta completa del archivo .db: ", ruta, sizeof(ruta));
+    input_texto_libre("Ruta completa del archivo .db: ", ruta, sizeof(ruta));
     if (ruta[0] == '\0')
     {
         ui_aviso("Importacion cancelada.\n");

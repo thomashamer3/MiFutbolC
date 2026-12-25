@@ -8,25 +8,6 @@
 /* ===================== HELPER FUNCTIONS (STATIC) ===================== */
 
 /**
- * Checks if there are any partido records in the database.
- * Returns 1 if records exist, 0 if no records found.
- * This avoids duplicating the count check in every export function.
- */
-int has_partido_records(void)
-{
-    return check_partido_records();
-}
-
-/**
- * Executes the standard partido query and returns the statement.
- * This centralizes the common SQL query used by most export functions.
- */
-sqlite3_stmt *execute_partido_query(const char *order_by_clause)
-{
-    return prepare_partido_query(order_by_clause);
-}
-
-/**
  * Writes partido data in CSV format to the given file.
  * Handles the common CSV formatting logic.
  */
@@ -138,16 +119,6 @@ void exportar_partidos_json(void)
 {
     int limit = obtener_limite_exportacion_partidos();
     export_partidos_generic("partidos.json", write_partido_json, limit);
-}
-
-/**
- * Export all partidos to HTML format.
- * Asks user for limit when there are many records.
- */
-void exportar_partidos_html(void)
-{
-    int limit = obtener_limite_exportacion_partidos();
-    export_partidos_generic("partidos.html", write_partido_html, limit);
 }
 
 /**

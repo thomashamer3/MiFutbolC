@@ -109,9 +109,9 @@ static void write_csv_header(FILE *file, [[maybe_unused]] void *context)
 
 static void write_csv_row(FILE *file, sqlite3_stmt *stmt, [[maybe_unused]] void *context)
 {
-    fprintf(file, "%d,%s,%d,%d,%d,%s\n", sqlite3_column_int(stmt, 0), sqlite3_column_text(stmt, 1),
+    fprintf(file, "%d,%s,%d,%d,%d,%s\n", sqlite3_column_int(stmt, 0), csv_texto((const char *)sqlite3_column_text(stmt, 1)),
             sqlite3_column_int(stmt, 2), sqlite3_column_int(stmt, 3), sqlite3_column_int(stmt, 5),
-            sqlite3_column_text(stmt, 6));
+            csv_texto((const char *)sqlite3_column_text(stmt, 6)));
 }
 
 static void write_txt_header(FILE *file, [[maybe_unused]] void *context)
@@ -188,15 +188,6 @@ static void write_html_row(FILE *file, sqlite3_stmt *stmt, [[maybe_unused]] void
 
 /** @name Funciones de exportacion de equipos */
 /** @{ */
-
-EXPORT_FORMAT_ROWS(exportar_equipos_csv, obtener_datos_equipos, "equipos.csv", NULL,
-                   write_csv_header, write_csv_row, NULL)
-EXPORT_FORMAT_ROWS(exportar_equipos_txt, obtener_datos_equipos, "equipos.txt", NULL,
-                   write_txt_header, write_txt_row, NULL)
-EXPORT_FORMAT_ROWS(exportar_equipos_json, obtener_datos_equipos, "equipos.json",
-                   cJSON_CreateArray(), NULL, write_json_row, export_write_json_footer)
-EXPORT_FORMAT_ROWS(exportar_equipos_html, obtener_datos_equipos, "equipos.html", NULL,
-                   write_html_header, write_html_row, export_write_html_table_footer)
 
 void exportar_equipos_all(void)
 {

@@ -37,7 +37,7 @@
 #endif
 
 #define PERFIL_TEST "test_integridad"
-#define VERSION_ESPERADA 17
+#define VERSION_ESPERADA 18
 #define FILAS_BACKUP 50
 #define FILAS_EXTRA 25
 
@@ -425,6 +425,8 @@ static void test_user_version_avanza_y_backfill_no_se_repite(void)
     TEST_ASSERT_EQUAL_INT(
         SQLITE_OK,
         sqlite3_exec(db,
+                     "INSERT INTO cancha(id, nombre) VALUES(1, 'C');"
+                     "INSERT INTO camiseta(id, nombre) VALUES(1, 'R');"
                      "INSERT INTO partido(id, cancha_id, fecha_hora, goles, asistencias, "
                      "camiseta_id, mes_anio) VALUES(1, 1, '2026-01-05 10:00', 0, 0, 1, '');",
                      NULL, NULL, NULL));

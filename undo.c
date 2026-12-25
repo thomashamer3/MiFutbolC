@@ -17,13 +17,6 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
-#include <errno.h>
-
-#ifdef _WIN32
-#include <direct.h>
-#else
-#include <sys/stat.h>
-#endif
 
 /* ---------------------------------------------------------------
    Estado interno del modulo
@@ -38,50 +31,19 @@ static int undo_next_id = 1;
    --------------------------------------------------------------- */
 
 /**
- * @brief Construye la ruta completa al archivo de historial undo
+ * @brief Ruta del historial de la cuenta abierta
  *
- * @param buffer Buffer de salida
- * @param size Tamano del buffer
+ * @return 0 si no hay una base abierta
  */
-static void undo_obtener_ruta(char *buffer, size_t size)
+static int undo_obtener_ruta(char *buffer, size_t size)
 {
-    const char *export_dir = get_export_dir();
-    if (export_dir)
-    {
-        snprintf(buffer, size, "%s/undo_history.json", export_dir);
-    }
-    else
-    {
-        strncpy_s(buffer, size, UNDO_HISTORY_FILE, _TRUNCATE);
-    }
-}
-
-/**
- * @brief Asegura que el directorio de exportacion existe
- *
- * @return 1 si el directorio existe o se creo, 0 en caso de error
- */
-static int undo_asegurar_directorio(void)
-{
-    const char *export_dir = get_export_dir();
-    if (!export_dir)
+    const char *base = db ? sqlite3_db_filename(db, "main") : NULL;
+    if (!base || !base[0])
     {
         return 0;
     }
-
-#ifdef _WIN32
-    if (_mkdir(export_dir) != 0 && errno != EEXIST)
-    {
-        return 0;
-    }
-#else
-    if (mkdir(export_dir, 0755) != 0 && errno != EEXIST)
-    {
-        return 0;
-    }
-#endif
-
-    return 1;
+    int n = snprintf(buffer, size, "%s" UNDO_SUFIJO, base);
+    return n > 0 && (size_t)n < size;
 }
 
 /**
@@ -226,7 +188,11 @@ static void vincular_valores_snapshot(sqlite3_stmt *stmt, cJSON const *json,
 
     if (es_insert)
     {
-        sqlite3_bind_int(stmt, bind_idx++, record_id);
+        if (record_id > 0)
+        {
+            sqlite3_bind_int(stmt, bind_idx, record_id);
+        }
+        bind_idx++; /* sin enlazar queda NULL y SQLite elige un ID nuevo */
     }
 
     for (int i = 0; i < num_cols; i++)
@@ -295,6 +261,20 @@ static void vincular_valores_snapshot(sqlite3_stmt *stmt, cJSON const *json,
  * @param record_id ID del registro a eliminar
  * @return 1 si se elimino correctamente, 0 en caso de error
  */
+static int undo_tabla_existe(const char *tabla)
+{
+    sqlite3_stmt *stmt = NULL;
+    if (sqlite3_prepare_v2(db, "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", -1,
+                           &stmt, NULL) != SQLITE_OK)
+    {
+        return 0;
+    }
+    sqlite3_bind_text(stmt, 1, tabla, -1, DB_TRANSIENT);
+    int existe = sqlite3_step(stmt) == SQLITE_ROW;
+    sqlite3_finalize(stmt);
+    return existe;
+}
+
 static int restaurar_handle_create(const char *tabla, int record_id)
 {
     char sql[256];
@@ -312,7 +292,7 @@ static int restaurar_handle_create(const char *tabla, int record_id)
 
     if (rc != SQLITE_DONE)
     {
-        ui_error("Error al deshacer creacion: %s\n", sqlite3_errmsg(db));
+        ui_error("Error al deshacer creacion: %s\n", db_motivo_error());
         return 0;
     }
     return 1;
@@ -437,6 +417,14 @@ static int restaurar_desde_snapshot(const UndoEntry *entry)
         return 0;
     }
 
+    /* La tabla se lee de undo_history.json, que se puede editar a mano, y va
+     * dentro del SQL: solo se acepta si existe con ese nombre exacto. */
+    if (!undo_tabla_existe(entry->tabla))
+    {
+        ui_error("Error: el historial apunta a una tabla que no existe.\n");
+        return 0;
+    }
+
     cJSON *json = cJSON_Parse(entry->snapshot_before);
     if (!json)
     {
@@ -478,6 +466,11 @@ static int restaurar_desde_snapshot(const UndoEntry *entry)
     /* Construir SQL */
     char sql[8192];
     int es_insert = (entry->tipo == UNDO_DELETE);
+    /* Los ID libres se reutilizan: el de la fila borrada puede ser ya de otra. */
+    if (es_insert && existe_id(entry->tabla, record_id))
+    {
+        record_id = 0;
+    }
 
     if (es_insert)
     {
@@ -628,7 +621,7 @@ char *undo_tomar_snapshot(const char *tabla, int id)
     cJSON *json = resultset_a_json(stmt, (const char(*)[128])columnas, num_cols);
     sqlite3_finalize(stmt);
 
-    char *json_str = cJSON_Print(json);
+    char *json_str = cJSON_PrintUnformatted(json);
     cJSON_Delete(json);
     return json_str;
 }
@@ -646,6 +639,12 @@ void undo_registrar(int tipo, const char *tabla, int registro_id,
 {
     if (!tabla || registro_id <= 0)
     {
+        return;
+    }
+    /* Un snapshot cortado no se podria restaurar: mejor no ofrecer deshacerlo. */
+    if (snapshot_before && safe_strnlen(snapshot_before, UNDO_SNAPSHOT_MAX) >= UNDO_SNAPSHOT_MAX)
+    {
+        app_log_event("UNDO", "Registro demasiado grande: no se podra deshacer");
         return;
     }
 
@@ -685,6 +684,21 @@ void undo_registrar(int tipo, const char *tabla, int registro_id,
     undo_guardar();
 }
 
+int undo_borrar_fila(const char *tabla, int id, const char *descripcion)
+{
+    char *antes = undo_tomar_snapshot(tabla, id);
+    char sql[128];
+    snprintf(sql, sizeof(sql), "DELETE FROM %s WHERE id = ?;", tabla);
+
+    int ok = db_ejecutar_por_id(sql, id) && sqlite3_changes(db) > 0;
+    if (ok && antes)
+    {
+        undo_registrar(UNDO_DELETE, tabla, id, descripcion, antes, NULL);
+    }
+    free(antes);
+    return ok;
+}
+
 int undo_ejecutar(void)
 {
     if (undo_count == 0)
@@ -711,6 +725,22 @@ int undo_ejecutar(void)
         ui_aviso("Operacion cancelada.\n");
         pause_console();
         return 0;
+    }
+
+    /* Restaurar un backup viejo puede haber devuelto ya la fila borrada. */
+    if (entry->tipo == UNDO_DELETE && undo_tabla_existe(entry->tabla))
+    {
+        char *actual = undo_tomar_snapshot(entry->tabla, entry->registro_id);
+        int ya_esta = actual && strcmp(actual, entry->snapshot_before) == 0;
+        free(actual);
+        if (ya_esta)
+        {
+            ui_aviso("El registro ya esta en la base: no hay nada que deshacer.\n");
+            undo_eliminar_entrada(index);
+            undo_guardar();
+            pause_console();
+            return 0;
+        }
     }
 
     if (!restaurar_desde_snapshot(entry))
@@ -770,7 +800,7 @@ void undo_mostrar_historial(void)
     }
 
     printf("\nTotal: %d operacion(es) disponible(s) para deshacer.\n", undo_count);
-    printf("Use la opcion 'Deshacer' para revertir la ultima operacion.\n");
+    printf("Use 'Deshacer la Ultima Operacion' para revertir la ultima operacion.\n");
     pause_console();
 }
 
@@ -795,6 +825,23 @@ void undo_limpiar(void)
     ui_exito("Historial de undo limpiado exitosamente.\n");
     app_log_event("UNDO", "Historial de undo limpiado");
     pause_console();
+}
+
+static void accion_deshacer_ultima(void)
+{
+    (void)undo_ejecutar();
+}
+
+void menu_undo(void)
+{
+    MenuItem items[] =
+    {
+        {1, "Ver Historial", &undo_mostrar_historial},
+        {2, "Deshacer la Ultima Operacion", &accion_deshacer_ultima},
+        {3, "Vaciar Historial", &undo_limpiar},
+        {0, "Volver", NULL}
+    };
+    ejecutar_menu("DESHACER", items, 4);
 }
 
 static cJSON *undo_crear_objeto_entrada(const UndoEntry *entry)
@@ -830,13 +877,11 @@ static void undo_escribir_archivo_json(const char *filepath, cJSON *array)
 
 void undo_guardar(void)
 {
-    if (!undo_asegurar_directorio())
+    char filepath[1024];
+    if (!undo_obtener_ruta(filepath, sizeof(filepath)))
     {
         return;
     }
-
-    char filepath[1024];
-    undo_obtener_ruta(filepath, sizeof(filepath));
 
     cJSON *array = cJSON_CreateArray();
 
@@ -910,10 +955,8 @@ static void cargar_entrada_desde_json(cJSON const *obj, UndoEntry *entry, int *n
 void undo_cargar(void)
 {
     char filepath[1024];
-    undo_obtener_ruta(filepath, sizeof(filepath));
-
     FILE *f = NULL;
-    if (fopen_s(&f, filepath, "rb") != 0 || !f)
+    if (!undo_obtener_ruta(filepath, sizeof(filepath)) || fopen_s(&f, filepath, "rb") != 0 || !f)
     {
         /* El archivo no existe: historial vacio */
         undo_count = 0;

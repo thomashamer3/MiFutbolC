@@ -120,7 +120,7 @@ void exportar_camisetas_csv_mejorado(void)
     {
         CamisetaDataMejorado data = leer_camiseta_mejorada(stmt);
         fprintf(file, "%d,%s,%d,%d,%d,%d,%d,%d,%d,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f\n",
-                data.id, data.nombre, data.total_goles, data.total_asistencias, data.total_partidos,
+                data.id, csv_texto(data.nombre), data.total_goles, data.total_asistencias, data.total_partidos,
                 data.victorias, data.empates, data.derrotas, data.total_lesiones,
                 data.rendimiento_promedio, data.cansancio_promedio, data.estado_animo_promedio,
                 data.eficiencia_goles_por_partido, data.eficiencia_asistencias_por_partido,

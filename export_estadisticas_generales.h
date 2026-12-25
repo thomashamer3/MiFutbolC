@@ -67,17 +67,6 @@ void exportar_estadisticas_generales_txt(void);
 void exportar_estadisticas_generales_json(void);
 
 /**
- * @brief Exporta las estadísticas generales a formato HTML
- *
- * Genera una página HTML con una tabla interactiva mostrando las estadísticas.
- * Ideal para visualización web o informes visuales.
- *
- * @pre La base de datos debe contener registros en la tabla 'partido'
- * @post Crea el archivo 'estadisticas_generales.html' en el directorio de exportación
- */
-void exportar_estadisticas_generales_html(void);
-
-/**
  * @brief Exporta las estadísticas mensuales a formato CSV
  *
  * Agrupa las estadísticas por mes-año (formato MM-AAAA) y camiseta.
@@ -109,16 +98,6 @@ void exportar_estadisticas_por_mes_txt(void);
 void exportar_estadisticas_por_mes_json(void);
 
 /**
- * @brief Exporta las estadísticas mensuales a formato HTML
- *
- * Página HTML con tablas por cada mes-año, mostrando estadísticas mensuales.
- *
- * @pre La base de datos debe contener registros en la tabla 'partido'
- * @post Crea el archivo 'estadisticas_por_mes.html' en el directorio de exportación
- */
-void exportar_estadisticas_por_mes_html(void);
-
-/**
  * @brief Exporta las estadísticas anuales a formato CSV
  *
  * Agrupa las estadísticas por año y camiseta.
@@ -148,19 +127,6 @@ void exportar_estadisticas_por_anio_txt(void);
  * @post Crea el archivo 'estadisticas_por_anio.json' en el directorio de exportación
  */
 void exportar_estadisticas_por_anio_json(void);
-
-/**
- * @brief Exporta las estadísticas anuales a formato HTML
- *
- * Página HTML con tablas por cada año, mostrando estadísticas anuales completas.
- *
- * @pre La base de datos debe contener registros en la tabla 'partido'
- * @post Crea el archivo 'estadisticas_por_anio.html' en el directorio de exportación
- */
-void exportar_estadisticas_por_anio_html(void);
-
-/** @brief Exporta estadisticas generales a Markdown (GFM) */
-void exportar_estadisticas_generales_md(void);
 
 /**
  * @brief Exporta estadisticas generales a los 5 formatos con una sola consulta SQL.

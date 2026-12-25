@@ -2,11 +2,11 @@
 #include "db.h"
 #include "export.h"
 #include "utils.h"
+#include "recordatorios.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
-#define RECORDATORIOS_PATH "Importaciones/recordatorios.json"
 #define MAX_EVENTOS 2000
 
 typedef struct
@@ -87,7 +87,7 @@ static cJSON *cargar_json_array_calendario(const char *path)
 
 static int cargar_recordatorios(EventoCalendario *eventos, int offset, int max)
 {
-    cJSON *root = cargar_json_array_calendario(RECORDATORIOS_PATH);
+    cJSON *root = cargar_json_array_calendario(recordatorios_ruta());
     if (!root)
     {
         return 0;
@@ -179,28 +179,6 @@ static int calendario_escribir_archivo(const char *filename, const char *error_m
     return app_cerrar_exportacion(file, get_export_path(filename), "Archivo exportado a: ");
 }
 
-static int exportar_calendario_base(const char *filename, const char *error_msg,
-                                    EscribirEventosFn write_fn)
-{
-    EventoCalendario *eventos = malloc(sizeof(EventoCalendario) * MAX_EVENTOS);
-    if (!eventos)
-    {
-        ui_error("Error de memoria.\n");
-        return 0;
-    }
-    int total = cargar_eventos(eventos, MAX_EVENTOS);
-    if (total == 0)
-    {
-        printf("No hay eventos para exportar.\n");
-        free(eventos);
-        return 0;
-    }
-
-    int ok = calendario_escribir_archivo(filename, error_msg, write_fn, eventos, total);
-    free(eventos);
-    return ok;
-}
-
 static void write_csv(FILE *file, const EventoCalendario *eventos, int total)
 {
     fprintf(file, "fecha,tipo,titulo,detalle\n");
@@ -214,7 +192,7 @@ static void write_csv(FILE *file, const EventoCalendario *eventos, int total)
         sanitizar_ascii_basico(eventos[i].tipo, tipo_limpio, sizeof(tipo_limpio));
         sanitizar_ascii_basico(eventos[i].titulo, titulo_limpio, sizeof(titulo_limpio));
         sanitizar_ascii_basico(eventos[i].detalle, detalle_limpio, sizeof(detalle_limpio));
-        fprintf(file, "%s,%s,%s,%s\n", fecha_limpio, tipo_limpio, titulo_limpio, detalle_limpio);
+        fprintf(file, "%s,%s,%s,%s\n", csv_texto(fecha_limpio), csv_texto(tipo_limpio), csv_texto(titulo_limpio), csv_texto(detalle_limpio));
     }
 }
 
@@ -258,27 +236,6 @@ static void write_html(FILE *file, const EventoCalendario *eventos, int total)
                 html_texto(eventos[i].titulo), html_texto(eventos[i].detalle));
     }
     export_write_html_table_footer(file, NULL);
-}
-
-void exportar_calendario_csv(void)
-{
-    exportar_calendario_base("calendario.csv", "Error al crear el archivo CSV.", write_csv);
-}
-
-void exportar_calendario_txt(void)
-{
-    exportar_calendario_base("calendario.txt", "Error al crear el archivo TXT.", write_txt);
-}
-
-void exportar_calendario_json(void)
-{
-    exportar_calendario_base("calendario.json", "Error al crear el archivo JSON.",
-                             write_json_content);
-}
-
-void exportar_calendario_html(void)
-{
-    exportar_calendario_base("calendario.html", "Error al crear el archivo HTML.", write_html);
 }
 
 void exportar_calendario_all(void)

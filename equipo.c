@@ -23,6 +23,21 @@ static int preparar_stmt(sqlite3_stmt **stmt, const char *sql)
     return db_prepare_stmt(stmt, sql);
 }
 
+static int equipo_en_torneo(int equipo_id)
+{
+    sqlite3_stmt *stmt;
+    if (!preparar_stmt(&stmt, "SELECT 1 FROM equipo_torneo WHERE equipo_id = ?1 UNION ALL "
+                       "SELECT 1 FROM partido_torneo WHERE ?1 IN (equipo1_id, equipo2_id) UNION ALL "
+                       "SELECT 1 FROM equipo_historial WHERE equipo_id = ?1 LIMIT 1;"))
+    {
+        return 0;
+    }
+    sqlite3_bind_int(stmt, 1, equipo_id);
+    int esta = sqlite3_step(stmt) == SQLITE_ROW;
+    sqlite3_finalize(stmt);
+    return esta;
+}
+
 static int abrir_imagen_en_sistema(const char *ruta)
 {
     if (!ruta || ruta[0] == '\0')
@@ -372,9 +387,39 @@ int update_player_position(int player_id, Posicion new_position)
     return ejecutar_update_int(sql, new_position, player_id);
 }
 
+static void modificar_nacimiento_jugador(int jugador_id)
+{
+    char entrada[32];
+    char fecha[16] = "";
+    ui_printf("Fecha de nacimiento (DD/MM/AAAA, Enter para borrarla): ");
+    app_leer_linea(entrada, sizeof(entrada));
+    entrada[strcspn(entrada, "\r\n")] = '\0';
+    if (feof(stdin))
+    {
+        return;
+    }
+    if (entrada[0] && !convertir_fecha_iso(entrada, fecha, sizeof(fecha)))
+    {
+        ui_error("Fecha invalida. Use formato DD/MM/AAAA.\n");
+        return;
+    }
+    if (ejecutar_update_text("UPDATE jugador SET fecha_nacimiento = ? WHERE id = ?;", fecha,
+                             jugador_id))
+    {
+        mostrar_alerta_operacion("Jugador", "Fecha de Nacimiento Actualizada", NULL);
+    }
+    else
+    {
+        ui_error("No se pudo guardar la fecha: %s\n", sqlite3_errmsg(db));
+    }
+}
+
 int update_player_captain_status(int player_id, int is_captain)
 {
-    const char *sql = "UPDATE jugador SET es_capitan = ? WHERE id = ?;";
+    /* Un equipo tiene un solo capitan: elegir a uno se lo quita al anterior. */
+    const char *sql = is_captain ? "UPDATE jugador SET es_capitan = (id = ?2) WHERE ?1 = 1 AND "
+                      "equipo_id = (SELECT equipo_id FROM jugador WHERE id = ?2);"
+                      : "UPDATE jugador SET es_capitan = ? WHERE id = ?;";
     return ejecutar_update_int(sql, is_captain, player_id);
 }
 
@@ -586,7 +631,8 @@ int get_equipo_id_to_modify(void)
 
 // Helper functions for reducing complexity in modificar_jugador_existente
 void handle_modify_player_name(int player_id);
-void handle_modify_player_number(int player_id, const int *all_numbers, int count);
+void handle_modify_player_number(int player_id, const int *all_numbers, int count,
+                                 int current_index);
 void handle_modify_player_position(int player_id, const int *all_positions, int count,
                                    int current_index);
 void handle_toggle_player_captain(int player_id);
@@ -741,7 +787,7 @@ void handle_modify_players(int equipo_id)
         int jugadores_posiciones[11];
         int jugadores_capitanes[11];
 
-        while (sqlite3_step(stmt_jugadores) == SQLITE_ROW)
+        while (jugador_count < 11 && sqlite3_step(stmt_jugadores) == SQLITE_ROW)
         {
             jugadores_ids[jugador_count] = sqlite3_column_int(stmt_jugadores, 0);
             snprintf(jugadores_nombres[jugador_count], sizeof(jugadores_nombres[jugador_count]),
@@ -814,6 +860,12 @@ void handle_modify_player_name(int player_id)
 {
     char nuevo_nombre[50];
     input_string("Ingrese el nuevo nombre: ", nuevo_nombre, sizeof(nuevo_nombre));
+    trim_whitespace(nuevo_nombre);
+    if (nuevo_nombre[0] == '\0')
+    {
+        ui_error("El nombre no puede quedar vacio.\n");
+        return;
+    }
 
     if (update_player_name(player_id, nuevo_nombre))
     {
@@ -825,11 +877,12 @@ void handle_modify_player_name(int player_id)
     }
 }
 
-void handle_modify_player_number(int player_id, const int *all_numbers, int count)
+void handle_modify_player_number(int player_id, const int *all_numbers, int count,
+                                 int current_index)
 {
     int nuevo_numero = input_int("Ingrese el nuevo numero: ");
 
-    if (numero_repetido(all_numbers, count, nuevo_numero, -1))
+    if (numero_repetido(all_numbers, count, nuevo_numero, current_index))
     {
         printf("El numero ya esta en uso por otro jugador.\n");
         pause_console();
@@ -1268,7 +1321,7 @@ int select_capitan(Equipo *equipo)
         printf("%d. %s\n", i + 1, equipo->jugadores[i].nombre);
     }
 
-    int capitan_idx = input_int(">") - 1;
+    int capitan_idx = input_indice(">");
 
     if (capitan_idx < 0 || capitan_idx >= equipo->num_jugadores)
     {
@@ -1450,6 +1503,7 @@ void modificar_jugador_existente(const int *jugadores_ids, char jugadores_nombre
     printf("3. Posicion: %s\n", get_nombre_posicion(jugadores_posiciones[jugador_idx]));
     printf("4. Capitan: %s\n", jugadores_capitanes[jugador_idx] ? "Si" : "No");
     printf("5. Volver\n");
+    printf("6. Fecha de nacimiento\n");
 
     int campo_modificar = input_int("Seleccione el campo a modificar: ");
 
@@ -1459,7 +1513,8 @@ void modificar_jugador_existente(const int *jugadores_ids, char jugadores_nombre
         handle_modify_player_name(jugadores_ids[jugador_idx]);
         break;
     case 2:
-        handle_modify_player_number(jugadores_ids[jugador_idx], jugadores_numeros, jugador_count);
+        handle_modify_player_number(jugadores_ids[jugador_idx], jugadores_numeros, jugador_count,
+                                    jugador_idx);
         break;
     case 3:
         handle_modify_player_position(jugadores_ids[jugador_idx], jugadores_posiciones,
@@ -1469,6 +1524,9 @@ void modificar_jugador_existente(const int *jugadores_ids, char jugadores_nombre
         handle_toggle_player_captain(jugadores_ids[jugador_idx]);
         break;
     case 5:
+        break;
+    case 6:
+        modificar_nacimiento_jugador(jugadores_ids[jugador_idx]);
         break;
     default:
         ui_error("Opcion invalida.\n");
@@ -1643,23 +1701,18 @@ void eliminar_jugador_existente(const int *jugadores_ids, const int *jugadores_n
         return;
     }
 
-    sqlite3_stmt *stmt;
-    const char *sql_delete = "DELETE FROM jugador WHERE id = ?;";
+    static const char *const sqls[] = {
+        "DELETE FROM jugador_estadisticas WHERE jugador_id = ?;",
+        "DELETE FROM jugador_temporada_fatiga WHERE jugador_id = ?;",
+        "DELETE FROM progresion_jugador WHERE jugador_id = ?;",
+        "UPDATE temporada_resumen SET mejor_goleador_jugador_id = NULL "
+        "WHERE mejor_goleador_jugador_id = ?;",
+        "DELETE FROM jugador WHERE id = ?;", NULL
+    };
     if (confirmar("Esta seguro que desea eliminar este jugador?") &&
-            sqlite3_prepare_v2(db, sql_delete, -1, &stmt, 0) == SQLITE_OK)
+            db_ejecutar_todas_por_id(sqls, jugadores_ids[jugador_idx]))
     {
-        sqlite3_bind_int(stmt, 1, jugadores_ids[jugador_idx]);
-
-        if (sqlite3_step(stmt) == SQLITE_DONE)
-        {
-            mostrar_alerta_operacion("Jugador", "Eliminado del Equipo", NULL);
-        }
-        else
-        {
-            ui_error("Error al eliminar el jugador: %s\n", sqlite3_errmsg(db));
-            pause_console();
-        }
-        sqlite3_finalize(stmt);
+        mostrar_alerta_operacion("Jugador", "Eliminado del Equipo", NULL);
     }
 
     pause_console();
@@ -1831,7 +1884,7 @@ static int seleccionar_jugador_momentaneo_para_modificar(const Equipo *equipo)
         printf("%d. %s\n", i + 1, equipo->jugadores[i].nombre);
     }
 
-    int jugador_idx = input_int(">") - 1;
+    int jugador_idx = input_indice(">");
     if (jugador_idx < 0 || jugador_idx >= equipo->num_jugadores)
     {
         ui_error("Seleccion invalida.\n");
@@ -1956,7 +2009,7 @@ void eliminar_jugador_momentaneo(Equipo *equipo)
         printf("%d. %s\n", i + 1, equipo->jugadores[i].nombre);
     }
 
-    int jugador_idx = input_int(">") - 1;
+    int jugador_idx = input_indice(">");
     if (jugador_idx < 0 || jugador_idx >= equipo->num_jugadores)
     {
         ui_error("Seleccion invalida.\n");
@@ -1992,7 +2045,7 @@ void cambiar_capitan_momentaneo(Equipo *equipo)
                equipo->jugadores[i].es_capitan ? "[CAPITAN ACTUAL]" : "");
     }
 
-    int capitan_idx = input_int(">") - 1;
+    int capitan_idx = input_indice(">");
     if (capitan_idx < 0 || capitan_idx >= equipo->num_jugadores)
     {
         ui_error("Seleccion invalida.\n");
@@ -2087,7 +2140,7 @@ void crear_dos_equipos_momentaneos(void)
         printf("%d. %s\n", i + 1, equipo_local.jugadores[i].nombre);
     }
 
-    int capitan_idx = input_int(">") - 1;
+    int capitan_idx = input_indice(">");
     if (capitan_idx >= 0 && capitan_idx < num_jugadores)
     {
         equipo_local.jugadores[capitan_idx].es_capitan = 1;
@@ -2111,7 +2164,7 @@ void crear_dos_equipos_momentaneos(void)
         printf("%d. %s\n", i + 1, equipo_visitante.jugadores[i].nombre);
     }
 
-    capitan_idx = input_int(">") - 1;
+    capitan_idx = input_indice(">");
     if (capitan_idx >= 0 && capitan_idx < num_jugadores)
     {
         equipo_visitante.jugadores[capitan_idx].es_capitan = 1;
@@ -2330,7 +2383,6 @@ void eliminar_equipo(void)
 {
     clear_screen();
     print_header("ELIMINAR EQUIPO");
-    sqlite3_stmt *stmt;
     int equipo_id = select_team_id("\nIngrese el ID del equipo a eliminar (0 para cancelar): ",
                                    "equipos registrados para eliminar", 1);
     if (equipo_id == 0)
@@ -2340,31 +2392,34 @@ void eliminar_equipo(void)
 
     if (confirmar("Esta seguro que desea eliminar este equipo? Esta accion no se puede deshacer."))
     {
-        // Eliminar jugadores primero
-        const char *sql_delete_jugadores = "DELETE FROM jugador WHERE equipo_id = ?;";
-        if (sqlite3_prepare_v2(db, sql_delete_jugadores, -1, &stmt, 0) == SQLITE_OK)
+        /* Sus partidos de torneo no se borran con el: cambiarian la tabla de los demas. */
+        static const char *const sqls[] = {
+            "DELETE FROM jugador_temporada_fatiga WHERE jugador_id IN "
+            "(SELECT id FROM jugador WHERE equipo_id = ?);",
+            "DELETE FROM progresion_jugador WHERE jugador_id IN "
+            "(SELECT id FROM jugador WHERE equipo_id = ?);",
+            "DELETE FROM equipo_temporada_fatiga WHERE equipo_id = ?;",
+            "DELETE FROM equipo_temporada_evolucion WHERE equipo_id = ?;",
+            "UPDATE temporada_resumen SET mejor_goleador_jugador_id = NULL WHERE "
+            "mejor_goleador_jugador_id IN (SELECT id FROM jugador WHERE equipo_id = ?);",
+            "UPDATE temporada_resumen SET equipo_campeon_id = NULL WHERE equipo_campeon_id = ?;",
+            "UPDATE mensual_resumen SET mejor_equipo_mes = NULL WHERE mejor_equipo_mes = ?;",
+            "UPDATE mensual_resumen SET peor_equipo_mes = NULL WHERE peor_equipo_mes = ?;",
+            "DELETE FROM jugador WHERE equipo_id = ?;", "DELETE FROM equipo WHERE id = ?;", NULL
+        };
+        if (equipo_en_torneo(equipo_id))
         {
-            sqlite3_bind_int(stmt, 1, equipo_id);
-            sqlite3_step(stmt);
-            sqlite3_finalize(stmt);
+            ui_error("El equipo participa en un torneo. Elimine antes el torneo, o desactive el "
+                     "equipo.\n");
+            pause_console();
         }
-
-        // Eliminar equipo
-        const char *sql_delete_equipo = "DELETE FROM equipo WHERE id = ?;";
-        if (sqlite3_prepare_v2(db, sql_delete_equipo, -1, &stmt, 0) == SQLITE_OK)
+        else if (db_ejecutar_todas_por_id(sqls, equipo_id))
         {
-            sqlite3_bind_int(stmt, 1, equipo_id);
-
-            if (sqlite3_step(stmt) == SQLITE_DONE)
-            {
-                mostrar_alerta_operacion("Equipo", "Eliminado", NULL);
-            }
-            else
-            {
-                ui_error("Error al eliminar el equipo: %s\n", sqlite3_errmsg(db));
-                pause_console();
-            }
-            sqlite3_finalize(stmt);
+            mostrar_alerta_operacion("Equipo", "Eliminado", NULL);
+        }
+        else
+        {
+            pause_console();
         }
     }
     else

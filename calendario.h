@@ -13,14 +13,6 @@
 #define CALENDARIO_H
 
 /**
- * @brief Muestra el calendario del mes actual con eventos
- *
- * Presenta un calendario visual tipo ASCII con iconos
- * que indican eventos importantes en cada día.
- */
-void mostrar_calendario(void);
-
-/**
  * @brief Muestra el calendario de un mes específico
  *
  * @param mes Mes (1-12)

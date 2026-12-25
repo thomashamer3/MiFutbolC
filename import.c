@@ -37,6 +37,7 @@ typedef struct
     int cansancio;
     int estado_animo;
     const char *comentario_personal;
+    int atajaste; /* 0 = el archivo no lo dice */
 } PartidoData;
 
 typedef int (*PartidoLineParser)(const char *line);
@@ -56,6 +57,7 @@ typedef struct
     int cansancio;
     int estado_animo;
     const char *comentario;
+    int atajaste;
 } PartidoInput;
 
 typedef struct
@@ -72,6 +74,7 @@ typedef struct
     int cansancio;
     int estado_animo;
     const char *comentario;
+    int atajaste;
 } PartidoRawInput;
 
 typedef struct CamisetaData CamisetaData;
@@ -99,11 +102,12 @@ static void importar_camisetas_desde_archivo(const char *filename, const char *f
 static bool crear_tabla_estadisticas(void);
 static int obtener_camiseta_id_estadistica(const char *camiseta_nombre);
 static bool estadistica_existe(int camiseta_id);
-static void insertar_estadistica(int camiseta_id, int goles, int asistencias, int partidos,
-                                 int victorias, int empates, int derrotas);
+static int insertar_estadistica(int camiseta_id, int goles, int asistencias, int partidos,
+                                int victorias, int empates, int derrotas);
 static sqlite3_int64 obtener_o_crear_cancha_id(const char *cancha_nombre);
 static int partido_existe(sqlite3_int64 cancha_id, const char *fecha, int camiseta_id);
 static int insertar_partido(PartidoData data);
+static int confirmar_partidos_importados(void);
 static int procesar_e_insertar_partido(const PartidoInput *input);
 static void importar_partidos_desde_archivo(const char *filename, const char *formato,
         PartidoLineParser parser);
@@ -339,7 +343,7 @@ static int procesar_e_insertar_partido(const PartidoInput *input)
                                 input->resultado,   input->clima,
                                 input->dia,         input->rendimiento_general,
                                 input->cansancio,   input->estado_animo,
-                                input->comentario
+                                input->comentario,  input->atajaste
                                };
     if (!insertar_partido(partido_data))
     {
@@ -372,6 +376,7 @@ static int insertar_lesion(int id, const char *jugador, const char *tipo, const 
                            const char *fecha)
 {
     sqlite3_stmt *stmt;
+    /* El archivo no trae la camiseta. */
     if (!preparar_stmt("INSERT OR IGNORE INTO lesion(id, jugador, tipo, descripcion, fecha) "
                        "VALUES(?, ?, ?, ?, ?)",
                        &stmt))
@@ -467,7 +472,11 @@ static int importar_partidos_desde_ruta_texto(const char *ruta, const char *form
     char line[2048];
     int count = 0;
 
-    sqlite3_exec(db, "BEGIN IMMEDIATE", NULL, NULL, NULL);
+    if (!db_transaccion_iniciar())
+    {
+        fclose(file);
+        return 0;
+    }
     while (fgets(line, sizeof(line), file))
     {
         if (parser(line))
@@ -475,7 +484,10 @@ static int importar_partidos_desde_ruta_texto(const char *ruta, const char *form
             count++;
         }
     }
-    sqlite3_exec(db, "COMMIT", NULL, NULL, NULL);
+    if (!confirmar_partidos_importados())
+    {
+        count = 0;
+    }
 
     fclose(file);
     printf("Importacion de partidos desde %s completada. %d partidos importados\n", formato, count);
@@ -511,12 +523,52 @@ static int parse_camiseta_data(int id, char *nombre, CamisetaData *out)
 
     trim_trailing_spaces(nombre);
     out->id = id;
-    strcpy_s(out->nombre, sizeof(out->nombre), nombre);
+    strncpy_s(out->nombre, sizeof(out->nombre), nombre, sizeof(out->nombre) - 1);
     return 1;
 }
 
-/* Formatos literales para que el ancho de cada lectura se pueda verificar.
- * %255[^ \t\n\v\f\r] equivale a %255s: el espacio previo salta los blancos. */
+/* Una coma dentro de comillas viaja como este byte hasta separar los campos. */
+#define COMA_PROTEGIDA '\x1F'
+
+/* Copia la linea sin las comillas que agrega csv_texto(). */
+static const char *csv_sin_comillas(const char *linea, char *dest, size_t tam)
+{
+    size_t n = 0;
+    int adentro = 0;
+    int inicio_de_campo = 1;
+    for (const char *p = linea; *p && n + 1 < tam; p++)
+    {
+        if (*p == '"' && adentro && p[1] == '"')
+        {
+            p++;
+            dest[n++] = '"';
+        }
+        else if (*p == '"' && (adentro || inicio_de_campo))
+        {
+            adentro = !adentro;
+        }
+        else
+        {
+            dest[n++] = adentro && *p == ',' ? COMA_PROTEGIDA : *p;
+        }
+        inicio_de_campo = *p == ',' && !adentro;
+    }
+    dest[n] = '\0';
+    return dest;
+}
+
+static void csv_restaurar_comas(char *campo)
+{
+    for (; *campo; campo++)
+    {
+        if (*campo == COMA_PROTEGIDA)
+        {
+            *campo = ',';
+        }
+    }
+}
+
+/* Formatos literales para que el ancho de cada lectura se pueda verificar. */
 static int parse_camiseta_line(const char *line, int es_csv, CamisetaData *out)
 {
     int id = 0;
@@ -528,13 +580,13 @@ static int parse_camiseta_line(const char *line, int es_csv, CamisetaData *out)
         return 0;
     }
 #if defined(_WIN32) && defined(_MSC_VER)
-    leidos = es_csv ? sscanf_s(line, "%d, %255[^ \t\n\v\f\r]", &id, nombre,
+    leidos = es_csv ? sscanf_s(line, "%d, %255[^,\r\n]", &id, nombre,
                                (unsigned)_countof(nombre))
-             : sscanf_s(line, "%d - %255[^ \t\n\v\f\r]", &id, nombre,
+             : sscanf_s(line, "%d - %255[^\r\n]", &id, nombre,
                         (unsigned)_countof(nombre));
 #else
-    leidos = es_csv ? sscanf(line, "%d, %255[^ \t\n\v\f\r]", &id, nombre)
-             : sscanf(line, "%d - %255[^ \t\n\v\f\r]", &id, nombre);
+    leidos = es_csv ? sscanf(line, "%d, %255[^,\r\n]", &id, nombre)
+             : sscanf(line, "%d - %255[^\r\n]", &id, nombre);
 #endif
     if (leidos != 2)
     {
@@ -550,7 +602,13 @@ static int parse_camiseta_txt_line(const char *line, CamisetaData *out)
 
 static int parse_camiseta_csv_line(const char *line, CamisetaData *out)
 {
-    return parse_camiseta_line(line, 1, out);
+    char limpia[1024];
+    int ok = line && parse_camiseta_line(csv_sin_comillas(line, limpia, sizeof(limpia)), 1, out);
+    if (ok)
+    {
+        csv_restaurar_comas(out->nombre);
+    }
+    return ok;
 }
 
 static void importar_camisetas_desde_archivo(const char *filename, const char *formato,
@@ -566,7 +624,11 @@ static void importar_camisetas_desde_archivo(const char *filename, const char *f
     char line[1024];
     int count = 0;
 
-    sqlite3_exec(db, "BEGIN IMMEDIATE", NULL, NULL, NULL);
+    if (!db_transaccion_iniciar())
+    {
+        fclose(file);
+        return;
+    }
     while (fgets(line, sizeof(line), file))
     {
         CamisetaData data = {0};
@@ -575,7 +637,10 @@ static void importar_camisetas_desde_archivo(const char *filename, const char *f
             count += procesar_camiseta_importada(&data);
         }
     }
-    sqlite3_exec(db, "COMMIT", NULL, NULL, NULL);
+    if (!db_transaccion_confirmar())
+    {
+        count = 0;
+    }
 
     fclose(file);
     printf("Importacion de camisetas desde %s completada. %d camisetas importadas\n", formato,
@@ -604,10 +669,10 @@ static int parse_lesion_data(int id, const char *jugador, const char *tipo, cons
     }
 
     out->id = id;
-    strcpy_s(out->jugador, sizeof(out->jugador), jugador);
-    strcpy_s(out->tipo, sizeof(out->tipo), tipo);
-    strcpy_s(out->descripcion, sizeof(out->descripcion), descripcion);
-    strcpy_s(out->fecha, sizeof(out->fecha), fecha);
+    strncpy_s(out->jugador, sizeof(out->jugador), jugador, sizeof(out->jugador) - 1);
+    strncpy_s(out->tipo, sizeof(out->tipo), tipo, sizeof(out->tipo) - 1);
+    strncpy_s(out->descripcion, sizeof(out->descripcion), descripcion, sizeof(out->descripcion) - 1);
+    strncpy_s(out->fecha, sizeof(out->fecha), fecha, sizeof(out->fecha) - 1);
     return 1;
 }
 
@@ -774,7 +839,16 @@ static int parse_lesion_txt_line(const char *line, LesionData *out)
 
 static int parse_lesion_csv_line(const char *line, LesionData *out)
 {
-    return parse_lesion_line(line, out, scan_lesion_csv_fields);
+    char limpia[1024];
+    int ok = line &&
+             parse_lesion_line(csv_sin_comillas(line, limpia, sizeof(limpia)), out, scan_lesion_csv_fields);
+    if (ok)
+    {
+        csv_restaurar_comas(out->jugador);
+        csv_restaurar_comas(out->tipo);
+        csv_restaurar_comas(out->descripcion);
+    }
+    return ok;
 }
 
 static void importar_lesiones_desde_archivo(const char *filename, const char *formato,
@@ -790,7 +864,11 @@ static void importar_lesiones_desde_archivo(const char *filename, const char *fo
     char line[1024];
     int count = 0;
 
-    sqlite3_exec(db, "BEGIN IMMEDIATE", NULL, NULL, NULL);
+    if (!db_transaccion_iniciar())
+    {
+        fclose(file);
+        return;
+    }
     while (fgets(line, sizeof(line), file))
     {
         LesionData data;
@@ -799,7 +877,10 @@ static void importar_lesiones_desde_archivo(const char *filename, const char *fo
             count++;
         }
     }
-    sqlite3_exec(db, "COMMIT", NULL, NULL, NULL);
+    if (!db_transaccion_confirmar())
+    {
+        count = 0;
+    }
 
     fclose(file);
     printf("Importacion de lesiones desde %s completada. %d lesiones importadas\n", formato, count);
@@ -821,9 +902,12 @@ static int procesar_estadistica_importada(const EstadisticaData *estadistica)
         return 0;
     }
 
-    insertar_estadistica(camiseta_id, estadistica->goles, estadistica->asistencias,
-                         estadistica->partidos, estadistica->victorias, estadistica->empates,
-                         estadistica->derrotas);
+    if (!insertar_estadistica(camiseta_id, estadistica->goles, estadistica->asistencias,
+                              estadistica->partidos, estadistica->victorias, estadistica->empates,
+                              estadistica->derrotas))
+    {
+        return 0;
+    }
 
     ui_exito("Estadistica de '%s' importada correctamente\n", estadistica->camiseta);
     return 1;
@@ -836,7 +920,7 @@ static int parse_estadistica_data(const EstadisticaData *parsed, EstadisticaData
         return 0;
     }
 
-    strcpy_s(out->camiseta, sizeof(out->camiseta), parsed->camiseta);
+    strncpy_s(out->camiseta, sizeof(out->camiseta), parsed->camiseta, sizeof(out->camiseta) - 1);
     out->goles = parsed->goles;
     out->asistencias = parsed->asistencias;
     out->partidos = parsed->partidos;
@@ -875,6 +959,7 @@ static int parse_estadistica_line(const char *line, int es_csv, EstadisticaData 
     {
         return 0;
     }
+    trim_whitespace(p.camiseta);
 
     return parse_estadistica_data(&p, out);
 }
@@ -886,7 +971,13 @@ static int parse_estadistica_txt_line(const char *line, EstadisticaData *out)
 
 static int parse_estadistica_csv_line(const char *line, EstadisticaData *out)
 {
-    return parse_estadistica_line(line, 1, out);
+    char limpia[1024];
+    int ok = line && parse_estadistica_line(csv_sin_comillas(line, limpia, sizeof(limpia)), 1, out);
+    if (ok)
+    {
+        csv_restaurar_comas(out->camiseta);
+    }
+    return ok;
 }
 
 static void importar_estadisticas_desde_archivo(const char *filename, const char *formato,
@@ -1031,9 +1122,11 @@ static sqlite3_int64 obtener_o_crear_cancha_id(const char *cancha_nombre)
             return -1;
         }
         sqlite3_bind_text(insert_cancha, 1, cancha_nombre, -1, DB_TRANSIENT);
-        sqlite3_step(insert_cancha);
+        if (!db_stmt_ejecutar(insert_cancha))
+        {
+            return -1;
+        }
         cancha_id = sqlite3_last_insert_rowid(db);
-        sqlite3_finalize(insert_cancha);
     }
 
     return cancha_id;
@@ -1055,8 +1148,7 @@ static int partido_existe(sqlite3_int64 cancha_id, const char *fecha, int camise
     sqlite3_bind_text(dup_stmt, 2, fecha, -1, DB_TRANSIENT);
     sqlite3_bind_text(dup_stmt, 3, fecha_vieja, -1, DB_TRANSIENT);
     sqlite3_bind_int(dup_stmt, 4, camiseta_id);
-    sqlite3_step(dup_stmt);
-    int exists = sqlite3_column_int(dup_stmt, 0);
+    int exists = sqlite3_step(dup_stmt) == SQLITE_ROW ? sqlite3_column_int(dup_stmt, 0) : 0;
     sqlite3_finalize(dup_stmt);
 
     return exists;
@@ -1064,18 +1156,30 @@ static int partido_existe(sqlite3_int64 cancha_id, const char *fecha, int camise
 
 // Estructura PartidoData ya definida en forward declarations
 
+/* Prepararla es lo mas caro de cada alta, por los disparadores: se prepara una
+ * vez por importacion y se libera al confirmar. */
+static sqlite3_stmt *g_alta_partido;
+
+static int confirmar_partidos_importados(void)
+{
+    sqlite3_finalize(g_alta_partido);
+    g_alta_partido = NULL;
+    return db_transaccion_confirmar();
+}
+
 static int insertar_partido(PartidoData data)
 {
-    sqlite3_stmt *stmt;
     long long id = partido_siguiente_id();
-    if (!preparar_stmt("INSERT INTO partido(id, cancha_id, fecha_hora, mes_anio, goles, asistencias, "
-                       "camiseta_id, resultado, clima, dia, rendimiento_general, cansancio, "
-                       "estado_animo, comentario_personal) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, "
-                       "?, ?, ?, ?)",
-                       &stmt))
+    if (!g_alta_partido &&
+            !preparar_stmt("INSERT INTO partido(id, cancha_id, fecha_hora, mes_anio, goles, asistencias, "
+                           "camiseta_id, resultado, clima, dia, rendimiento_general, cansancio, "
+                           "estado_animo, comentario_personal, atajaste_todo_el_partido) "
+                           "VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                           &g_alta_partido))
     {
         return 0;
     }
+    sqlite3_stmt *stmt = g_alta_partido;
     sqlite3_bind_int64(stmt, 1, id);
     sqlite3_bind_int64(stmt, 2, data.cancha_id);
     sqlite3_bind_text(stmt, 3, data.fecha, -1, DB_TRANSIENT);
@@ -1090,9 +1194,24 @@ static int insertar_partido(PartidoData data)
     sqlite3_bind_int(stmt, 12, data.cansancio);
     sqlite3_bind_int(stmt, 13, data.estado_animo);
     sqlite3_bind_text(stmt, 14, data.comentario_personal, -1, DB_TRANSIENT);
+    sqlite3_bind_int(stmt, 15, data.atajaste);
     int result = sqlite3_step(stmt);
-    sqlite3_finalize(stmt);
+    sqlite3_reset(stmt);
     return result == SQLITE_DONE;
+}
+
+static int convertir_resultado(const char *resultado_str);
+static int convertir_clima(const char *clima_str);
+static int convertir_dia(const char *dia_str);
+
+/* La exportacion escribe estos campos como texto; otros archivos traen el numero. */
+static int json_numero_o_texto(cJSON const *campo, int (*convertir)(const char *))
+{
+    if (cJSON_IsString(campo))
+    {
+        return convertir(campo->valuestring);
+    }
+    return campo ? campo->valueint : 0;
 }
 
 static int procesar_partido_json_item(cJSON const *item)
@@ -1127,9 +1246,11 @@ static int procesar_partido_json_item(cJSON const *item)
     int goles = goles_json->valueint;
     int asistencias = asistencias_json->valueint;
     const char *camiseta_nombre = camiseta_json->valuestring;
-    int resultado = resultado_json ? resultado_json->valueint : 0;
-    int clima = clima_json ? clima_json->valueint : 0;
-    int dia = dia_json ? dia_json->valueint : 0;
+    int resultado = json_numero_o_texto(resultado_json, convertir_resultado);
+    int clima = json_numero_o_texto(clima_json, convertir_clima);
+    int dia = json_numero_o_texto(dia_json, convertir_dia);
+    cJSON const *atajaste_json = cJSON_GetObjectItem(item, "atajaste_todo_el_partido");
+    int atajaste = atajaste_json ? atajaste_json->valueint : 0;
     int rendimiento_general = rendimiento_general_json ? rendimiento_general_json->valueint : 0;
     int cansancio = cansancio_json ? cansancio_json->valueint : 0;
     int estado_animo = estado_animo_json ? estado_animo_json->valueint : 0;
@@ -1138,7 +1259,8 @@ static int procesar_partido_json_item(cJSON const *item)
 
     PartidoInput input = {cancha_nombre,       fecha,     goles,        asistencias,
                           camiseta_nombre,     resultado, clima,        dia,
-                          rendimiento_general, cansancio, estado_animo, comentario_personal
+                          rendimiento_general, cansancio, estado_animo, comentario_personal,
+                          atajaste == 1 || atajaste == 2 ? atajaste : 0
                          };
 
     return procesar_e_insertar_partido(&input);
@@ -1150,7 +1272,10 @@ static int importar_partidos_json_array(cJSON const *json)
     int imported = 0;
     cJSON const *item = NULL;
 
-    sqlite3_exec(db, "BEGIN IMMEDIATE", NULL, NULL, NULL);
+    if (!db_transaccion_iniciar())
+    {
+        return 0;
+    }
     cJSON_ArrayForEach(item, json)
     {
         if (procesar_partido_json_item(item))
@@ -1158,7 +1283,10 @@ static int importar_partidos_json_array(cJSON const *json)
             imported++;
         }
     }
-    sqlite3_exec(db, "COMMIT", NULL, NULL, NULL);
+    if (!confirmar_partidos_importados())
+    {
+        imported = 0;
+    }
     return imported;
 }
 
@@ -1432,10 +1560,11 @@ void importar_estadisticas_json(void)
         }
 
         // Insertar estadistica
-        insertar_estadistica(camiseta_id, goles, asistencias, partidos, victorias, empates,
-                             derrotas);
-
-        ui_exito("Estadistica de '%s' importada correctamente\n", camiseta);
+        if (insertar_estadistica(camiseta_id, goles, asistencias, partidos, victorias, empates,
+                                 derrotas))
+        {
+            ui_exito("Estadistica de '%s' importada correctamente\n", camiseta);
+        }
     }
 
     cJSON_Delete(json);
@@ -1528,17 +1657,19 @@ void importar_camisetas_txt(void)
 
 static int convertir_resultado(const char *resultado_str)
 {
-    if (strcmp(resultado_str, "VICTORIA") == 0)
+    for (int i = 1; i <= 3; i++)
     {
-        return 1;
-    }
-    if (strcmp(resultado_str, "EMPATE") == 0)
-    {
-        return 2;
-    }
-    if (strcmp(resultado_str, "DERROTA") == 0)
-    {
-        return 3;
+        /* La planilla HTML los escribe como "Victoria". */
+        const char *nombre = resultado_to_text(i);
+        size_t n = 0;
+        while (nombre[n] && toupper((unsigned char)resultado_str[n]) == nombre[n])
+        {
+            n++;
+        }
+        if (!nombre[n])
+        {
+            return i;
+        }
     }
     return 0;
 }
@@ -1583,17 +1714,12 @@ static int convertir_clima(const char *clima_str)
 
 static int convertir_dia(const char *dia_str)
 {
-    if (strcmp(dia_str, "Dia") == 0)
+    for (int i = 1; i <= 6; i++)
     {
-        return 1;
-    }
-    if (strcmp(dia_str, "Tarde") == 0)
-    {
-        return 2;
-    }
-    if (strcmp(dia_str, "Noche") == 0)
-    {
-        return 3;
+        if (strcmp(dia_str, dia_to_text(i)) == 0)
+        {
+            return i;
+        }
     }
     return 0;
 }
@@ -1608,7 +1734,7 @@ static int procesar_partido_desde_raw(const PartidoRawInput *raw)
     {
         raw->cancha,       raw->fecha,     raw->goles, raw->asistencias,         raw->camiseta,
         resultado,         clima,          dia,        raw->rendimiento_general, raw->cansancio,
-        raw->estado_animo, raw->comentario
+        raw->estado_animo, raw->comentario, raw->atajaste
     };
 
     return procesar_e_insertar_partido(&input);
@@ -1659,6 +1785,16 @@ static int parsear_campo_meta_partido(const char *meta, const char *inicio_tag, 
     return dest[0] != '\0';
 }
 
+/* Como lo escriben las exportaciones: "SI" o 1, "NO" o 2, "-" si no se cargo. */
+static int convertir_atajaste(const char *texto)
+{
+    if (strncmp(texto, "SI", 2) == 0 || texto[0] == '1')
+    {
+        return 1;
+    }
+    return strncmp(texto, "NO", 2) == 0 || texto[0] == '2' ? 2 : 0;
+}
+
 static int procesar_partido_txt_line(const char *line)
 {
     char cancha[256];
@@ -1699,6 +1835,16 @@ static int procesar_partido_txt_line(const char *line)
     trim_whitespace(meta);
     trim_whitespace(comentario);
 
+    /* La exportacion pone "Atajaste:SI | " delante del comentario. */
+    int atajaste = 0;
+    char *fin_atajaste = strchr(comentario, '|');
+    if (strncmp(comentario, "Atajaste:", 9) == 0 && fin_atajaste)
+    {
+        atajaste = convertir_atajaste(comentario + 9);
+        memmove(comentario, fin_atajaste + 1, strlen(fin_atajaste + 1) + 1);
+        trim_whitespace(comentario);
+    }
+
     if (!parsear_campo_meta_partido(meta, "Res:", " Cli:", resultado_str, sizeof(resultado_str)) ||
             !parsear_campo_meta_partido(meta, "Cli:", " Dia:", clima_str, sizeof(clima_str)) ||
             !parsear_campo_meta_partido(meta, "Dia:", " RG:", dia_str, sizeof(dia_str)) ||
@@ -1715,7 +1861,7 @@ static int procesar_partido_txt_line(const char *line)
 
     PartidoRawInput raw = {cancha,        fecha,     goles,   asistencias,         camiseta,
                            resultado_str, clima_str, dia_str, rendimiento_general, cansancio,
-                           estado_animo,  comentario
+                           estado_animo,  comentario, atajaste
                           };
 
     return procesar_partido_desde_raw(&raw);
@@ -1743,8 +1889,23 @@ void importar_camisetas_csv(void)
     importar_camisetas_desde_archivo("camisetas.csv", "CSV", parse_camiseta_csv_line);
 }
 
-static int procesar_partido_csv_line(const char *line)
+/* La exportacion agrega al final la columna "atajaste" ("-", 1 o 2). */
+static int separar_columna_atajaste(char *comentario)
 {
+    comentario[strcspn(comentario, "\r\n")] = '\0';
+    char *coma = strrchr(comentario, ',');
+    if (coma && coma[1] != '\0' && coma[2] == '\0' && strchr("-012", coma[1]))
+    {
+        *coma = '\0';
+        return convertir_atajaste(coma + 1);
+    }
+    return 0;
+}
+
+static int procesar_partido_csv_line(const char *linea)
+{
+    char line[2048];
+    csv_sin_comillas(linea, line, sizeof(line));
     char csv_cancha[256];
     char csv_fecha[256];
     char csv_camiseta[256];
@@ -1778,9 +1939,14 @@ static int procesar_partido_csv_line(const char *line)
         return 0;
     }
 
+    int atajaste = separar_columna_atajaste(csv_comentario);
+    csv_restaurar_comas(csv_cancha);
+    csv_restaurar_comas(csv_camiseta);
+    csv_restaurar_comas(csv_comentario);
+
     PartidoRawInput raw = {csv_cancha,   csv_fecha,   goles,   asistencias,         csv_camiseta,
                            resultado_str, clima_str, dia_str, csv_rendimiento, csv_cansancio,
-                           csv_animo,     csv_comentario
+                           csv_animo,     csv_comentario, atajaste
                           };
 
     return procesar_partido_desde_raw(&raw);
@@ -1803,95 +1969,37 @@ void importar_estadisticas_csv(void)
 
 /* ===================== IMPORTACIoN DESDE HTML ===================== */
 
-void importar_camisetas_html(void)
+/* Deshace en el lugar lo que escribe html_escape_a. */
+static void html_desescapar(char *texto)
 {
-    char filename[1024];
-    build_filename("camisetas.html", filename, sizeof(filename));
-
-    printf("Importando desde: %s\n", filename);
-
-    char *content = read_file_content(filename);
-    if (!content)
+    static const struct
     {
-        return;
-    }
+        const char *entidad;
+        size_t largo;
+        char caracter;
+    } ENTIDADES[] = {{"&amp;", 5, '&'}, {"&lt;", 4, '<'}, {"&gt;", 4, '>'},
+        {"&quot;", 6, '"'}, {"&#39;", 5, '\''}
+    };
+    char *destino = texto;
 
-    printf("Importando camisetas desde HTML...\n");
-    int count = 0;
-    char const *ptr = content;
-
-    // Buscar <td> tags
-    int continue_parsing = 1;
-    while (continue_parsing)
+    while (*texto != '\0')
     {
-        ptr = strstr(ptr, "<td>");
-        if (ptr == NULL)
+        size_t largo = 1;
+        char caracter = *texto;
+        for (size_t i = 0; i < sizeof(ENTIDADES) / sizeof(ENTIDADES[0]); i++)
         {
-            continue_parsing = 0;
-            continue;
+            if (strncmp(texto, ENTIDADES[i].entidad, ENTIDADES[i].largo) == 0)
+            {
+                largo = ENTIDADES[i].largo;
+                caracter = ENTIDADES[i].caracter;
+                break;
+            }
         }
-        ptr += 4; // Saltar <td>
-        char *end = strstr(ptr, "</td>");
-        if (!end)
-        {
-            continue_parsing = 0;
-            continue;
-        }
-
-        *end = '\0';
-        int id = texto_a_int(ptr, 0);
-
-        // Siguiente <td> para nombre
-        ptr = strstr(end + 5, "<td>");
-        if (!ptr)
-        {
-            continue_parsing = 0;
-            continue;
-        }
-        ptr += 4;
-        end = strstr(ptr, "</td>");
-        if (!end)
-        {
-            continue_parsing = 0;
-            continue;
-        }
-        *end = '\0';
-        char nombre[256];
-        strcpy_s(nombre, sizeof(nombre), ptr);
-
-        if (!insertar_camiseta(id, nombre))
-        {
-            ui_aviso("Camiseta ID %d ya existe, omitiendo...\n", id);
-            ptr = end + 5;
-            continue;
-        }
-
-        ui_exito("Camiseta '%s' importada correctamente\n", nombre);
-        count++;
-        ptr = end + 5;
+        *destino++ = caracter;
+        texto += largo;
     }
-
-    free(content);
-    printf("Importacion de camisetas desde HTML completada. %d camisetas "
-           "importadas\n",
-           count);
+    *destino = '\0';
 }
-
-typedef struct
-{
-    char h_cancha[256];
-    char h_fecha[256];
-    char h_camiseta[256];
-    char resultado_str[32];
-    char clima_str[32];
-    char dia_str[32];
-    char h_comentario[512];
-    int goles;
-    int asistencias;
-    int h_rendimiento;
-    int h_cansancio;
-    int h_animo;
-} PartidoHtmlRowData;
 
 static int extraer_siguiente_td_html(char **ptr, char **td_value)
 {
@@ -1914,20 +2022,89 @@ static int extraer_siguiente_td_html(char **ptr, char **td_value)
     }
 
     *end = '\0';
+    html_desescapar(td);
     *td_value = td;
     *ptr = end + 5;
     return 1;
 }
+
+void importar_camisetas_html(void)
+{
+    char filename[1024];
+    build_filename("camisetas.html", filename, sizeof(filename));
+
+    printf("Importando desde: %s\n", filename);
+
+    char *content = read_file_content(filename);
+    if (!content)
+    {
+        return;
+    }
+
+    printf("Importando camisetas desde HTML...\n");
+    int count = 0;
+    char *ptr = content;
+    char *celda = NULL;
+
+    // Solo las dos primeras celdas: las demas son estadisticas que se recalculan
+    while ((ptr = strstr(ptr, "<tr>")) != NULL)
+    {
+        ptr += 4; // Saltar <tr>
+        if (!extraer_siguiente_td_html(&ptr, &celda))
+        {
+            continue;
+        }
+        int id = texto_a_int(celda, 0);
+        char nombre[256];
+
+        if (!extraer_siguiente_td_html(&ptr, &celda))
+        {
+            continue;
+        }
+        strncpy_s(nombre, sizeof(nombre), celda, sizeof(nombre) - 1);
+
+        if (!insertar_camiseta(id, nombre))
+        {
+            ui_aviso("Camiseta ID %d ya existe, omitiendo...\n", id);
+            continue;
+        }
+
+        ui_exito("Camiseta '%s' importada correctamente\n", nombre);
+        count++;
+    }
+
+    free(content);
+    printf("Importacion de camisetas desde HTML completada. %d camisetas "
+           "importadas\n",
+           count);
+}
+
+typedef struct
+{
+    char h_cancha[256];
+    char h_fecha[256];
+    char h_camiseta[256];
+    char resultado_str[32];
+    char clima_str[32];
+    char dia_str[32];
+    char h_comentario[512];
+    int goles;
+    int asistencias;
+    int h_rendimiento;
+    int h_cansancio;
+    int h_animo;
+    int h_atajaste;
+} PartidoHtmlRowData;
 
 static void asignar_celda_partido_html(PartidoHtmlRowData *data, int idx, const char *value)
 {
     switch (idx)
     {
     case 0:
-        strcpy_s(data->h_cancha, sizeof(data->h_cancha), value);
+        strncpy_s(data->h_cancha, sizeof(data->h_cancha), value, sizeof(data->h_cancha) - 1);
         break;
     case 1:
-        strcpy_s(data->h_fecha, sizeof(data->h_fecha), value);
+        strncpy_s(data->h_fecha, sizeof(data->h_fecha), value, sizeof(data->h_fecha) - 1);
         break;
     case 2:
         data->goles = texto_a_int(value, 0);
@@ -1936,16 +2113,18 @@ static void asignar_celda_partido_html(PartidoHtmlRowData *data, int idx, const 
         data->asistencias = texto_a_int(value, 0);
         break;
     case 4:
-        strcpy_s(data->h_camiseta, sizeof(data->h_camiseta), value);
+        strncpy_s(data->h_camiseta, sizeof(data->h_camiseta), value, sizeof(data->h_camiseta) - 1);
         break;
     case 5:
-        strcpy_s(data->resultado_str, sizeof(data->resultado_str), value);
+        /* Viene dentro de una insignia: <span ...>Victoria</span> */
+        value = strchr(value, '>') ? strchr(value, '>') + 1 : value;
+        strncpy_s(data->resultado_str, sizeof(data->resultado_str), value, sizeof(data->resultado_str) - 1);
         break;
     case 6:
-        strcpy_s(data->clima_str, sizeof(data->clima_str), value);
+        strncpy_s(data->clima_str, sizeof(data->clima_str), value, sizeof(data->clima_str) - 1);
         break;
     case 7:
-        strcpy_s(data->dia_str, sizeof(data->dia_str), value);
+        strncpy_s(data->dia_str, sizeof(data->dia_str), value, sizeof(data->dia_str) - 1);
         break;
     case 8:
         data->h_rendimiento = texto_a_int(value, 0);
@@ -1957,7 +2136,10 @@ static void asignar_celda_partido_html(PartidoHtmlRowData *data, int idx, const 
         data->h_animo = texto_a_int(value, 0);
         break;
     case 11:
-        strcpy_s(data->h_comentario, sizeof(data->h_comentario), value);
+        strncpy_s(data->h_comentario, sizeof(data->h_comentario), value, sizeof(data->h_comentario) - 1);
+        break;
+    case 12:
+        data->h_atajaste = convertir_atajaste(value);
         break;
     default:
         break;
@@ -1970,9 +2152,16 @@ static int procesar_partido_html_row(char **ptr)
     memset(&data, 0, sizeof(data));
 
     // Extraer celdas
-    for (int i = 0; i < 12; i++)
+    for (int i = 0; i < 13; i++)
     {
         char *td = NULL;
+        /* La ultima celda (atajaste) falta en los archivos viejos. */
+        char *fin_fila = strstr(*ptr, "</tr>");
+        char *celda = strstr(*ptr, "<td");
+        if (i == 12 && (!celda || (fin_fila && fin_fila < celda)))
+        {
+            break;
+        }
         if (!extraer_siguiente_td_html(ptr, &td))
         {
             return 0;
@@ -1983,7 +2172,8 @@ static int procesar_partido_html_row(char **ptr)
     PartidoRawInput input = {data.h_cancha,    data.h_fecha,      data.goles,
                              data.asistencias, data.h_camiseta,   data.resultado_str,
                              data.clima_str,   data.dia_str,      data.h_rendimiento,
-                             data.h_cansancio, data.h_animo,      data.h_comentario
+                             data.h_cansancio, data.h_animo,      data.h_comentario,
+                             data.h_atajaste
                             };
 
     return procesar_partido_desde_raw(&input);
@@ -2007,7 +2197,11 @@ void importar_partidos_html(void)
     char *ptr = content;
 
     // Buscar filas de tabla
-    sqlite3_exec(db, "BEGIN IMMEDIATE", NULL, NULL, NULL);
+    if (!db_transaccion_iniciar())
+    {
+        free(content);
+        return;
+    }
     while ((ptr = strstr(ptr, "<tr>")) != NULL)
     {
         ptr += 4; // Saltar <tr>
@@ -2016,7 +2210,10 @@ void importar_partidos_html(void)
             count++;
         }
     }
-    sqlite3_exec(db, "COMMIT", NULL, NULL, NULL);
+    if (!confirmar_partidos_importados())
+    {
+        count = 0;
+    }
 
     free(content);
     printf("Importacion de partidos desde HTML completada. %d partidos importados\n", count);
@@ -2037,7 +2234,7 @@ void importar_lesiones_html(void)
 
     printf("Importando lesiones desde HTML...\n");
     int count = 0;
-    char const *ptr = content;
+    char *ptr = content;
 
     // Buscar filas de tabla
     while ((ptr = strstr(ptr, "<tr>")) != NULL)
@@ -2049,81 +2246,33 @@ void importar_lesiones_html(void)
         char descripcion[512];
         char fecha_str[256];
 
-        // Extraer celdas
-        char const *td = strstr(ptr, "<td>");
-        if (!td)
-        {
-            continue;
-        }
-        td += 4;
-        char *end = strstr(td, "</td>");
-        if (!end)
-        {
-            continue;
-        }
-        *end = '\0';
-        id = texto_a_int(td, 0);
-        ptr = end + 5;
+        char *celda = NULL;
 
-        td = strstr(ptr, "<td>");
-        if (!td)
+        if (!extraer_siguiente_td_html(&ptr, &celda))
         {
             continue;
         }
-        td += 4;
-        end = strstr(td, "</td>");
-        if (!end)
+        id = texto_a_int(celda, 0);
+        if (!extraer_siguiente_td_html(&ptr, &celda))
         {
             continue;
         }
-        *end = '\0';
-        strcpy_s(jugador, sizeof(jugador), td);
-        ptr = end + 5;
-
-        td = strstr(ptr, "<td>");
-        if (!td)
+        strncpy_s(jugador, sizeof(jugador), celda, sizeof(jugador) - 1);
+        if (!extraer_siguiente_td_html(&ptr, &celda))
         {
             continue;
         }
-        td += 4;
-        end = strstr(td, "</td>");
-        if (!end)
+        strncpy_s(tipo, sizeof(tipo), celda, sizeof(tipo) - 1);
+        if (!extraer_siguiente_td_html(&ptr, &celda))
         {
             continue;
         }
-        *end = '\0';
-        strcpy_s(tipo, sizeof(tipo), td);
-        ptr = end + 5;
-
-        td = strstr(ptr, "<td>");
-        if (!td)
+        strncpy_s(descripcion, sizeof(descripcion), celda, sizeof(descripcion) - 1);
+        if (!extraer_siguiente_td_html(&ptr, &celda))
         {
             continue;
         }
-        td += 4;
-        end = strstr(td, "</td>");
-        if (!end)
-        {
-            continue;
-        }
-        *end = '\0';
-        strcpy_s(descripcion, sizeof(descripcion), td);
-        ptr = end + 5;
-
-        td = strstr(ptr, "<td>");
-        if (!td)
-        {
-            continue;
-        }
-        td += 4;
-        end = strstr(td, "</td>");
-        if (!end)
-        {
-            continue;
-        }
-        *end = '\0';
-        strcpy_s(fecha_str, sizeof(fecha_str), td);
-        ptr = end + 5;
+        strncpy_s(fecha_str, sizeof(fecha_str), celda, sizeof(fecha_str) - 1);
 
         if (!insertar_lesion(id, jugador, tipo, descripcion, fecha_str))
         {
@@ -2177,22 +2326,16 @@ static bool extraer_datos_estadisticas_html(char **ptr, EstadisticasData *data)
     // Extraer celdas
     for (int i = 0; i < 7; i++)
     {
-        char const *td = strstr(*ptr, "<td>");
-        if (!td)
+        char *td = NULL;
+        if (!extraer_siguiente_td_html(ptr, &td))
         {
             return false;
         }
-        td += 4;
-        char *end = strstr(td, "</td>");
-        if (!end)
-        {
-            return false;
-        }
-        *end = '\0';
 
         if (i == 0)
         {
-            strcpy_s(data->nombre_camiseta, 256, td);
+            strncpy_s(data->nombre_camiseta, sizeof(data->nombre_camiseta), td,
+                      sizeof(data->nombre_camiseta) - 1);
         }
         else if (i == 1)
         {
@@ -2218,7 +2361,6 @@ static bool extraer_datos_estadisticas_html(char **ptr, EstadisticasData *data)
         {
             data->derrotas = texto_a_int(td, 0);
         }
-        *ptr = end + 5;
     }
     return true;
 }
@@ -2248,21 +2390,20 @@ static bool estadistica_existe(int camiseta_id)
         return false;
     }
     sqlite3_bind_int(check_stmt, 1, camiseta_id);
-    sqlite3_step(check_stmt);
-    int exists = sqlite3_column_int(check_stmt, 0);
+    int exists = sqlite3_step(check_stmt) == SQLITE_ROW ? sqlite3_column_int(check_stmt, 0) : 0;
     sqlite3_finalize(check_stmt);
     return exists > 0;
 }
 
-static void insertar_estadistica(int camiseta_id, int goles, int asistencias, int partidos,
-                                 int victorias, int empates, int derrotas)
+static int insertar_estadistica(int camiseta_id, int goles, int asistencias, int partidos,
+                                int victorias, int empates, int derrotas)
 {
     sqlite3_stmt *stmt;
     if (!preparar_stmt("INSERT INTO estadistica(camiseta_id, goles, asistencias, partidos, "
                        "victorias, empates, derrotas) VALUES(?, ?, ?, ?, ?, ?, ?)",
                        &stmt))
     {
-        return;
+        return 0;
     }
     sqlite3_bind_int(stmt, 1, camiseta_id);
     sqlite3_bind_int(stmt, 2, goles);
@@ -2271,8 +2412,7 @@ static void insertar_estadistica(int camiseta_id, int goles, int asistencias, in
     sqlite3_bind_int(stmt, 5, victorias);
     sqlite3_bind_int(stmt, 6, empates);
     sqlite3_bind_int(stmt, 7, derrotas);
-    sqlite3_step(stmt);
-    sqlite3_finalize(stmt);
+    return db_stmt_ejecutar(stmt);
 }
 
 void importar_estadisticas_html(void)
@@ -2322,8 +2462,11 @@ void importar_estadisticas_html(void)
             continue;
         }
 
-        insertar_estadistica(camiseta_id, data.goles, data.asistencias, data.partidos,
-                             data.victorias, data.empates, data.derrotas);
+        if (!insertar_estadistica(camiseta_id, data.goles, data.asistencias, data.partidos,
+                                  data.victorias, data.empates, data.derrotas))
+        {
+            continue;
+        }
         ui_exito("Estadistica de '%s' importada correctamente\n", data.nombre_camiseta);
         count++;
     }
@@ -2445,7 +2588,7 @@ static void importar_partidos_pendientes_menu(void)
 static void importar_partidos_archivo_menu(void)
 {
     char ruta[1024];
-    input_string("Ruta completa del partidos.json exportado por el movil: ", ruta,
+    input_texto_libre("Ruta completa del partidos.json exportado por el movil: ", ruta,
                  sizeof(ruta));
     if (ruta[0] == '\0')
     {

@@ -39,10 +39,10 @@ static void write_csv_row(FILE *file, sqlite3_stmt *stmt, [[maybe_unused]] void 
     sanitizar_ascii_basico((const char *)sqlite3_column_text(stmt, 1), nombre_limpio,
                            sizeof(nombre_limpio));
 
-    fprintf(file, "%d,%s,%d,%d,%s,%s\n", sqlite3_column_int(stmt, 0), nombre_limpio,
+    fprintf(file, "%d,%s,%d,%d,%s,%s\n", sqlite3_column_int(stmt, 0), csv_texto(nombre_limpio),
             sqlite3_column_int(stmt, 2), sqlite3_column_int(stmt, 4),
-            get_nombre_tipo_torneo((TipoTorneos)tipo),
-            get_nombre_formato_torneo((FormatoTorneos)formato));
+            csv_texto(get_nombre_tipo_torneo((TipoTorneos)tipo)),
+            csv_texto(get_nombre_formato_torneo((FormatoTorneos)formato)));
 }
 
 static void write_txt_header(FILE *file, [[maybe_unused]] void *context)
@@ -139,15 +139,6 @@ static void write_html_row(FILE *file, sqlite3_stmt *stmt, [[maybe_unused]] void
 
 /** @name Funciones de exportacion de torneos */
 /** @{ */
-
-EXPORT_FORMAT_ROWS(exportar_torneos_csv, obtener_datos_torneos, "torneos.csv", NULL,
-                   write_csv_header, write_csv_row, NULL)
-EXPORT_FORMAT_ROWS(exportar_torneos_txt, obtener_datos_torneos, "torneos.txt", NULL,
-                   write_txt_header, write_txt_row, NULL)
-EXPORT_FORMAT_ROWS(exportar_torneos_json, obtener_datos_torneos, "torneos.json",
-                   cJSON_CreateArray(), NULL, write_json_row, export_write_json_footer)
-EXPORT_FORMAT_ROWS(exportar_torneos_html, obtener_datos_torneos, "torneos.html", NULL,
-                   write_html_header, write_html_row, export_write_html_table_footer)
 
 void exportar_torneos_all(void)
 {

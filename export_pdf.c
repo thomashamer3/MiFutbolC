@@ -159,7 +159,12 @@ static void new_page(PdfCtx *ctx)
 {
     ctx->page = pdf_append_page(ctx->pdf);
     pdf_page_set_size(ctx->pdf, ctx->page, PDF_A4_WIDTH, PDF_A4_HEIGHT);
-    ctx->y = pdf_page_height(ctx->page) - ctx->margin;
+    ctx->y = PDF_A4_HEIGHT - ctx->margin;
+    if (!ctx->page)
+    {
+        ctx->pages_fallo = 1;
+        return;
+    }
 
     if (ctx->page_cap <= ctx->page_count)
     {
@@ -421,12 +426,12 @@ static void escribir_resumen_mental(PdfCtx *ctx, const char *mes_yyyy_mm)
 
     const char *sql_tendencia = "SELECT "
                                 "(SELECT AVG(p.rendimiento_general) FROM partido p "
-                                " WHERE substr(p.fecha, 1, 7) = ? AND p.fecha IN "
-                                " (SELECT DISTINCT fecha FROM bienestar_sesion_mental WHERE "
+                                " WHERE substr(" SQL_FECHA_ORD("p.fecha_hora") ", 1, 7) = ? AND " SQL_FECHA_ORD("p.fecha_hora") " IN "
+                                " (SELECT DISTINCT " SQL_FECHA_ORD("fecha") " FROM bienestar_sesion_mental WHERE "
                                 "confianza >= 8 AND substr(fecha, 1, 7) = ?)) AS avg_alta, "
                                 "(SELECT AVG(p.rendimiento_general) FROM partido p "
-                                " WHERE substr(p.fecha, 1, 7) = ? AND p.fecha IN "
-                                " (SELECT DISTINCT fecha FROM bienestar_sesion_mental WHERE "
+                                " WHERE substr(" SQL_FECHA_ORD("p.fecha_hora") ", 1, 7) = ? AND " SQL_FECHA_ORD("p.fecha_hora") " IN "
+                                " (SELECT DISTINCT " SQL_FECHA_ORD("fecha") " FROM bienestar_sesion_mental WHERE "
                                 "confianza <= 4 AND substr(fecha, 1, 7) = ?)) AS avg_baja";
 
     ejecutar_consulta_una_fila(ctx, sql_tendencia, mes_yyyy_mm, 4, manejar_fila_resumen_tendencia);
@@ -576,7 +581,7 @@ static void write_wrapped_text(PdfCtx *ctx, const char *text, const char *font, 
     }
 
     pdf_set_font(ctx->pdf, font);
-    float max_width = pdf_page_width(ctx->page) - (2.0F * ctx->margin);
+    float max_width = PDF_A4_WIDTH - (2.0F * ctx->margin);
 
     char line[512];
     line[0] = '\0';
@@ -635,7 +640,7 @@ static void write_section_header(PdfCtx *ctx, const char *title)
     float leading = PDF_SECTION_SIZE + 6.0F;
     ensure_space(ctx, leading + 10.0F);
 
-    float page_width = pdf_page_width(ctx->page);
+    float page_width = PDF_A4_WIDTH;
     float band_height = PDF_SECTION_SIZE + 6.0F;
     float band_y = ctx->y - PDF_SECTION_SIZE - 2.0F;
 
@@ -670,7 +675,7 @@ static void add_page_footers(PdfCtx *ctx)
         char footer[64];
         snprintf(footer, sizeof(footer), "MiFutbolC - Pagina %d de %d", i + 1, pages);
 
-        float page_width = pdf_page_width(page);
+        float page_width = PDF_A4_WIDTH;
         float y = ctx->margin * 0.5F;
 
         pdf_add_line(ctx->pdf, page, ctx->margin, y + 6.0F, page_width - ctx->margin, y + 6.0F,
@@ -694,8 +699,8 @@ static void draw_cover(PdfCtx *ctx, const char *title, const char *subtitle, con
 
     new_page(ctx);
 
-    float page_width = pdf_page_width(ctx->page);
-    float page_height = pdf_page_height(ctx->page);
+    float page_width = PDF_A4_WIDTH;
+    float page_height = PDF_A4_HEIGHT;
 
     pdf_add_filled_rectangle(ctx->pdf, ctx->page, 0, page_height - 140.0F, page_width, 140.0F, 0.0F,
                              PDF_RGB(26, 89, 166), PDF_RGB(26, 89, 166));

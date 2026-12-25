@@ -195,7 +195,7 @@ void asociar_equipos_torneo(int torneo_id);
  * @param goles1 Goles del primer equipo
  * @param goles2 Goles del segundo equipo
  */
-void actualizar_tabla_posiciones(int torneo_id, int equipo1_id, int equipo2_id, int goles1, int goles2);
+int actualizar_tabla_posiciones(int torneo_id, int equipo1_id, int equipo2_id, int goles1, int goles2);
 
 /**
  * @brief Actualiza las estadísticas de los jugadores después de un partido
@@ -206,7 +206,7 @@ void actualizar_tabla_posiciones(int torneo_id, int equipo1_id, int equipo2_id, 
  * @param goles1 Goles del primer equipo
  * @param goles2 Goles del segundo equipo
  */
-void actualizar_estadisticas_jugadores(int torneo_id, int equipo1_id, int equipo2_id, int goles1, int goles2);
+int actualizar_estadisticas_jugadores(int torneo_id, int equipo1_id, int equipo2_id, int goles1, int goles2);
 
 /**
  * @brief Actualiza la fase del torneo para torneos de eliminación
@@ -217,7 +217,7 @@ void actualizar_estadisticas_jugadores(int torneo_id, int equipo1_id, int equipo
  * @param goles1 Goles del primer equipo
  * @param goles2 Goles del segundo equipo
  */
-void actualizar_fase_torneo(int torneo_id, int equipo1_id, int equipo2_id, int goles1, int goles2);
+int actualizar_fase_torneo(int torneo_id, int equipo1_id, int equipo2_id, int goles1, int goles2);
 
 /**
  * @brief Muestra estadísticas de jugadores de un torneo

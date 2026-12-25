@@ -11,8 +11,8 @@ static void escribir_fila_identidad_csv(FILE *file, sqlite3_stmt *stmt)
     char nombre_limpio[256];
     sanitizar_ascii_basico((const char *)sqlite3_column_text(stmt, 1), nombre_limpio,
                            sizeof(nombre_limpio));
-    fprintf(file, "%d,%s,%s,%s\n", sqlite3_column_int(stmt, 0), nombre_limpio,
-            sqlite3_column_text(stmt, 2), sqlite3_column_text(stmt, 3));
+    fprintf(file, "%d,%s,%s,%s\n", sqlite3_column_int(stmt, 0), csv_texto(nombre_limpio),
+            csv_texto((const char *)sqlite3_column_text(stmt, 2)), csv_texto((const char *)sqlite3_column_text(stmt, 3)));
 }
 
 static void escribir_fila_identidad_txt(FILE *file, sqlite3_stmt *stmt)
@@ -44,8 +44,8 @@ static void escribir_fila_hito_csv(FILE *file, sqlite3_stmt *stmt)
     char desc_limpio[256];
     sanitizar_ascii_basico((const char *)sqlite3_column_text(stmt, 2), desc_limpio,
                            sizeof(desc_limpio));
-    fprintf(file, "%d,%s,%s\n", sqlite3_column_int(stmt, 0), sqlite3_column_text(stmt, 1),
-            desc_limpio);
+    fprintf(file, "%d,%s,%s\n", sqlite3_column_int(stmt, 0), csv_texto((const char *)sqlite3_column_text(stmt, 1)),
+            csv_texto(desc_limpio));
 }
 
 static void escribir_fila_hito_txt(FILE *file, sqlite3_stmt *stmt)
@@ -73,8 +73,8 @@ static void escribir_fila_resumen_csv(FILE *file, sqlite3_stmt *stmt)
     char res_limpio[512];
     sanitizar_ascii_basico((const char *)sqlite3_column_text(stmt, 2), res_limpio,
                            sizeof(res_limpio));
-    fprintf(file, "%d,%s,%s\n", sqlite3_column_int(stmt, 0), sqlite3_column_text(stmt, 1),
-            res_limpio);
+    fprintf(file, "%d,%s,%s\n", sqlite3_column_int(stmt, 0), csv_texto((const char *)sqlite3_column_text(stmt, 1)),
+            csv_texto(res_limpio));
 }
 
 static void escribir_fila_resumen_txt(FILE *file, sqlite3_stmt *stmt)
@@ -103,128 +103,6 @@ static const char *SQL_HITOS =
     "SELECT id, tipo_hito, COALESCE(nota, '') FROM carrera_partido_hito ORDER BY id";
 static const char *SQL_RESUMENES =
     "SELECT id, COALESCE(periodo_inicio, ''), resumen FROM carrera_resumen_narrativo ORDER BY id";
-
-void exportar_carrera_csv(void)
-{
-    if (!hay_registros("carrera_identidad") && !hay_registros("carrera_partido_hito") &&
-            !hay_registros("carrera_resumen_narrativo"))
-    {
-        printf("No hay datos de carrera para exportar.\n");
-        return;
-    }
-
-    FILE *file = abrir_archivo_exportacion("carrera.csv", "Error al crear el archivo CSV");
-    if (!file)
-    {
-        ui_error("Error al abrir el archivo de exportación.\n");
-        return;
-    }
-
-    fprintf(file, "=== IDENTIDAD ===\n");
-    escribir_seccion_csv(file, SQL_IDENTIDAD, "id,nombre_apodo,posicion,club_inicios",
-                         escribir_fila_identidad_csv);
-
-    fprintf(file, "=== HITOS ===\n");
-    escribir_seccion_csv(file, SQL_HITOS, "id,tipo,descripcion", escribir_fila_hito_csv);
-
-    fprintf(file, "=== RESUMENES ===\n");
-    escribir_seccion_csv(file, SQL_RESUMENES, "id,anio,resumen", escribir_fila_resumen_csv);
-
-    app_cerrar_exportacion(file, get_export_path("carrera.csv"), "Archivo exportado a: ");
-}
-
-void exportar_carrera_txt(void)
-{
-    if (!hay_registros("carrera_identidad") && !hay_registros("carrera_partido_hito") &&
-            !hay_registros("carrera_resumen_narrativo"))
-    {
-        printf("No hay datos de carrera para exportar.\n");
-        return;
-    }
-
-    FILE *file = abrir_archivo_exportacion("carrera.txt", "Error al crear el archivo TXT");
-    if (!file)
-    {
-        ui_error("Error al abrir el archivo de exportación.\n");
-        return;
-    }
-
-    fprintf(file, "CARRERA FUTBOLISTICA\n\n");
-    escribir_seccion_txt(file, "IDENTIDAD", SQL_IDENTIDAD, escribir_fila_identidad_txt);
-    escribir_seccion_txt(file, "HITOS", SQL_HITOS, escribir_fila_hito_txt);
-    escribir_seccion_txt(file, "RESUMENES NARRATIVOS", SQL_RESUMENES, escribir_fila_resumen_txt);
-
-    app_cerrar_exportacion(file, get_export_path("carrera.txt"), "Archivo exportado a: ");
-}
-
-void exportar_carrera_json(void)
-{
-    if (!hay_registros("carrera_identidad") && !hay_registros("carrera_partido_hito") &&
-            !hay_registros("carrera_resumen_narrativo"))
-    {
-        printf("No hay datos de carrera para exportar.\n");
-        return;
-    }
-
-    cJSON *root = cJSON_CreateObject();
-
-    cJSON *identidad = cJSON_CreateArray();
-    escribir_seccion_json(identidad, SQL_IDENTIDAD, escribir_objeto_identidad);
-    cJSON_AddItemToObject(root, "identidad", identidad);
-
-    cJSON *hitos = cJSON_CreateArray();
-    escribir_seccion_json(hitos, SQL_HITOS, escribir_objeto_hito);
-    cJSON_AddItemToObject(root, "hitos", hitos);
-
-    cJSON *resumenes = cJSON_CreateArray();
-    escribir_seccion_json(resumenes, SQL_RESUMENES, escribir_objeto_resumen);
-    cJSON_AddItemToObject(root, "resumenes", resumenes);
-
-    FILE *file = abrir_archivo_exportacion("carrera.json", "Error al crear el archivo JSON.");
-    if (!file)
-    {
-        cJSON_Delete(root);
-        return;
-    }
-
-    char *json_string = cJSON_PrintUnformatted(root);
-    fprintf(file, "%s", json_string);
-    free(json_string);
-    cJSON_Delete(root);
-    app_cerrar_exportacion(file, get_export_path("carrera.json"), "Archivo exportado a: ");
-}
-
-void exportar_carrera_html(void)
-{
-    if (!hay_registros("carrera_identidad") && !hay_registros("carrera_partido_hito") &&
-            !hay_registros("carrera_resumen_narrativo"))
-    {
-        printf("No hay datos de carrera para exportar.\n");
-        return;
-    }
-
-    FILE *file = abrir_archivo_exportacion("carrera.html", "Error al crear el archivo HTML");
-    if (!file)
-    {
-        return;
-    }
-
-    export_write_html_begin(file, "Carrera Futbolistica");
-
-    const char *cab_identidad[] = {"ID", "Nombre/Apodo", "Posicion", "Club Inicios", NULL};
-    escribir_seccion_html(file, "Identidad", SQL_IDENTIDAD, cab_identidad,
-                          escribir_fila_identidad_html);
-
-    const char *cab_hitos[] = {"ID", "Tipo", "Descripcion", NULL};
-    escribir_seccion_html(file, "Hitos", SQL_HITOS, cab_hitos, escribir_fila_hito_html);
-
-    const char *cab_resumenes[] = {"ID", "Anio", "Resumen", NULL};
-    escribir_seccion_html(file, "Resumenes Narrativos", SQL_RESUMENES, cab_resumenes,
-                          escribir_fila_resumen_html);
-
-    export_write_html_footer(file, NULL);
-    app_cerrar_exportacion(file, get_export_path("carrera.html"), "Archivo exportado a: ");
-}
 
 typedef void (*pdf_fila_callback)(struct pdf_doc *pdf, float y, sqlite3_stmt *stmt, float margin,
                                   float wrap_w, char *buffer, size_t buf_size);

@@ -97,8 +97,7 @@ static void partido_init_meta_tables(void)
                            "INTEGER PRIMARY KEY, favorito INTEGER DEFAULT 0)";
     if (preparar_stmt(sql_meta, &stmt))
     {
-        sqlite3_step(stmt);
-        sqlite3_finalize(stmt);
+        db_stmt_ejecutar(stmt);
     }
 
     const char *sql_tags = "CREATE TABLE IF NOT EXISTS partido_tag (id INTEGER "
@@ -106,8 +105,7 @@ static void partido_init_meta_tables(void)
                            "NULL, tag TEXT NOT NULL, UNIQUE(partido_id, tag))";
     if (preparar_stmt(sql_tags, &stmt))
     {
-        sqlite3_step(stmt);
-        sqlite3_finalize(stmt);
+        db_stmt_ejecutar(stmt);
     }
 }
 
@@ -132,7 +130,7 @@ static int partido_obtener_favorito(int partido_id)
     return fav;
 }
 
-static void partido_marcar_favorito(int partido_id, int favorito)
+static int partido_marcar_favorito(int partido_id, int favorito)
 {
     partido_init_meta_tables();
     sqlite3_stmt *stmt = NULL;
@@ -140,13 +138,12 @@ static void partido_marcar_favorito(int partido_id, int favorito)
                       "favorito) VALUES (?, ?)";
     if (!preparar_stmt(sql, &stmt))
     {
-        return;
+        return 0;
     }
 
     sqlite3_bind_int(stmt, 1, partido_id);
     sqlite3_bind_int(stmt, 2, favorito ? 1 : 0);
-    sqlite3_step(stmt);
-    sqlite3_finalize(stmt);
+    return db_stmt_ejecutar(stmt);
 }
 
 static int partido_agregar_tag(int partido_id, const char *tag)
@@ -165,7 +162,7 @@ static int partido_agregar_tag(int partido_id, const char *tag)
 
     sqlite3_bind_int(stmt, 1, partido_id);
     sqlite3_bind_text(stmt, 2, tag, -1, DB_TRANSIENT);
-    int res = sqlite3_step(stmt) == SQLITE_DONE;
+    int res = sqlite3_step(stmt) == SQLITE_DONE && sqlite3_changes(db) > 0;
     sqlite3_finalize(stmt);
     return res;
 }
@@ -186,7 +183,7 @@ static int partido_quitar_tag(int partido_id, const char *tag)
 
     sqlite3_bind_int(stmt, 1, partido_id);
     sqlite3_bind_text(stmt, 2, tag, -1, DB_TRANSIENT);
-    int res = sqlite3_step(stmt) == SQLITE_DONE;
+    int res = sqlite3_step(stmt) == SQLITE_DONE && sqlite3_changes(db) > 0;
     sqlite3_finalize(stmt);
     return res;
 }
@@ -227,9 +224,7 @@ static int partido_prompt_tag_input(const char *prompt, char *out, size_t size)
         return 0;
     }
     ui_printf("%s", prompt);
-    /* fgets expects an int for size; cast explicitly to avoid implicit
-       conversion warnings when passing size_t (e.g. sizeof buffers). */
-    if (!fgets(out, (int)size, stdin))
+    if (!app_leer_linea(out, (int)size))
     {
         return 0;
     }
@@ -413,8 +408,10 @@ void menu_marcar_favorito_partido(void)
                 break;
             }
             int fav = partido_obtener_favorito(id);
-            partido_marcar_favorito(id, !fav);
-            ui_printf("Partido %s favorito.\n", !fav ? "marcado como" : "desmarcado como");
+            if (partido_marcar_favorito(id, !fav))
+            {
+                ui_printf("Partido %s favorito.\n", !fav ? "marcado como" : "desmarcado como");
+            }
             pause_console();
             break;
         }
