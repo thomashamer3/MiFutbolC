@@ -21,6 +21,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#ifndef _WIN32
+#include <sys/stat.h>
+#endif
 
 void setUp(void)
 {
@@ -339,6 +342,21 @@ static void test_restaurar_no_toma_la_sesion_del_archivo(void)
     remove("vieja.db");
 }
 
+#ifndef _WIN32
+/* Las versiones anteriores creaban las carpetas legibles para cualquiera. */
+static void test_carpetas_solo_para_el_usuario(void)
+{
+    struct stat info;
+    db_close();
+    TEST_ASSERT_EQUAL_INT(0, chmod("data", 0755));
+    TEST_ASSERT_TRUE(db_init());
+    TEST_ASSERT_EQUAL_INT(0, stat("data", &info));
+    TEST_ASSERT_EQUAL_INT(0, (int)(info.st_mode & 077));
+    TEST_ASSERT_EQUAL_INT(0, stat(get_export_dir(), &info));
+    TEST_ASSERT_EQUAL_INT(0, (int)(info.st_mode & 077));
+}
+#endif
+
 int main(void)
 {
     if (!entorno_abrir("db_flujos"))
@@ -364,6 +382,9 @@ int main(void)
     RUN_TEST(test_exportar_sin_conexion_copia_archivo);
     RUN_TEST(test_las_copias_no_llevan_la_sesion);
     RUN_TEST(test_restaurar_no_toma_la_sesion_del_archivo);
+#ifndef _WIN32
+    RUN_TEST(test_carpetas_solo_para_el_usuario);
+#endif
     int fallos = UNITY_END();
     entorno_cerrar();
     return fallos;

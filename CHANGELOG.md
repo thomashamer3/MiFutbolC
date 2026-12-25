@@ -20,6 +20,7 @@ La última versión publicada es la 4.8.1.
 
 ### Corregido
 - **Las copias de tu base ya no incluyen tu sesión de sincronización.** La base exportada y las copias de seguridad llevaban la clave de la sesión: quien recibiera ese archivo podía entrar a tu cuenta. Al restaurar o importar una base tampoco se toma la sesión de otra persona; si la copia es de tu misma cuenta y servidor, tu sesión sigue abierta. Si compartiste un archivo hecho con una versión anterior, cambia la contraseña de la sincronización.
+- **En Linux, tus datos son solo tuyos.** Las carpetas de datos, exportaciones y copias se creaban legibles para cualquier usuario del equipo. Las que ya existen se corrigen al abrir la app.
 - **La app ya no dice que guardó si no pudo.** Con la base ocupada o el disco lleno, crear una lesión, modificar una transacción o una temporada, marcar un favorito, cambiar el tema, el modo o el idioma y las notificaciones mostraban que había salido bien. Ahora avisan con el motivo.
 - **El resumen mensual de temporada cuenta los partidos de torneo.** Siempre daba 0, porque el resultado se guardaba sin fecha. Ahora, al cargarlo, se pide la fecha (Enter es hoy). Los partidos de torneo ya jugados siguen sin fecha y no entran en ningún mes.
 - **Las estadísticas de fatiga de una temporada muestran datos.** La pantalla siempre estaba vacía. Ahora calcula la fatiga de cada equipo con sus partidos de la última semana. Se quitó la parte de jugadores: la app no guarda cuántos minutos juega cada uno.

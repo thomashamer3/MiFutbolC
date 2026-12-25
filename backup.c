@@ -20,7 +20,7 @@
 #define MKDIR_BACKUP(path) _mkdir(path)
 #else
 #define BACKUP_PATH_SEP "/"
-#define MKDIR_BACKUP(path) mkdir(path, 0755)
+#define MKDIR_BACKUP(path) mkdir(path, 0700)
 #endif
 
 #define BACKUP_SUBDIR "backups"

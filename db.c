@@ -34,7 +34,7 @@ static int directorio_existe(const char *path)
     return (attrs != INVALID_FILE_ATTRIBUTES) && (attrs & FILE_ATTRIBUTE_DIRECTORY);
 }
 #else
-#define MKDIR(path) mkdir(path, 0755)
+#define MKDIR(path) mkdir(path, 0700)
 #define DB_PATH_SEP "/"
 
 static int directorio_existe(const char *path)
@@ -254,6 +254,13 @@ static int asegurar_directorio(const char *path, const char *nombre)
 #endif
         return 0;
     }
+#ifndef _WIN32
+    if (already_exists)
+    {
+        /* Las versiones anteriores las creaban legibles para todos. */
+        (void)chmod(path, 0700);
+    }
+#endif
     if (!already_exists)
     {
         snprintf(log_buf_, sizeof(log_buf_), "Directorio disponible: %.120s (%.860s)", nombre,

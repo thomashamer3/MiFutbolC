@@ -19,7 +19,7 @@
 #define MKDIR(path) _mkdir(path)
 #else
 #include <sys/stat.h>
-#define MKDIR(path) mkdir(path, 0755)
+#define MKDIR(path) mkdir(path, 0700)
 #endif
 
 static uint64_t auth_fnv1a64_update(uint64_t hash, const unsigned char *data, size_t len)
