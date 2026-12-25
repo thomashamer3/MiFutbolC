@@ -14,6 +14,7 @@ La última versión publicada es la 4.8.1.
 - **Fecha de nacimiento de cada jugador,** en Equipos → Modificar → jugadores, opción 6. Con ella funciona el aviso "Cumpleaños de jugadores" de Notificaciones, que siempre salía vacío.
 
 ### Cambiado
+- **Importar partidos nuevos tarda cerca de la mitad:** unos 200 ms cada 1.000 partidos, contra 385 de antes, en un disco SSD.
 - **Borrar algo ya no deja restos.** Al eliminar una temporada, un equipo, un jugador, un plan de entrenamiento o un control médico se va también lo que dependía de él; lo que se puede conservar, como la progresión de un plan, se conserva. Un equipo que participa en un torneo no se elimina: hay que eliminar antes el torneo o desactivar el equipo.
 - **La base se actualiza una vez al abrir esta versión.** Antes guarda una copia en `Documentos\MiFutbolC\Backups`, con un nombre que empieza en `antes_v18_`. No borra ningún registro.
 - **La app abre más rápido:** ya no vuelve a revisar toda la base cada vez.

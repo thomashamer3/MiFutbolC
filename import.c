@@ -107,6 +107,7 @@ static int insertar_estadistica(int camiseta_id, int goles, int asistencias, int
 static sqlite3_int64 obtener_o_crear_cancha_id(const char *cancha_nombre);
 static int partido_existe(sqlite3_int64 cancha_id, const char *fecha, int camiseta_id);
 static int insertar_partido(PartidoData data);
+static int confirmar_partidos_importados(void);
 static int procesar_e_insertar_partido(const PartidoInput *input);
 static void importar_partidos_desde_archivo(const char *filename, const char *formato,
         PartidoLineParser parser);
@@ -483,7 +484,7 @@ static int importar_partidos_desde_ruta_texto(const char *ruta, const char *form
             count++;
         }
     }
-    if (!db_transaccion_confirmar())
+    if (!confirmar_partidos_importados())
     {
         count = 0;
     }
@@ -1155,18 +1156,30 @@ static int partido_existe(sqlite3_int64 cancha_id, const char *fecha, int camise
 
 // Estructura PartidoData ya definida en forward declarations
 
+/* Prepararla es lo mas caro de cada alta, por los disparadores: se prepara una
+ * vez por importacion y se libera al confirmar. */
+static sqlite3_stmt *g_alta_partido;
+
+static int confirmar_partidos_importados(void)
+{
+    sqlite3_finalize(g_alta_partido);
+    g_alta_partido = NULL;
+    return db_transaccion_confirmar();
+}
+
 static int insertar_partido(PartidoData data)
 {
-    sqlite3_stmt *stmt;
     long long id = partido_siguiente_id();
-    if (!preparar_stmt("INSERT INTO partido(id, cancha_id, fecha_hora, mes_anio, goles, asistencias, "
-                       "camiseta_id, resultado, clima, dia, rendimiento_general, cansancio, "
-                       "estado_animo, comentario_personal, atajaste_todo_el_partido) "
-                       "VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                       &stmt))
+    if (!g_alta_partido &&
+            !preparar_stmt("INSERT INTO partido(id, cancha_id, fecha_hora, mes_anio, goles, asistencias, "
+                           "camiseta_id, resultado, clima, dia, rendimiento_general, cansancio, "
+                           "estado_animo, comentario_personal, atajaste_todo_el_partido) "
+                           "VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                           &g_alta_partido))
     {
         return 0;
     }
+    sqlite3_stmt *stmt = g_alta_partido;
     sqlite3_bind_int64(stmt, 1, id);
     sqlite3_bind_int64(stmt, 2, data.cancha_id);
     sqlite3_bind_text(stmt, 3, data.fecha, -1, DB_TRANSIENT);
@@ -1183,7 +1196,7 @@ static int insertar_partido(PartidoData data)
     sqlite3_bind_text(stmt, 14, data.comentario_personal, -1, DB_TRANSIENT);
     sqlite3_bind_int(stmt, 15, data.atajaste);
     int result = sqlite3_step(stmt);
-    sqlite3_finalize(stmt);
+    sqlite3_reset(stmt);
     return result == SQLITE_DONE;
 }
 
@@ -1270,7 +1283,7 @@ static int importar_partidos_json_array(cJSON const *json)
             imported++;
         }
     }
-    if (!db_transaccion_confirmar())
+    if (!confirmar_partidos_importados())
     {
         imported = 0;
     }
@@ -2197,7 +2210,7 @@ void importar_partidos_html(void)
             count++;
         }
     }
-    if (!db_transaccion_confirmar())
+    if (!confirmar_partidos_importados())
     {
         count = 0;
     }
