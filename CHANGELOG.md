@@ -83,6 +83,7 @@ La última versión publicada es la 4.8.1.
 - **Unity 2.7.0 oficial.** `tests/unity` tenía una versión intermedia modificada a mano; ahora son los archivos publicados, sin cambios, y las pruebas pueden comparar números `double`.
 - **AFL++ puede compilar en la revisión semanal.** El plugin de GCC del paquete exige la misma compilación exacta de GCC y Ubuntu ya la había actualizado. Ahora usa el clang 21 del que depende el paquete, en Ubuntu 26.04.
 - **El ejecutor de pruebas entiende CMake 4.5,** que cambió el resumen de `ctest`. La cobertura semanal fallaba por eso.
+- **La prueba del calendario ya no depende de la hora.** Fallaba los días 29 y cuando el reloj marcaba 29.
 - **Valgrind sin falsas alarmas.** La terminal simulada de las pruebas dejaba datos sin inicializar, y una prueba comprueba algo que Valgrind no puede ver.
 - **Avisos de SonarCloud y CodeFactor resueltos.** Se dividieron las funciones con más de 15 caminos (`crear_partido`, `crear_lesion`, la restauración de bases, la sincronización y el ejecutor de pruebas) sin cambiar lo que hacen. Los avisos que no son errores llevan el motivo al lado (`NOSONAR` o `Flawfinder: ignore`).
 - **ASan y UBSan en cada PR,** con las suites rápidas en Linux. Antes corrían solo una vez por semana.
