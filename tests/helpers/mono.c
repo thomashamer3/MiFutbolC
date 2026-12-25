@@ -221,7 +221,7 @@ static void respuesta_valida(const char *p, char *out, size_t tam)
 /* Con MONO_TRAZA muestra cada pregunta con la respuesta que recibe. */
 static void trazar(const char *respuesta)
 {
-    if (!getenv("MONO_TRAZA"))
+    if (!getenv("MONO_TRAZA")) // NOSONAR: estandar; el aviso es solo de MSVC
     {
         return;
     }
