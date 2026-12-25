@@ -1218,10 +1218,11 @@ void mostrar_analisis(void)
         {2, "Comparador Avanzado", &mostrar_comparador_avanzado},
         {3, get_text("menu_entrenador_ia"), &menu_entrenador_ia},
         {4, "Quimica Entre Jugadores", &analizar_quimica_jugadores},
+        {5, "Evolucion Temporal", &mostrar_evolucion_temporal},
         {0, "Volver", NULL}
     };
 
-    ejecutar_menu("ANALISIS Y COMPARADOR", items, 5);
+    ejecutar_menu("ANALISIS Y COMPARADOR", items, 6);
 }
 
 typedef struct

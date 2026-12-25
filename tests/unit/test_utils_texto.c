@@ -81,12 +81,6 @@ static void w_input_double_default(void)
     g_double = input_double_default("Monto", 5.5, 1.0);
 }
 
-static void w_input_date_default(void)
-{
-    g_str[0] = '\0';
-    input_date_default("Fecha", "01/01/2000", g_str, (int)sizeof(g_str));
-}
-
 static void w_input_int_rango(void)
 {
     g_int = input_int_rango("Valor: ", 3, 6);
@@ -108,20 +102,6 @@ static void w_mostrar_mensajes(void)
     mostrar_no_hay_registros("equipos");
     mostrar_no_existe("equipo");
     mostrar_error_operacion("equipo", "guardar");
-}
-
-static void w_stats_row(void)
-{
-    sqlite3_stmt *stmt = NULL;
-    g_ok = 0;
-    if (db_prepare_stmt(&stmt, "SELECT 1, 'Equipo A', 1, 4, 1, 2, 3, 5, 7"))
-    {
-        if (sqlite3_step(stmt) == SQLITE_ROW)
-        {
-            g_ok = ui_print_stats_row_from_stmt(stmt, "|");
-        }
-        db_stmt_release(stmt);
-    }
 }
 
 /* ---------- callbacks y helpers del listado paginado ---------- */
@@ -238,14 +218,8 @@ static int hora_valida(const char *s)
 
 /* ====================== tests ====================== */
 
-static void test_clamp_y_longitudes(void)
+static void test_longitudes(void)
 {
-    TEST_ASSERT_EQUAL_INT(1, utils_clamp_int(-5, 1, 10));
-    TEST_ASSERT_EQUAL_INT(5, utils_clamp_int(5, 1, 10));
-    TEST_ASSERT_EQUAL_INT(10, utils_clamp_int(15, 1, 10));
-    TEST_ASSERT_TRUE(fabs(utils_clamp_float(-2.5f, 0.0f, 1.0f) - 0.0f) < 1e-6);
-    TEST_ASSERT_TRUE(fabs(utils_clamp_float(0.5f, 0.0f, 1.0f) - 0.5f) < 1e-6);
-    TEST_ASSERT_TRUE(fabs(utils_clamp_float(2.5f, 0.0f, 1.0f) - 1.0f) < 1e-6);
     TEST_ASSERT_EQUAL_INT(3, (int)safe_strnlen("abc", 5));
     TEST_ASSERT_EQUAL_INT(3, (int)safe_strnlen("abcdef", 3));
     TEST_ASSERT_EQUAL_INT(0, (int)safe_strnlen(NULL, 10));
@@ -385,14 +359,6 @@ static void test_sql_case_strings(void)
     TEST_ASSERT_NOT_NULL(strstr(s, "goles <= 3 THEN 'Bajo (1-3)'"));
     TEST_ASSERT_NOT_NULL(strstr(s, "goles <= 7 THEN 'Medio (4-7)'"));
     TEST_ASSERT_NOT_NULL(strstr(s, "'Alto (8-10)'"));
-    s = get_dolor_fisico_case_sql();
-    TEST_ASSERT_NOT_NULL(strstr(s, "CASE dolor_fisico"));
-    TEST_ASSERT_NOT_NULL(strstr(s, "'2 Moderada'"));
-    TEST_ASSERT_NOT_NULL(strstr(s, "'Sin dato'"));
-    s = get_arbitraje_case_sql();
-    TEST_ASSERT_NOT_NULL(strstr(s, "CASE arbitraje_score"));
-    TEST_ASSERT_NOT_NULL(strstr(s, "WHEN 5 THEN '5 Excelente'"));
-    TEST_ASSERT_NOT_NULL(strstr(s, "'Sin dato'"));
 }
 
 static void test_format_double(void)
@@ -531,9 +497,6 @@ static void test_input_defaults(void)
 
     mono_guion(w_input_double_default, "0,5\n");
     TEST_ASSERT_TRUE(fabs(g_double - 5.5) < 1e-6);
-
-    mono_guion(w_input_date_default, "15/03/2024\n");
-    TEST_ASSERT_EQUAL_STRING("2024-03-15", g_str);
 }
 
 static void test_input_int_rango_y_confirmar(void)
@@ -559,18 +522,6 @@ static void test_app_leer_linea(void)
     mono_guion(w_leer_linea, "");
     TEST_ASSERT_EQUAL_INT(0, g_ok);
     TEST_ASSERT_EQUAL_STRING("", g_str);
-}
-
-static void test_ui_stats_row(void)
-{
-    TEST_ASSERT_EQUAL_INT(0, ui_print_stats_row_from_stmt(NULL, "|"));
-    mono_guion(w_stats_row, "");
-    TEST_ASSERT_EQUAL_INT(1, g_ok);
-    const char *out = mono_salida();
-    TEST_ASSERT_NOT_NULL(strstr(out, " 1 - Equipo A"));
-    TEST_ASSERT_NOT_NULL(strstr(out, "|Partidos:  4|"));
-    TEST_ASSERT_NOT_NULL(strstr(out, "|Goles:  1|"));
-    TEST_ASSERT_NOT_NULL(strstr(out, "|Derrotas:  7"));
 }
 
 static void test_listado_vacio(void)
@@ -693,7 +644,7 @@ int main(void)
         return 1;
     }
     UNITY_BEGIN();
-    RUN_TEST(test_clamp_y_longitudes);
+    RUN_TEST(test_longitudes);
     RUN_TEST(test_texto_a_numero);
     RUN_TEST(test_trim);
     RUN_TEST(test_fechas_formato);
@@ -714,7 +665,6 @@ int main(void)
     RUN_TEST(test_input_defaults);
     RUN_TEST(test_input_int_rango_y_confirmar);
     RUN_TEST(test_app_leer_linea);
-    RUN_TEST(test_ui_stats_row);
     RUN_TEST(test_listado_vacio);
     RUN_TEST(test_listado_simple);
     RUN_TEST(test_listado_una_pagina);

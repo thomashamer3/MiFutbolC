@@ -10,26 +10,6 @@
 void setUp(void) { /* No setup needed */ }
 void tearDown(void) { /* No cleanup needed */ }
 
-static void test_get_nombre_tipo_fase_pretemporada(void)
-{
-    TEST_ASSERT_EQUAL_STRING("Pretemporada", get_nombre_tipo_fase(PRETEMPORADA));
-}
-
-static void test_get_nombre_tipo_fase_temporada_regular(void)
-{
-    TEST_ASSERT_EQUAL_STRING("Temporada Regular", get_nombre_tipo_fase(TEMPORADA_REGULAR));
-}
-
-static void test_get_nombre_tipo_fase_postemporada(void)
-{
-    TEST_ASSERT_EQUAL_STRING("Postemporada", get_nombre_tipo_fase(POSTTEMPORADA));
-}
-
-static void test_get_nombre_tipo_fase_desconocido(void)
-{
-    TEST_ASSERT_EQUAL_STRING("Desconocido", get_nombre_tipo_fase(TIPO_FASE_INVALIDA));
-}
-
 static void test_temporada_struct_sizes(void)
 {
     Temporada t;
@@ -45,9 +25,6 @@ static void test_temporada_functions_exist(void)
     TEST_ASSERT_NOT_NULL(modificar_temporada);
     TEST_ASSERT_NOT_NULL(eliminar_temporada);
     TEST_ASSERT_NOT_NULL(administrar_temporada);
-    TEST_ASSERT_NOT_NULL(get_temporada_actual_id);
-    TEST_ASSERT_NOT_NULL(calcular_fatiga_equipo);
-    TEST_ASSERT_NOT_NULL(calcular_fatiga_jugador);
 }
 
 typedef void (*MenuFunc)(void);
@@ -87,10 +64,6 @@ int main(void)
 {
     UNITY_BEGIN();
 
-    RUN_TEST(test_get_nombre_tipo_fase_pretemporada);
-    RUN_TEST(test_get_nombre_tipo_fase_temporada_regular);
-    RUN_TEST(test_get_nombre_tipo_fase_postemporada);
-    RUN_TEST(test_get_nombre_tipo_fase_desconocido);
     RUN_TEST(test_temporada_struct_sizes);
     RUN_TEST(test_temporada_functions_exist);
     RUN_TEST(test_menu_temporadas_smoke);

@@ -1,6 +1,7 @@
-/* Exportaciones publicas que ningun menu llama hoy: tienen que escribir un
- * archivo bien formado con los datos sembrados. */
+/* Cada exportacion tiene que escribir todos sus archivos, bien formados y con
+ * los datos sembrados. */
 #include "helpers/entorno.h"
+#include "helpers/mono.h"
 #include "cJSON.h"
 #include "export_bienestar.h"
 #include "export_calendario.h"
@@ -15,6 +16,7 @@
 #include "export_torneo.h"
 #include "utils.h"
 
+#include <dirent.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -22,54 +24,41 @@
 typedef struct
 {
     void (*accion)(void);
-    int (*planilla)(void);
     const char *archivo;
 } Exportacion;
 
 static const Exportacion EXPORTACIONES[] = {
-    {exportar_calendario_csv, NULL, "calendario.csv"},
-    {exportar_calendario_txt, NULL, "calendario.txt"},
-    {exportar_calendario_json, NULL, "calendario.json"},
-    {exportar_calendario_html, NULL, "calendario.html"},
-    {exportar_carrera_csv, NULL, "carrera.csv"},
-    {exportar_carrera_txt, NULL, "carrera.txt"},
-    {exportar_carrera_json, NULL, "carrera.json"},
-    {exportar_carrera_html, NULL, "carrera.html"},
-    {exportar_colecciones_csv, NULL, "colecciones.csv"},
-    {exportar_colecciones_txt, NULL, "colecciones.txt"},
-    {exportar_colecciones_json, NULL, "colecciones.json"},
-    {exportar_colecciones_html, NULL, "colecciones.html"},
-    {exportar_torneos_csv, NULL, "torneos.csv"},
-    {exportar_torneos_txt, NULL, "torneos.txt"},
-    {exportar_torneos_json, NULL, "torneos.json"},
-    {exportar_torneos_html, NULL, "torneos.html"},
-    {exportar_equipos_csv, NULL, "equipos.csv"},
-    {exportar_equipos_txt, NULL, "equipos.txt"},
-    {exportar_equipos_json, NULL, "equipos.json"},
-    {exportar_equipos_html, NULL, "equipos.html"},
-    {exportar_bienestar_csv, NULL, "bienestar.csv"},
-    {exportar_bienestar_txt, NULL, "bienestar.txt"},
-    {exportar_bienestar_json, NULL, "bienestar.json"},
-    {exportar_bienestar_html, NULL, "bienestar.html"},
-    {exportar_temporadas_txt, NULL, "temporadas.txt"},
-    {exportar_temporadas_json, NULL, "temporadas.json"},
-    {exportar_temporadas_html, NULL, "temporadas.html"},
-    {exportar_estadisticas_html, NULL, "estadisticas.html"},
-    {exportar_estadisticas_md, NULL, "estadisticas.md"},
-    {exportar_estadisticas_por_anio_html, NULL, "estadisticas_por_anio.html"},
-    {exportar_partidos_html, NULL, "partidos.html"},
-    {NULL, exportar_partidos_ods, "partidos.ods"},
-    {NULL, exportar_partidos_xlsx, "partidos.xlsx"},
-    {NULL, exportar_equipos_ods, "equipos.ods"},
-    {NULL, exportar_equipos_xlsx, "equipos.xlsx"},
-    {NULL, exportar_canchas_ods, "canchas.ods"},
-    {NULL, exportar_canchas_xlsx, "canchas.xlsx"},
-    {NULL, exportar_camisetas_ods, "camisetas.ods"},
-    {NULL, exportar_camisetas_xlsx, "camisetas.xlsx"},
-    {NULL, exportar_lesiones_ods, "lesiones.ods"},
-    {NULL, exportar_lesiones_xlsx, "lesiones.xlsx"},
-    {NULL, exportar_torneo_ods, "torneo.ods"},
-    {NULL, exportar_torneo_xlsx, "torneo.xlsx"},
+    {exportar_calendario_all, "calendario.csv"},
+    {exportar_calendario_all, "calendario.txt"},
+    {exportar_calendario_all, "calendario.json"},
+    {exportar_calendario_all, "calendario.html"},
+    {exportar_carrera_all, "carrera.csv"},
+    {exportar_carrera_all, "carrera.txt"},
+    {exportar_carrera_all, "carrera.json"},
+    {exportar_carrera_all, "carrera.html"},
+    {exportar_colecciones_all, "colecciones.csv"},
+    {exportar_colecciones_all, "colecciones.txt"},
+    {exportar_colecciones_all, "colecciones.json"},
+    {exportar_colecciones_all, "colecciones.html"},
+    {exportar_torneos_all, "torneos.csv"},
+    {exportar_torneos_all, "torneos.txt"},
+    {exportar_torneos_all, "torneos.json"},
+    {exportar_torneos_all, "torneos.html"},
+    {exportar_equipos_all, "equipos.csv"},
+    {exportar_equipos_all, "equipos.txt"},
+    {exportar_equipos_all, "equipos.json"},
+    {exportar_equipos_all, "equipos.html"},
+    {exportar_bienestar_all, "bienestar.csv"},
+    {exportar_bienestar_all, "bienestar.txt"},
+    {exportar_bienestar_all, "bienestar.json"},
+    {exportar_bienestar_all, "bienestar.html"},
+    {exportar_temporadas_all, "temporadas.txt"},
+    {exportar_temporadas_all, "temporadas.json"},
+    {exportar_temporadas_all, "temporadas.html"},
+    {exportar_estadisticas_all, "estadisticas.html"},
+    {exportar_estadisticas_all, "estadisticas.md"},
+    {exportar_estadisticas_por_anio_all, "estadisticas_por_anio.html"},
+    {exportar_partidos_all, "partidos.html"},
 };
 static constexpr int CANTIDAD = sizeof(EXPORTACIONES) / sizeof(EXPORTACIONES[0]);
 
@@ -112,12 +101,6 @@ static void test_cada_exportacion_escribe_su_archivo(void)
     for (int i = 0; i < CANTIDAD; i++)
     {
         const Exportacion *e = &EXPORTACIONES[i];
-        if (e->planilla)
-        {
-            /* Llevan la hora en el nombre; el contenido lo revisa test_regresiones. */
-            TEST_ASSERT_EQUAL_INT_MESSAGE(1, e->planilla(), e->archivo);
-            continue;
-        }
         char ruta[1300];
         snprintf(ruta, sizeof(ruta), "%s/%s", get_export_dir(), e->archivo);
         remove(ruta);
@@ -133,15 +116,36 @@ static void test_sin_datos_no_falla(void)
 {
     for (int i = 0; i < CANTIDAD; i++)
     {
-        if (EXPORTACIONES[i].accion)
-        {
-            EXPORTACIONES[i].accion();
-        }
-        else
-        {
-            EXPORTACIONES[i].planilla();
-        }
+        EXPORTACIONES[i].accion();
     }
+}
+
+static int g_planillas;
+
+static void contar_planillas(const char *extension)
+{
+    DIR *d = opendir(get_export_dir());
+    TEST_ASSERT_NOT_NULL(d);
+    g_planillas = 0;
+    for (const struct dirent *e; (e = readdir(d)) != NULL;)
+    {
+        const char *punto = strrchr(e->d_name, '.');
+        g_planillas += punto && strcmp(punto, extension) == 0;
+    }
+    closedir(d);
+}
+
+/* Llevan la hora en el nombre; el contenido lo revisa test_regresiones. */
+static void test_cada_planilla_escribe_su_archivo(void)
+{
+    static const char guion[] = "1\n\n2\n\n3\n\n4\n\n5\n\n6\n\n0\n";
+    TEST_ASSERT_TRUE(entorno_sembrar(5));
+    mono_guion(menu_exportar_ods, guion);
+    contar_planillas(".ods");
+    TEST_ASSERT_EQUAL_INT(6, g_planillas);
+    mono_guion(menu_exportar_xlsx, guion);
+    contar_planillas(".xlsx");
+    TEST_ASSERT_EQUAL_INT(6, g_planillas);
 }
 
 int main(void)
@@ -153,6 +157,7 @@ int main(void)
     UNITY_BEGIN();
     RUN_TEST(test_sin_datos_no_falla);
     RUN_TEST(test_cada_exportacion_escribe_su_archivo);
+    RUN_TEST(test_cada_planilla_escribe_su_archivo);
     entorno_cerrar();
     return UNITY_END();
 }

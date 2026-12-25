@@ -71,18 +71,6 @@ static void write_stats_txt(FILE *file)
     sqlite3_finalize(stmt);
 }
 
-static void write_stats_html(FILE *file)
-{
-    sqlite3_stmt *stmt;
-    if (!preparar_stmt_export(&stmt, SQL_STATS_BY_CAMISETA))
-    {
-        return;
-    }
-
-    stats_camiseta_html_rows(file, stmt);
-    sqlite3_finalize(stmt);
-}
-
 static void write_stats_json(FILE *file)
 {
     sqlite3_stmt *stmt;
@@ -197,12 +185,6 @@ static void write_stats_anio_txt(FILE *file)
     write_stats_anio_common(file, write_stats_anio_txt_header, write_stats_anio_txt_row, NULL);
 }
 
-static void write_stats_anio_html(FILE *file)
-{
-    write_stats_anio_common(file, write_stats_anio_html_header, write_stats_anio_html_row,
-                            write_stats_anio_html_footer);
-}
-
 static void write_stats_anio_json(FILE *file)
 {
     cJSON *root = cJSON_CreateObject();
@@ -251,29 +233,6 @@ static void write_stats_anio_json(FILE *file)
 
     free(json_string);
     cJSON_Delete(root);
-    sqlite3_finalize(stmt);
-}
-
-static void write_stats_md(FILE *file)
-{
-    sqlite3_stmt *stmt;
-    if (!preparar_stmt_export(&stmt, SQL_STATS_BY_CAMISETA))
-    {
-        return;
-    }
-
-    fprintf(file, "| Camiseta | Goles | Asistencias | Partidos |"
-            " Victorias | Empates | Derrotas |\n");
-    fprintf(file, "|----------|-------|-------------|----------|"
-            "-----------|---------|----------|\n");
-
-    while (sqlite3_step(stmt) == SQLITE_ROW)
-    {
-        fprintf(file, "| %s | %d | %d | %d | %d | %d | %d |\n", sqlite3_column_text(stmt, 0),
-                sqlite3_column_int(stmt, 1), sqlite3_column_int(stmt, 2),
-                sqlite3_column_int(stmt, 3), sqlite3_column_int(stmt, 4),
-                sqlite3_column_int(stmt, 5), sqlite3_column_int(stmt, 6));
-    }
     sqlite3_finalize(stmt);
 }
 
@@ -339,53 +298,6 @@ void exportar_estadisticas_json(void)
     app_cerrar_exportacion(file, get_export_path("estadisticas.json"), "Archivo exportado a: ");
 }
 
-void exportar_estadisticas_html(void)
-{
-    if (!has_records("partido"))
-    {
-        mostrar_no_hay_registros("estadisticas para exportar");
-        return;
-    }
-
-    FILE *file = abrir_archivo_exportacion("estadisticas.html", "Error al crear el archivo HTML");
-    if (!file)
-    {
-        return;
-    }
-
-    export_write_html_begin(file, "Estadisticas");
-    fprintf(file, "<table>\n<tr><th>Camiseta</th><th>Goles</th><th>Asistencias</th><th>Partidos</"
-            "th><th>Victorias</th><th>Empates</th><th>Derrotas</th></tr>");
-
-    write_stats_html(file);
-
-    export_write_html_table_footer(file, NULL);
-
-    app_cerrar_exportacion(file, get_export_path("estadisticas.html"), "Archivo exportado a: ");
-}
-
-void exportar_estadisticas_md(void)
-{
-    if (!has_records("partido"))
-    {
-        mostrar_no_hay_registros("estadisticas para exportar");
-        return;
-    }
-
-    FILE *file = abrir_archivo_exportacion("estadisticas.md", "Error al crear el archivo Markdown");
-    if (!file)
-    {
-        return;
-    }
-
-    fprintf(file, "# Estadisticas por Camiseta\n\n");
-    fprintf(file, "*Generado por MiFutbolC*\n\n");
-    write_stats_md(file);
-    fprintf(file, "\n");
-
-    app_cerrar_exportacion(file, get_export_path("estadisticas.md"), "Archivo exportado a: ");
-}
-
 /* ============================================================================
  * EXPORTACIoN ESTADiSTICAS POR AnO (4 formatos)
  * ============================================================================ */
@@ -449,30 +361,6 @@ void exportar_estadisticas_por_anio_json(void)
     write_stats_anio_json(file);
 
     app_cerrar_exportacion(file, get_export_path("estadisticas_por_anio.json"), "Archivo exportado a: ");
-}
-
-void exportar_estadisticas_por_anio_html(void)
-{
-    if (!has_records("partido"))
-    {
-        mostrar_no_hay_registros("estadisticas por ano para exportar");
-        return;
-    }
-
-    FILE *file =
-        abrir_archivo_exportacion("estadisticas_por_anio.html", "Error al crear el archivo HTML");
-    if (!file)
-    {
-        return;
-    }
-
-    export_write_html_begin(file, "Estadisticas por Anio");
-
-    write_stats_anio_html(file);
-
-    export_write_html_footer(file, NULL);
-
-    app_cerrar_exportacion(file, get_export_path("estadisticas_por_anio.html"), "Archivo exportado a: ");
 }
 
 /* ============================================================================

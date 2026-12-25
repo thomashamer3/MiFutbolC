@@ -47,21 +47,6 @@ extern char **environ;
 #include "random_utils.h"
 #include "undo.h"
 
-#ifdef _WIN32
-/* Funcion deshabilitada: evitar maximizar la consola automaticamente
- * Se deja como no-op para que el usuario pueda cerrar/reducir la ventana.
- */
-void ensure_console_maximized_windows(void)
-{
-    /* Intencionalmente vacio */
-}
-#else
-void ensure_console_maximized_windows(void)
-{
-    /* No-op en otros sistemas */
-}
-#endif
-
 int db_prepare_stmt(sqlite3_stmt **stmt, const char *sql)
 {
     if (!stmt || !sql)
@@ -182,32 +167,6 @@ int db_ejecutar_todas_por_id(const char *const sqls[], int id)
         }
     }
     return db_transaccion_confirmar();
-}
-
-float utils_clamp_float(float value, float minv, float maxv)
-{
-    if (value < minv)
-    {
-        return minv;
-    }
-    if (value > maxv)
-    {
-        return maxv;
-    }
-    return value;
-}
-
-int utils_clamp_int(int value, int minv, int maxv)
-{
-    if (value < minv)
-    {
-        return minv;
-    }
-    if (value > maxv)
-    {
-        return maxv;
-    }
-    return value;
 }
 
 static uint64_t auth_fnv1a64_update(uint64_t hash, const unsigned char *data, size_t len)
@@ -986,29 +945,6 @@ int ui_printf_centered_line(const char *fmt, ...) // NOSONAR
     sqlite3_free(formatted);
 
     return fprintf(stdout, "%s\n", buffer);
-}
-
-int ui_print_stats_row_from_stmt(sqlite3_stmt *stmt, const char *sep)
-{
-    if (!stmt || !sep)
-    {
-        return 0;
-    }
-
-    int id = sqlite3_column_int(stmt, 0);
-    const char *nom = (const char *)sqlite3_column_text(stmt, 1);
-    int partidos = sqlite3_column_int(stmt, 3);
-    int goles = sqlite3_column_int(stmt, 4);
-    int asistencias = sqlite3_column_int(stmt, 5);
-    int victorias = sqlite3_column_int(stmt, 6);
-    int empates = sqlite3_column_int(stmt, 7);
-    int derrotas = sqlite3_column_int(stmt, 8);
-
-    ui_printf_centered_line("%2d - %-24s%sPartidos: %2d%sGoles: %2d%sAsistencias: %2d%sVictorias: "
-                            "%2d%sEmpates: %2d%sDerrotas: %2d",
-                            id, nom ? nom : "(sin nombre)", sep, partidos, sep, goles, sep,
-                            asistencias, sep, victorias, sep, empates, sep, derrotas);
-    return 1;
 }
 
 /* Cantidad de filas mostradas por pagina en los listados paginados. */
@@ -2442,63 +2378,6 @@ static const char *fortaleza_password(const char *password)
     return "BAJA";
 }
 
-static int configurar_password_con_buffers(char *nueva, char *confirmar_pwd, int tam)
-{
-    if (!leer_contrasena_no_vacia("Ingresa tu nueva contrasena: ", nueva, tam))
-    {
-        return 0;
-    }
-
-    if (!password_es_alfanumerica_con_reglas(nueva))
-    {
-        if (password_symbols_enabled())
-        {
-            ui_printf("La contrasena debe incluir mayuscula, minuscula y numero. "
-                      "Puede usar letras, numeros y simbolos permitidos "
-                      "(!@#$%^&*()-_=+[]{};:,.?).\n");
-        }
-        else
-        {
-            ui_printf("La contrasena debe usar solo letras y numeros, e incluir "
-                      "mayuscula, minuscula y numero.\n");
-        }
-        return 0;
-    }
-
-    ui_printf("Fortaleza estimada: %s\n", fortaleza_password(nueva));
-
-    if (!leer_contrasena_no_vacia("Confirma tu nueva contrasena: ", confirmar_pwd, tam))
-    {
-        return 0;
-    }
-
-    if (strcmp(nueva, confirmar_pwd) != 0)
-    {
-        ui_printf("Las contrasenas no coinciden.\n");
-        return 0;
-    }
-
-    if (!set_user_password(nueva))
-    {
-        ui_error("No se pudo guardar la contrasena.\n");
-        return 0;
-    }
-
-    ui_exito("Contrasena guardada correctamente.\n");
-    return 1;
-}
-
-static int flujo_configurar_password([[maybe_unused]] int requiere_actual)
-{
-    char nueva[128];
-    char confirmar_pwd[128];
-
-    int ok = configurar_password_con_buffers(nueva, confirmar_pwd, (int)sizeof(nueva));
-    secure_zero(nueva, sizeof(nueva));
-    secure_zero(confirmar_pwd, sizeof(confirmar_pwd));
-    return ok;
-}
-
 static int auth_username_exists(sqlite3 *auth_db, const char *username)
 {
     sqlite3_stmt *stmt = NULL;
@@ -3023,62 +2902,6 @@ int iniciar_sesion_multiusuario_local(void)
     }
 }
 
-void configurar_password_inicial_opcional(void)
-{
-    char respuesta[16];
-
-    if (user_has_password())
-    {
-        return;
-    }
-
-    ui_printf("\nDeseas configurar una contrasena para tu usuario? (S/N): ");
-    if (!fgets(respuesta, sizeof(respuesta), stdin))
-    {
-        return;
-    }
-
-    if (respuesta[0] == 's' || respuesta[0] == 'S')
-    {
-        flujo_configurar_password(0);
-    }
-    else
-    {
-        ui_printf("Contrasena omitida. Puedes configurarla luego en Ajustes -> "
-                  "Usuario.\n");
-    }
-}
-
-int autenticar_usuario_si_tiene_password(void)
-{
-    char intento[128];
-    int ok = 0;
-
-    if (!user_has_password())
-    {
-        return 1;
-    }
-
-    ui_printf("\nEste perfil tiene contrasena.\n");
-    for (int i = 0; i < 3; i++)
-    {
-        if (!leer_contrasena_no_vacia("Ingresa tu contrasena: ", intento, (int)sizeof(intento)))
-        {
-            continue;
-        }
-
-        ok = verify_user_password(intento);
-        if (ok)
-        {
-            break;
-        }
-        ui_printf("Contrasena incorrecta. Intentos restantes: %d\n", 2 - i);
-    }
-
-    secure_zero(intento, sizeof(intento));
-    return ok;
-}
-
 static void cambiar_password_con_buffers(char *nueva, char *confirmar_pwd, int tam)
 {
     sqlite3 *auth_db = NULL;
@@ -3169,30 +2992,6 @@ static void quitar_password_usuario(void)
     }
 
     sqlite3_close(auth_db);
-    pause_console();
-}
-
-/**
- * Recopila la identidad del usuario en el inicio para personalizar la
- * aplicacion y mantener un registro de uso.
- */
-void pedir_nombre_usuario(void)
-{
-    char nombre[100];
-    clear_screen();
-    ui_printf("%s\n", ASCII_BIENVENIDA);
-    leer_nombre_no_vacio("Por favor, ingresa tu Nombre: ",
-                         "El nombre no puede estar vacio. Ingresa tu nombre: ", nombre,
-                         (int)sizeof(nombre));
-
-    if (set_user_name(nombre))
-    {
-        ui_printf("!Bienvenido, %s!\n", nombre);
-    }
-    else
-    {
-        ui_error("Error al guardar el nombre. Intenta nuevamente.\n");
-    }
     pause_console();
 }
 
@@ -3750,19 +3549,6 @@ const char *get_nivel_case_sql(const char *columna)
     return sql;
 }
 
-const char *get_dolor_fisico_case_sql(void)
-{
-    return "CASE dolor_fisico WHEN 0 THEN '0 Ninguna' WHEN 1 THEN '1 Leve' "
-           "WHEN 2 THEN '2 Moderada' WHEN 3 THEN '3 Fuerte' ELSE 'Sin dato' END";
-}
-
-const char *get_arbitraje_case_sql(void)
-{
-    return "CASE arbitraje_score WHEN 1 THEN '1 Muy malo' WHEN 2 THEN '2 Regular' "
-           "WHEN 3 THEN '3 Normal' WHEN 4 THEN '4 Bueno' WHEN 5 THEN '5 Excelente' "
-           "ELSE 'Sin dato' END";
-}
-
 /**
  * Obtiene el nombre de una entidad por su ID desde la base de datos.
  * Funcion generica para evitar duplicacion de codigo en consultas SQL comunes.
@@ -4141,16 +3927,6 @@ double input_double_default(const char *msg, double default_val, double min_val)
     return (v < min_val) ? default_val : v;
 }
 
-void input_date_default(const char *msg, const char *default_val, char *buffer, int size)
-{
-    printf("%s [%s]: ", msg, default_val);
-    input_date("", buffer, size);
-    if (buffer[0] == '\0')
-    {
-        strncpy_s(buffer, (size_t)size, default_val, _TRUNCATE);
-    }
-}
-
 void mostrar_no_hay_registros(const char *entidad)
 {
     if (!entidad)
@@ -4442,63 +4218,6 @@ void mostrar_record_simple(const char *titulo, const char *sql)
     db_stmt_release(stmt);
 }
 
-void mostrar_combinacion_simple(const char *titulo, const char *sql)
-{
-    sqlite3_stmt *stmt = execute_query(sql);
-    if (!stmt)
-    {
-        return;
-    }
-
-    printf("\n%s\n", titulo);
-    printf("----------------------------------------\n");
-
-    if (sqlite3_step(stmt) == SQLITE_ROW)
-    {
-        printf("Cancha: %s\n", sqlite3_column_text(stmt, 0));
-        printf("Camiseta: %s\n", sqlite3_column_text(stmt, 1));
-        printf("Rendimiento Promedio: %.2f\n", sqlite3_column_double(stmt, 2));
-        printf("Partidos Jugados: %d\n", sqlite3_column_int(stmt, 3));
-    }
-    else
-    {
-        mostrar_no_hay_registros("datos disponibles");
-    }
-    db_stmt_release(stmt);
-}
-
-void mostrar_temporada_simple(const char *titulo, const char *sql)
-{
-    sqlite3_stmt *stmt = execute_query(sql);
-    if (!stmt)
-    {
-        return;
-    }
-
-    printf("\n%s\n", titulo);
-    printf("----------------------------------------\n");
-
-    if (sqlite3_step(stmt) == SQLITE_ROW)
-    {
-        const char *year = (const char *)sqlite3_column_text(stmt, 0);
-        if (year)
-        {
-            printf("Ano: %s\n", year);
-        }
-        else
-        {
-            printf("Ano: Desconocido\n");
-        }
-        printf("Rendimiento Promedio: %.2f\n", sqlite3_column_double(stmt, 1));
-        printf("Partidos Jugados: %d\n", sqlite3_column_int(stmt, 2));
-    }
-    else
-    {
-        mostrar_no_hay_registros("datos disponibles");
-    }
-    db_stmt_release(stmt);
-}
-
 /* Los menus que exportan varios archivos lo comparan para no informar exito si alguno fallo. */
 static int exportaciones_fallidas = 0;
 
@@ -4604,66 +4323,6 @@ void exportar_partido_especifico_txt(const char *order_by, const char *filename,
         }
         db_stmt_release(stmt);
     }
-    app_cerrar_exportacion(f, get_export_path(filename), "Archivo exportado a: ");
-}
-
-void exportar_partido_especifico_json(const char *order_by, const char *filename)
-{
-    if (!has_records("partido"))
-    {
-        mostrar_no_hay_registros("partidos para exportar");
-        return;
-    }
-    FILE *f = abrir_archivo_exportacion(filename, "Error al crear el archivo");
-    if (!f)
-    {
-        return;
-    }
-    cJSON *root = cJSON_CreateObject();
-    sqlite3_stmt *stmt = prepare_partido_query(order_by);
-    if (stmt)
-    {
-        if (sqlite3_step(stmt) == SQLITE_ROW)
-        {
-            write_partido_json_object(root, stmt);
-        }
-        db_stmt_release(stmt);
-    }
-    char *json_string = cJSON_Print(root);
-    fprintf(f, "%s", json_string);
-    free(json_string);
-    cJSON_Delete(root);
-    app_cerrar_exportacion(f, get_export_path(filename), "Archivo exportado a: ");
-}
-
-void exportar_partido_especifico_html(const char *order_by, const char *filename, const char *title)
-{
-    if (!has_records("partido"))
-    {
-        mostrar_no_hay_registros("partidos para exportar");
-        return;
-    }
-    FILE *f = abrir_archivo_exportacion(filename, "Error al crear el archivo");
-    if (!f)
-    {
-        return;
-    }
-    export_write_html_begin(f, title);
-    fprintf(f, "<div class=\"section-card\"><h2>Partidos</h2><table>\n"
-            "<tr><th>Cancha</th><th>Fecha</th><th>Goles</th><th>Asistencias</"
-            "th><th>Camiseta</th><th>Resultado</th><th>Clima</th><th>Dia</"
-            "th><th>Rendimiento General</th><th>Cansancio</th><th>Estado "
-            "Animo</th><th>Comentario Personal</th></tr>");
-    sqlite3_stmt *stmt = prepare_partido_query(order_by);
-    if (stmt)
-    {
-        if (sqlite3_step(stmt) == SQLITE_ROW)
-        {
-            write_partido_html_row(f, stmt);
-        }
-        db_stmt_release(stmt);
-    }
-    export_write_html_table_footer(f, NULL);
     app_cerrar_exportacion(f, get_export_path(filename), "Archivo exportado a: ");
 }
 
@@ -5044,11 +4703,6 @@ int app_command_exists(const char *cmd)
 #else
     return app_command_exists_posix(cmd);
 #endif
-}
-
-int app_command_exists_public(const char *cmd)
-{
-    return app_command_exists(cmd);
 }
 
 #ifndef _WIN32
@@ -6025,22 +5679,6 @@ int app_validate_file_exists(const char *path)
 #endif
 }
 
-const char *app_get_file_extension_simple(const char *filename)
-{
-    if (!filename)
-    {
-        return NULL;
-    }
-
-    const char *dot = strrchr(filename, '.');
-    if (!dot || dot == filename)
-    {
-        return "";
-    }
-
-    return dot;
-}
-
 int app_get_file_extension(const char *filename, char *ext, size_t size)
 {
     if (!filename || !ext || size == 0)
@@ -6066,16 +5704,6 @@ int app_optimize_image_file(const char *input_path, const char *output_path)
     }
 
     return app_copy_binary_file(input_path, output_path);
-}
-
-int app_copy_file_binary(const char *source_path, const char *dest_path)
-{
-    if (!source_path || !dest_path)
-    {
-        return 0;
-    }
-
-    return app_copy_binary_file(source_path, dest_path);
 }
 
 int app_select_existing_file(char *ruta, size_t size, [[maybe_unused]] const char *prompt,

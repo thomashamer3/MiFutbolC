@@ -56,27 +56,6 @@ static void test_build_path_y_nombre_archivo(void)
     TEST_ASSERT_EQUAL_INT(0, app_get_file_name_from_path(NULL, nombre, sizeof(nombre)));
 }
 
-static void test_extensiones_de_archivo(void)
-{
-    char ext[16] = "ZZZ";
-
-    TEST_ASSERT_EQUAL_INT(1, app_get_file_extension("foto.JPG", ext, sizeof(ext)));
-    TEST_ASSERT_EQUAL_STRING("JPG", ext);
-
-    strcpy(ext, "ZZZ");
-    TEST_ASSERT_EQUAL_INT(0, app_get_file_extension("sinpunto", ext, sizeof(ext)));
-    TEST_ASSERT_EQUAL_STRING("ZZZ", ext);
-
-    TEST_ASSERT_EQUAL_INT(0, app_get_file_extension(".oculto", ext, sizeof(ext)));
-    TEST_ASSERT_EQUAL_INT(0, app_get_file_extension(NULL, ext, sizeof(ext)));
-    TEST_ASSERT_EQUAL_INT(0, app_get_file_extension("a.b", NULL, sizeof(ext)));
-
-    TEST_ASSERT_EQUAL_STRING(".jpg", app_get_file_extension_simple("foto.jpg"));
-    TEST_ASSERT_EQUAL_STRING("", app_get_file_extension_simple("sinpunto"));
-    TEST_ASSERT_EQUAL_STRING("", app_get_file_extension_simple(".oculto"));
-    TEST_ASSERT_NULL(app_get_file_extension_simple(NULL));
-}
-
 static void test_rutas_seguras_y_validacion(void)
 {
     char ruta[512];
@@ -218,7 +197,7 @@ static void test_copiar_archivos_y_wrappers(void)
     snprintf(tmp, sizeof(tmp), "%s.tmp", destino);
     TEST_ASSERT_EQUAL_INT(0, app_validate_file_exists(tmp));
 
-    TEST_ASSERT_EQUAL_INT(1, app_copy_file_binary(origen, destino2));
+    TEST_ASSERT_EQUAL_INT(1, app_copy_binary_file(origen, destino2));
     TEST_ASSERT_EQUAL_INT(1, app_optimize_image_file(origen, destino3));
     TEST_ASSERT_EQUAL_INT(1, app_validate_file_exists(destino2));
     TEST_ASSERT_EQUAL_INT(1, app_validate_file_exists(destino3));
@@ -233,7 +212,7 @@ static void test_copiar_archivos_y_wrappers(void)
     free(leido);
 
     TEST_ASSERT_EQUAL_INT(0, app_copy_binary_file(NULL, destino));
-    TEST_ASSERT_EQUAL_INT(0, app_copy_file_binary(NULL, NULL));
+    TEST_ASSERT_EQUAL_INT(0, app_copy_binary_file(NULL, NULL));
     TEST_ASSERT_EQUAL_INT(0, app_optimize_image_file(NULL, NULL));
 }
 
@@ -287,15 +266,14 @@ static void test_command_exists_y_executar_captura(void)
     char *salida = (char *)"basura";
     const char *argv_inexistente[] = {"programa_inexistente_xyz_987", NULL};
 
-    TEST_ASSERT_EQUAL_INT(0, app_command_exists_public(NULL));
-    TEST_ASSERT_EQUAL_INT(0, app_command_exists_public(""));
-    TEST_ASSERT_EQUAL_INT(0, app_command_exists_public("echo;rm"));
-    TEST_ASSERT_EQUAL_INT(0, app_command_exists_public("no_existe_xyz_987"));
+    TEST_ASSERT_EQUAL_INT(0, app_command_exists(NULL));
+    TEST_ASSERT_EQUAL_INT(0, app_command_exists(""));
+    TEST_ASSERT_EQUAL_INT(0, app_command_exists("echo;rm"));
     TEST_ASSERT_EQUAL_INT(0, app_command_exists("no_existe_xyz_987"));
 #ifdef _WIN32
-    TEST_ASSERT_EQUAL_INT(1, app_command_exists_public("cmd"));
+    TEST_ASSERT_EQUAL_INT(1, app_command_exists("cmd"));
 #else
-    TEST_ASSERT_EQUAL_INT(1, app_command_exists_public("sh"));
+    TEST_ASSERT_EQUAL_INT(1, app_command_exists("sh"));
 #endif
 
     mock_sistema_reiniciar();
@@ -514,7 +492,6 @@ int main(void)
 
     UNITY_BEGIN();
     RUN_TEST(test_build_path_y_nombre_archivo);
-    RUN_TEST(test_extensiones_de_archivo);
     RUN_TEST(test_rutas_seguras_y_validacion);
     RUN_TEST(test_leer_archivos_y_ampliar_buffer);
     RUN_TEST(test_escribir_atomico_y_reemplazar);

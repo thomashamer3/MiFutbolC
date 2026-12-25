@@ -204,33 +204,6 @@ void obtener_fecha_actual(char *fecha)
     strftime(fecha, 11, "%Y-%m-%d", &tm);
 }
 
-int convertir_fecha_ddmmyyyy_a_yyyymmdd(const char *fecha_ddmmyyyy, char *fecha_yyyymmdd)
-{
-    int dia = 0;
-    int mes = 0;
-    int anio = 0;
-
-    // Intentar parsear la fecha en formato DD/MM/YYYY
-#if defined(_WIN32) && defined(_MSC_VER)
-    if (sscanf_s(fecha_ddmmyyyy, "%d/%d/%d", &dia, &mes, &anio) != 3)
-#else
-    if (sscanf(fecha_ddmmyyyy, "%d/%d/%d", &dia, &mes, &anio) != 3)
-#endif
-    {
-        return 0; // Error en el formato
-    }
-
-    // Validar rangos basicos
-    if (dia < 1 || dia > 31 || mes < 1 || mes > 12 || anio < 1900 || anio > 2100)
-    {
-        return 0; // Fecha invalida
-    }
-
-    // Formatear a YYYY-MM-DD
-    snprintf(fecha_yyyymmdd, 11, "%04d-%02d-%02d", anio, mes, dia);
-    return 1; // exito
-}
-
 // FUNCIoN ELIMINADA: ahora usa obtener_siguiente_id("financiamiento") de utils.c
 
 static int seleccionar_tipo_transaccion(TransaccionFinanciera *transaccion)

@@ -591,31 +591,6 @@ static int exportar_torneo_ods_local(void)
                3);
 }
 
-int exportar_partidos_ods(void)
-{
-    return exportar_partidos_ods_local();
-}
-int exportar_equipos_ods(void)
-{
-    return exportar_equipos_ods_local();
-}
-int exportar_canchas_ods(void)
-{
-    return exportar_canchas_ods_local();
-}
-int exportar_camisetas_ods(void)
-{
-    return exportar_camisetas_ods_local();
-}
-int exportar_lesiones_ods(void)
-{
-    return exportar_lesiones_ods_local();
-}
-int exportar_torneo_ods(void)
-{
-    return exportar_torneo_ods_local();
-}
-
 static void menu_exportar_partidos_ods_fn(void)
 {
     exportar_partidos_ods_local();
@@ -710,31 +685,6 @@ static int exportar_torneo_xlsx_local(void)
                "Torneos",
                "SELECT nombre, cantidad_equipos, fase_actual FROM torneo ORDER BY nombre", headers,
                3);
-}
-
-int exportar_partidos_xlsx(void)
-{
-    return exportar_partidos_xlsx_local();
-}
-int exportar_equipos_xlsx(void)
-{
-    return exportar_equipos_xlsx_local();
-}
-int exportar_canchas_xlsx(void)
-{
-    return exportar_canchas_xlsx_local();
-}
-int exportar_camisetas_xlsx(void)
-{
-    return exportar_camisetas_xlsx_local();
-}
-int exportar_lesiones_xlsx(void)
-{
-    return exportar_lesiones_xlsx_local();
-}
-int exportar_torneo_xlsx(void)
-{
-    return exportar_torneo_xlsx_local();
 }
 
 static void menu_exportar_partidos_xlsx_fn(void)

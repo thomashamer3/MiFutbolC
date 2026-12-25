@@ -1,10 +1,9 @@
 /*
- * Tests para db.c: usuario activo local, gestion de usuario y contrasena,
+ * Tests para db.c: usuario activo local, gestion de usuario,
  * path de imagen, backup y restauracion, exportacion sin conexion (cubre
  * copiar_archivo), y consultas de directorios.
  *
- * Prioridad en las funciones SIN CUBRIR: clear_user_password, user_has_password,
- * copiar_archivo (via exportar_base_datos con db==NULL).
+ * Prioridad en las funciones SIN CUBRIR: copiar_archivo (via exportar_base_datos con db==NULL).
  *
  * directorio_existe y add_missing_columns_legacy no se pueden alcanzar sin
  * exponer estado interno; se priorizo lo observable.
@@ -89,56 +88,6 @@ static void test_set_y_get_user_name(void)
 /* ------------------------------------------------------------------ */
 /* Contrasena: has / set / verify / clear                             */
 /* ------------------------------------------------------------------ */
-
-static void test_user_has_password_inicial_cero(void)
-{
-    /* SIN CUBRIR: user_has_password. Sin hash guardado. */
-    entorno_sql("DELETE FROM usuario;");
-    TEST_ASSERT_EQUAL_INT(0, user_has_password());
-}
-
-static void test_set_password_guarda_hash_y_salt(void)
-{
-    entorno_sql("DELETE FROM usuario;");
-    TEST_ASSERT_EQUAL_INT(1, set_user_password("clave123"));
-    TEST_ASSERT_EQUAL_INT(1, user_has_password());
-    const char *hash = entorno_texto("SELECT password_hash FROM usuario WHERE id=1");
-    TEST_ASSERT_TRUE(hash && hash[0] != '\0');
-    const char *salt = entorno_texto("SELECT password_salt FROM usuario WHERE id=1");
-    TEST_ASSERT_TRUE(salt && salt[0] != '\0');
-}
-
-static void test_verify_password_correcta_e_incorrecta(void)
-{
-    entorno_sql("DELETE FROM usuario;");
-    TEST_ASSERT_EQUAL_INT(1, set_user_password("secreto"));
-    TEST_ASSERT_EQUAL_INT(1, verify_user_password("secreto"));
-    TEST_ASSERT_EQUAL_INT(0, verify_user_password("otro"));
-    TEST_ASSERT_EQUAL_INT(0, verify_user_password(""));
-    TEST_ASSERT_EQUAL_INT(0, verify_user_password(NULL));
-}
-
-static void test_clear_user_password_borra_hash(void)
-{
-    /* SIN CUBRIR: clear_user_password. */
-    entorno_sql("DELETE FROM usuario;");
-    TEST_ASSERT_EQUAL_INT(1, set_user_password("borrame"));
-    TEST_ASSERT_EQUAL_INT(1, user_has_password());
-
-    TEST_ASSERT_EQUAL_INT(1, clear_user_password());
-    TEST_ASSERT_EQUAL_INT(0, user_has_password());
-    TEST_ASSERT_EQUAL_STRING("", entorno_texto("SELECT password_hash FROM usuario WHERE id=1"));
-    TEST_ASSERT_EQUAL_STRING("", entorno_texto("SELECT password_salt FROM usuario WHERE id=1"));
-    TEST_ASSERT_EQUAL_INT(0, verify_user_password("borrame"));
-}
-
-static void test_set_user_password_invalida(void)
-{
-    entorno_sql("DELETE FROM usuario;");
-    TEST_ASSERT_EQUAL_INT(0, set_user_password(""));
-    TEST_ASSERT_EQUAL_INT(0, set_user_password(NULL));
-    TEST_ASSERT_EQUAL_INT(0, user_has_password());
-}
 
 /* ------------------------------------------------------------------ */
 /* imagen_ruta por entidad                                            */
@@ -312,11 +261,6 @@ int main(void)
     RUN_TEST(test_active_user_null_o_vacio);
     RUN_TEST(test_get_user_name_vacio);
     RUN_TEST(test_set_y_get_user_name);
-    RUN_TEST(test_user_has_password_inicial_cero);
-    RUN_TEST(test_set_password_guarda_hash_y_salt);
-    RUN_TEST(test_verify_password_correcta_e_incorrecta);
-    RUN_TEST(test_clear_user_password_borra_hash);
-    RUN_TEST(test_set_user_password_invalida);
     RUN_TEST(test_image_path_por_id);
     RUN_TEST(test_image_path_parametros_invalidos);
     RUN_TEST(test_image_path_ruta_vacia);

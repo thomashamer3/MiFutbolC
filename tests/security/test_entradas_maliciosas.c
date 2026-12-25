@@ -326,25 +326,44 @@ static void buscar_clave(const char *ruta, const char *nombre)
     free(datos);
 }
 
+static void entrar(void)
+{
+    (void)iniciar_sesion_multiusuario_local();
+}
+
+static void leer_hash(char *salida, size_t tam)
+{
+    char ruta[1300];
+    sqlite3 *usuarios = NULL;
+    sqlite3_stmt *stmt = NULL;
+    app_build_path(ruta, sizeof(ruta), get_data_dir(), "users.db");
+    TEST_ASSERT_EQUAL_INT(SQLITE_OK, sqlite3_open(ruta, &usuarios));
+    TEST_ASSERT_EQUAL_INT(SQLITE_OK, sqlite3_prepare_v2(usuarios,
+                          "SELECT password_hash FROM local_users WHERE username = 'Ana'", -1, &stmt, NULL));
+    TEST_ASSERT_EQUAL_INT(SQLITE_ROW, sqlite3_step(stmt));
+    snprintf(salida, tam, "%s", (const char *)sqlite3_column_text(stmt, 0));
+    sqlite3_finalize(stmt);
+    sqlite3_close(usuarios);
+}
+
+/* La misma clave guardada dos veces tampoco se reconoce: cada vez lleva otra sal. */
 static void test_la_contrasena_no_queda_en_ningun_archivo(void)
 {
-    TEST_ASSERT_TRUE(set_user_password(CLAVE));
-    TEST_ASSERT_FALSE(verify_user_password("otra"));
-    TEST_ASSERT_TRUE(verify_user_password(CLAVE));
+    char perfil[256];
+    char primero[256];
+    char segundo[256];
+    snprintf(perfil, sizeof(perfil), "%s", db_get_active_user());
+    mono_guion(entrar, "Ana\ns\n" CLAVE "\n" CLAVE "\n1\n");
+    TEST_ASSERT_EQUAL_STRING("Ana", db_get_active_user());
+    leer_hash(primero, sizeof(primero));
+    mono_guion(menu_usuario, "4\n" CLAVE "\n" CLAVE "\n" CLAVE "\n\n0\n");
+    leer_hash(segundo, sizeof(segundo));
+    TEST_ASSERT_TRUE(db_set_active_user(perfil));
+    TEST_ASSERT_GREATER_THAN_INT(20, (int)strlen(primero));
+    TEST_ASSERT_NOT_EQUAL(0, strcmp(primero, segundo));
     g_con_clave = 0;
     TEST_ASSERT_GREATER_THAN_INT(0, recorrer_carpeta(get_data_dir(), buscar_clave));
     TEST_ASSERT_EQUAL_INT(0, g_con_clave);
-}
-
-static void test_dos_usuarios_con_la_misma_clave_tienen_otro_hash(void)
-{
-    char consulta[] = "SELECT group_concat(password_hash) FROM usuario";
-    TEST_ASSERT_TRUE(set_user_password(CLAVE));
-    char primero[600];
-    snprintf(primero, sizeof(primero), "%s", entorno_texto(consulta));
-    TEST_ASSERT_TRUE(set_user_password(CLAVE));
-    TEST_ASSERT_GREATER_THAN_INT(20, (int)strlen(primero));
-    TEST_ASSERT_NOT_EQUAL(0, strcmp(primero, entorno_texto(consulta)));
 }
 
 static void test_registro_en_una_sola_linea(void)
@@ -394,7 +413,6 @@ int main(void)
     RUN_TEST(test_copia_fuera_de_la_carpeta_no_se_toca);
     RUN_TEST(test_ruta_con_ordenes_de_consola);
     RUN_TEST(test_la_contrasena_no_queda_en_ningun_archivo);
-    RUN_TEST(test_dos_usuarios_con_la_misma_clave_tienen_otro_hash);
     RUN_TEST(test_registro_en_una_sola_linea);
     RUN_TEST(test_texto_de_un_mega_en_la_entrada);
     entorno_cerrar();

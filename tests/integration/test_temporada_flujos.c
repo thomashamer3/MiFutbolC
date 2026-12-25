@@ -1,9 +1,7 @@
 /*
- * Cubre temporada.c: helpers de consulta y flujos administrativos/mensuales.
+ * Cubre temporada.c: flujos administrativos/mensuales.
  *
- * Cubre: get_nombre_tipo_fase, get_temporada_actual_id, fecha_en_temporada,
- * crear_fases_temporada_defecto, calcular_fatiga_equipo/jugador,
- * actualizar_fatiga_equipo/jugador, actualizar_evolucion_equipo,
+ * Cubre: crear_fases_temporada_defecto, mostrar_estadisticas_fatiga,
  * asociar_torneo_temporada (aplicado y cancelado), generar_resumen_mensual,
  * mostrar/listar/exportar resumen mensual, exportar_resumen_temporada,
  * modificar_temporada (via menu) para descripcion y estado invalido,
@@ -82,45 +80,6 @@ void tearDown(void)
 {
 }
 
-static void test_tipos_fase(void)
-{
-    TEST_ASSERT_EQUAL_STRING("Pretemporada", get_nombre_tipo_fase(PRETEMPORADA));
-    TEST_ASSERT_EQUAL_STRING("Temporada Regular", get_nombre_tipo_fase(TEMPORADA_REGULAR));
-    TEST_ASSERT_EQUAL_STRING("Postemporada", get_nombre_tipo_fase(POSTTEMPORADA));
-    TEST_ASSERT_EQUAL_STRING("Desconocido", get_nombre_tipo_fase(TIPO_FASE_INVALIDA));
-}
-
-static void test_temporada_actual_sin_activa(void)
-{
-    TEST_ASSERT_EQUAL_INT(-1, get_temporada_actual_id());
-    entorno_sql("INSERT INTO temporada (id, nombre, anio, fecha_inicio, fecha_fin, estado) "
-                "VALUES (1, 'Vieja', 2023, '2023-01-01', '2023-12-31', 'Finalizada');");
-    TEST_ASSERT_EQUAL_INT(-1, get_temporada_actual_id());
-}
-
-static void test_temporada_actual_mas_reciente(void)
-{
-    entorno_sql("INSERT INTO temporada (id, nombre, anio, fecha_inicio, fecha_fin, estado) "
-                "VALUES (1, 'Vieja', 2024, '2024-01-01', '2024-12-31', 'Activa');");
-    entorno_sql("INSERT INTO temporada (id, nombre, anio, fecha_inicio, fecha_fin, estado) "
-                "VALUES (2, 'Nueva', 2025, '2025-01-01', '2025-12-31', 'Activa');");
-    entorno_sql("INSERT INTO temporada (id, nombre, anio, fecha_inicio, fecha_fin, estado) "
-                "VALUES (3, 'Plan', 2026, '2026-01-01', '2026-12-31', 'Planificada');");
-    TEST_ASSERT_EQUAL_INT(2, get_temporada_actual_id());
-}
-
-static void test_fecha_en_temporada(void)
-{
-    entorno_sql("INSERT INTO temporada (id, nombre, anio, fecha_inicio, fecha_fin, estado) "
-                "VALUES (1, 'T', 2024, '2024-01-01', '2024-12-31', 'Activa');");
-    TEST_ASSERT_EQUAL_INT(1, fecha_en_temporada("2024-01-01", 1));
-    TEST_ASSERT_EQUAL_INT(1, fecha_en_temporada("2024-12-31", 1));
-    TEST_ASSERT_EQUAL_INT(1, fecha_en_temporada("2024-06-15", 1));
-    TEST_ASSERT_EQUAL_INT(0, fecha_en_temporada("2023-12-31", 1));
-    TEST_ASSERT_EQUAL_INT(0, fecha_en_temporada("2025-01-01", 1));
-    TEST_ASSERT_EQUAL_INT(0, fecha_en_temporada("2024-06-15", 99));
-}
-
 static void test_crear_fases_defecto(void)
 {
     entorno_sql("INSERT INTO temporada (id, nombre, anio, fecha_inicio, fecha_fin, estado) "
@@ -143,150 +102,6 @@ static void test_crear_fases_temporada_inexistente(void)
 {
     crear_fases_temporada_defecto(99);
     TEST_ASSERT_EQUAL_INT(0, (int)entorno_entero("SELECT COUNT(*) FROM temporada_fase"));
-}
-
-static void test_fatiga_equipo_por_antiguedad(void)
-{
-    ins_torneo(1, "Apertura");
-    ins_equipo(1, "Rojos");
-    entorno_sql("INSERT INTO equipo_torneo (torneo_id, equipo_id) VALUES (1, 1);");
-    entorno_sql("INSERT INTO partido_torneo (torneo_id, equipo1_id, equipo2_id, fecha, "
-                "goles_equipo1, goles_equipo2) "
-                "VALUES (1, 1, 2, date('now','-7 day'), 1, 0);");
-    entorno_sql("INSERT INTO partido_torneo (torneo_id, equipo1_id, equipo2_id, fecha, "
-                "goles_equipo1, goles_equipo2) "
-                "VALUES (1, 1, 2, date('now','-8 day'), 1, 0);");
-    TEST_ASSERT_TRUE(cerca(calcular_fatiga_equipo(1, 7), 10.0));
-    TEST_ASSERT_TRUE(cerca(calcular_fatiga_equipo(1, 8), 20.0));
-    TEST_ASSERT_TRUE(cerca(calcular_fatiga_equipo(2, 7), 0.0));
-}
-
-static void test_fatiga_equipo_tope(void)
-{
-    ins_torneo(1, "Apertura");
-    ins_equipo(1, "Rojos");
-    entorno_sql("INSERT INTO equipo_torneo (torneo_id, equipo_id) VALUES (1, 1);");
-    entorno_sql("WITH RECURSIVE c(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM c WHERE x < 12) "
-                "INSERT INTO partido_torneo (torneo_id, equipo1_id, equipo2_id, fecha, "
-                "goles_equipo1, goles_equipo2) "
-                "SELECT 1, 1, 2, date('now','-1 day'), 1, 0 FROM c;");
-    TEST_ASSERT_TRUE(cerca(calcular_fatiga_equipo(1, 7), 100.0));
-}
-
-static void test_fatiga_jugador_por_minutos(void)
-{
-    ins_torneo(1, "Apertura");
-    ins_equipo(1, "Rojos");
-    ins_jugador(1, 1, "Juan", 10);
-    entorno_sql("INSERT INTO jugador_estadisticas (jugador_id, torneo_id, equipo_id, "
-                "minutos_jugados) VALUES (1, 1, 1, 90);");
-    entorno_sql("INSERT INTO partido_torneo (torneo_id, equipo1_id, equipo2_id, fecha, "
-                "goles_equipo1, goles_equipo2) "
-                "VALUES (1, 1, 2, date('now','-1 day'), 1, 0);");
-    /* 90 * 15 / 90 = 15.0 */
-    TEST_ASSERT_TRUE(cerca(calcular_fatiga_jugador(1, 7), 15.0));
-    TEST_ASSERT_TRUE(cerca(calcular_fatiga_jugador(2, 7), 0.0));
-}
-
-static void test_actualizar_fatiga_equipo(void)
-{
-    ins_temporada(1, "T24");
-    ins_torneo(1, "Apertura");
-    ins_equipo(1, "Rojos");
-    entorno_sql("INSERT INTO equipo_torneo (torneo_id, equipo_id) VALUES (1, 1);");
-    entorno_sql("INSERT INTO partido_torneo (torneo_id, equipo1_id, equipo2_id, fecha, "
-                "goles_equipo1, goles_equipo2) "
-                "VALUES (1, 1, 2, date('now','-1 day'), 1, 0);");
-    actualizar_fatiga_equipo(1, 1, 1);
-    TEST_ASSERT_EQUAL_INT(1, (int)entorno_entero(
-        "SELECT COUNT(*) FROM equipo_temporada_fatiga WHERE equipo_id = 1"));
-    TEST_ASSERT_TRUE(cerca((double)entorno_entero(
-        "SELECT fatiga_acumulada FROM equipo_temporada_fatiga WHERE equipo_id = 1"), 10.0));
-    TEST_ASSERT_EQUAL_INT(1, (int)entorno_entero(
-        "SELECT partidos_jugados FROM equipo_temporada_fatiga WHERE equipo_id = 1"));
-}
-
-static void test_actualizar_fatiga_jugador_sin_lesion(void)
-{
-    ins_temporada(1, "T24");
-    ins_torneo(1, "Apertura");
-    ins_equipo(1, "Rojos");
-    ins_jugador(1, 1, "Juan", 10);
-    entorno_sql("INSERT INTO jugador_estadisticas (jugador_id, torneo_id, equipo_id, "
-                "minutos_jugados) VALUES (1, 1, 1, 90);");
-    entorno_sql("INSERT INTO partido_torneo (torneo_id, equipo1_id, equipo2_id, fecha, "
-                "goles_equipo1, goles_equipo2) "
-                "VALUES (1, 1, 2, date('now','-1 day'), 1, 0);");
-    actualizar_fatiga_jugador(1, 1, 90, 0);
-    TEST_ASSERT_EQUAL_INT(1, (int)entorno_entero(
-        "SELECT COUNT(*) FROM jugador_temporada_fatiga WHERE jugador_id = 1"));
-    TEST_ASSERT_TRUE(cerca((double)entorno_entero(
-        "SELECT fatiga_acumulada FROM jugador_temporada_fatiga WHERE jugador_id = 1"), 15.0));
-    TEST_ASSERT_EQUAL_INT(90, (int)entorno_entero(
-        "SELECT minutos_jugados_total FROM jugador_temporada_fatiga WHERE jugador_id = 1"));
-}
-
-static void test_actualizar_fatiga_jugador_con_lesion(void)
-{
-    ins_temporada(1, "T24");
-    ins_torneo(1, "Apertura");
-    ins_equipo(1, "Rojos");
-    ins_jugador(1, 1, "Juan", 10);
-    entorno_sql("INSERT INTO jugador_estadisticas (jugador_id, torneo_id, equipo_id, "
-                "minutos_jugados) VALUES (1, 1, 1, 90);");
-    entorno_sql("INSERT INTO partido_torneo (torneo_id, equipo1_id, equipo2_id, fecha, "
-                "goles_equipo1, goles_equipo2) "
-                "VALUES (1, 1, 2, date('now','-1 day'), 1, 0);");
-    actualizar_fatiga_jugador(1, 1, 90, 1);
-    /* 15 + 20 = 35 */
-    TEST_ASSERT_TRUE(cerca((double)entorno_entero(
-        "SELECT fatiga_acumulada FROM jugador_temporada_fatiga WHERE jugador_id = 1"), 35.0));
-}
-
-static void test_evolucion_equipo_estable(void)
-{
-    ins_temporada(1, "T24");
-    ins_torneo(1, "A");
-    ins_torneo(2, "B");
-    ins_torneo(3, "C");
-    ins_torneo(4, "D");
-    ins_torneo(5, "E");
-    ins_equipo(1, "Rojos");
-    entorno_sql("INSERT INTO torneo_temporada (torneo_id, temporada_id) "
-                "VALUES (1,1),(2,1),(3,1),(4,1),(5,1);");
-    /* 5 registros: 3 con puntos>0 (ganados), 2 con 0 (perdidos) ->
-       puntuacion = 3*100/5 = 60.0 -> Estable */
-    entorno_sql("INSERT INTO equipo_torneo_estadisticas (torneo_id, equipo_id, puntos) "
-                "VALUES (1, 1, 3), (2, 1, 3), (3, 1, 3), (4, 1, 0), (5, 1, 0);");
-    actualizar_evolucion_equipo(1, 1);
-    TEST_ASSERT_EQUAL_INT(1, (int)entorno_entero(
-        "SELECT COUNT(*) FROM equipo_temporada_evolucion WHERE equipo_id = 1"));
-    TEST_ASSERT_TRUE(cerca((double)entorno_entero(
-        "SELECT puntuacion_rendimiento FROM equipo_temporada_evolucion WHERE equipo_id = 1"),
-        60.0));
-    TEST_ASSERT_EQUAL_STRING("Estable", entorno_texto(
-        "SELECT tendencia FROM equipo_temporada_evolucion WHERE equipo_id = 1"));
-    TEST_ASSERT_EQUAL_INT(3, (int)entorno_entero(
-        "SELECT partidos_ganados FROM equipo_temporada_evolucion WHERE equipo_id = 1"));
-    TEST_ASSERT_EQUAL_INT(5, (int)entorno_entero(
-        "SELECT partidos_totales FROM equipo_temporada_evolucion WHERE equipo_id = 1"));
-}
-
-static void test_evolucion_equipo_mejorando(void)
-{
-    ins_temporada(1, "T24");
-    ins_torneo(1, "A");
-    ins_torneo(2, "B");
-    ins_equipo(1, "Rojos");
-    entorno_sql("INSERT INTO torneo_temporada (torneo_id, temporada_id) VALUES (1,1),(2,1);");
-    entorno_sql("INSERT INTO equipo_torneo_estadisticas (torneo_id, equipo_id, puntos) "
-                "VALUES (1, 1, 3), (2, 1, 3);");
-    actualizar_evolucion_equipo(1, 1);
-    TEST_ASSERT_TRUE(cerca((double)entorno_entero(
-        "SELECT puntuacion_rendimiento FROM equipo_temporada_evolucion WHERE equipo_id = 1"),
-        100.0));
-    TEST_ASSERT_EQUAL_STRING("Mejorando", entorno_texto(
-        "SELECT tendencia FROM equipo_temporada_evolucion WHERE equipo_id = 1"));
 }
 
 static void test_asociar_torneo_temporada(void)
@@ -506,6 +321,40 @@ static void test_estado_de_la_temporada_segun_sus_fechas(void)
     }
 }
 
+static void ver_fatiga(void)
+{
+    mostrar_estadisticas_fatiga(1);
+}
+
+/* La pantalla leia tablas que la app nunca llenaba y salia siempre vacia. */
+static void test_fatiga_de_los_equipos_de_la_temporada(void)
+{
+    ins_temporada(1, "T24");
+    ins_torneo(1, "Apertura");
+    ins_torneo(2, "Ajeno");
+    ins_equipo(1, "Rojos");
+    ins_equipo(2, "Azules");
+    ins_equipo(3, "Verdes");
+    entorno_sql("INSERT INTO torneo_temporada (torneo_id, temporada_id) VALUES (1, 1);");
+    /* Rojos: 2 de esta semana y 1 viejo. Sin jugar o de otro torneo no cuentan. */
+    entorno_sql("INSERT INTO partido_torneo (torneo_id, equipo1_id, equipo2_id, fecha, estado) VALUES "
+                "(1, 1, 2, date('now', 'localtime'), 'Jugado'), "
+                "(1, 3, 1, date('now', 'localtime', '-6 days'), 'Jugado'), "
+                "(1, 1, 2, date('now', 'localtime', '-7 days'), 'Jugado'), "
+                "(1, 3, 2, NULL, 'Jugado'), (1, 1, 2, date('now', 'localtime'), NULL), "
+                "(2, 1, 2, date('now', 'localtime'), 'Jugado');");
+    mono_guion(ver_fatiga, "\n");
+    TEST_ASSERT_NOT_NULL(strstr(mono_salida(), "Rojos: 20% fatiga (3 partidos)"));
+    TEST_ASSERT_NOT_NULL(strstr(mono_salida(), "Azules: 10% fatiga (3 partidos)"));
+    TEST_ASSERT_NOT_NULL(strstr(mono_salida(), "Verdes: 10% fatiga (2 partidos)"));
+
+    entorno_sql("WITH RECURSIVE c(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM c WHERE x < 12) "
+                "INSERT INTO partido_torneo (torneo_id, equipo1_id, equipo2_id, fecha, estado) "
+                "SELECT 1, 1, 2, date('now', 'localtime'), 'Jugado' FROM c;");
+    mono_guion(ver_fatiga, "\n");
+    TEST_ASSERT_NOT_NULL(strstr(mono_salida(), "Rojos: 100% fatiga (15 partidos)"));
+}
+
 int main(void)
 {
     if (!entorno_abrir("temporada_flujos"))
@@ -513,20 +362,8 @@ int main(void)
         return 1;
     }
     UNITY_BEGIN();
-    RUN_TEST(test_tipos_fase);
-    RUN_TEST(test_temporada_actual_sin_activa);
-    RUN_TEST(test_temporada_actual_mas_reciente);
-    RUN_TEST(test_fecha_en_temporada);
     RUN_TEST(test_crear_fases_defecto);
     RUN_TEST(test_crear_fases_temporada_inexistente);
-    RUN_TEST(test_fatiga_equipo_por_antiguedad);
-    RUN_TEST(test_fatiga_equipo_tope);
-    RUN_TEST(test_fatiga_jugador_por_minutos);
-    RUN_TEST(test_actualizar_fatiga_equipo);
-    RUN_TEST(test_actualizar_fatiga_jugador_sin_lesion);
-    RUN_TEST(test_actualizar_fatiga_jugador_con_lesion);
-    RUN_TEST(test_evolucion_equipo_estable);
-    RUN_TEST(test_evolucion_equipo_mejorando);
     RUN_TEST(test_asociar_torneo_temporada);
     RUN_TEST(test_asociar_torneo_temporada_cancel);
     RUN_TEST(test_generar_resumen_mensual);
@@ -540,6 +377,7 @@ int main(void)
     RUN_TEST(test_exportar_resumen_temporada);
     RUN_TEST(test_eliminar_temporada_borra_todo_lo_suyo);
     RUN_TEST(test_estado_de_la_temporada_segun_sus_fechas);
+    RUN_TEST(test_fatiga_de_los_equipos_de_la_temporada);
     int fallos = UNITY_END();
     entorno_cerrar();
     return fallos;

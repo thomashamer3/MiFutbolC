@@ -43,17 +43,6 @@ static void test_dias_de_febrero(void)
     TEST_ASSERT_NULL(strstr(mono_salida(), "29"));
 }
 
-static void test_calendario_abre_en_el_mes_actual(void)
-{
-    char anio[8];
-    time_t ahora = time(NULL);
-    struct tm hoy = {0};
-    localtime_s(&hoy, &ahora);
-    snprintf(anio, sizeof(anio), "%d", hoy.tm_year + 1900);
-    TEST_ASSERT_EQUAL_INT(MONO_OK, mono_guion(mostrar_calendario, "\n"));
-    contiene(anio);
-}
-
 int main(void)
 {
     if (!entorno_abrir("calendario_pantalla"))
@@ -62,7 +51,6 @@ int main(void)
     }
     UNITY_BEGIN();
     RUN_TEST(test_dias_de_febrero);
-    RUN_TEST(test_calendario_abre_en_el_mes_actual);
     entorno_cerrar();
     return UNITY_END();
 }

@@ -37,7 +37,7 @@ typedef struct
  * @name Macros para reducir el boilerplate de exportacion
  *
  * Cada modulo define sus callbacks write_*_header/row/footer y una funcion
- * obtener_datos_ENTIDAD(), y luego invoca estos macros para las 4 funciones
+ * obtener_datos_ENTIDAD(), y luego invoca este macro para las 4 funciones
  * publicas exportar_ENTIDAD_{csv,txt,json,html}.
  */
 /** @{ */
@@ -61,20 +61,6 @@ typedef struct
         sqlite3_stmt *stmt = data_fn(&count); \
         if (!stmt) return; \
         export_generic_rows(&config, stmt); \
-    }
-
-/**
- * @brief Macro para exportar en formato de una sola fila (dashboard).
- */
-#define EXPORT_FORMAT_SINGLE(name, data_fn, fn, ctx, hdr, row, ftr) \
-    void name(void) \
-    { \
-        ExportConfig config = { .filename = fn, .context = ctx, \
-            .write_header = hdr, .write_row = row, .write_footer = ftr }; \
-        int count; \
-        sqlite3_stmt *stmt = data_fn(&count); \
-        if (!stmt) return; \
-        export_generic_single(&config, stmt); \
     }
 
 /** @} */
@@ -104,17 +90,6 @@ typedef sqlite3_stmt* (*ExportDataFn)(int *count);
  * @param num_formats Cantidad de formatos en configs
  */
 void export_all_formats(ExportDataFn data_fn, ExportConfig configs[], int num_formats);
-
-/**
- * @brief Ejecuta el flujo generico de exportacion para una unica fila.
- *
- * Variante de export_generic_rows() para consultas que devuelven un solo
- * registro (por ejemplo, agregaciones de dashboard).
- *
- * @param config Configuracion con callbacks y nombre de archivo.
- * @param stmt Sentencia preparada que se finaliza antes de retornar.
- */
-void export_generic_single(ExportConfig *config, sqlite3_stmt *stmt);
 
 /** @name Funciones utilitarias */
 /** @{ */
@@ -181,13 +156,6 @@ void exportar_analisis_txt(void);
  * del análisis de rendimiento.
  */
 void exportar_analisis_json(void);
-
-/**
- * @brief Exporta el análisis de rendimiento a formato HTML
- *
- * Genera una página HTML con las estadísticas presentadas en formato web.
- */
-void exportar_analisis_html(void);
 
 /**
  * @brief Exporta el analisis a los 4 formatos con un solo calculo de estadisticas.
@@ -272,31 +240,6 @@ cJSON *export_json_item_id_nombre(sqlite3_stmt *stmt, const char *const claves[]
 
 /** @name Funciones de escritura de secciones (multi-seccion) */
 /** @{ */
-
-/**
- * @brief Escribe una seccion CSV a partir de una consulta SQL.
- */
-int escribir_seccion_csv(FILE *f, const char *sql, const char *cabecera,
-                         void (*escribir_fila)(FILE *f, sqlite3_stmt *stmt));
-
-/**
- * @brief Escribe una seccion TXT a partir de una consulta SQL.
- */
-void escribir_seccion_txt(FILE *f, const char *titulo, const char *sql,
-                          void (*escribir_fila)(FILE *f, sqlite3_stmt *stmt));
-
-/**
- * @brief Escribe una seccion JSON a partir de una consulta SQL.
- */
-void escribir_seccion_json(cJSON *arr, const char *sql,
-                           void (*escribir_objeto)(cJSON *item, sqlite3_stmt *stmt));
-
-/**
- * @brief Escribe una seccion HTML a partir de una consulta SQL.
- */
-void escribir_seccion_html(FILE *f, const char *titulo, const char *sql,
-                           const char *cabeceras[],
-                           void (*escribir_fila)(FILE *f, sqlite3_stmt *stmt));
 
 /** @} */
 

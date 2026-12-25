@@ -137,38 +137,6 @@ char* get_user_name(void);
 int set_user_name(const char* nombre);
 
 /**
- * @brief Verifica si el usuario tiene contraseña configurada
- *
- * @return 1 si existe hash de contraseña, 0 si no existe
- */
-int user_has_password(void);
-
-/**
- * @brief Configura o actualiza la contraseña del usuario
- *
- * La contraseña se almacena como hash con salt en la base de datos.
- *
- * @param plain_password Contraseña en texto plano
- * @return 1 si la operación fue exitosa, 0 en caso de error
- */
-[[nodiscard]] int set_user_password(const char *plain_password);
-
-/**
- * @brief Verifica una contraseña contra el hash almacenado
- *
- * @param plain_password Contraseña ingresada en texto plano
- * @return 1 si coincide, 0 si no coincide o no existe contraseña
- */
-int verify_user_password(const char *plain_password);
-
-/**
- * @brief Elimina la contraseña del usuario
- *
- * @return 1 si la operación fue exitosa, 0 en caso de error
- */
-int clear_user_password(void);
-
-/**
  * @brief Proporciona ruta absoluta al directorio de datos internos
  *
  * Retorna ubicación del sistema de archivos donde se almacenan

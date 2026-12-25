@@ -2,6 +2,7 @@
  * importacion del usuario de las versiones sin inicio de sesion. */
 #include "helpers/entorno.h"
 #include "helpers/mono.h"
+#include "random_utils.h"
 #include "sqlite3.h"
 #include "utils.h"
 
@@ -156,6 +157,30 @@ static void test_cambiar_y_quitar_la_contrasena(void)
     TEST_ASSERT_EQUAL_STRING("", texto_de_usuarios("SELECT password_hash FROM local_users"));
 }
 
+/* La contrasena guardada por una version vieja sirve y se guarda con el formato actual. */
+static void test_contrasena_con_el_formato_viejo(void)
+{
+    mono_guion(entrar, "Ana\ns\nClave123\nClave123\n1\n");
+    sql_en("users.db", "UPDATE local_users SET password_salt = '00112233445566778899aabbccddeeff', "
+                       "password_hash = '5ba679873c1b95b4'");
+    mono_guion(entrar, "Mala1234\nClave123\n");
+    TEST_ASSERT_EQUAL_INT(1, g_entro);
+    TEST_ASSERT_EQUAL_STRING("1", texto_de_usuarios("SELECT password_hash LIKE 'pbkdf2-sha256$600000$%' "
+                             "AND password_salt <> '00112233445566778899aabbccddeeff' FROM local_users"));
+    g_entro = -1;
+    mono_guion(entrar, "Clave123\n");
+    TEST_ASSERT_EQUAL_INT(1, g_entro);
+}
+
+/* Sin numeros al azar la sal seria predecible: no se crea la cuenta. */
+static void test_sin_aleatoriedad_no_se_guarda_la_contrasena(void)
+{
+    random_test_fallar = 1;
+    mono_guion(entrar, "Ana\ns\nClave123\nClave123\n1\n");
+    random_test_fallar = 0;
+    TEST_ASSERT_EQUAL_STRING("0", texto_de_usuarios("SELECT COUNT(*) FROM local_users WHERE password_hash <> ''"));
+}
+
 static void test_elegir_entre_varios_usuarios(void)
 {
     mono_guion(entrar, "Ana\nn\n1\n");
@@ -242,6 +267,8 @@ int main(void)
     RUN_TEST(test_contrasena_correcta_despues_de_un_error);
     RUN_TEST(test_sin_la_contrasena_no_se_entra);
     RUN_TEST(test_cambiar_y_quitar_la_contrasena);
+    RUN_TEST(test_contrasena_con_el_formato_viejo);
+    RUN_TEST(test_sin_aleatoriedad_no_se_guarda_la_contrasena);
     RUN_TEST(test_elegir_entre_varios_usuarios);
     RUN_TEST(test_importa_el_usuario_antiguo_con_su_contrasena);
     RUN_TEST(test_importa_el_usuario_antiguo_sin_contrasena);

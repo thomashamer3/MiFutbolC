@@ -187,11 +187,11 @@ static void test_exportar_archivo_si_hay_registros_argumentos_invalidos(void)
     TEST_ASSERT_NULL(entorno_leer(ruta_export(nombre), &largo));
 }
 
-/* SIN CUBRIR: exportar_analisis_html */
+/* SIN CUBRIR: exportar_analisis_all */
 static void test_exportar_analisis_html_genera_documento_con_estadisticas(void)
 {
     insertar_dataset_analisis();
-    exportar_analisis_html();
+    exportar_analisis_all();
 
     size_t largo = 0;
     char *contenido = leer_exportado("analisis.html", &largo);

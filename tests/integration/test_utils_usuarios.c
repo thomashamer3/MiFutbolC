@@ -2,17 +2,14 @@
  * Tests de utils.c - usuarios locales, contrasenas y gestion de perfil.
  *
  * Cubre:
- *   - utils_clamp_int / utils_clamp_float (limites).
  *   - auth_generate_salt_hex (formato y buffer chico).
  *   - auth_build_password_hash (formato pbkdf2-sha256$<iter>$<hex>).
  *   - auth_password_matches: PBKDF2 con iteraciones bajas (dispara rehash),
  *     formato legado FNV-1a, iteraciones invalidas y entradas nulas/vacias.
  *   - confirmar con entrada interactiva (s, S, n, vacio, otra).
  *   - texto_a_int / texto_a_double y format_double_en_us / format_double_es.
- *   - Flujo de nombre de usuario: pedir, mostrar, editar via mono_guion.
+ *   - Flujo de nombre de usuario: mostrar, editar via mono_guion.
  *   - Menu de usuario: mostrar nombre, editar nombre, salir sin cambios.
- *   - configurar_password_inicial_opcional (omitir) y
- *     autenticar_usuario_si_tiene_password sin password.
  *
  */
 #include "unity/unity.h"
@@ -88,23 +85,6 @@ void tearDown(void)
 }
 
 /* ---------- tests ---------- */
-
-static void test_clamp_int_limites(void)
-{
-    TEST_ASSERT_EQUAL_INT(5, utils_clamp_int(5, 1, 10));
-    TEST_ASSERT_EQUAL_INT(1, utils_clamp_int(0, 1, 10));
-    TEST_ASSERT_EQUAL_INT(10, utils_clamp_int(99, 1, 10));
-    TEST_ASSERT_EQUAL_INT(-50, utils_clamp_int(-100, -50, 50));
-    TEST_ASSERT_EQUAL_INT(7, utils_clamp_int(7, 7, 7));
-}
-
-static void test_clamp_float_limites(void)
-{
-    TEST_ASSERT_TRUE(fabs(utils_clamp_float(5.5f, 0.0f, 10.0f) - 5.5f) < 1e-6);
-    TEST_ASSERT_TRUE(fabs(utils_clamp_float(-1.0f, 0.0f, 10.0f) - 0.0f) < 1e-6);
-    TEST_ASSERT_TRUE(fabs(utils_clamp_float(20.0f, 0.0f, 10.0f) - 10.0f) < 1e-6);
-    TEST_ASSERT_TRUE(fabs(utils_clamp_float(7.0f, 7.0f, 7.0f) - 7.0f) < 1e-6);
-}
 
 static void test_auth_generate_salt_hex_valido(void)
 {
@@ -260,23 +240,6 @@ static void test_format_double_en_us_y_es(void)
     TEST_ASSERT_EQUAL_STRING("10", buf);
 }
 
-static void test_pedir_nombre_usuario_guion(void)
-{
-    MonoFin fin = mono_guion(pedir_nombre_usuario, "Carlos\n\n");
-    TEST_ASSERT_EQUAL_INT((int)MONO_OK, (int)fin);
-    TEST_ASSERT_EQUAL_STRING("Carlos",
-                             entorno_texto("SELECT nombre FROM usuario WHERE id=1"));
-    TEST_ASSERT_NOT_NULL(strstr(mono_salida(), "Bienvenido, Carlos!"));
-}
-
-static void test_pedir_nombre_usuario_descarta_vacios(void)
-{
-    MonoFin fin = mono_guion(pedir_nombre_usuario, "\n\nPedro\n\n");
-    TEST_ASSERT_EQUAL_INT((int)MONO_OK, (int)fin);
-    TEST_ASSERT_EQUAL_STRING("Pedro",
-                             entorno_texto("SELECT nombre FROM usuario WHERE id=1"));
-}
-
 static void test_mostrar_nombre_usuario(void)
 {
     TEST_ASSERT_EQUAL_INT(1, set_user_name("Ana"));
@@ -321,21 +284,6 @@ static void test_menu_usuario_salir_sin_cambios(void)
                              entorno_texto("SELECT nombre FROM usuario WHERE id=1"));
 }
 
-static void test_configurar_password_inicial_omite(void)
-{
-    TEST_ASSERT_EQUAL_INT(0, user_has_password());
-    MonoFin fin = mono_guion(configurar_password_inicial_opcional, "n\n");
-    TEST_ASSERT_EQUAL_INT((int)MONO_OK, (int)fin);
-    TEST_ASSERT_EQUAL_INT(0, user_has_password());
-    TEST_ASSERT_NOT_NULL(strstr(mono_salida(), "Contrasena omitida"));
-}
-
-static void test_autenticar_sin_password_devuelve_1(void)
-{
-    TEST_ASSERT_EQUAL_INT(0, user_has_password());
-    TEST_ASSERT_EQUAL_INT(1, autenticar_usuario_si_tiene_password());
-}
-
 int main(void)
 {
     if (!entorno_abrir("utils_usuarios"))
@@ -343,8 +291,6 @@ int main(void)
         return 1;
     }
     UNITY_BEGIN();
-    RUN_TEST(test_clamp_int_limites);
-    RUN_TEST(test_clamp_float_limites);
     RUN_TEST(test_auth_generate_salt_hex_valido);
     RUN_TEST(test_auth_generate_salt_hex_buffer_chico);
     RUN_TEST(test_auth_build_password_hash_formato_pbkdf2);
@@ -357,15 +303,11 @@ int main(void)
     RUN_TEST(test_texto_a_int_variantes);
     RUN_TEST(test_texto_a_double_variantes);
     RUN_TEST(test_format_double_en_us_y_es);
-    RUN_TEST(test_pedir_nombre_usuario_guion);
-    RUN_TEST(test_pedir_nombre_usuario_descarta_vacios);
     RUN_TEST(test_mostrar_nombre_usuario);
     RUN_TEST(test_editar_nombre_usuario);
     RUN_TEST(test_menu_usuario_mostrar_nombre);
     RUN_TEST(test_menu_usuario_editar_nombre);
     RUN_TEST(test_menu_usuario_salir_sin_cambios);
-    RUN_TEST(test_configurar_password_inicial_omite);
-    RUN_TEST(test_autenticar_sin_password_devuelve_1);
     int fallos = UNITY_END();
     entorno_cerrar();
     return fallos;

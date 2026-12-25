@@ -217,13 +217,6 @@ const char *categoria_a_string(CategoriaConsejo categoria);
 void activar_ia_antes_partido(void);
 
 /**
- * @brief Activa la IA antes de un torneo
- *
- * Genera consejos estratégicos para la planificación de torneos.
- */
-void activar_ia_antes_torneo(void);
-
-/**
  * @brief Activa la IA durante la visualización de estadísticas
  *
  * Genera insights y recomendaciones basadas en las estadísticas mostradas.

@@ -175,7 +175,6 @@ void pedir_fecha(const char *prompt, char *buffer, int size);
 
 void input_string_default(const char *msg, const char *default_val, char *buffer, int size);
 double input_double_default(const char *msg, double default_val, double min_val);
-void input_date_default(const char *msg, const char *default_val, char *buffer, int size);
 
 /**
  * @brief Prepara una sentencia SQLite usando la conexion global.
@@ -244,16 +243,6 @@ int db_actualizar_texto_por_id(const char *sql, const char *texto, int id);
 int utils_get_env_var_copy(const char *name, char *buffer, size_t size);
 
 /**
- * @brief Limita un valor flotante a un rango.
- */
-float utils_clamp_float(float value, float minv, float maxv);
-
-/**
- * @brief Limita un valor entero a un rango.
- */
-int utils_clamp_int(int value, int minv, int maxv);
-
-/**
  * @brief Imprime texto en la UI (stdout).
  */
 int ui_printf(const char *fmt, ...);
@@ -272,18 +261,6 @@ int ui_putchar(int c);
  * @brief Imprime una línea centrada (stdout).
  */
 int ui_printf_centered_line(const char *fmt, ...);
-
-/**
- * @brief Imprime una fila de estadisticas desde una sentencia SQLite con columnas fijas.
- *
- * Se espera el siguiente orden de columnas: id, nombre, activa, partidos, goles, asistencias,
- * victorias, empates, derrotas.
- *
- * @param stmt Sentencia SQLite posicionada en una fila valida.
- * @param sep Separador visual entre columnas (por ejemplo " | " o " │ ").
- * @return 1 si se imprimio la fila correctamente; 0 si los parametros son invalidos.
- */
-int ui_print_stats_row_from_stmt(sqlite3_stmt *stmt, const char *sep);
 
 /**
  * @brief Callback que renderiza una fila de un listado paginado.
@@ -420,9 +397,6 @@ void print_header(const char *titulo);
  */
 void pause_console(void);
 
-/* Fuerza maximizar la consola en Windows y ajusta el buffer de pantalla */
-void ensure_console_maximized_windows(void);
-
 /**
  * @brief Verifica si existe un ID en una tabla de la base de datos.
  *
@@ -456,11 +430,6 @@ int confirmar(const char *msg);
 int iniciar_sesion_multiusuario_local(void);
 
 /**
- * @brief Pide el nombre del usuario en la primera ejecución
- */
-void pedir_nombre_usuario(void);
-
-/**
  * @brief Muestra el nombre actual del usuario
  */
 void mostrar_nombre_usuario(void);
@@ -469,18 +438,6 @@ void mostrar_nombre_usuario(void);
  * @brief Permite editar el nombre del usuario
  */
 void editar_nombre_usuario(void);
-
-/**
- * @brief Solicita configurar contraseña opcional al crear usuario
- */
-void configurar_password_inicial_opcional(void);
-
-/**
- * @brief Solicita contraseña al iniciar si existe una configurada
- *
- * @return 1 si la autenticación fue exitosa o no hay contraseña, 0 si falla
- */
-int autenticar_usuario_si_tiene_password(void);
 
 /**
  * @brief Menú de gestión de usuario
@@ -602,18 +559,6 @@ const char *get_clima_case_sql(void);
  * @return SQL CASE expression (usa buffer estatico, llamar solo una vez por SQL)
  */
 const char *get_nivel_case_sql(const char *columna);
-
-/**
- * @brief Genera SQL CASE para mapear dolor_fisico a texto descriptivo
- * @return SQL CASE expression
- */
-const char *get_dolor_fisico_case_sql(void);
-
-/**
- * @brief Genera SQL CASE para mapear arbitraje_score a texto descriptivo
- * @return SQL CASE expression
- */
-const char *get_arbitraje_case_sql(void);
 
 /**
  * @brief Obtiene el nombre de una entidad por su ID desde la base de datos
@@ -1051,7 +996,6 @@ void auth_build_password_hash(const char *plain_password, const char *salt_hex,
 [[nodiscard]] int auth_password_matches(const char *plain_password, const char *salt_hex,
                                         const char *stored_hash, int *rehash);
 int app_validate_file_exists(const char *path);
-const char *app_get_file_extension_simple(const char *filename);
 int app_get_file_extension(const char *filename, char *ext, size_t size);
 int app_seleccionar_y_copiar_imagen(const char *config_file, const char *prefijo, char *ruta_out, size_t ruta_size);
 int app_get_file_name_from_path(const char *path, char *nombre, size_t size);
@@ -1071,13 +1015,11 @@ int app_cerrar_exportacion(FILE *archivo, const char *ruta, const char *prefijo_
 int app_exportaciones_fallidas(void);
 /** Fin de un menu que exporta varios archivos: muestra @p mensaje_exito solo si ninguno fallo desde @p fallidas_antes. */
 void app_informar_fin_exportacion(int fallidas_antes, const char *mensaje_exito);
-int app_copy_file_binary(const char *source_path, const char *dest_path);
 int app_cargar_imagen_entidad(int id, const char *tabla, const char *config_file);
 int app_select_existing_file(char *ruta, size_t size, const char *prompt,
                              const char *windows_filter,
                              const char *windows_userprofile_subdir);
 int app_command_exists(const char *cmd);
-int app_command_exists_public(const char *cmd);
 int app_open_with_default_app(const char *path);
 int app_open_with_command(const char *command, const char *path);
 

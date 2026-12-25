@@ -221,7 +221,7 @@ static void op_exportar_json([[maybe_unused]] int i)
 
 static void op_exportar_html([[maybe_unused]] int i)
 {
-    exportar_partidos_html();
+    exportar_partidos_all();
 }
 
 /* Los partidos ya existen: mide leer, separar y buscar repetidos. */

@@ -152,53 +152,6 @@ static int formatear_tiempo_transcurrido(int anio, int mes, int dia, int hora, i
     return 1;
 }
 
-static void mostrar_tiempo_desde_partido(int anio, int mes, int dia, int hora, int minuto)
-{
-    struct tm tm_partido = {0};
-    tm_partido.tm_year = anio - 1900;
-    tm_partido.tm_mon = mes - 1;
-    tm_partido.tm_mday = dia;
-    tm_partido.tm_hour = hora;
-    tm_partido.tm_min = minuto;
-    tm_partido.tm_sec = 0;
-    tm_partido.tm_isdst = -1;
-
-    clear_screen();
-    print_header("Ultimo Partido");
-    printf("  Fecha: %02d/%02d/%02d %02d:%02d\n\n", dia, mes, anio, hora, minuto);
-
-    time_t t_partido = mktime(&tm_partido);
-    time_t t_ahora = time(NULL);
-
-    if (t_partido == (time_t)-1)
-    {
-        ui_error("\nError procesando la fecha del partido.\n");
-        pause_console();
-        return;
-    }
-
-    double segundos = difftime(t_ahora, t_partido);
-    if (segundos < 0)
-    {
-        printf("\nEl partido es en el futuro.\n");
-        pause_console();
-        return;
-    }
-
-    long total_minutos = (long)(segundos / 60.0);
-
-    char tiempo_transcurrido[160] = "";
-    if (formatear_tiempo_transcurrido(anio, mes, dia, hora, minuto, tiempo_transcurrido,
-                                      sizeof(tiempo_transcurrido)))
-    {
-        printf("  %s\n", tiempo_transcurrido);
-    }
-
-    printf("\n  Tiempo total: %ld minutos\n", total_minutos);
-
-    pause_console();
-}
-
 static void mostrar_detalle_partido_reciente(const char *titulo, const char *where_extra)
 {
     char sql[2048];
@@ -318,54 +271,4 @@ void menu_ultimo(void)
     };
 
     ejecutar_menu("ULTIMOS", items, 7);
-}
-
-void mostrar_ultimo_partido(void)
-{
-    sqlite3_stmt *stmt;
-
-    if (!preparar_stmt("SELECT fecha_hora FROM partido ORDER BY fecha_hora DESC, id DESC LIMIT 1",
-                       &stmt))
-    {
-        ui_error("Error consultando partidos.\n");
-        pause_console();
-        return;
-    }
-
-    if (sqlite3_step(stmt) != SQLITE_ROW)
-    {
-        printf("\nNo hay partidos registrados.\n");
-        sqlite3_finalize(stmt);
-        pause_console();
-        return;
-    }
-
-    const char *fecha = (const char *)sqlite3_column_text(stmt, 0);
-    if (!fecha || strlen(fecha) < 16)
-    {
-        ui_error("\nFecha del ultimo partido invalida.\n");
-        sqlite3_finalize(stmt);
-        pause_console();
-        return;
-    }
-
-    int anio = 0;
-    int mes = 0;
-    int dia = 0;
-    int hora = 0;
-    int minuto = 0;
-#ifdef _WIN32
-    if (sscanf_s(fecha, "%d-%d-%d %d:%d", &anio, &mes, &dia, &hora, &minuto) != 5)
-#else
-    if (sscanf(fecha, "%d-%d-%d %d:%d", &anio, &mes, &dia, &hora, &minuto) != 5)
-#endif
-    {
-        ui_error("\nError parseando fecha: %s\n", fecha);
-        sqlite3_finalize(stmt);
-        pause_console();
-        return;
-    }
-    sqlite3_finalize(stmt);
-
-    mostrar_tiempo_desde_partido(anio, mes, dia, hora, minuto);
 }

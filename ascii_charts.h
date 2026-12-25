@@ -41,34 +41,6 @@ void dibujar_grafico_lineas(const double *values, int count, const char *title,
                             int width, int height);
 
 /**
- * @brief Dibuja un histograma de distribución de frecuencias
- *
- * Agrupa los valores en el número de intervalos (bins) especificado y
- * muestra una barra para cada intervalo indicando la frecuencia.
- *
- * @param values Arreglo de valores numéricos
- * @param count Número de valores
- * @param bins Número de intervalos (bins)
- * @param title Título del histograma
- */
-void dibujar_histograma(const double *values, int count, int bins,
-                        const char *title);
-
-/**
- * @brief Dibuja un gráfico de pastel ASCII
- *
- * Representa cada valor como una porción proporcional del total usando
- * barras horizontales con caracteres de bloque. Muestra etiqueta y porcentaje.
- *
- * @param values Arreglo de valores numéricos
- * @param labels Arreglo de etiquetas para cada porción
- * @param count Número de porciones
- * @param title Título del gráfico
- */
-void dibujar_grafico_pastel(const double *values, const char **labels,
-                            int count, const char *title);
-
-/**
  * @brief Dibuja un minigráfico (sparkline) en una línea
  *
  * Representa la tendencia de los valores usando caracteres de bloque Unicode

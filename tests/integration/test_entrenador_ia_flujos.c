@@ -1,5 +1,5 @@
 /*
- * Tests de flujo de entrenador_ia.c: activar_ia_antes_torneo, activar_ia_estadisticas,
+ * Tests de flujo de entrenador_ia.c: activar_ia_estadisticas,
  * obtener/actualizar_perfil_usuario, guardar_consejo_historial, configurar_nivel,
  * historial, predecir/recomendar/sugerir/analizar y evaluar_decision_pasada.
  * Tambien el ciclo de alerta de activar_ia_antes_partido (silencio, cooldown, critico).
@@ -66,28 +66,6 @@ static void insertar_partido(int dias_atras, int rend, int cansancio, int animo,
              "VALUES (1, '%s', %d, %d, 1, %d, %d, %d, %d);",
              fecha, goles, asistencias, resultado, rend, cansancio, animo);
     entorno_sql(sql);
-}
-
-/* Al menos 6 partidos en los ultimos 7 dias dispara partidos_consecutivos=6>5. */
-static void test_activar_ia_antes_torneo_recomienda_descanso(void)
-{
-    for (int i = 0; i < 6; i++)
-    {
-        insertar_partido(i, 5, 5, 5, 1, 1, 1);
-    }
-    MonoFin fin = mono_guion(activar_ia_antes_torneo, "\n");
-    TEST_ASSERT_EQUAL_INT(MONO_OK, fin);
-    TEST_ASSERT_NOT_NULL(strstr(mono_salida(), "Muchos partidos consecutivos"));
-}
-
-static void test_activar_ia_antes_torneo_sin_sobrecarga(void)
-{
-    insertar_partido(0, 5, 5, 5, 1, 1, 1);
-    insertar_partido(1, 5, 5, 5, 1, 1, 1);
-    MonoFin fin = mono_guion(activar_ia_antes_torneo, "");
-    TEST_ASSERT_EQUAL_INT(MONO_OK, fin);
-    TEST_ASSERT_NOT_NULL(strstr(mono_salida(), "Analizando estado antes de torneo"));
-    TEST_ASSERT_NULL(strstr(mono_salida(), "Muchos partidos consecutivos"));
 }
 
 static void test_activar_ia_estadisticas_prudente(void)
@@ -382,8 +360,6 @@ int main(void)
 {
     if (!entorno_abrir("entrenador_ia_flujos")) return 1;
     UNITY_BEGIN();
-    RUN_TEST(test_activar_ia_antes_torneo_recomienda_descanso);
-    RUN_TEST(test_activar_ia_antes_torneo_sin_sobrecarga);
     RUN_TEST(test_activar_ia_estadisticas_prudente);
     RUN_TEST(test_activar_ia_estadisticas_arriesgado);
     RUN_TEST(test_activar_ia_estadisticas_moderado_por_defecto);

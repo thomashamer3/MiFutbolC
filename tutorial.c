@@ -213,27 +213,6 @@ void mostrar_paso_tutorial(int paso)
     mostrar_contenido_paso(paso);
 }
 
-int tutorial_completado(void)
-{
-    tutorial_ensure_schema();
-
-    sqlite3_stmt *stmt;
-    if (!db_prepare_stmt(&stmt,
-                         "SELECT tutorial_completed FROM settings WHERE id = 1;"))
-    {
-        return 0;
-    }
-
-    int completed = 0;
-    if (sqlite3_step(stmt) == SQLITE_ROW)
-    {
-        completed = sqlite3_column_int(stmt, 0);
-    }
-    sqlite3_finalize(stmt);
-
-    return completed;
-}
-
 void reiniciar_tutorial(void)
 {
     app_log_event("TUTORIAL", "Reiniciando tutorial");

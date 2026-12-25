@@ -9,6 +9,8 @@ La última versión publicada es la 4.8.1.
 ### Agregado
 - **La lista de usuarios tiene copia de seguridad.** Al entrar se copia junto a las demás, en `Documentos\MiFutbolC\Backups\users.db`. Si la lista se pierde, la app ofrece recuperarla. Una cuenta eliminada a pedido no vuelve.
 - **Deshacer funciona.** En Ajustes → Deshacer puedes recuperar lo último que borraste: lesiones, transacciones, tiendas, amigos, media, equipamiento, hábitos, sesiones mentales y estadísticas de química. Antes esa pantalla siempre estaba vacía. Cada cuenta tiene su propio historial.
+- **Buscar partidos** por camiseta, goles, asistencias, cancha o etiqueta, en Partidos → Buscar.
+- **Evolución temporal,** en Análisis → opción 5: goles, asistencias y rendimiento mes a mes, mejor y peor mes, y tu progreso total. Las dos pantallas ya existían, pero ningún menú las abría.
 - **Fecha de nacimiento de cada jugador,** en Equipos → Modificar → jugadores, opción 6. Con ella funciona el aviso "Cumpleaños de jugadores" de Notificaciones, que siempre salía vacío.
 
 ### Cambiado
@@ -19,6 +21,8 @@ La última versión publicada es la 4.8.1.
 ### Corregido
 - **La app ya no dice que guardó si no pudo.** Con la base ocupada o el disco lleno, crear una lesión, modificar una transacción o una temporada, marcar un favorito, cambiar el tema, el modo o el idioma y las notificaciones mostraban que había salido bien. Ahora avisan con el motivo.
 - **El resumen mensual de temporada cuenta los partidos de torneo.** Siempre daba 0, porque el resultado se guardaba sin fecha. Ahora, al cargarlo, se pide la fecha (Enter es hoy). Los partidos de torneo ya jugados siguen sin fecha y no entran en ningún mes.
+- **Las estadísticas de fatiga de una temporada muestran datos.** La pantalla siempre estaba vacía. Ahora calcula la fatiga de cada equipo con sus partidos de la última semana. Se quitó la parte de jugadores: la app no guarda cuántos minutos juega cada uno.
+- **Exportar a PDF con poca memoria ya no cierra el programa:** avisa que no pudo.
 - **Las fechas de bienestar no aceptan un día o un mes imposible,** como 40/13/2026.
 - **Importar partidos conserva los datos.** "Atajaste todo el partido" quedaba en SI aunque el archivo no lo dijera; "Noche" volvía como "Mediodia" y "Tarde" como "Manana"; desde JSON se perdían además el resultado y el clima, desde HTML el resultado, y desde TXT el comentario empezaba con "Atajaste:". Los partidos que ya se importaron así hay que corregirlos a mano, porque no se distinguen de los demás.
 - **Torneos y equipos no quedan a medias.** Cargar un resultado, finalizar o eliminar un torneo y eliminar un equipo guardan todos sus pasos o ninguno.
@@ -68,6 +72,8 @@ La última versión publicada es la 4.8.1.
 - **Restablecer los ajustes también vuelve al español**, y una cancha creada con el alta simple guarda 1 cancha en lugar de 0.
 
 ### Desarrollo
+- **Se quitaron unas 2.500 líneas que ningún menú podía ejecutar,** entre ellas un segundo sistema de contraseñas, anterior al actual, y las exportaciones de un solo formato. Las encontró el enlazador (`-ffunction-sections` con `--print-gc-sections`). Las tablas y columnas viejas siguen en la base.
+- **`undo_borrar_fila`** (`undo.h`) borra una fila sin dependientes y la anota para Deshacer.
 - **`foreign_keys` está activado** en todas las conexiones de la app. Un cambio de esquema tiene que subir `DB_VERSION_CURRENT`, porque una base al día no se revisa al abrir; `test_esquema` falla si se olvida.
 - **`db_stmt_ejecutar`, `db_ejecutar_por_id` y `db_ejecutar_todas_por_id`** (`utils.h`) ejecutan, liberan y avisan si no se guardó. `test_base_falla` recorre todos los menús con la base en solo lectura y falla si alguna pantalla dice que guardó.
 - **Una prueba escribía en los datos reales, corregido.** Desde el 23/12, `test_inicio_sesion` vaciaba `users.db` (la lista de usuarios) de quien la corriera en Windows; las bases de partidos no se tocaban. Ahora todas las pruebas quedan encerradas en su carpeta y el ejecutor falla si cambia un archivo personal.

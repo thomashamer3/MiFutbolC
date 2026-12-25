@@ -140,15 +140,6 @@ static void write_html_row(FILE *file, sqlite3_stmt *stmt, [[maybe_unused]] void
 /** @name Funciones de exportacion de torneos */
 /** @{ */
 
-EXPORT_FORMAT_ROWS(exportar_torneos_csv, obtener_datos_torneos, "torneos.csv", NULL,
-                   write_csv_header, write_csv_row, NULL)
-EXPORT_FORMAT_ROWS(exportar_torneos_txt, obtener_datos_torneos, "torneos.txt", NULL,
-                   write_txt_header, write_txt_row, NULL)
-EXPORT_FORMAT_ROWS(exportar_torneos_json, obtener_datos_torneos, "torneos.json",
-                   cJSON_CreateArray(), NULL, write_json_row, export_write_json_footer)
-EXPORT_FORMAT_ROWS(exportar_torneos_html, obtener_datos_torneos, "torneos.html", NULL,
-                   write_html_header, write_html_row, export_write_html_table_footer)
-
 void exportar_torneos_all(void)
 {
     ExportConfig configs[] =

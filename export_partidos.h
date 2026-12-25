@@ -31,12 +31,6 @@ void exportar_partidos_txt(void);
  * Genera un archivo JSON con un array de objetos representando los partidos.
  */
 void exportar_partidos_json(void);
-/**
- * @brief Exporta la lista de partidos a formato HTML
- *
- * Genera una página HTML con una tabla que muestra todos los partidos.
- */
-void exportar_partidos_html(void);
 /** @} */ /* End of Doxygen group */
 
 /** @name Funciones de exportación de partidos específicos */

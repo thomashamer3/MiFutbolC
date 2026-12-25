@@ -1230,19 +1230,6 @@ void activar_ia_antes_partido(void)
     }
 }
 
-void activar_ia_antes_torneo(void)
-{
-    // Similar para torneos
-    printf("\nIA: Analizando estado antes de torneo...\n");
-    EstadoJugador estado = evaluar_estado_jugador();
-
-    if (estado.partidos_consecutivos > 5)
-    {
-        printf("IA: Muchos partidos consecutivos. Recomendado descansar antes del torneo.\n");
-        pause_console();
-    }
-}
-
 void activar_ia_estadisticas(void)
 {
     // Se activa al abrir estadisticas

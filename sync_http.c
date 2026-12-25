@@ -433,84 +433,9 @@ const char *sync_json_texto(const cJSON *obj, const char *clave)
     return cJSON_IsString(item) ? item->valuestring : NULL;
 }
 
-int sync_json_copiar_texto(const cJSON *obj, const char *clave, char *salida,
-                           size_t tam)
-{
-    if (!salida || tam == 0)
-    {
-        return 0;
-    }
-    salida[0] = '\0';
-    const cJSON *item = cJSON_GetObjectItemCaseSensitive(obj, clave);
-    if (!item)
-    {
-        return 0;
-    }
-    if (cJSON_IsString(item) && item->valuestring)
-    {
-        snprintf(salida, tam, "%s", item->valuestring);
-        return 1;
-    }
-    if (cJSON_IsNumber(item))
-    {
-        snprintf(salida, tam, "%g", item->valuedouble);
-        return 1;
-    }
-    if (cJSON_IsBool(item))
-    {
-        snprintf(salida, tam, "%s", cJSON_IsTrue(item) ? "1" : "0");
-        return 1;
-    }
-    return 0;
-}
-
 char *sync_json_imprimir(const cJSON *obj)
 {
     return obj ? cJSON_PrintUnformatted(obj) : NULL;
-}
-
-int sync_entero_desde_json(const cJSON *obj, const char *clave, int defecto)
-{
-    const cJSON *item = obj ? cJSON_GetObjectItemCaseSensitive(obj, clave) : NULL;
-    if (!item)
-    {
-        return defecto;
-    }
-    if (cJSON_IsNumber(item))
-    {
-        /* Convertir a int un double fuera de rango (o NaN) es comportamiento indefinido. */
-        double valor = item->valuedouble;
-        return valor >= INT_MIN && valor <= INT_MAX ? (int)valor : defecto;
-    }
-    if (cJSON_IsString(item) && item->valuestring)
-    {
-        return texto_a_int(item->valuestring, defecto);
-    }
-    if (cJSON_IsBool(item))
-    {
-        return cJSON_IsTrue(item) ? 1 : 0;
-    }
-    return defecto;
-}
-
-double sync_double_desde_json(const cJSON *obj, const char *clave, double defecto)
-{
-    const cJSON *item = obj ? cJSON_GetObjectItemCaseSensitive(obj, clave) : NULL;
-    if (!item)
-    {
-        return defecto;
-    }
-    if (cJSON_IsNumber(item))
-    {
-        return item->valuedouble;
-    }
-    if (cJSON_IsString(item) && item->valuestring)
-    {
-        char *fin = NULL;
-        double valor = strtod(item->valuestring, &fin);
-        return fin == item->valuestring ? defecto : valor;
-    }
-    return defecto;
 }
 
 void sync_recortar(char *texto)

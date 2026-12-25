@@ -188,17 +188,6 @@ static void test_reparar_un_indice_danado(void)
 
 /* ---- Contrasena ---- */
 
-static void test_contrasena_al_iniciar(void)
-{
-    mono_guion(configurar_password_inicial_opcional, "n\n");
-    muestra("Contrasena omitida");
-    mono_guion(configurar_password_inicial_opcional, "s\nsolominusculas\n");
-    muestra("mayuscula");
-    mono_guion(configurar_password_inicial_opcional, "s\nClave1234\nOtra1234\n");
-    muestra("no coinciden");
-    TEST_ASSERT_FALSE(user_has_password());
-}
-
 /* ---- Clima de partidos ya jugados ---- */
 
 static void test_clima_de_partidos_jugados(void)
@@ -346,7 +335,6 @@ int main(void)
     RUN_TEST(test_importar_la_base_de_la_carpeta);
     RUN_TEST(test_elegir_la_imagen_de_una_camiseta);
     RUN_TEST(test_reparar_un_indice_danado);
-    RUN_TEST(test_contrasena_al_iniciar);
     RUN_TEST(test_clima_de_partidos_jugados);
     RUN_TEST(test_recordatorio_mensual_se_repite_el_mismo_dia);
     RUN_TEST(test_calendario_cambia_de_mes);

@@ -425,11 +425,6 @@ static void test_historial_numerado_desde_el_ultimo(void)
 
 /* ---- Archivos ---- */
 
-static void exportar_planilla(void)
-{
-    TEST_ASSERT_TRUE(exportar_camisetas_ods());
-}
-
 /* La hoja pasa varias veces los 64 KB con los que empieza el buffer. */
 static void test_planilla_grande_y_con_fecha(void)
 {
@@ -437,7 +432,7 @@ static void test_planilla_grande_y_con_fecha(void)
     size_t largo = 0;
     entorno_sql("WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 3000) "
                 "INSERT INTO camiseta(id, nombre) SELECT 100 + i, 'Camiseta numero ' || i || '.' FROM n");
-    mono_guion(exportar_planilla, "\n");
+    mono_guion(menu_exportar_ods, "4\n\n0\n");
     char *datos = leer_exportado(&largo);
     TEST_ASSERT_GREATER_THAN_INT(4 * 65536, (int)largo);
     int encontradas = 0;

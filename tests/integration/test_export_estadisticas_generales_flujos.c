@@ -1,9 +1,9 @@
 /*
  * Cubre la exportacion de estadisticas generales y por mes de
  * export_estadisticas_generales.c:
- *   - exportar_estadisticas_generales_html / _md y sus writers (write_stats_html,
+ *   - exportar_estadisticas_generales_all / _md y sus writers (write_stats_html,
  *     write_stats_md): filas, encabezados, orden de categorias y metricas en cero.
- *   - exportar_estadisticas_por_mes_html: agrupacion por mes, subtablas, orden
+ *   - exportar_estadisticas_por_mes_all: agrupacion por mes, subtablas, orden
  *     (mes DESC y goles DESC) y separacion entre meses.
  *   - Exportacion batch: exportar_estadisticas_generales_all (5 formatos) y
  *     exportar_estadisticas_por_mes_all (4 formatos).
@@ -130,7 +130,7 @@ void test_html_general_escribe_las_diez_categorias(void)
     char *html;
 
     sembrar_base();
-    exportar_estadisticas_generales_html();
+    exportar_estadisticas_generales_all();
 
     html = leer_exportado("estadisticas_generales.html", &largo);
     TEST_ASSERT_NOT_NULL(html);
@@ -177,7 +177,7 @@ void test_html_general_sin_registros_avisa_y_no_toca_el_archivo(void)
 
     escribir_en_export("estadisticas_generales.html", "SENTINELA");
 
-    mono_guion(exportar_estadisticas_generales_html, "");
+    mono_guion(exportar_estadisticas_generales_all, "");
     salida = mono_salida();
     TEST_ASSERT_NOT_NULL(salida);
     TEST_ASSERT_NOT_NULL(strstr(salida, "No hay registros."));
@@ -191,7 +191,7 @@ void test_html_general_una_camiseta_incluye_metricas_en_cero(void)
     char *html;
 
     sembrar_una_camiseta_un_partido();
-    exportar_estadisticas_generales_html();
+    exportar_estadisticas_generales_all();
 
     html = leer_exportado("estadisticas_generales.html", &largo);
     TEST_ASSERT_NOT_NULL(html);
@@ -223,7 +223,7 @@ void test_html_general_partido_con_camiseta_inexistente_ignora_el_huerfano(void)
     sembrar_base();
     entorno_sql("INSERT INTO partido (id, cancha_id, fecha_hora, goles, asistencias, "
                 "camiseta_id, resultado) VALUES (6, 1, '2024-06-01 20:00', 9, 9, 999, 1)");
-    exportar_estadisticas_generales_html();
+    exportar_estadisticas_generales_all();
 
     html = leer_exportado("estadisticas_generales.html", &largo);
     TEST_ASSERT_NOT_NULL(html);
@@ -247,7 +247,7 @@ void test_md_general_genera_tabla_markdown(void)
     char *md;
 
     sembrar_base();
-    exportar_estadisticas_generales_md();
+    exportar_estadisticas_generales_all();
 
     md = leer_exportado("estadisticas_generales.md", &largo);
     TEST_ASSERT_NOT_NULL(md);
@@ -285,7 +285,7 @@ void test_md_general_sin_registros_avisa_y_no_toca_el_archivo(void)
 
     escribir_en_export("estadisticas_generales.md", "SENTINELA");
 
-    mono_guion(exportar_estadisticas_generales_md, "");
+    mono_guion(exportar_estadisticas_generales_all, "");
     salida = mono_salida();
     TEST_ASSERT_NOT_NULL(salida);
     TEST_ASSERT_NOT_NULL(strstr(salida, "No hay registros."));
@@ -299,7 +299,7 @@ void test_md_general_una_camiseta_muestra_ceros(void)
     char *md;
 
     sembrar_una_camiseta_un_partido();
-    exportar_estadisticas_generales_md();
+    exportar_estadisticas_generales_all();
 
     md = leer_exportado("estadisticas_generales.md", &largo);
     TEST_ASSERT_NOT_NULL(md);
@@ -327,7 +327,7 @@ void test_html_por_mes_agrupa_por_mes_y_camiseta(void)
     long marzo_roja;
 
     sembrar_base();
-    exportar_estadisticas_por_mes_html();
+    exportar_estadisticas_por_mes_all();
 
     html = leer_exportado("estadisticas_por_mes.html", &largo);
     TEST_ASSERT_NOT_NULL(html);
@@ -372,7 +372,7 @@ void test_html_por_mes_un_solo_mes_no_escribe_separador(void)
 
     sembrar_base();
     entorno_sql("DELETE FROM partido WHERE fecha_hora LIKE '2024-04%'");
-    exportar_estadisticas_por_mes_html();
+    exportar_estadisticas_por_mes_all();
 
     html = leer_exportado("estadisticas_por_mes.html", &largo);
     TEST_ASSERT_NOT_NULL(html);
@@ -398,7 +398,7 @@ void test_html_por_mes_sin_registros_avisa_y_no_toca_el_archivo(void)
 
     escribir_en_export("estadisticas_por_mes.html", "SENTINELA");
 
-    mono_guion(exportar_estadisticas_por_mes_html, "");
+    mono_guion(exportar_estadisticas_por_mes_all, "");
     salida = mono_salida();
     TEST_ASSERT_NOT_NULL(salida);
     TEST_ASSERT_NOT_NULL(strstr(salida, "No hay registros."));
@@ -414,7 +414,7 @@ void test_html_por_mes_camiseta_inexistente_no_escribe_tablas(void)
     sembrar_base();
     entorno_sql("INSERT INTO partido (id, cancha_id, fecha_hora, goles, asistencias, "
                 "camiseta_id, resultado) VALUES (6, 1, '2024-06-01 20:00', 9, 9, 999, 1)");
-    exportar_estadisticas_por_mes_html();
+    exportar_estadisticas_por_mes_all();
 
     html = leer_exportado("estadisticas_por_mes.html", &largo);
     TEST_ASSERT_NOT_NULL(html);

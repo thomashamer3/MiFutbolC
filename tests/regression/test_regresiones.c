@@ -482,7 +482,7 @@ static void test_exportar_temporadas_con_sus_datos(void)
 {
     entorno_sql("INSERT INTO temporada(id, nombre, anio, fecha_inicio, fecha_fin, estado, descripcion) "
                 "VALUES(1, 'Apertura', 2026, '2026-01-01', '2026-06-30', 'Activa', 'Primera')");
-    exportar_temporadas_csv();
+    exportar_temporadas_all();
     char *csv = leer(get_export_dir(), "temporadas.csv");
     TEST_ASSERT_NOT_NULL_MESSAGE(strstr(csv, "2026-06-30,2026,Activa,Primera"), csv);
     free(csv);
@@ -778,7 +778,7 @@ static void test_html_de_partidos_de_ida_y_vuelta(void)
                 "resultado, clima, dia, rendimiento_general, cansancio, estado_animo, "
                 "comentario_personal) VALUES(1, 1, '2025-03-04 20:00', 2, 1, 1, 1, 1, 3, 8, 5, 7, "
                 "'2 < 3 & gol''azo')");
-    exportar_partidos_html();
+    exportar_partidos_all();
     char *texto = leer(get_export_dir(), "partidos.html");
     entorno_sql("DELETE FROM partido");
     escribir(get_import_dir(), "partidos.html", texto);
@@ -810,7 +810,7 @@ static void test_atajaste_y_resultado_de_ida_y_vuelta(void)
     } formatos[] = {{"partidos.csv", exportar_partidos_csv, importar_partidos_csv},
         {"partidos.txt", exportar_partidos_txt, importar_partidos_txt},
         {"partidos.json", exportar_partidos_json, importar_partidos_json},
-        {"partidos.html", exportar_partidos_html, importar_partidos_html}
+        {"partidos.html", exportar_partidos_all, importar_partidos_html}
     };
     static const char *const todo = "SELECT group_concat(atajaste_todo_el_partido || resultado || "
                                     "clima || dia || comentario_personal, ' ') FROM "

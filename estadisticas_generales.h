@@ -129,13 +129,4 @@ void mostrar_asistencias_por_estado_animo(void);
  */
 void mostrar_estado_animo_ideal(void);
 
-/**
- * @brief Obtiene el día de la semana para una fecha dada
- * @param dia Día del mes (1-31)
- * @param mes Mes del año (1-12)
- * @param anio Año (ej. 2023)
- * @return Nombre del día de la semana en español
- */
-const char *obtener_dia_semana(int dia, int mes, int anio);
-
 #endif /* ESTADISTICAS_GENERALES_H */

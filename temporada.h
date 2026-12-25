@@ -176,30 +176,6 @@ void crear_fases_temporada_defecto(int temporada_id);
 void asociar_torneo_temporada(int torneo_id);
 
 /**
- * @brief Calcula y actualiza la fatiga de un equipo
- * @param equipo_id ID del equipo
- * @param temporada_id ID de la temporada
- * @param partido_id ID del partido jugado
- */
-void actualizar_fatiga_equipo(int equipo_id, int temporada_id, int partido_id);
-
-/**
- * @brief Calcula y actualiza la fatiga de un jugador
- * @param jugador_id ID del jugador
- * @param temporada_id ID de la temporada
- * @param minutos_jugados Minutos jugados en el partido
- * @param lesion_ocurrida Si ocurrió una lesión
- */
-void actualizar_fatiga_jugador(int jugador_id, int temporada_id, int minutos_jugados, int lesion_ocurrida);
-
-/**
- * @brief Actualiza la evolución de rendimiento de un equipo
- * @param equipo_id ID del equipo
- * @param temporada_id ID de la temporada
- */
-void actualizar_evolucion_equipo(int equipo_id, int temporada_id);
-
-/**
  * @brief Genera resumen automático de temporada
  * @param temporada_id ID de la temporada
  */
@@ -263,43 +239,6 @@ void exportar_resumen_mensual(int temporada_id, const char* mes_anio);
 void seleccionar_comparar_temporadas(void);
 
 // ========== FUNCIONES AUXILIARES ==========
-
-/**
- * @brief Convierte enum TipoFaseTemporada a string
- * @param tipo Tipo de fase
- * @return String representativo
- */
-const char* get_nombre_tipo_fase(TipoFaseTemporada tipo);
-
-/**
- * @brief Calcula la fatiga basada en partidos recientes
- * @param equipo_id ID del equipo
- * @param dias_recientes Número de días a considerar
- * @return Nivel de fatiga (0.0-100.0)
- */
-float calcular_fatiga_equipo(int equipo_id, int dias_recientes);
-
-/**
- * @brief Calcula la fatiga de un jugador
- * @param jugador_id ID del jugador
- * @param dias_recientes Número de días a considerar
- * @return Nivel de fatiga (0.0-100.0)
- */
-float calcular_fatiga_jugador(int jugador_id, int dias_recientes);
-
-/**
- * @brief Obtiene el ID de la temporada actual
- * @return ID de la temporada actual o -1 si no hay
- */
-int get_temporada_actual_id(void);
-
-/**
- * @brief Verifica si una fecha está dentro de una temporada
- * @param fecha Fecha a verificar (YYYY-MM-DD)
- * @param temporada_id ID de la temporada
- * @return 1 si está dentro, 0 si no
- */
-int fecha_en_temporada(const char* fecha, int temporada_id);
 
 /**
  * @brief Obtiene la fase actual de la temporada para una fecha

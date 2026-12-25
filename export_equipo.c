@@ -189,15 +189,6 @@ static void write_html_row(FILE *file, sqlite3_stmt *stmt, [[maybe_unused]] void
 /** @name Funciones de exportacion de equipos */
 /** @{ */
 
-EXPORT_FORMAT_ROWS(exportar_equipos_csv, obtener_datos_equipos, "equipos.csv", NULL,
-                   write_csv_header, write_csv_row, NULL)
-EXPORT_FORMAT_ROWS(exportar_equipos_txt, obtener_datos_equipos, "equipos.txt", NULL,
-                   write_txt_header, write_txt_row, NULL)
-EXPORT_FORMAT_ROWS(exportar_equipos_json, obtener_datos_equipos, "equipos.json",
-                   cJSON_CreateArray(), NULL, write_json_row, export_write_json_footer)
-EXPORT_FORMAT_ROWS(exportar_equipos_html, obtener_datos_equipos, "equipos.html", NULL,
-                   write_html_header, write_html_row, export_write_html_table_footer)
-
 void exportar_equipos_all(void)
 {
     ExportConfig configs[] =

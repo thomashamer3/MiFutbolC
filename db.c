@@ -61,23 +61,6 @@ static void sanitize_filename_token(char *token)
     }
 }
 
-static int generate_salt_hex(char *salt_out, size_t out_size)
-{
-    char hex_buf[33];
-    if (!salt_out || out_size == 0 || !auth_generate_salt_hex(hex_buf, sizeof(hex_buf)))
-    {
-        return 0;
-    }
-    strncpy_s(salt_out, out_size, hex_buf, _TRUNCATE);
-    return 1;
-}
-
-static void build_password_hash(const char *plain_password, const char *salt_hex, char *hash_out,
-                                size_t out_size)
-{
-    auth_build_password_hash(plain_password, salt_hex, hash_out, out_size);
-}
-
 #ifdef _WIN32
 static char error_buf[256];
 #endif
@@ -2361,104 +2344,6 @@ int set_user_name(const char *nombre)
     }
 
     return ejecutar_stmt_texto(sql_insert, insert_params, 1, NULL);
-}
-
-int user_has_password(void)
-{
-    const char *sql = "SELECT password_hash FROM usuario WHERE id = 1;";
-    char hash_tmp[128] = {0};
-
-    return db_query_single_text(sql, hash_tmp, sizeof(hash_tmp)) && hash_tmp[0] != '\0';
-}
-
-int set_user_password(const char *plain_password)
-{
-    char salt_hex[33];
-    char hash_hex[AUTH_HASH_SIZE];
-    int updated_rows = 0;
-    char *nombre = NULL;
-    const char *sql_update =
-        "UPDATE usuario SET password_salt = ?, password_hash = ? WHERE id = 1;";
-    const char *sql_insert = "INSERT INTO usuario (id, nombre, password_salt, "
-                             "password_hash) VALUES (1, ?, ?, ?);";
-
-    if (!plain_password || plain_password[0] == '\0')
-    {
-        return 0;
-    }
-
-    if (!generate_salt_hex(salt_hex, sizeof(salt_hex)))
-    {
-        return 0;
-    }
-    build_password_hash(plain_password, salt_hex, hash_hex, sizeof(hash_hex));
-    if (hash_hex[0] == '\0')
-    {
-        return 0;
-    }
-
-    const char *update_params[] = {salt_hex, hash_hex};
-    if (ejecutar_stmt_texto(sql_update, update_params, 2, &updated_rows) && updated_rows > 0)
-    {
-        return 1;
-    }
-
-    nombre = get_user_name();
-    if (!nombre)
-    {
-        nombre = strdup("Usuario");
-    }
-
-    if (!nombre)
-    {
-        return 0;
-    }
-
-    const char *insert_params[] = {nombre, salt_hex, hash_hex};
-    int result = ejecutar_stmt_texto(sql_insert, insert_params, 3, NULL);
-
-    free(nombre);
-    return result;
-}
-
-int verify_user_password(const char *plain_password)
-{
-    const char *sql_salt = "SELECT password_salt FROM usuario WHERE id = 1;";
-    const char *sql_hash = "SELECT password_hash FROM usuario WHERE id = 1;";
-    char salt[128] = {0};
-    char stored_hash[128] = {0};
-
-    if (!plain_password || plain_password[0] == '\0')
-    {
-        return 0;
-    }
-
-    if (!db_query_single_text(sql_salt, salt, sizeof(salt)) ||
-            !db_query_single_text(sql_hash, stored_hash, sizeof(stored_hash)))
-    {
-        return 0;
-    }
-
-    if (salt[0] == '\0' || stored_hash[0] == '\0')
-    {
-        return 0;
-    }
-
-    int rehash = 0;
-    int ok = auth_password_matches(plain_password, salt, stored_hash, &rehash);
-    /* Migra el hash viejo a PBKDF2. Si falla, el login vale igual y se
-     * reintenta en el proximo. */
-    if (ok && rehash && !set_user_password(plain_password))
-    {
-        app_log_write("WARN", "AUTH", "No se pudo migrar el hash de la contrasena");
-    }
-    return ok;
-}
-
-int clear_user_password(void)
-{
-    const char *sql = "UPDATE usuario SET password_salt = '', password_hash = '' WHERE id = 1;";
-    return ejecutar_stmt_texto(sql, NULL, 0, NULL);
 }
 
 const char *get_data_dir(void)

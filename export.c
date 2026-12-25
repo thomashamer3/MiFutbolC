@@ -915,36 +915,6 @@ void exportar_analisis_json(void)
 }
 
 /**
- * Exporta el analisis de rendimiento a un archivo HTML.
- * Usa funciones auxiliares para mantener el codigo conciso y dentro del limite de lineas.
- */
-void exportar_analisis_html(void)
-{
-    if (!has_partido_records())
-    {
-        mostrar_no_hay_registros("registros de partidos para exportar analisis");
-        return;
-    }
-
-    FILE *file =
-        abrir_archivo_exportacion("analisis.html", "Error al crear archivo de analisis HTML");
-    if (!file)
-    {
-        return;
-    }
-
-    Estadisticas generales = {0};
-    Estadisticas ultimos5 = {0};
-    int mejor_racha_v;
-    int peor_racha_d;
-    calcular_todas_estadisticas(&generales, &ultimos5, &mejor_racha_v, &peor_racha_d);
-    const char *msg = mensaje_motivacional(&ultimos5, &generales);
-    write_analisis_html(file, &generales, &ultimos5, mejor_racha_v, peor_racha_d, msg);
-
-    app_cerrar_exportacion(file, get_export_path("analisis.html"), "Archivo exportado a: ");
-}
-
-/**
  * Exporta el analisis de rendimiento a los 4 formatos con una sola
  * ejecucion de calcular_todas_estadisticas().
  */

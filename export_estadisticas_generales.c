@@ -129,27 +129,6 @@ static void write_stats_txt(FILE *file, const stat_def_t *def)
     }
 }
 
-static void write_stats_html(FILE *file, const stat_def_t *def)
-{
-    char nombre[256];
-    double valor;
-    if (get_top_camiseta(def->metric, def->order, nombre, sizeof(nombre), &valor))
-    {
-        fprintf(file, "<tr><td>%s</td><td>%s</td><td>%.10g</td></tr>\n", html_texto(def->label),
-                html_texto(nombre), valor);
-    }
-}
-
-static void write_stats_md(FILE *file, const stat_def_t *def)
-{
-    char nombre[256];
-    double valor;
-    if (get_top_camiseta(def->metric, def->order, nombre, sizeof(nombre), &valor))
-    {
-        fprintf(file, "| %s | %s | %.10g |\n", def->label, nombre, valor);
-    }
-}
-
 static cJSON *json_build_estadisticas(void)
 {
     cJSON *root = cJSON_CreateObject();
@@ -255,61 +234,6 @@ void exportar_estadisticas_generales_json(void)
     app_cerrar_exportacion(file, get_export_path("estadisticas_generales.json"), "Exportado: ");
 }
 
-void exportar_estadisticas_generales_html(void)
-{
-    if (!has_records("partido"))
-    {
-        printf("No hay registros.\n");
-        return;
-    }
-
-    FILE *file = abrir_archivo_exportacion("estadisticas_generales.html", "Error HTML");
-    if (!file)
-    {
-        return;
-    }
-
-    export_write_html_begin(file, "Estadisticas Generales");
-    fprintf(file, "<table>\n");
-    fprintf(file, "<tr><th>Categoria</th><th>Camiseta</th><th>Valor</th></tr>\n");
-    {
-        for (size_t i = 0; i < STAT_DEFS_COUNT; ++i)
-        {
-            write_stats_html(file, &STAT_DEFS[i]);
-        }
-    }
-
-    export_write_html_table_footer(file, NULL);
-    app_cerrar_exportacion(file, get_export_path("estadisticas_generales.html"), "Exportado: ");
-}
-
-void exportar_estadisticas_generales_md(void)
-{
-    if (!has_records("partido"))
-    {
-        printf("No hay registros.\n");
-        return;
-    }
-
-    FILE *file = abrir_archivo_exportacion("estadisticas_generales.md", "Error Markdown");
-    if (!file)
-    {
-        return;
-    }
-
-    fprintf(file, "# Estadisticas Generales\n\n");
-    fprintf(file, "*Generado por MiFutbolC*\n\n");
-    fprintf(file, "| Categoria | Camiseta | Valor |\n");
-    fprintf(file, "|-----------|----------|-------|\n");
-    for (size_t i = 0; i < STAT_DEFS_COUNT; ++i)
-    {
-        write_stats_md(file, &STAT_DEFS[i]);
-        fprintf(file, "\n");
-    }
-
-    app_cerrar_exportacion(file, get_export_path("estadisticas_generales.md"), "Exportado: ");
-}
-
 /* ============================================================================
  * EXPORTACIoN POR MES
  * ============================================================================ */
@@ -394,32 +318,6 @@ void exportar_estadisticas_por_mes_json(void)
     stats_mes_json_rows(file, stmt);
     sqlite3_finalize(stmt);
     app_cerrar_exportacion(file, get_export_path("estadisticas_por_mes.json"), "Exportado: ");
-}
-
-void exportar_estadisticas_por_mes_html(void)
-{
-    if (!has_records("partido"))
-    {
-        printf("No hay registros.\n");
-        return;
-    }
-
-    FILE *file = abrir_archivo_exportacion("estadisticas_por_mes.html", "Error HTML");
-    if (!file)
-    {
-        return;
-    }
-
-    sqlite3_stmt *stmt;
-    if (!preparar_stmt_export(&stmt, SQL_STATS_MONTH))
-    {
-        (void)app_fclose_escritura(file);
-        return;
-    }
-
-    stats_mes_html_rows(file, stmt);
-    sqlite3_finalize(stmt);
-    app_cerrar_exportacion(file, get_export_path("estadisticas_por_mes.html"), "Exportado: ");
 }
 
 /* ============================================================================

@@ -2596,10 +2596,11 @@ void menu_partidos(void)
         {7, "Etiquetas (Tags)", &menu_gestion_tags_partido},
         {8, "Obtener Clima Historico", &obtener_clima_partidos_historicos},
         {9, "Ultimo", &menu_ultimo},
+        {10, "Buscar", &buscar_partidos},
         {0, "Volver", NULL}
     };
 
-    ejecutar_menu("PARTIDOS", items, 10);
+    ejecutar_menu("PARTIDOS", items, 11);
 }
 
 int partido_racha_reciente(int *resultados, int maximo)

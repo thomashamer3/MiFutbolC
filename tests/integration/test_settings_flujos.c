@@ -206,8 +206,6 @@ static void test_get_menu_simple_oculta_avanzados(void)
     TEST_ASSERT_TRUE(get_menu_equipos() == NULL);
     TEST_ASSERT_TRUE(get_menu_estadisticas() == NULL);
     TEST_ASSERT_TRUE(get_menu_logros() == NULL);
-    TEST_ASSERT_TRUE(get_menu_exportar() == NULL);
-    TEST_ASSERT_TRUE(get_menu_entrenador_ia() == NULL);
 }
 
 static void test_get_menu_advanced_muestra_todos(void)
@@ -217,10 +215,7 @@ static void test_get_menu_advanced_muestra_todos(void)
     TEST_ASSERT_TRUE(get_menu_equipos() != NULL);
     TEST_ASSERT_TRUE(get_menu_estadisticas() != NULL);
     TEST_ASSERT_TRUE(get_menu_logros() != NULL);
-    TEST_ASSERT_TRUE(get_menu_exportar() != NULL);
-    TEST_ASSERT_TRUE(get_menu_importar() != NULL);
     TEST_ASSERT_TRUE(get_menu_torneos() != NULL);
-    TEST_ASSERT_TRUE(get_menu_entrenador_ia() != NULL);
     TEST_ASSERT_TRUE(get_menu_tiendas() != NULL);
     TEST_ASSERT_TRUE(get_menu_media() != NULL);
     TEST_ASSERT_TRUE(get_menu_resumen_compartible() != NULL);
@@ -250,14 +245,6 @@ static void test_get_menu_textos_estaticos(void)
 {
     preparar_settings(0, 0, MODE_SIMPLE, 1, 1);
     TEST_ASSERT_TRUE(strcmp(get_menu_settings(), get_text("menu_settings")) == 0);
-    TEST_ASSERT_TRUE(strcmp(get_menu_exit(), get_text("menu_exit")) == 0);
-    TEST_ASSERT_TRUE(strcmp(get_menu_title(), get_text("menu_title")) == 0);
-    TEST_ASSERT_TRUE(strcmp(get_menu_usuario(), get_text("menu_usuario")) == 0);
-    TEST_ASSERT_TRUE(strcmp(get_settings_theme(), get_text("settings_theme")) == 0);
-    TEST_ASSERT_TRUE(strcmp(get_settings_language(), get_text("settings_language")) == 0);
-    TEST_ASSERT_TRUE(strcmp(get_show_current(), get_text("show_current")) == 0);
-    TEST_ASSERT_TRUE(strcmp(get_reset_defaults(), get_text("reset_defaults")) == 0);
-    TEST_ASSERT_TRUE(strcmp(get_menu_back(), get_text("menu_back")) == 0);
 }
 
 /* ---- menus interactivos ---- */

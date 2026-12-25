@@ -179,28 +179,6 @@ static int calendario_escribir_archivo(const char *filename, const char *error_m
     return app_cerrar_exportacion(file, get_export_path(filename), "Archivo exportado a: ");
 }
 
-static int exportar_calendario_base(const char *filename, const char *error_msg,
-                                    EscribirEventosFn write_fn)
-{
-    EventoCalendario *eventos = malloc(sizeof(EventoCalendario) * MAX_EVENTOS);
-    if (!eventos)
-    {
-        ui_error("Error de memoria.\n");
-        return 0;
-    }
-    int total = cargar_eventos(eventos, MAX_EVENTOS);
-    if (total == 0)
-    {
-        printf("No hay eventos para exportar.\n");
-        free(eventos);
-        return 0;
-    }
-
-    int ok = calendario_escribir_archivo(filename, error_msg, write_fn, eventos, total);
-    free(eventos);
-    return ok;
-}
-
 static void write_csv(FILE *file, const EventoCalendario *eventos, int total)
 {
     fprintf(file, "fecha,tipo,titulo,detalle\n");
@@ -258,27 +236,6 @@ static void write_html(FILE *file, const EventoCalendario *eventos, int total)
                 html_texto(eventos[i].titulo), html_texto(eventos[i].detalle));
     }
     export_write_html_table_footer(file, NULL);
-}
-
-void exportar_calendario_csv(void)
-{
-    exportar_calendario_base("calendario.csv", "Error al crear el archivo CSV.", write_csv);
-}
-
-void exportar_calendario_txt(void)
-{
-    exportar_calendario_base("calendario.txt", "Error al crear el archivo TXT.", write_txt);
-}
-
-void exportar_calendario_json(void)
-{
-    exportar_calendario_base("calendario.json", "Error al crear el archivo JSON.",
-                             write_json_content);
-}
-
-void exportar_calendario_html(void)
-{
-    exportar_calendario_base("calendario.html", "Error al crear el archivo HTML.", write_html);
 }
 
 void exportar_calendario_all(void)

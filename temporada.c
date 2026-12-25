@@ -39,62 +39,6 @@ static void solicitar_fecha_yyyy_mm_dd(const char *prompt, char *buffer, int siz
     input_date(prompt, buffer, size);
 }
 
-const char *get_nombre_tipo_fase(TipoFaseTemporada tipo)
-{
-    switch (tipo)
-    {
-    case PRETEMPORADA:
-        return "Pretemporada";
-    case TEMPORADA_REGULAR:
-        return "Temporada Regular";
-    case POSTTEMPORADA:
-        return "Postemporada";
-    default:
-        return "Desconocido";
-    }
-}
-
-int get_temporada_actual_id(void)
-{
-    sqlite3_stmt *stmt = NULL;
-    const char *sql =
-        "SELECT id FROM temporada WHERE estado = 'Activa' ORDER BY fecha_inicio DESC LIMIT 1;";
-
-    if (preparar_stmt(sql, &stmt))
-    {
-        if (sqlite3_step(stmt) == SQLITE_ROW)
-        {
-            int temporada_id = sqlite3_column_int(stmt, 0);
-            sqlite3_finalize(stmt);
-            return temporada_id;
-        }
-        sqlite3_finalize(stmt);
-    }
-    return -1;
-}
-
-int fecha_en_temporada(const char *fecha, int temporada_id)
-{
-    sqlite3_stmt *stmt = NULL;
-    const char *sql =
-        "SELECT COUNT(*) FROM temporada WHERE id = ? AND ? BETWEEN fecha_inicio AND fecha_fin;";
-
-    if (preparar_stmt(sql, &stmt))
-    {
-        sqlite3_bind_int(stmt, 1, temporada_id);
-        sqlite3_bind_text(stmt, 2, fecha, -1, SQLITE_STATIC);
-
-        if (sqlite3_step(stmt) == SQLITE_ROW)
-        {
-            int count = sqlite3_column_int(stmt, 0);
-            sqlite3_finalize(stmt);
-            return count;
-        }
-        sqlite3_finalize(stmt);
-    }
-    return 0;
-}
-
 static void obtener_nombre_temporada(int temporada_id, char *nombre_buf, size_t buf_len)
 {
     sqlite3_stmt *stmt = NULL;
@@ -626,214 +570,6 @@ void eliminar_temporada(void)
 
 // ========== FUNCIONES DE FATIGA Y EVOLUCIoN ==========
 
-float calcular_fatiga_equipo(int equipo_id, int dias_recientes)
-{
-    // Calcular fatiga basada en partidos jugados en los ultimos dias
-    sqlite3_stmt *stmt = NULL;
-    char sql_query[500];
-    snprintf(sql_query, sizeof(sql_query),
-             "SELECT COUNT(*) FROM partido_torneo pt "
-             "JOIN equipo_torneo et ON pt.torneo_id = et.torneo_id "
-             "WHERE et.equipo_id = ? AND pt.fecha >= date('now', '-%d days');",
-             dias_recientes);
-
-    float fatiga = 0.0f;
-    if (preparar_stmt(sql_query, &stmt))
-    {
-        sqlite3_bind_int(stmt, 1, equipo_id);
-
-        if (sqlite3_step(stmt) == SQLITE_ROW)
-        {
-            int partidos_recientes = sqlite3_column_int(stmt, 0);
-            // Fatiga aumenta con mas partidos recientes
-            fatiga = (float)(partidos_recientes * 10); // 10% por partido en periodo reciente
-            if (fatiga > 100.0f)
-            {
-                fatiga = 100.0f;
-            }
-        }
-        sqlite3_finalize(stmt);
-    }
-
-    return fatiga;
-}
-
-float calcular_fatiga_jugador(int jugador_id, int dias_recientes)
-{
-    // Similar al calculo de equipo pero considerando minutos jugados
-    sqlite3_stmt *stmt;
-    char sql_query[500];
-    snprintf(sql_query, sizeof(sql_query),
-             "SELECT COALESCE(SUM(je.minutos_jugados), 0) FROM jugador_estadisticas je "
-             "JOIN partido_torneo pt ON je.torneo_id = pt.torneo_id "
-             "WHERE je.jugador_id = ? AND pt.fecha >= date('now', '-%d days');",
-             dias_recientes);
-
-    float fatiga = 0.0f;
-    if (preparar_stmt(sql_query, &stmt))
-    {
-        sqlite3_bind_int(stmt, 1, jugador_id);
-
-        if (sqlite3_step(stmt) == SQLITE_ROW)
-        {
-            int minutos_recientes = sqlite3_column_int(stmt, 0);
-            // Fatiga basada en minutos jugados (90 min = partido completo = 15% fatiga)
-            fatiga = (float)(minutos_recientes * 15) / 90.0f;
-            if (fatiga > 100.0f)
-            {
-                fatiga = 100.0f;
-            }
-        }
-        sqlite3_finalize(stmt);
-    }
-
-    return fatiga;
-}
-
-void actualizar_fatiga_equipo(int equipo_id, int temporada_id, [[maybe_unused]] int partido_id)
-{
-    // Calcular nueva fatiga
-    float fatiga_actual = calcular_fatiga_equipo(equipo_id, 7); // ultima semana
-
-    // Obtener rendimiento promedio del equipo
-    float rendimiento = 5.0f; // Valor por defecto, se podria calcular basado en resultados
-
-    // Insertar o actualizar registro de fatiga
-    sqlite3_stmt *stmt;
-    const char *sql = "INSERT OR REPLACE INTO equipo_temporada_fatiga "
-                      "(equipo_id, temporada_id, fecha, fatiga_acumulada, partidos_jugados, "
-                      "rendimiento_promedio) "
-                      "VALUES (?, ?, date('now'), ?, "
-                      "(SELECT COUNT(*) FROM partido_torneo pt JOIN equipo_torneo et ON "
-                      "pt.torneo_id = et.torneo_id "
-                      " WHERE et.equipo_id = ?), ?);";
-
-    if (preparar_stmt(sql, &stmt))
-    {
-        sqlite3_bind_int(stmt, 1, equipo_id);
-        sqlite3_bind_int(stmt, 2, temporada_id);
-        sqlite3_bind_double(stmt, 3, fatiga_actual);
-        sqlite3_bind_int(stmt, 4, equipo_id);
-        sqlite3_bind_double(stmt, 5, rendimiento);
-        db_stmt_ejecutar(stmt);
-    }
-}
-
-void actualizar_fatiga_jugador(int jugador_id, int temporada_id,
-                               [[maybe_unused]] int minutos_jugados, int lesion_ocurrida)
-{
-    // Calcular nueva fatiga
-    float fatiga_actual = calcular_fatiga_jugador(jugador_id, 7); // ultima semana
-
-    // Aumentar fatiga si hubo lesion
-    if (lesion_ocurrida)
-    {
-        fatiga_actual += 20.0f;
-        if (fatiga_actual > 100.0f)
-        {
-            fatiga_actual = 100.0f;
-        }
-    }
-
-    // Obtener rendimiento promedio del jugador
-    float rendimiento = 5.0f; // Valor por defecto
-
-    // Contar lesiones acumuladas
-    sqlite3_stmt *stmt;
-    const char *sql_lesiones = "SELECT COUNT(*) FROM lesion l "
-                               "JOIN jugador j ON l.camiseta_id = j.numero " // Simplificacion
-                               "WHERE j.id = ?;";
-
-    int lesiones_count = 0;
-    if (preparar_stmt(sql_lesiones, &stmt))
-    {
-        sqlite3_bind_int(stmt, 1, jugador_id);
-        if (sqlite3_step(stmt) == SQLITE_ROW)
-        {
-            lesiones_count = sqlite3_column_int(stmt, 0);
-        }
-        sqlite3_finalize(stmt);
-    }
-
-    // Insertar o actualizar registro de fatiga
-    const char *sql = "INSERT OR REPLACE INTO jugador_temporada_fatiga "
-                      "(jugador_id, temporada_id, fecha, fatiga_acumulada, minutos_jugados_total, "
-                      "rendimiento_promedio, lesiones_acumuladas) "
-                      "VALUES (?, ?, date('now'), ?, "
-                      "(SELECT COALESCE(SUM(minutos_jugados), 0) FROM jugador_estadisticas WHERE "
-                      "jugador_id = ?), ?, ?);";
-
-    if (preparar_stmt(sql, &stmt))
-    {
-        sqlite3_bind_int(stmt, 1, jugador_id);
-        sqlite3_bind_int(stmt, 2, temporada_id);
-        sqlite3_bind_double(stmt, 3, fatiga_actual);
-        sqlite3_bind_int(stmt, 4, jugador_id);
-        sqlite3_bind_double(stmt, 5, rendimiento);
-        sqlite3_bind_int(stmt, 6, lesiones_count);
-        db_stmt_ejecutar(stmt);
-    }
-}
-
-void actualizar_evolucion_equipo(int equipo_id, int temporada_id)
-{
-    // Calcular puntuacion de rendimiento basada en resultados recientes
-    sqlite3_stmt *stmt;
-    const char *sql =
-        "SELECT COUNT(*) as partidos_total, "
-        "SUM(CASE WHEN ete.puntos > 0 THEN 1 ELSE 0 END) as partidos_ganados "
-        "FROM equipo_torneo_estadisticas ete "
-        "JOIN torneo t ON ete.torneo_id = t.id "
-        "WHERE ete.equipo_id = ? AND EXISTS "
-        "(SELECT 1 FROM torneo_temporada tt WHERE tt.torneo_id = t.id AND tt.temporada_id = ?);";
-
-    int partidos_total = 0;
-    int partidos_ganados = 0;
-    if (preparar_stmt(sql, &stmt))
-    {
-        sqlite3_bind_int(stmt, 1, equipo_id);
-        sqlite3_bind_int(stmt, 2, temporada_id);
-
-        if (sqlite3_step(stmt) == SQLITE_ROW)
-        {
-            partidos_total = sqlite3_column_int(stmt, 0);
-            partidos_ganados = sqlite3_column_int(stmt, 1);
-        }
-        sqlite3_finalize(stmt);
-    }
-
-    float puntuacion =
-        partidos_total > 0 ? (float)(partidos_ganados * 100) / (float)partidos_total : 0.0f;
-
-    // Determinar tendencia (simplificada)
-    const char *tendencia = "Estable";
-    if (puntuacion > 70.0f)
-    {
-        tendencia = "Mejorando";
-    }
-    else if (puntuacion < 40.0f)
-    {
-        tendencia = "Decayendo";
-    }
-
-    // Insertar registro de evolucion
-    const char *sql_insert = "INSERT INTO equipo_temporada_evolucion "
-                             "(equipo_id, temporada_id, fecha_medicion, puntuacion_rendimiento, "
-                             "tendencia, partidos_ganados, partidos_totales) "
-                             "VALUES (?, ?, date('now'), ?, ?, ?, ?);";
-
-    if (preparar_stmt(sql_insert, &stmt))
-    {
-        sqlite3_bind_int(stmt, 1, equipo_id);
-        sqlite3_bind_int(stmt, 2, temporada_id);
-        sqlite3_bind_double(stmt, 3, puntuacion);
-        sqlite3_bind_text(stmt, 4, tendencia, -1, SQLITE_STATIC);
-        sqlite3_bind_int(stmt, 5, partidos_ganados);
-        sqlite3_bind_int(stmt, 6, partidos_total);
-        db_stmt_ejecutar(stmt);
-    }
-}
-
 // ========== FUNCIONES DE RESUMEN Y COMPARACIoN ==========
 
 void generar_resumen_temporada(int temporada_id)
@@ -1111,14 +847,18 @@ void mostrar_estadisticas_fatiga(int temporada_id)
     clear_screen();
     print_header("ESTADiSTICAS DE FATIGA");
 
-    printf("NIVEL DE FATIGA PROMEDIO POR EQUIPO:\n\n");
+    printf("FATIGA POR EQUIPO (partidos de los ultimos 7 dias):\n\n");
 
     sqlite3_stmt *stmt;
-    const char *sql_equipos = "SELECT e.nombre, etf.fatiga_acumulada, etf.partidos_jugados "
-                              "FROM equipo_temporada_fatiga etf "
-                              "JOIN equipo e ON etf.equipo_id = e.id "
-                              "WHERE etf.temporada_id = ? "
-                              "ORDER BY etf.fatiga_acumulada DESC;";
+    /* 10 % por partido jugado en la ultima semana. */
+    const char *sql_equipos =
+        "SELECT e.nombre, "
+        "MIN(100, 10 * SUM(COALESCE(date(pt.fecha) > date('now', 'localtime', '-7 days'), 0))), "
+        "COUNT(*) FROM partido_torneo pt "
+        "JOIN torneo_temporada tt ON tt.torneo_id = pt.torneo_id "
+        "JOIN equipo e ON e.id IN (pt.equipo1_id, pt.equipo2_id) "
+        "WHERE tt.temporada_id = ? AND pt.estado = 'Jugado' "
+        "GROUP BY e.id ORDER BY 2 DESC, 3 DESC, e.nombre;";
 
     if (preparar_stmt(sql_equipos, &stmt))
     {
@@ -1128,51 +868,13 @@ void mostrar_estadisticas_fatiga(int temporada_id)
         while (sqlite3_step(stmt) == SQLITE_ROW)
         {
             found = 1;
-            const char *equipo = (const char *)sqlite3_column_text(stmt, 0);
-            float fatiga = (float)sqlite3_column_double(stmt, 1);
-            int partidos = sqlite3_column_int(stmt, 2);
-
-            printf("🏃 %s: %.1f%% fatiga (%d partidos)\n", equipo, fatiga, partidos);
+            printf("🏃 %s: %d%% fatiga (%d partidos)\n", (const char *)sqlite3_column_text(stmt, 0),
+                   sqlite3_column_int(stmt, 1), sqlite3_column_int(stmt, 2));
         }
 
         if (!found)
         {
-            mostrar_no_hay_registros("datos de fatiga disponibles");
-        }
-        sqlite3_finalize(stmt);
-    }
-
-    printf("\n═══════════════════════════════════════════════════════════════\n\n");
-
-    printf("JUGADORES CON MAYOR FATIGA:\n\n");
-
-    const char *sql_jugadores =
-        "SELECT j.nombre, e.nombre as equipo, jtf.fatiga_acumulada, jtf.lesiones_acumuladas "
-        "FROM jugador_temporada_fatiga jtf "
-        "JOIN jugador j ON jtf.jugador_id = j.id "
-        "JOIN equipo e ON j.equipo_id = e.id "
-        "WHERE jtf.temporada_id = ? "
-        "ORDER BY jtf.fatiga_acumulada DESC LIMIT 10;";
-
-    if (preparar_stmt(sql_jugadores, &stmt))
-    {
-        sqlite3_bind_int(stmt, 1, temporada_id);
-
-        int found = 0;
-        while (sqlite3_step(stmt) == SQLITE_ROW)
-        {
-            found = 1;
-            const char *jugador = (const char *)sqlite3_column_text(stmt, 0);
-            const char *equipo = (const char *)sqlite3_column_text(stmt, 1);
-            float fatiga = (float)sqlite3_column_double(stmt, 2);
-            int lesiones = sqlite3_column_int(stmt, 3);
-
-            printf("⚠️  %s (%s): %.1f%% fatiga, %d lesiones\n", jugador, equipo, fatiga, lesiones);
-        }
-
-        if (!found)
-        {
-            mostrar_no_hay_registros("datos de fatiga de jugadores disponibles");
+            mostrar_no_hay_registros("partidos jugados en los torneos de esta temporada");
         }
         sqlite3_finalize(stmt);
     }
