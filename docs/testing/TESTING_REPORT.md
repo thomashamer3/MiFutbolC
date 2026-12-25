@@ -3,6 +3,9 @@
 Rama `test/ecosistema-calidad`, Windows 11, GCC 16.2, 2026-12-24. Todos los números salen de corridas de
 `go run -C tests/qa .`; lo que no se corrió está en [Qué no se probó](#qué-no-se-probó).
 
+La cobertura, el fuzzing y la mutación se midieron antes de los PR #37 a #39, que quitaron unas 2.500 líneas sin uso. No
+se repitieron: esas cifras y la matriz corresponden a los commits que se indican.
+
 ## Resultados
 
 | Paso | Resultado | Tiempo | Commit |
@@ -78,7 +81,7 @@ Se leyeron los 117:
 
 - **Cinco cambiaban un cálculo que el usuario ve:** el balance del resumen mensual, el de las finanzas exportadas, el
   cumplimiento del presupuesto, la diferencia de gol y la comparación de temporadas. Los cuatro primeros ya se
-  comprueban en la rama `fix/mejoras-datos`.
+  comprueban desde el PR #37.
 - **El resto** son sobre todo valores de retorno al fallar, mensajes de «no hay registros», topes al copiar textos
   largos y límites de `if` y `for`.
 
@@ -105,7 +108,7 @@ corrección, `tests/qa` compara las carpetas personales antes y después, y fall
 
 | | Estado |
 |---|---|
-| Linux con las suites nuevas | solo compiladas; corren al subir la rama |
+| Linux | las suites rápidas corren en cada PR; las largas, solo en el workflow semanal |
 | Valgrind, LeakSanitizer y AFL++ | están en el workflow semanal, que todavía no se ejecutó |
 | macOS y MSVC | sin probar |
 | Descarga real desde GitHub, instalador, impresión y diálogos de Windows | se simulan |

@@ -77,16 +77,14 @@ static void ejecutar(const char *sql, const char *texto)
     sqlite3_finalize(stmt);
 }
 
-/* Todos los partidos, con los nombres en lugar de los id, que pueden cambiar.
- * shortcut: no compara resultado, clima ni dia, que hoy no sobreviven a la
- * importacion; agregarlos al integrar fix/mejoras-datos, que lo corrige. */
+/* Todos los partidos, con los nombres en lugar de los id, que pueden cambiar. */
 static void describir_partidos(char *salida, size_t tam)
 {
     sqlite3_stmt *stmt = NULL;
     exigir(db_prepare_stmt(
                &stmt, "SELECT COUNT(*) || ' partido: ' || IFNULL(GROUP_CONCAT(concat_ws(' | ', "
                "c.nombre, m.nombre, p.comentario_personal, p.fecha_hora, p.goles, p.asistencias, "
-               "p.rendimiento_general, p.cansancio, p.estado_animo)), '') FROM partido p "
+               "p.resultado, p.clima, p.dia, p.rendimiento_general, p.cansancio, p.estado_animo)), '') FROM partido p "
                "LEFT JOIN cancha c ON c.id = p.cancha_id "
                "LEFT JOIN camiseta m ON m.id = p.camiseta_id"));
     exigir(sqlite3_step(stmt) == SQLITE_ROW);

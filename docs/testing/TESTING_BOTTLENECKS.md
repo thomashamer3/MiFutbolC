@@ -61,9 +61,8 @@ Para trabajar en una sola prueba conviene compilar solo su objetivo: `cmake --bu
 
 ## Lo que queda
 
-- **La app abre la base en medio segundo** en un disco mecánico, porque vuelve a aplicar el esquema cada vez. Las
-  pruebas no lo pagan, el usuario sí. En la rama `fix/mejoras-datos` se saltea si la base está al día: alternando siete
-  corridas de cada una, la mediana pasó de 164 a 97 ms.
+- **Abrir la base, resuelto en el PR #37.** La app volvía a aplicar el esquema cada vez; ahora lo saltea si la base está
+  al día. Alternando siete corridas de cada una, la mediana pasó de 164 a 97 ms.
 - **ASan y cobertura** se corren con pocos procesos (`-j 3`) por la memoria: con más, la máquina de 16 GB empieza a
   usar el disco.
 - **La mutación** compila y corre una vez por cada mutante. Con `-modulos` se mide solo lo que se tocó.

@@ -68,10 +68,10 @@ Se reprodujeron antes de corregirlos. El detalle para el usuario está en `CHANG
 | Baja | La función que descarga actualizaciones se llamaba con un tipo de puntero equivocado, sin definir en C | `settings.c` | `test_actualizador` con UBSan |
 | Baja | «Generado» mostraba la fecha de compilación | `temporada.c`, `export_all.c` | `test_informe_con_la_fecha_de_hoy` |
 
-## Defectos y límites conocidos, sin corregir
+## Defectos y límites conocidos
 
-Se ven en el código, pero corregirlos cambia algo que nadie pidió o no afecta a ninguna pantalla. Los marcados con ✔ se
-corrigen en la rama `fix/mejoras-datos`.
+Los marcados con ✔ ya se corrigieron (PR #37). Los demás se ven en el código, pero corregirlos cambia algo que nadie
+pidió o no afecta a ninguna pantalla.
 
 | Dónde | Qué pasa |
 |---|---|
@@ -86,11 +86,10 @@ corrigen en la rama `fix/mejoras-datos`.
 | `utils.c` ✔ | `input_date_default` nunca usa el valor por defecto (no tiene usos). |
 | `db.c` ✔ | Abrir la base tarda cerca de medio segundo en un disco mecánico aunque esté vacía: vuelve a aplicar todo el esquema. |
 
-### Funciones públicas que ninguna pantalla llama
+### Funciones públicas que ninguna pantalla llamaba
 
-Son cerca de 39. Las pruebas ejecutan la mayoría, pero el usuario no puede llegar a ellas. No se borraron porque
-quitar código que funciona es una decisión del dueño del proyecto. En `fix/mejoras-datos`, con su aprobación, se
-borraron o se conectaron a un menú.
+Eran cerca de 39. Las pruebas ejecutaban la mayoría, pero el usuario no podía llegar a ellas. En el PR #37, con la
+aprobación del dueño del proyecto, se borraron o se conectaron a un menú.
 
 - `exportar_calendario_*`, `exportar_carrera_*` y `exportar_colecciones_*` en CSV, TXT, JSON y HTML.
 - `exportar_*_ods` y `exportar_*_xlsx`, `exportar_partidos_html`, `exportar_partido_especifico_json` y `_html`.
@@ -103,8 +102,8 @@ borraron o se conectaron a un menú.
 
 No se logró que fallen; conviene tenerlos presentes.
 
-- **`foreign_keys` está apagado.** Nada en la base impide que quede un registro huérfano. Los borrados que hace la
-  app se comprueban en `test_borrados`. En `fix/mejoras-datos` queda encendido.
+- **`foreign_keys` estaba apagado** y nada en la base impedía que quedara un registro huérfano. Está encendido desde el
+  PR #37, y los borrados que hace la app se comprueban en `test_borrados`.
 - **SQLite sin hilos** (`SQLITE_THREADSAFE=0`). Es correcto hoy; agregar un hilo obligaría a cambiarlo.
 - **Pedidos a la red.** Se prueban las respuestas con archivos y qué recibiría `curl`, pero nunca contra un servidor
   real.

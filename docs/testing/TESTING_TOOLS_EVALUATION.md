@@ -177,8 +177,8 @@ paquete y el código; no se ejecutó.
 
 Ahora usa `ubuntu-26.04`, que trae AFL++ 4.33c hecho para GCC 15, y compila con `gcc-15`.
 
-Además, `calidad.yml` no está en `master`, y GitHub solo ejecuta los trabajos programados y manuales que están en la
-rama principal. **Valgrind, LeakSanitizer y AFL++ no van a correr hasta que se mezcle la rama.**
+`calidad.yml` está en `master` desde el PR #37, pero todavía no se ejecutó: **Valgrind, LeakSanitizer y AFL++ corren
+los lunes o a mano.**
 
 ## Plan
 
@@ -198,14 +198,13 @@ Cada paso es independiente y va en su propio commit. Ninguno cambia la app.
 |---|---|---|
 | 1 | `calidad.yml` usa el GCC con el que se hizo el paquete | ejecutarlo en GitHub |
 | 2 | 91 de 91 pruebas en Windows, sin cambiarlas | nada |
-| 3 | `fuzz_ida_y_vuelta` detecta el error puesto a propósito en CSV, JSON y HTML | comparar resultado, clima y franja del día |
+| 3 | `fuzz_ida_y_vuelta` detecta el error puesto a propósito en CSV, JSON y HTML, y también en resultado, clima y franja del día | nada |
 | 4 | En la muestra original, 23 de 25 en `financiamiento.c` y 20 de 25 en `equipo.c`. En una muestra nueva, 51 y 38 de 75 (antes 36 y 27) | seguir con `equipo.c` |
 | 5 | Trabajo manual `mull`; las cuatro pruebas que usa compilan para Linux con clang 22 | ejecutarlo en GitHub y decidir si se queda |
 
 **El paso 3 encontró dos errores de la app.** Al importar un partido desde CSV, TXT o HTML cambia la franja del día
 («Tarde» vuelve como «Mañana»). Desde JSON se pierden el resultado, el clima y la franja, porque se exportan como texto
-y se leen como números. Ya están corregidos en `fix/mejoras-datos`; al integrarla hay que sumar esos tres campos a
-`describir_partidos`.
+y se leían como números. Se corrigieron en el PR #37, y la prueba ya compara esos tres campos.
 
 **Cuándo revisar esta decisión:** fff, si una prueba necesita comprobar los argumentos de una función propia. gcovr, si
 se quiere un informe HTML. cMocka o Criterion, solo si Unity dejara de mantenerse.
