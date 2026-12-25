@@ -59,7 +59,8 @@ int backup_base_datos_automatico(const char *motivo);
 /**
  * @brief Copia la base abierta a un archivo con la API de backup de SQLite
  *
- * A diferencia de copiar el archivo, incluye lo que todavia esta en el WAL.
+ * A diferencia de copiar el archivo, incluye lo que todavia esta en el WAL y no
+ * lleva la sesion de sincronizacion. Sin conexion abierta, copia DB_PATH.
  *
  * @param dest_path Ruta del archivo destino (se crea o se reemplaza).
  * @return SQLITE_OK si la copia termino; otro codigo SQLite si fallo.

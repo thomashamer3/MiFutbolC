@@ -2740,6 +2740,47 @@ static int copiar_bd_con_backup_api(sqlite3 *destino, sqlite3 *origen)
     return (step_rc == SQLITE_DONE) ? finish_rc : step_rc;
 }
 
+/* SQLITE_OK si existe y SQLITE_ERROR si no: la base de usuarios, o una sin
+ * sincronizacion, no la tiene. */
+static int buscar_tabla_sync(sqlite3 *conn)
+{
+    return sqlite3_table_column_metadata(conn, "main", "sync_config", "clave", NULL, NULL, NULL,
+                                         NULL, NULL);
+}
+
+/* El token de sincronizacion abre la cuenta: no viaja en backups ni en la base
+ * exportada. DELETE FROM sin WHERE, con secure_delete, pone en cero la pagina
+ * entera: tambien borra lo que quedo de tokens anteriores. */
+static int quitar_sesion_sync(sqlite3 *origen, sqlite3 *copia)
+{
+    int rc = buscar_tabla_sync(origen);
+    if (rc != SQLITE_OK)
+    {
+        return rc == SQLITE_ERROR ? SQLITE_OK : rc;
+    }
+    sqlite3_stmt *stmt = NULL;
+    rc = sqlite3_prepare_v2(origen, "SELECT 1 FROM sync_config WHERE clave = 'token'", -1, &stmt, NULL);
+    if (rc != SQLITE_OK)
+    {
+        return rc;
+    }
+    rc = sqlite3_step(stmt);
+    sqlite3_finalize(stmt);
+    if (rc != SQLITE_ROW)
+    {
+        return rc == SQLITE_DONE ? SQLITE_OK : rc;
+    }
+    return sqlite3_exec(copia,
+                        "PRAGMA secure_delete = ON;"
+                        "PRAGMA temp_store = MEMORY;"
+                        "BEGIN;"
+                        "CREATE TEMP TABLE resto AS SELECT * FROM main.sync_config WHERE clave <> 'token';"
+                        "DELETE FROM main.sync_config;"
+                        "INSERT INTO main.sync_config SELECT * FROM temp.resto;"
+                        "COMMIT;",
+                        NULL, NULL, NULL);
+}
+
 static int copiar_a_ruta(sqlite3 *origen, const char *path)
 {
     sqlite3 *dest_db = NULL;
@@ -2747,6 +2788,10 @@ static int copiar_a_ruta(sqlite3 *origen, const char *path)
     if (rc == SQLITE_OK)
     {
         rc = copiar_bd_con_backup_api(dest_db, origen);
+    }
+    if (rc == SQLITE_OK)
+    {
+        rc = quitar_sesion_sync(origen, dest_db);
     }
     sqlite3_close(dest_db);
     return rc;
@@ -2825,7 +2870,18 @@ int db_backup_de(sqlite3 *origen, const char *dest_path)
 
 int db_backup_a_archivo(const char *dest_path)
 {
-    return db_backup_de(db, dest_path);
+    if (db)
+    {
+        return db_backup_de(db, dest_path);
+    }
+    sqlite3 *origen = NULL;
+    int rc = sqlite3_open_v2(DB_PATH, &origen, SQLITE_OPEN_READWRITE, NULL);
+    if (rc == SQLITE_OK)
+    {
+        rc = db_backup_de(origen, dest_path);
+    }
+    sqlite3_close(origen);
+    return rc;
 }
 
 /* PRAGMA quick_check sobre `conn`. Devuelve 1 si el resultado es "ok" y deja
@@ -2917,6 +2973,12 @@ DbRestaurarResultado db_restaurar_desde_archivo(const char *source_path, char *d
         return DB_RESTAURAR_ORIGEN_INVALIDO;
     }
 
+    int hay_sesion = buscar_tabla_sync(db) == SQLITE_OK &&
+                     sqlite3_exec(db, "DROP TABLE IF EXISTS temp.sesion;"
+                                  "CREATE TEMP TABLE sesion AS SELECT * FROM main.sync_config"
+                                  " WHERE clave IN ('token', 'user_id', 'url_local', 'url_remota')"
+                                  " AND valor <> '';", NULL, NULL, NULL) == SQLITE_OK;
+
     int rc = copiar_bd_con_backup_api(db, origen);
     if (rc == SQLITE_READONLY)
     {
@@ -2938,6 +3000,34 @@ DbRestaurarResultado db_restaurar_desde_archivo(const char *source_path, char *d
     if (!verificar_integridad_conexion(db, detalle, detalle_size))
     {
         return DB_RESTAURAR_FALLO_COPIA;
+    }
+
+    /* El archivo puede traer la sesion de otra persona. La abierta sigue solo si es de
+     * la misma cuenta y de los mismos servidores: el token se envia a esas direcciones. */
+    rc = buscar_tabla_sync(db);
+    if (rc == SQLITE_OK)
+    {
+        rc = sqlite3_exec(db, "DELETE FROM main.sync_config WHERE clave = 'token'", NULL, NULL, NULL);
+        if (rc == SQLITE_OK && hay_sesion)
+        {
+            rc = sqlite3_exec(db, "INSERT INTO main.sync_config SELECT * FROM temp.sesion"
+                              " WHERE clave = 'token'"
+                              " AND EXISTS (SELECT 1 FROM temp.sesion s JOIN main.sync_config c"
+                              " ON c.clave = s.clave AND c.valor = s.valor WHERE s.clave = 'user_id')"
+                              " AND NOT EXISTS (SELECT clave, valor FROM main.sync_config"
+                              " WHERE clave IN ('url_local', 'url_remota') AND valor <> ''"
+                              " EXCEPT SELECT clave, valor FROM temp.sesion)",
+                              NULL, NULL, NULL);
+        }
+    }
+    else if (rc == SQLITE_ERROR)
+    {
+        rc = SQLITE_OK;
+    }
+    sqlite3_exec(db, "DROP TABLE IF EXISTS temp.sesion", NULL, NULL, NULL);
+    if (rc != SQLITE_OK)
+    {
+        return DB_RESTAURAR_FALLO_MIGRACION;
     }
 
     /* Una base restaurada puede venir con un esquema mas viejo. */
@@ -2965,58 +3055,7 @@ void exportar_base_datos(void)
         return;
     }
 
-    if (!db)
-    {
-        // Fallback cuando no hay conexion abierta.
-        const char *source_path = DB_PATH;
-        CopyResult result = copiar_archivo(source_path, dest_path);
-        if (result == COPY_SRC_ERROR)
-        {
-            LOG_ERROR_CONSOLE_LOG_FMT("EXPORT", "Error: No se encontro la base de datos en:\n%s",
-                                      "No se encontro DB origen para exportar: %.980s",
-                                      source_path);
-            pause_console();
-            return;
-        }
-
-        if (result == COPY_DST_ERROR)
-        {
-            LOG_ERROR_CONSOLE_LOG_FMT("EXPORT", "Error creando archivo destino:\n%s",
-                                      "No se pudo abrir DB destino para exportar: %.977s",
-                                      dest_path);
-            pause_console();
-            return;
-        }
-
-        printf("Base de datos exportada a:\n%s\n", dest_path);
-        snprintf(log_buf_, sizeof(log_buf_), "Exportacion finalizada (copia directa): %.983s",
-                 dest_path);
-        app_log_write("INFO", "EXPORT", log_buf_);
-        pause_console();
-        return;
-    }
-
-    // Exportacion segura con SQLite backup API (evita errores por archivo en
-    // uso).
-    sqlite3 *dest_db = NULL;
-    if (sqlite3_open(dest_path, &dest_db) != SQLITE_OK)
-    {
-        ui_error("Error abriendo base de datos destino:\n%s\n", dest_path);
-        snprintf(log_buf_, sizeof(log_buf_), "Error abriendo DB destino (%.700s): %.260s",
-                 dest_path, sqlite3_errmsg(dest_db));
-        app_log_write("ERROR", "EXPORT", log_buf_);
-        if (dest_db)
-        {
-            sqlite3_close(dest_db);
-        }
-        pause_console();
-        return;
-    }
-
-    int final_rc = copiar_bd_con_backup_api(dest_db, db);
-
-    sqlite3_close(dest_db);
-
+    int final_rc = db_backup_a_archivo(dest_path);
     if (final_rc != SQLITE_OK)
     {
         ui_error("Error exportando base de datos (SQLite backup): %s\n", sqlite3_errstr(final_rc));
@@ -3105,15 +3144,8 @@ static int construir_ruta_backup(char *dest_path, size_t tam, const char *backup
     return 1;
 }
 
-/* Copia la base a @p dest_path. Con la conexion abierta se usa la API de
- * backup: copiar el archivo crudo dejaria afuera lo que todavia esta en el WAL. */
-static int copiar_base_a_backup(const char *source_path, const char *dest_path)
+static int copiar_base_a_backup(const char *dest_path)
 {
-    if (!db)
-    {
-        return copiar_archivo(source_path, dest_path) == COPY_OK;
-    }
-
     int rc = db_backup_a_archivo(dest_path);
     if (rc != SQLITE_OK)
     {
@@ -3141,7 +3173,7 @@ int backup_base_datos_automatico(const char *motivo)
         return 0;
     }
 
-    if (!copiar_base_a_backup(source_path, dest_path))
+    if (!copiar_base_a_backup(dest_path))
     {
         LOG_ERROR_CONSOLE_MSG_LOG_FMT("BACKUP", get_text("backup_failed"),
                                       "Fallo copia de backup desde %.470s hacia %.470s",

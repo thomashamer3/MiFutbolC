@@ -17,6 +17,7 @@
 #include "helpers/mono.h"
 #include "mocks/mock_sistema.h"
 #include "db.h"
+#include "sync.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -249,6 +250,95 @@ static void test_exportar_sin_conexion_copia_archivo(void)
     remove(ruta);
 }
 
+/* ------------------------------------------------------------------ */
+/* La sesion de sincronizacion no viaja en las copias                 */
+/* ------------------------------------------------------------------ */
+
+/* Dos tokens seguidos: del primero queda el resto en el hueco de la pagina. */
+static void iniciar_sesion(const char *usuario)
+{
+    TEST_ASSERT_TRUE(sync_init_db());
+    TEST_ASSERT_TRUE(sync_config_set("user_id", usuario));
+    TEST_ASSERT_TRUE(sync_config_set("url_remota", "https://ejemplo.test"));
+    TEST_ASSERT_TRUE(sync_config_set("token", "SESION-VIEJA-larga-para-dejar-un-hueco-en-la-pagina"));
+    TEST_ASSERT_TRUE(sync_config_set("token", "SESION-ACTUAL"));
+}
+
+static int archivo_contiene(const char *ruta, const char *texto)
+{
+    size_t largo = 0;
+    size_t n = strlen(texto);
+    char *datos = entorno_leer(ruta, &largo);
+    TEST_ASSERT_NOT_NULL_MESSAGE(datos, ruta);
+    int esta = 0;
+    for (size_t i = 0; !esta && i + n <= largo; i++)
+    {
+        esta = memcmp(datos + i, texto, n) == 0;
+    }
+    free(datos);
+    return esta;
+}
+
+static void comprobar_copia_sin_sesion(const char *ruta)
+{
+    TEST_ASSERT_FALSE(archivo_contiene(ruta, "SESION-"));
+    TEST_ASSERT_TRUE(archivo_contiene(ruta, "https://ejemplo.test"));
+}
+
+static void test_las_copias_no_llevan_la_sesion(void)
+{
+    char ruta[1100];
+    iniciar_sesion("yo");
+    TEST_ASSERT_EQUAL_INT(SQLITE_OK, db_backup_a_archivo("copia_sesion.db"));
+    comprobar_copia_sin_sesion("copia_sesion.db");
+    remove("copia_sesion.db");
+
+    snprintf(ruta, sizeof(ruta), "%s/mifutbol.db", get_export_dir());
+    mono_guion(envoltura_exportar, "\n");
+    comprobar_copia_sin_sesion(ruta);
+    remove(ruta);
+
+    /* La base en uso conserva la suya. */
+    TEST_ASSERT_EQUAL_STRING("SESION-ACTUAL",
+                             entorno_texto("SELECT valor FROM sync_config WHERE clave = 'token'"));
+
+    db_close();
+    mono_guion(envoltura_exportar, "\n");
+    comprobar_copia_sin_sesion(ruta);
+    remove(ruta);
+}
+
+/* Un archivo de una version anterior todavia trae el token de su dueno. */
+static void test_restaurar_no_toma_la_sesion_del_archivo(void)
+{
+    sqlite3 *vieja = NULL;
+    iniciar_sesion("otra-persona");
+    TEST_ASSERT_EQUAL_INT(SQLITE_OK, db_backup_a_archivo("vieja.db"));
+    TEST_ASSERT_EQUAL_INT(SQLITE_OK, sqlite3_open("vieja.db", &vieja));
+    TEST_ASSERT_EQUAL_INT(SQLITE_OK, sqlite3_exec(vieja, "INSERT OR REPLACE INTO sync_config(clave, valor) "
+                          "VALUES('token', 'SESION-AJENA')", NULL, NULL, NULL));
+    TEST_ASSERT_EQUAL_INT(SQLITE_OK, sqlite3_close(vieja));
+
+    TEST_ASSERT_TRUE(sync_config_set("user_id", "yo"));
+    TEST_ASSERT_EQUAL_INT(DB_RESTAURAR_OK, db_restaurar_desde_archivo("vieja.db", NULL, 0));
+    TEST_ASSERT_EQUAL_INT(0, entorno_entero("SELECT COUNT(*) FROM sync_config WHERE clave = 'token'"));
+
+    /* Si la copia es de la misma cuenta, la sesion abierta sigue. */
+    iniciar_sesion("otra-persona");
+    TEST_ASSERT_EQUAL_INT(DB_RESTAURAR_OK, db_restaurar_desde_archivo("vieja.db", NULL, 0));
+    TEST_ASSERT_EQUAL_STRING("SESION-ACTUAL",
+                             entorno_texto("SELECT valor FROM sync_config WHERE clave = 'token'"));
+
+    /* Con otro servidor no: el token se enviaria a la direccion que trae el archivo. */
+    TEST_ASSERT_EQUAL_INT(SQLITE_OK, sqlite3_open("vieja.db", &vieja));
+    TEST_ASSERT_EQUAL_INT(SQLITE_OK, sqlite3_exec(vieja, "UPDATE sync_config SET valor = 'https://otro.test' "
+                          "WHERE clave = 'url_remota'", NULL, NULL, NULL));
+    TEST_ASSERT_EQUAL_INT(SQLITE_OK, sqlite3_close(vieja));
+    TEST_ASSERT_EQUAL_INT(DB_RESTAURAR_OK, db_restaurar_desde_archivo("vieja.db", NULL, 0));
+    TEST_ASSERT_EQUAL_INT(0, entorno_entero("SELECT COUNT(*) FROM sync_config WHERE clave = 'token'"));
+    remove("vieja.db");
+}
+
 int main(void)
 {
     if (!entorno_abrir("db_flujos"))
@@ -272,6 +362,8 @@ int main(void)
     RUN_TEST(test_resolve_image_parametros);
     RUN_TEST(test_directorios_no_nulos);
     RUN_TEST(test_exportar_sin_conexion_copia_archivo);
+    RUN_TEST(test_las_copias_no_llevan_la_sesion);
+    RUN_TEST(test_restaurar_no_toma_la_sesion_del_archivo);
     int fallos = UNITY_END();
     entorno_cerrar();
     return fallos;

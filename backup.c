@@ -297,22 +297,12 @@ static int preparar_backup_paths(const char *descripcion, char *backup_dir, char
     return 1;
 }
 
-static int ejecutar_backup_db(const char *dest_path, const char *db_path)
+static int ejecutar_backup_db(const char *dest_path)
 {
-    if (db)
+    if (db_backup_a_archivo(dest_path) != SQLITE_OK)
     {
-        // Ya usaba la API de backup; ahora comparte el helper de db.c.
-        if (db_backup_a_archivo(dest_path) != SQLITE_OK)
-        {
-            ui_error("Error: Fallo la copia de seguridad SQLite.\n");
-            app_log_event("BACKUP", "Fallo backup via SQLite backup API");
-            return 0;
-        }
-    }
-    else if (!app_copy_binary_file(db_path, dest_path))
-    {
-        ui_error("Error: No se pudo copiar la base de datos.\n");
-        app_log_event("BACKUP", "Fallo copia directa del archivo DB");
+        ui_error("Error: Fallo la copia de seguridad SQLite.\n");
+        app_log_event("BACKUP", "Fallo backup via SQLite backup API");
         return 0;
     }
     return 1;
@@ -374,7 +364,7 @@ int crear_backup(const char *descripcion)
         return 0;
     }
 
-    if (!ejecutar_backup_db(dest_path, db_path))
+    if (!ejecutar_backup_db(dest_path))
     {
         return 0;
     }
