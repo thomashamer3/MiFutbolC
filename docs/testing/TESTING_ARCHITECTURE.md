@@ -32,7 +32,7 @@ final saldría con los ganchos de prueba (pasó en el instalador de la 4.8.0).
 | `stress/` | 20.000 partidos, textos de 1 MB, 200 aperturas seguidas |
 | `concurrency/` | cuatro procesos sobre la misma base, bloqueos, copia durante una escritura |
 | `portability/` | rutas, tamaños de enteros, fechas y codificación |
-| `fuzz/` | seis objetivos con corpus; el mismo código sirve para CTest, libFuzzer y AFL++ |
+| `fuzz/` | siete objetivos con corpus, uno de ellos una propiedad (exportar e importar un partido lo deja igual); el mismo código sirve para CTest, libFuzzer y AFL++ |
 | `performance/` | tiempos, memoria y uso de índices, con línea de base |
 
 No hay `benchmarks/` ni `reports/` aparte: los benchmarks son `performance/` y los reportes se generan en
