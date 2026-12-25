@@ -17,9 +17,9 @@
 #define MAX_UNDO_HISTORY 50
 
 /**
- * @brief Archivo donde se persiste el historial de undo
+ * @brief Se agrega a la ruta de la base: cada cuenta tiene su propio historial
  */
-#define UNDO_HISTORY_FILE "Exportaciones/undo_history.json"
+#define UNDO_SUFIJO ".undo.json"
 
 /**
  * @brief Tipos de operacion que se pueden deshacer
@@ -102,6 +102,23 @@ void undo_registrar(int tipo, const char *tabla, int registro_id,
 int undo_ejecutar(void);
 
 /**
+ * @brief Borra una fila y la anota para poder recuperarla con Deshacer
+ *
+ * Solo para filas de las que no depende ninguna otra: se recupera la fila sola.
+ *
+ * @param tabla Tabla, escrita en el codigo (va dentro del SQL)
+ * @param id ID de la fila
+ * @param descripcion Texto que se ve en el historial
+ * @return 1 si la fila existia y se borro
+ */
+int undo_borrar_fila(const char *tabla, int id, const char *descripcion);
+
+/**
+ * @brief Menu de Ajustes: ver el historial, deshacer lo ultimo o vaciarlo
+ */
+void menu_undo(void);
+
+/**
  * @brief Muestra el historial completo de operaciones disponibles para deshacer
  *
  * Lista todas las entradas con su indice, tipo, tabla, ID, descripcion
@@ -120,14 +137,14 @@ void undo_limpiar(void);
  * @brief Guarda el historial de undo en el archivo JSON
  *
  * Serializa todas las entradas como un array JSON y las escribe
- * en UNDO_HISTORY_FILE dentro del directorio de exportaciones.
+ * junto a la base de datos de la cuenta (ver UNDO_SUFIJO).
  */
 void undo_guardar(void);
 
 /**
  * @brief Carga el historial de undo desde el archivo JSON
  *
- * Lee UNDO_HISTORY_FILE y pobla el arreglo interno de entradas.
+ * Lee ese archivo y pobla el arreglo interno de entradas.
  * Si el archivo no existe, el historial comienza vacio.
  */
 void undo_cargar(void);

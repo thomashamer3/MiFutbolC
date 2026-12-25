@@ -8,6 +8,7 @@ La última versión publicada es la 4.8.1.
 
 ### Agregado
 - **La lista de usuarios tiene copia de seguridad.** Al entrar se copia junto a las demás, en `Documentos\MiFutbolC\Backups\users.db`. Si la lista se pierde, la app ofrece recuperarla. Una cuenta eliminada a pedido no vuelve.
+- **Deshacer funciona.** En Ajustes → Deshacer puedes recuperar lo último que borraste: lesiones, transacciones, tiendas, amigos, media, equipamiento, hábitos, sesiones mentales y estadísticas de química. Antes esa pantalla siempre estaba vacía. Cada cuenta tiene su propio historial.
 - **Fecha de nacimiento de cada jugador,** en Equipos → Modificar → jugadores, opción 6. Con ella funciona el aviso "Cumpleaños de jugadores" de Notificaciones, que siempre salía vacío.
 
 ### Cambiado

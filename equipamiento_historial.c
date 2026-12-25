@@ -1,6 +1,7 @@
 #include "equipamiento_historial.h"
 #include "db.h"
 #include "menu.h"
+#include "undo.h"
 #include "utils.h"
 #include <stdbool.h>
 #include <stdio.h>
@@ -386,17 +387,7 @@ void equipamiento_historial_eliminar(void)
         return;
     }
 
-    if (!preparar_stmt(&stmt, "DELETE FROM equipamiento_historial WHERE id = ?"))
-    {
-        mostrar_error_operacion("Equipamiento", "eliminar");
-        return;
-    }
-    sqlite3_bind_int(stmt, 1, id);
-
-    int flag = sqlite3_step(stmt);
-    sqlite3_finalize(stmt);
-
-    if (flag == SQLITE_DONE)
+    if (undo_borrar_fila("equipamiento_historial", id, nombre))
     {
         mostrar_alerta_operacion("Equipamiento", "Eliminado", nombre);
     }

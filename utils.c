@@ -45,6 +45,7 @@ extern char **environ;
 #endif
 
 #include "random_utils.h"
+#include "undo.h"
 
 #ifdef _WIN32
 /* Funcion deshabilitada: evitar maximizar la consola automaticamente
@@ -3305,6 +3306,9 @@ static void eliminar_mi_cuenta_local(void)
     db_close();
     remove(user_db_path);
     remove(user_log_path);
+    char ruta_undo[sizeof(user_db_path) + sizeof(UNDO_SUFIJO)];
+    snprintf(ruta_undo, sizeof(ruta_undo), "%s" UNDO_SUFIJO, user_db_path);
+    remove(ruta_undo);
     exit(0);
 }
 

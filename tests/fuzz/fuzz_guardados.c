@@ -10,6 +10,8 @@
 #include "lang.h"
 #include "recordatorios.h"
 #include "undo.h"
+#include <stdio.h>
+#include <string.h>
 #include <sys/stat.h>
 #ifdef _WIN32
 #include <unistd.h>
@@ -26,6 +28,25 @@ int LLVMFuzzerInitialize([[maybe_unused]] int *argc, [[maybe_unused]] char ***ar
     mkdir("langs", 0700);
 #endif
     return 0;
+}
+
+/* El historial esta junto a la base, que cambia de carpeta en cada proceso. */
+static void escribir_historial(const uint8_t *datos, size_t largo)
+{
+    char dir[1200];
+    snprintf(dir, sizeof(dir), "%s" UNDO_SUFIJO, sqlite3_db_filename(db, "main"));
+    char *nombre = dir + strlen(dir);
+    while (nombre > dir && nombre[-1] != '/' && nombre[-1] != '\\')
+    {
+        nombre--;
+    }
+    if (nombre == dir)
+    {
+        fuzz_archivo(".", nombre, datos, largo);
+        return;
+    }
+    nombre[-1] = '\0';
+    fuzz_archivo(dir, nombre, datos, largo);
 }
 
 static void deshacer(void)
@@ -45,7 +66,7 @@ int LLVMFuzzerTestOneInput(const uint8_t *datos, size_t largo)
     switch (datos[0] % 4)
     {
     case 0:
-        fuzz_archivo(get_export_dir(), "undo_history.json", resto, n);
+        escribir_historial(resto, n);
         undo_cargar();
         undo_mostrar_historial();
         mono_guion(deshacer, "s\n\n");

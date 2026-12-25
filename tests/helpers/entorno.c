@@ -5,6 +5,7 @@
 #include "lang.h"
 #include "settings.h"
 #include "sync.h"
+#include "undo.h"
 #include <ctype.h>
 #include <dirent.h>
 #include <stdio.h>
@@ -179,7 +180,7 @@ int entorno_base_limpia(void)
     char aux[1300];
     snprintf(aux, sizeof(aux), "%s" SEP "recordatorios.json", get_data_dir());
     remove(aux);
-    snprintf(aux, sizeof(aux), "%s" SEP "undo_history.json", get_export_dir());
+    snprintf(aux, sizeof(aux), "%s" UNDO_SUFIJO, g_ruta);
     remove(aux);
     /* Crear el esquema lleva medio segundo: se hace una vez y despues se
      * vuelve a escribir la base recien creada. */

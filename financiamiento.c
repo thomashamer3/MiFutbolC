@@ -12,6 +12,7 @@
 #include <string.h>
 #include <time.h>
 #include "export.h"
+#include "undo.h"
 
 #ifdef _WIN32
 #define PATH_SEP "\\"
@@ -2035,23 +2036,16 @@ void eliminar_transaccion(void)
     }
 
     if (confirmar(
-                "Esta seguro que desea eliminar esta transaccion? Esta accion no se puede deshacer."))
+                "Esta seguro que desea eliminar esta transaccion?"))
     {
-        const char *sql_delete = "DELETE FROM financiamiento WHERE id = ?;";
-        if (preparar_stmt(sql_delete, &stmt))
+        if (undo_borrar_fila("financiamiento", id_transaccion, "Transaccion"))
         {
-            sqlite3_bind_int(stmt, 1, id_transaccion);
-
-            if (sqlite3_step(stmt) == SQLITE_DONE)
-            {
-                mostrar_alerta_operacion("Transacción", "Eliminada", NULL);
-            }
-            else
-            {
-                ui_error("Error al eliminar la transaccion: %s\n", sqlite3_errmsg(db));
-                pause_console();
-            }
-            sqlite3_finalize(stmt);
+            mostrar_alerta_operacion("Transacción", "Eliminada", NULL);
+        }
+        else
+        {
+            ui_error("Error al eliminar la transaccion.\n");
+            pause_console();
         }
     }
     else

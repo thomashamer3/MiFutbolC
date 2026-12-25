@@ -122,7 +122,7 @@ static void test_historial_de_deshacer_modificado_a_mano(void)
 {
     entorno_sql("INSERT INTO camiseta(id, nombre) VALUES(1, 'Roja')");
     char ruta[1200];
-    app_build_path(ruta, sizeof(ruta), get_export_dir(), "undo_history.json");
+    snprintf(ruta, sizeof(ruta), "%s" UNDO_SUFIJO, entorno_ruta_db());
     static const char json[] =
         "[{\"tipo\":2,\"tabla\":\"camiseta SET nombre='X'; --\",\"registro_id\":1,"
         "\"descripcion\":\"x\",\"datos_antes\":\"{\\\"nombre\\\":\\\"Y\\\"}\"},"

@@ -136,8 +136,7 @@ DEFINE_ABRIR_DESDE_SETTINGS(export_ods, "EXPORT_ODS", "Exportacion ODS", menu_ex
 static void abrir_undo_desde_settings(void)
 {
     app_log_event("UNDO", "Ingreso a Deshacer desde Ajustes");
-    undo_mostrar_historial();
-    pause_console();
+    menu_undo();
 }
 
 static void habilitar_menus_basicos_custom(void)

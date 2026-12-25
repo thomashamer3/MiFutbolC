@@ -4,6 +4,7 @@
 #include "menu.h"
 #include "partido.h"
 #include "settings.h"
+#include "undo.h"
 #include "utils.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -728,18 +729,7 @@ static void eliminar_estadistica_quimica_jugador(void)
         return;
     }
 
-    sqlite3_stmt *stmt;
-    const char *sql = "DELETE FROM quimica_jugador_estadistica WHERE id = ?";
-
-    if (!preparar_stmt_con_mensaje(&stmt, sql))
-    {
-        pause_console();
-        return;
-    }
-
-    sqlite3_bind_int(stmt, 1, estadistica_id);
-
-    if (sqlite3_step(stmt) == SQLITE_DONE)
+    if (undo_borrar_fila("quimica_jugador_estadistica", estadistica_id, "Quimica de un jugador"))
     {
         ui_exito("Estadistica eliminada correctamente.\n");
     }
@@ -748,7 +738,6 @@ static void eliminar_estadistica_quimica_jugador(void)
         ui_error("No se pudo eliminar la estadistica.\n");
     }
 
-    sqlite3_finalize(stmt);
     pause_console();
 }
 

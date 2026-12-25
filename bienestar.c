@@ -2,6 +2,7 @@
 #include "db.h"
 #include "export_pdf.h"
 #include "menu.h"
+#include "undo.h"
 #include "utils.h"
 #include <math.h>
 #include <ctype.h>
@@ -319,6 +320,13 @@ static void finalizar_ejecucion(sqlite3_stmt *stmt, const char *ok_msg, const ch
     }
 
     sqlite3_finalize(stmt);
+    pause_console();
+}
+
+static void borrar_fila_e_informar(const char *tabla, int id, const char *descripcion,
+                                   const char *ok_msg, const char *err_msg)
+{
+    ui_printf("%s\n", undo_borrar_fila(tabla, id, descripcion) ? ok_msg : err_msg);
     pause_console();
 }
 
@@ -986,16 +994,8 @@ static void eliminar_habito(void)
         return;
     }
 
-    const char *sql = "DELETE FROM bienestar_habito WHERE id = ?";
-    sqlite3_stmt *stmt;
-    if (!preparar_stmt_con_mensaje(&stmt, sql, "Error preparando eliminacion."))
-    {
-        return;
-    }
-
-    sqlite3_bind_int(stmt, 1, habito_id);
-
-    finalizar_ejecucion(stmt, "Registro eliminado.", "Error eliminando registro.");
+    borrar_fila_e_informar("bienestar_habito", habito_id, "Registro de habitos",
+                           "Registro eliminado.", "Error eliminando registro.");
 }
 
 static void mostrar_mentalidad_habitos(void)
@@ -1569,16 +1569,8 @@ static void eliminar_sesion_mental(void)
         return;
     }
 
-    const char *sql = "DELETE FROM bienestar_sesion_mental WHERE id = ?";
-    sqlite3_stmt *stmt;
-    if (!preparar_stmt_con_mensaje(&stmt, sql, "Error preparando eliminacion."))
-    {
-        return;
-    }
-
-    sqlite3_bind_int(stmt, 1, sesion_id);
-
-    finalizar_ejecucion(stmt, "Sesion mental eliminada.", "Error eliminando sesion mental.");
+    borrar_fila_e_informar("bienestar_sesion_mental", sesion_id, "Sesion mental",
+                           "Sesion mental eliminada.", "Error eliminando sesion mental.");
 }
 
 static void sesiones_antes_despues_partido(void)

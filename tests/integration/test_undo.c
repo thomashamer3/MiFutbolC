@@ -9,6 +9,9 @@
 #include "mocks/mock_sistema.h"
 #include "undo.h"
 #include "db.h"
+#include "financiamiento.h"
+#include "lesion.h"
+#include "tienda.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -23,7 +26,7 @@ static void accion_undo_ejecutar(void)
 
 static void ruta_historial(char *buf, size_t tam)
 {
-    snprintf(buf, tam, "%s/undo_history.json", get_export_dir());
+    snprintf(buf, tam, "%s" UNDO_SUFIJO, entorno_ruta_db());
 }
 
 static void fijar_historial(const char *contenido)
@@ -53,6 +56,15 @@ static int contar_subcadena(const char *texto, const char *sub)
         p += l;
     }
     return n;
+}
+
+/* La app crea esta tabla al entrar a su menu. */
+static void tienda_con_id(int id, const char *nombre)
+{
+    char sql[200];
+    mono_guion(menu_tiendas, "0\n");
+    snprintf(sql, sizeof(sql), "INSERT INTO tienda (id, nombre) VALUES (%d, '%s')", id, nombre);
+    entorno_sql(sql);
 }
 
 static void crear_dependencias(void)
@@ -382,6 +394,72 @@ static void test_registrar_datos_invalidos(void)
     TEST_ASSERT_TRUE(strstr(mono_salida(), "No hay operaciones para deshacer.") != NULL);
 }
 
+/* 17. Lo borrado desde su pantalla vuelve igual con Deshacer */
+static void test_borrar_y_recuperar_desde_las_pantallas(void)
+{
+    tienda_con_id(4, "La Casaca");
+    entorno_sql("INSERT INTO lesion (id, jugador, tipo, descripcion, fecha) "
+                "VALUES (7, 'Ana', 'Esguince', 'tobillo ñ \"izq\"', '2024-05-01')");
+    entorno_sql("INSERT INTO financiamiento (id, fecha, tipo, categoria, descripcion, monto) "
+                "VALUES (3, '2024-05-02', 1, 0, 'cuota', 1500)");
+    char *lesion = undo_tomar_snapshot("lesion", 7);
+    char *gasto = undo_tomar_snapshot("financiamiento", 3);
+
+    mono_guion(eliminar_tienda, "\n4\ns\n\n");
+    mono_guion(eliminar_lesion, "0\n7\ns\n\n");
+    mono_guion(eliminar_transaccion, "3\ns\n\n");
+    TEST_ASSERT_EQUAL_INT(0, (int)entorno_entero("SELECT (SELECT COUNT(*) FROM tienda) + (SELECT COUNT(*) FROM lesion)"
+                                                 " + (SELECT COUNT(*) FROM financiamiento)"));
+
+    /* Sigue disponible despues de cerrar y volver a abrir la app. */
+    undo_init();
+    mono_guion(menu_undo, "1\n\n2\ns\n\n2\ns\n\n2\ns\n\n0\n");
+
+    TEST_ASSERT_EQUAL_STRING("La Casaca", entorno_texto("SELECT nombre FROM tienda WHERE id = 4"));
+    char *lesion_despues = undo_tomar_snapshot("lesion", 7);
+    char *gasto_despues = undo_tomar_snapshot("financiamiento", 3);
+    TEST_ASSERT_EQUAL_STRING(lesion, lesion_despues);
+    TEST_ASSERT_EQUAL_STRING(gasto, gasto_despues);
+    free(lesion);
+    free(gasto);
+    free(lesion_despues);
+    free(gasto_despues);
+}
+
+/* 18. Cancelar el borrado no anota nada */
+static void test_borrado_cancelado_no_se_anota(void)
+{
+    tienda_con_id(1, "Uno");
+    mono_guion(eliminar_tienda, "\n1\nn\n\n");
+    mono_guion(undo_mostrar_historial, "\n");
+    TEST_ASSERT_NULL(strstr(mono_salida(), "Total:"));
+}
+
+/* 19. Si otro registro ocupa ese ID, lo recuperado toma uno nuevo */
+static void test_deshacer_con_el_id_ocupado(void)
+{
+    tienda_con_id(1, "Vieja");
+    TEST_ASSERT_EQUAL_INT(1, undo_borrar_fila("tienda", 1, "Tienda"));
+    tienda_con_id(1, "Nueva");
+    mono_guion(accion_undo_ejecutar, "s\n\n");
+    TEST_ASSERT_EQUAL_INT(1, g_resultado);
+    TEST_ASSERT_EQUAL_STRING("Nueva", entorno_texto("SELECT nombre FROM tienda WHERE id = 1"));
+    TEST_ASSERT_EQUAL_INT(1, (int)entorno_entero("SELECT COUNT(*) FROM tienda WHERE nombre = 'Vieja'"));
+}
+
+/* 20. Si un backup restaurado ya devolvio la fila, no se duplica */
+static void test_deshacer_lo_que_ya_volvio(void)
+{
+    tienda_con_id(1, "Vieja");
+    undo_borrar_fila("tienda", 1, "Tienda");
+    tienda_con_id(1, "Vieja");
+    mono_guion(accion_undo_ejecutar, "s\n\n");
+    TEST_ASSERT_EQUAL_INT(1, (int)entorno_entero("SELECT COUNT(*) FROM tienda"));
+    TEST_ASSERT_NOT_NULL(strstr(mono_salida(), "ya esta en la base"));
+    mono_guion(accion_undo_ejecutar, "\n");
+    TEST_ASSERT_NOT_NULL(strstr(mono_salida(), "No hay operaciones para deshacer."));
+}
+
 int main(void)
 {
     if (!entorno_abrir("undo"))
@@ -406,6 +484,10 @@ int main(void)
     RUN_TEST(test_cargar_entrada_con_campos_por_defecto);
     RUN_TEST(test_historial_tope_maximo);
     RUN_TEST(test_registrar_datos_invalidos);
+    RUN_TEST(test_borrar_y_recuperar_desde_las_pantallas);
+    RUN_TEST(test_borrado_cancelado_no_se_anota);
+    RUN_TEST(test_deshacer_con_el_id_ocupado);
+    RUN_TEST(test_deshacer_lo_que_ya_volvio);
     int fallos = UNITY_END();
 
     entorno_cerrar();

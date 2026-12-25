@@ -1,6 +1,7 @@
 #include "tienda.h"
 #include "db.h"
 #include "menu.h"
+#include "undo.h"
 #include "utils.h"
 #include <stdio.h>
 
@@ -451,23 +452,13 @@ void eliminar_tienda(void)
     if (!confirmar("Seguro que deseas eliminar esta tienda?"))
         return;
 
-    sqlite3_stmt *stmt = NULL;
-    const char *sql = "DELETE FROM tienda WHERE id = ?";
-
-    if (preparar_stmt(&stmt, sql))
+    if (undo_borrar_fila("tienda", id, "Tienda"))
     {
-        sqlite3_bind_int(stmt, 1, id);
-
-        if (sqlite3_step(stmt) == SQLITE_DONE)
-        {
-            ui_exito("Tienda eliminada correctamente.\n");
-        }
-        else
-        {
-            ui_error("Error al eliminar la tienda: %s\n", sqlite3_errmsg(db));
-        }
-
-        sqlite3_finalize(stmt);
+        ui_exito("Tienda eliminada correctamente.\n");
+    }
+    else
+    {
+        ui_error("Error al eliminar la tienda.\n");
     }
 
     pause_console();

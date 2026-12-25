@@ -1690,7 +1690,7 @@ Selecciona "24" en el menú principal para acceder al menú de configuración de
 - **12. Actualizar**: ejecutar flujo de actualización.
 - **13. Backup & Restore**: crear y restaurar copias de seguridad de la base de datos.
 - **14. Integridad BD**: verificar la integridad de la base de datos.
-- **15. Deshacer (Undo)**: revertir operaciones recientes.
+- **15. Deshacer (Undo)**: ver el historial, recuperar lo último que borraste o vaciar el historial. Cubre lesiones, transacciones, tiendas, amigos, media, equipamiento, hábitos, sesiones mentales y estadísticas de química. No cubre partidos, equipos, torneos ni temporadas: para esos, restaura un backup.
 - **16. Notificaciones**: ver las notificaciones del sistema.
 
 ### Cambiar Tema de Interfaz
