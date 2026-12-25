@@ -315,6 +315,7 @@ static void test_ver_estado_con_presupuesto(void)
     const char *out = mono_salida();
     TEST_ASSERT_NOT_NULL(strstr(out, "Presupuesto total: $"));
     TEST_ASSERT_NOT_NULL(strstr(out, "20.000"));
+    TEST_ASSERT_NOT_NULL(strstr(out, "Cumplimiento del presupuesto: 10.0%"));
 }
 
 static void test_mostrar_resumen_financiero_con_datos(void)
@@ -349,9 +350,10 @@ static void test_exportar_genera_csv_con_resumen(void)
     TEST_ASSERT_NOT_NULL(d);
     struct dirent *ent;
     int found = 0;
+    int balances = 0;
     while ((ent = readdir(d)) != NULL)
     {
-        if (strncmp(ent->d_name, "financiamiento_", 15) == 0 && strstr(ent->d_name, ".csv"))
+        if (strncmp(ent->d_name, "financiamiento_", 15) == 0)
         {
             char ruta[400];
             snprintf(ruta, sizeof(ruta), "%s/%s", dir, ent->d_name);
@@ -362,12 +364,13 @@ static void test_exportar_genera_csv_con_resumen(void)
             {
                 found = 1;
             }
+            balances += c && (strstr(c, "Balance Neto: $3.000") || strstr(c, "<th>Balance Neto</th><td>$3.000</td>"));
             free(c);
-            if (found) break;
         }
     }
     closedir(d);
     TEST_ASSERT_TRUE(found);
+    TEST_ASSERT_EQUAL_INT(2, balances); /* TXT y HTML */
 }
 
 static void test_listar_muestra_el_balance_y_el_item(void)

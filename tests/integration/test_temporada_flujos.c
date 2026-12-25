@@ -164,7 +164,7 @@ static void test_mostrar_resumen_mensual(void)
                 "total_goles, promedio_goles_partido, partidos_ganados, partidos_empatados, "
                 "partidos_perdidos, total_lesiones, total_gastos, total_ingresos, "
                 "fecha_generacion) "
-                "VALUES (1, '2024-05', 1, 4, 4.0, 1, 0, 0, 0, 0, 0, '2024-05-31');");
+                "VALUES (1, '2024-05', 1, 4, 4.0, 1, 0, 0, 0, 1200, 5000, '2024-05-31');");
     /* pause_console consume 1 linea vacia */
     MonoFin fin = mono_guion(envolver_mostrar_mensual_05, "\n");
     TEST_ASSERT_EQUAL_INT(MONO_OK, fin);
@@ -172,6 +172,7 @@ static void test_mostrar_resumen_mensual(void)
     TEST_ASSERT_NOT_NULL(strstr(out, "TEMPORADA: T24"));
     TEST_ASSERT_NOT_NULL(strstr(out, "Total jugados: 1"));
     TEST_ASSERT_NOT_NULL(strstr(out, "Goles totales: 4"));
+    TEST_ASSERT_NOT_NULL(strstr(out, "Balance: $3800.00"));
 }
 
 static void test_mostrar_resumen_mensual_inexistente(void)

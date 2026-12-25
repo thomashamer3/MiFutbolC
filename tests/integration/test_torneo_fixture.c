@@ -272,6 +272,8 @@ void test_ver_tabla_posiciones_ordena_por_puntos_y_diferencia(void)
     TEST_ASSERT_NOT_NULL(strstr(out, " 1. Alfa"));
     TEST_ASSERT_NOT_NULL(strstr(out, " 2. Beta"));
     TEST_ASSERT_NOT_NULL(strstr(out, " 3. Gama"));
+    TEST_ASSERT_NOT_NULL(strstr(out, "GF: 5 GC: 2 DG: +3"));
+    TEST_ASSERT_NOT_NULL(strstr(out, "GF: 1 GC: 4 DG: -3"));
 }
 
 void test_estado_equipos_muestra_grupos_y_marcas(void)
