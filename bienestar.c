@@ -2843,16 +2843,14 @@ static void eliminar_control_medico(void)
         return;
     }
 
-    const char *sql = "DELETE FROM bienestar_control_medico WHERE id = ?";
-    sqlite3_stmt *stmt;
-    if (!preparar_stmt_con_mensaje(&stmt, sql, "Error preparando eliminacion."))
+    static const char *const sqls[] = {"DELETE FROM bienestar_estudio_archivo WHERE control_id = ?;",
+                                       "DELETE FROM bienestar_control_medico WHERE id = ?;", NULL
+                                      };
+    if (db_ejecutar_todas_por_id(sqls, ctrl_id))
     {
-        return;
+        ui_printf_centered_line("Control medico eliminado.");
     }
-
-    sqlite3_bind_int(stmt, 1, ctrl_id);
-
-    finalizar_ejecucion(stmt, "Control medico eliminado.", "Error eliminando control medico.");
+    pause_console();
 }
 
 /* ========== ARCHIVOS ADJUNTOS A CONTROLES MEDICOS ========== */

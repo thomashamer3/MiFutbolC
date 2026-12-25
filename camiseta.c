@@ -665,11 +665,8 @@ static int eliminar_camiseta_en_transaccion(int camiseta_id, int destino, int bo
         }
     }
 
-    /* foreign_keys esta apagado: el ON DELETE SET NULL de inventario_item no corre solo. */
     ok = ok &&
          ejecutar_paso_borrado("DELETE FROM lesion WHERE camiseta_id = ?", camiseta_id, 0, 0) &&
-         ejecutar_paso_borrado("UPDATE inventario_item SET camiseta_id = NULL WHERE camiseta_id = ?",
-                               camiseta_id, 0, 0) &&
          ejecutar_paso_borrado("DELETE FROM camiseta WHERE id = ?", camiseta_id, 0, 1);
 
     if (!ok)

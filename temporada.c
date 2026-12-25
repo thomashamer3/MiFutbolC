@@ -596,39 +596,21 @@ void eliminar_temporada(void)
 
     if (confirmar("Esta seguro de eliminar esta temporada? Se perderan todos los datos asociados."))
     {
-        sqlite3_stmt *stmt = NULL;
-
-        int ok = sqlite3_exec(db, "BEGIN IMMEDIATE;", NULL, NULL, NULL) == SQLITE_OK;
-
         // Eliminar registros relacionados
-        const char *sqls[] = {"DELETE FROM torneo_temporada WHERE temporada_id = ?;",
+        static const char *const sqls[] = {"DELETE FROM torneo_temporada WHERE temporada_id = ?;",
                               "DELETE FROM temporada_fase WHERE temporada_id = ?;",
                               "DELETE FROM equipo_temporada_fatiga WHERE temporada_id = ?;",
                               "DELETE FROM jugador_temporada_fatiga WHERE temporada_id = ?;",
                               "DELETE FROM equipo_temporada_evolucion WHERE temporada_id = ?;",
                               "DELETE FROM temporada_resumen WHERE temporada_id = ?;",
+                              "DELETE FROM mensual_resumen WHERE temporada_id = ?;",
                               "DELETE FROM temporada WHERE id = ?;",
                               NULL
                              };
 
-        for (int i = 0; ok && sqls[i] != NULL; i++)
+        if (!db_ejecutar_todas_por_id(sqls, temporada_id))
         {
-            ok = preparar_stmt(sqls[i], &stmt);
-            if (ok)
-            {
-                sqlite3_bind_int(stmt, 1, temporada_id);
-                ok = sqlite3_step(stmt) == SQLITE_DONE;
-                sqlite3_finalize(stmt);
-            }
-        }
-
-        if (!ok || sqlite3_exec(db, "COMMIT;", NULL, NULL, NULL) != SQLITE_OK)
-        {
-            ui_error("No se pudo eliminar la temporada: %s\n", sqlite3_errmsg(db));
-            if (!sqlite3_get_autocommit(db))
-            {
-                sqlite3_exec(db, "ROLLBACK;", NULL, NULL, NULL);
-            }
+            ui_error("No se pudo eliminar la temporada.\n");
             pause_console();
             return;
         }
@@ -930,7 +912,7 @@ void generar_resumen_temporada(int temporada_id)
                              "(temporada_id, total_partidos, total_goles, promedio_goles_partido, "
                              "equipo_campeon_id, mejor_goleador_jugador_id, mejor_goleador_goles, "
                              "total_lesiones, fecha_generacion) "
-                             "VALUES (?, ?, ?, ?, ?, ?, ?, ?, date('now'));";
+                             "VALUES (?, ?, ?, ?, NULLIF(?, -1), NULLIF(?, -1), ?, ?, date('now'));";
 
     if (preparar_stmt(sql_insert, &stmt))
     {
@@ -1617,7 +1599,7 @@ void generar_resumen_mensual(int temporada_id, const char *mes_anio)
         "(temporada_id, mes_anio, total_partidos, total_goles, promedio_goles_partido, "
         "partidos_ganados, partidos_empatados, partidos_perdidos, total_lesiones, "
         "total_gastos, total_ingresos, mejor_equipo_mes, peor_equipo_mes, fecha_generacion) "
-        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, date('now'));";
+        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULLIF(?, -1), NULLIF(?, -1), date('now'));";
 
     if (preparar_stmt(sql_insert, &stmt))
     {

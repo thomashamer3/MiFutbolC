@@ -190,6 +190,9 @@ void input_date_default(const char *msg, const char *default_val, char *buffer, 
 
 void db_stmt_release(sqlite3_stmt *stmt);
 
+/** @brief sqlite3_errmsg(db), con palabras propias para las relaciones entre datos. */
+const char *db_motivo_error(void);
+
 /**
  * @brief Ejecuta y libera una sentencia que guarda algo. Si falla, avisa y devuelve 0: quien
  * llama no debe decir que se guardo.

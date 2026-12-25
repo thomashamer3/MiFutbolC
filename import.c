@@ -372,9 +372,9 @@ static int insertar_lesion(int id, const char *jugador, const char *tipo, const 
                            const char *fecha)
 {
     sqlite3_stmt *stmt;
-    if (!preparar_stmt(/* El archivo no trae la camiseta: 0 es "sin camiseta". */
-                       "INSERT OR IGNORE INTO lesion(id, jugador, tipo, descripcion, fecha, "
-                       "camiseta_id) VALUES(?, ?, ?, ?, ?, 0)",
+    /* El archivo no trae la camiseta. */
+    if (!preparar_stmt("INSERT OR IGNORE INTO lesion(id, jugador, tipo, descripcion, fecha) "
+                       "VALUES(?, ?, ?, ?, ?)",
                        &stmt))
     {
         return 0;

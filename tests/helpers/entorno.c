@@ -224,7 +224,11 @@ const char *entorno_ruta_db(void)
 void entorno_sql(const char *sql)
 {
     char *error = NULL;
-    if (sqlite3_exec(db, sql, NULL, NULL, &error) != SQLITE_OK)
+    /* Los datos de cada prueba traen solo lo que mira: la cancha 1 puede no estar. */
+    sqlite3_exec(db, "PRAGMA foreign_keys = OFF", NULL, NULL, NULL);
+    int rc = sqlite3_exec(db, sql, NULL, NULL, &error);
+    sqlite3_exec(db, "PRAGMA foreign_keys = ON", NULL, NULL, NULL);
+    if (rc != SQLITE_OK)
     {
         static char mensaje[512];
         snprintf(mensaje, sizeof(mensaje), "%s: %s", error ? error : "?", sql);
@@ -321,6 +325,10 @@ static void valor_columna(const char *tabla, const char *col, const char *tipo, 
     {
         snprintf(out, tam, "1");
     }
+    else if (strcmp(tabla, "inventario_item") == 0 && strcmp(col, "estado") == 0)
+    {
+        snprintf(out, tam, "%d", i % 2); /* CHECK(estado IN (0, 1)) */
+    }
     else if (contiene(col, "sorteada") || contiene(col, "borrado") || contiene(col, "eliminado"))
     {
         snprintf(out, tam, "0");
@@ -397,12 +405,22 @@ int entorno_sembrar(int filas)
     }
     sqlite3_finalize(stmt);
 
+    sqlite3_exec(db, "PRAGMA foreign_keys = OFF", NULL, NULL, NULL);
     sqlite3_exec(db, "BEGIN", NULL, NULL, NULL);
     for (int i = 0; i < total; i++)
     {
         ok = sembrar_tabla(tablas[i], filas) && ok;
     }
     sqlite3_exec(db, "COMMIT", NULL, NULL, NULL);
+    sqlite3_exec(db, "PRAGMA foreign_keys = ON", NULL, NULL, NULL);
+    char suelta[200];
+    snprintf(suelta, sizeof(suelta), "%s", entorno_texto("SELECT \"table\" || ' -> ' || parent "
+             "FROM pragma_foreign_key_check LIMIT 1"));
+    if (suelta[0])
+    {
+        fprintf(stderr, "siembra con relaciones rotas: %s\n", suelta);
+        ok = 0;
+    }
     return ok;
 }
 

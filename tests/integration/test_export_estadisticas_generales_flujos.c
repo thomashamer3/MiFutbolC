@@ -220,12 +220,6 @@ void test_html_general_partido_con_camiseta_inexistente_ignora_el_huerfano(void)
     size_t largo = 0;
     char *html;
 
-    if (entorno_entero("PRAGMA foreign_keys") != 0)
-    {
-        TEST_IGNORE_MESSAGE("Claves foraneas activas: no se puede dejar un partido huerfano");
-        return;
-    }
-
     sembrar_base();
     entorno_sql("INSERT INTO partido (id, cancha_id, fecha_hora, goles, asistencias, "
                 "camiseta_id, resultado) VALUES (6, 1, '2024-06-01 20:00', 9, 9, 999, 1)");
@@ -416,12 +410,6 @@ void test_html_por_mes_camiseta_inexistente_no_escribe_tablas(void)
 {
     size_t largo = 0;
     char *html;
-
-    if (entorno_entero("PRAGMA foreign_keys") != 0)
-    {
-        TEST_IGNORE_MESSAGE("Claves foraneas activas: no se puede dejar un partido huerfano");
-        return;
-    }
 
     sembrar_base();
     entorno_sql("INSERT INTO partido (id, cancha_id, fecha_hora, goles, asistencias, "

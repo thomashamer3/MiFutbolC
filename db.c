@@ -707,7 +707,10 @@ enum
     DB_VERSION_BOTIN_SORTEADA = 15,
     DB_VERSION_DROP_MUSIC_COLS = 16,
     DB_VERSION_DROP_REMOVED_MODULES = 17,
-    DB_VERSION_CURRENT = 17
+    DB_VERSION_RELACIONES = 18,
+    /* Subirla con cada cambio de esquema: una base que ya esta en esta version no
+     * se vuelve a revisar al abrir. test_esquema falla si se olvida. */
+    DB_VERSION_CURRENT = 18
 };
 
 static int get_user_version(int *out_version)
@@ -1063,7 +1066,7 @@ static int create_database_schema(void)
         " tipo TEXT NOT NULL,"
         " descripcion TEXT NOT NULL,"
         " fecha TEXT NOT NULL,"
-        " camiseta_id INTEGER NOT NULL,"
+        " camiseta_id INTEGER,"
         " estado TEXT DEFAULT 'Activa',"
         " FOREIGN KEY(camiseta_id) REFERENCES camiseta(id));",
 
@@ -1709,7 +1712,7 @@ static void add_partido_columns(void)
         "ALTER TABLE partido ADD COLUMN " COL_PARTIDO_ASISTENCIAS_DETALLE ";",
         /* Sin estas dos no se puede crear el indice de lesion y la base de una
          * version 2.x no abre. */
-        "ALTER TABLE lesion ADD COLUMN camiseta_id INTEGER NOT NULL DEFAULT 0;",
+        "ALTER TABLE lesion ADD COLUMN camiseta_id INTEGER;",
         "ALTER TABLE lesion ADD COLUMN estado TEXT DEFAULT 'Activa';",
         "ALTER TABLE lesion ADD COLUMN partido_id INTEGER DEFAULT NULL;",
         "ALTER TABLE settings ADD COLUMN image_viewer TEXT DEFAULT '';",
@@ -2116,11 +2119,120 @@ static int create_performance_indexes(void)
     return 1;
 }
 
+/* Una lesion puede no tener camiseta. Se guardaba un 0, que no es ninguna: con las
+ * relaciones activadas tiene que ser NULL. SQLite documenta este camino para sacar un
+ * NOT NULL sin copiar la tabla (lang_altertable.html, seccion 7). */
+static int permitir_lesion_sin_camiseta(void)
+{
+    int version = 0;
+    int ok = 0;
+    sqlite3_stmt *stmt = NULL;
+    char sql[80];
+
+    if (sqlite3_exec(db, "BEGIN IMMEDIATE;", NULL, NULL, NULL) != SQLITE_OK)
+    {
+        return 0;
+    }
+    if (sqlite3_prepare_v2(db, "PRAGMA schema_version;", -1, &stmt, NULL) == SQLITE_OK &&
+            sqlite3_step(stmt) == SQLITE_ROW)
+    {
+        version = sqlite3_column_int(stmt, 0);
+        ok = 1;
+    }
+    sqlite3_finalize(stmt);
+    snprintf(sql, sizeof(sql), "PRAGMA schema_version = %d;", version + 1);
+    ok = ok && sqlite3_exec(db, "PRAGMA writable_schema = ON;", NULL, NULL, NULL) == SQLITE_OK &&
+         sqlite3_exec(db,
+                      "UPDATE sqlite_master SET sql = replace(sql, 'camiseta_id INTEGER NOT NULL', "
+                      "'camiseta_id INTEGER') WHERE type = 'table' AND name = 'lesion';",
+                      NULL, NULL, NULL) == SQLITE_OK &&
+         sqlite3_exec(db, sql, NULL, NULL, NULL) == SQLITE_OK;
+    ok = sqlite3_exec(db, ok ? "COMMIT;" : "ROLLBACK;", NULL, NULL, NULL) == SQLITE_OK && ok;
+    sqlite3_exec(db, "PRAGMA writable_schema = RESET;", NULL, NULL, NULL);
+    return ok;
+}
+
+/* Deja en NULL lo que apunta a algo que no existe, en las columnas que lo permiten.
+ * No borra filas: las que no pueden quedar en NULL se conservan y se anotan. */
+static int soltar_referencias_rotas(void)
+{
+    sqlite3_stmt *stmt = NULL;
+    int ok = sqlite3_prepare_v2(
+                 db,
+                 "SELECT m.name, f.\"from\", f.\"table\", f.\"to\" FROM sqlite_master m, "
+                 "pragma_foreign_key_list(m.name) f, pragma_table_info(m.name) c "
+                 "WHERE m.type = 'table' AND c.name = f.\"from\" AND c.\"notnull\" = 0 AND c.pk = 0;",
+                 -1, &stmt, NULL) == SQLITE_OK;
+    while (ok && sqlite3_step(stmt) == SQLITE_ROW)
+    {
+        const unsigned char *tabla = sqlite3_column_text(stmt, 0);
+        const unsigned char *columna = sqlite3_column_text(stmt, 1);
+        char *sql = sqlite3_mprintf(
+                        "UPDATE \"%w\" SET \"%w\" = NULL WHERE \"%w\" IS NOT NULL AND "
+                        "\"%w\" NOT IN (SELECT \"%w\" FROM \"%w\");",
+                        tabla, columna, columna, columna, sqlite3_column_text(stmt, 3),
+                        sqlite3_column_text(stmt, 2));
+        ok = sql && sqlite3_exec(db, sql, NULL, NULL, NULL) == SQLITE_OK;
+        sqlite3_free(sql);
+    }
+    sqlite3_finalize(stmt);
+
+    if (ok && sqlite3_prepare_v2(db, "SELECT COUNT(*) FROM pragma_foreign_key_check;", -1, &stmt,
+                                 NULL) == SQLITE_OK)
+    {
+        if (sqlite3_step(stmt) == SQLITE_ROW && sqlite3_column_int(stmt, 0) > 0)
+        {
+            snprintf(log_buf_, sizeof(log_buf_), "%d registros apuntan a datos que ya no existen",
+                     sqlite3_column_int(stmt, 0));
+            app_log_write("WARN", "DB", log_buf_);
+        }
+        sqlite3_finalize(stmt);
+    }
+    return ok;
+}
+
+static int db_tiene_datos_usuario(sqlite3 *conn);
+
+/* Copia aparte de la de cada inicio, que se reemplaza al dia siguiente. */
+static int copiar_antes_de_migrar(void)
+{
+    const char *dir = get_backups_dir();
+    char nombre[260] = {0};
+    char archivo[300];
+    char ruta[1024];
+    if (!db_tiene_datos_usuario(db))
+    {
+        return 1;
+    }
+    if (!dir || !app_get_file_name_from_path(DB_PATH, nombre, sizeof(nombre)))
+    {
+        return 0;
+    }
+    snprintf(archivo, sizeof(archivo), "antes_v%d_%s", DB_VERSION_RELACIONES, nombre);
+    app_build_path(ruta, sizeof(ruta), dir, archivo);
+    return db_backup_a_archivo(ruta) == SQLITE_OK;
+}
+
+static int activar_relaciones(int activar)
+{
+    return sqlite3_exec(db, activar ? "PRAGMA foreign_keys = ON;" : "PRAGMA foreign_keys = OFF;",
+                        NULL, NULL, NULL) == SQLITE_OK;
+}
+
 /* Esquema, migraciones, backfills e indices sobre la conexion abierta `db`.
  * Lo usan db_init y la restauracion (una base restaurada puede tener un
  * esquema mas viejo). Cada paso es idempotente. */
 static int aplicar_esquema_y_migraciones(void)
 {
+    int version = 0;
+    get_user_version(&version);
+    activar_relaciones(0);
+    /* Sin copia se sigue igual: la actualizacion no borra nada y no abrir seria peor. */
+    if (version < DB_VERSION_RELACIONES && !copiar_antes_de_migrar())
+    {
+        app_log_write("WARN", "DB", "No se pudo copiar la base antes de actualizarla");
+    }
+
     if (!create_database_schema())
     {
         app_log_write("ERROR", "APP", "Fallo create_database_schema");
@@ -2138,8 +2250,23 @@ static int aplicar_esquema_y_migraciones(void)
         return 0;
     }
 
+    if (version < DB_VERSION_RELACIONES &&
+            (!permitir_lesion_sin_camiseta() || !soltar_referencias_rotas()))
+    {
+        snprintf(log_buf_, sizeof(log_buf_), "Fallo al preparar las relaciones: %s",
+                 sqlite3_errmsg(db));
+        app_log_write("ERROR", "DB", log_buf_);
+        return 0;
+    }
+
     marcar_version_actual();
-    return 1;
+    return activar_relaciones(1);
+}
+
+static int esquema_al_dia(void)
+{
+    int version = 0;
+    return get_user_version(&version) && version == DB_VERSION_CURRENT;
 }
 
 static void backup_al_iniciar(void);
@@ -2167,7 +2294,7 @@ int db_init(void)
         return 0;
     }
 
-    if (!aplicar_esquema_y_migraciones())
+    if (esquema_al_dia() ? !activar_relaciones(1) : !aplicar_esquema_y_migraciones())
     {
         return 0;
     }
@@ -2195,6 +2322,7 @@ void db_close(void)
         {
             sqlite3_finalize(stmt);
         }
+        sqlite3_exec(db, "PRAGMA optimize;", NULL, NULL, NULL);
         sqlite3_close(db);
         db = NULL;
         app_log_write("INFO", "DB", "Conexion SQLite cerrada");

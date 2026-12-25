@@ -190,6 +190,7 @@ static void test_fatiga_jugador_por_minutos(void)
 
 static void test_actualizar_fatiga_equipo(void)
 {
+    ins_temporada(1, "T24");
     ins_torneo(1, "Apertura");
     ins_equipo(1, "Rojos");
     entorno_sql("INSERT INTO equipo_torneo (torneo_id, equipo_id) VALUES (1, 1);");
@@ -207,6 +208,7 @@ static void test_actualizar_fatiga_equipo(void)
 
 static void test_actualizar_fatiga_jugador_sin_lesion(void)
 {
+    ins_temporada(1, "T24");
     ins_torneo(1, "Apertura");
     ins_equipo(1, "Rojos");
     ins_jugador(1, 1, "Juan", 10);
@@ -226,6 +228,7 @@ static void test_actualizar_fatiga_jugador_sin_lesion(void)
 
 static void test_actualizar_fatiga_jugador_con_lesion(void)
 {
+    ins_temporada(1, "T24");
     ins_torneo(1, "Apertura");
     ins_equipo(1, "Rojos");
     ins_jugador(1, 1, "Juan", 10);

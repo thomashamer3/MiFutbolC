@@ -136,10 +136,8 @@ static void test_partidos_muestra_fecha_hora_y_ordena_desc(void)
 static void test_partido_sin_cancha_usa_texto_por_defecto(void)
 {
     entorno_sql("INSERT INTO camiseta (id, nombre, color_principal) VALUES (1, 'Roja', 'Rojo');");
-    entorno_sql("PRAGMA foreign_keys = OFF;");
     entorno_sql("INSERT INTO partido (id, cancha_id, fecha_hora, goles, asistencias, camiseta_id) "
                 "VALUES (1, 99, '2024-07-01 10:00', 1, 0, 1);");
-    entorno_sql("PRAGMA foreign_keys = ON;");
 
     g_busqueda = buscar_en_partidos;
     g_argumento = "roja";

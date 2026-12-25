@@ -24,6 +24,7 @@
 #include "lang.h"
 #include "logros.h"
 #include "partido.h"
+#include "progresion.h"
 #include "recordatorios.h"
 #include "settings.h"
 #include "temporada.h"
@@ -255,6 +256,77 @@ static void finalizar(void)
 }
 
 /* Cada paso se guardaba aparte y sin mirar si habia salido bien. */
+static void sembrar_jugador_con_historia(void)
+{
+    sembrar_equipo(1);
+    entorno_sql("INSERT INTO temporada(id, nombre, anio, fecha_inicio, fecha_fin) "
+                "VALUES(1, 'T', 2026, '2026-01-01', '2026-12-31')");
+    entorno_sql("INSERT INTO jugador_temporada_fatiga(jugador_id, temporada_id, fecha) VALUES(1, 1, '2026-01-02')");
+    entorno_sql("INSERT INTO equipo_temporada_fatiga(equipo_id, temporada_id, fecha) VALUES(1, 1, '2026-01-02')");
+    entorno_sql("INSERT INTO entrenamiento_plan(id, nombre, descripcion) VALUES(1, 'Fuerza', '')");
+    entorno_sql("INSERT INTO progresion_jugador(jugador_id, plan_id, semana) VALUES(1, 1, 1)");
+    entorno_sql("INSERT INTO temporada_resumen(temporada_id, equipo_campeon_id, "
+                "mejor_goleador_jugador_id, fecha_generacion) VALUES(1, 1, 1, '2026-01-02')");
+}
+
+/* equipo.c no lo publica en su .h. */
+void eliminar_jugador_existente(const int *jugadores_ids, const int *jugadores_numeros,
+                                int jugador_count);
+
+static void eliminar_jugador_1(void)
+{
+    eliminar_jugador_existente((const int[]) { 1 }, (const int[]) { 1 }, 1);
+}
+
+/* Con las relaciones activas, lo que depende de lo borrado se va o se suelta antes. */
+static void test_borrar_un_jugador_o_equipo_con_historia(void)
+{
+    sembrar_jugador_con_historia();
+    mono_guion(eliminar_jugador_1, "1\ns\n\n");
+    TEST_ASSERT_EQUAL_INT(0, entorno_entero("SELECT COUNT(*) FROM jugador"));
+    TEST_ASSERT_EQUAL_INT(0, entorno_entero("SELECT COUNT(*) FROM progresion_jugador"));
+    TEST_ASSERT_EQUAL_INT(1, entorno_entero("SELECT COUNT(*) FROM temporada_resumen "
+                                            "WHERE mejor_goleador_jugador_id IS NULL"));
+
+    TEST_ASSERT_TRUE(entorno_base_limpia());
+    sembrar_jugador_con_historia();
+    mono_guion(eliminar_equipo, "1\ns\n\n");
+    TEST_ASSERT_EQUAL_INT(0, entorno_entero("SELECT COUNT(*) FROM equipo"));
+    TEST_ASSERT_EQUAL_INT(0, entorno_entero("SELECT COUNT(*) FROM jugador"));
+    TEST_ASSERT_EQUAL_INT(1, entorno_entero("SELECT COUNT(*) FROM temporada_resumen "
+                                            "WHERE equipo_campeon_id IS NULL"));
+}
+
+static void test_no_se_borra_un_equipo_que_juega_un_torneo(void)
+{
+    sembrar_torneo();
+    mono_guion(eliminar_equipo, "1\ns\n\n");
+    muestra("participa en un torneo");
+    TEST_ASSERT_EQUAL_INT(2, entorno_entero("SELECT COUNT(*) FROM equipo"));
+    TEST_ASSERT_EQUAL_INT(2, entorno_entero("SELECT COUNT(*) FROM partido_torneo"));
+}
+
+static void test_borrar_un_plan_conserva_la_progresion(void)
+{
+    sembrar_jugador_con_historia();
+    mono_guion(menu_entrenamiento_plan, "3\n1\n0\n");
+    TEST_ASSERT_EQUAL_INT(0, entorno_entero("SELECT COUNT(*) FROM entrenamiento_plan"));
+    TEST_ASSERT_EQUAL_INT(1, entorno_entero("SELECT COUNT(*) FROM progresion_jugador "
+                                            "WHERE plan_id IS NULL"));
+}
+
+static void test_borrar_un_control_medico_con_estudios(void)
+{
+    entorno_sql("INSERT INTO bienestar_control_medico(id, fecha, tipo) "
+                "VALUES(1, '2026-01-01', 'Anual')");
+    entorno_sql("INSERT INTO bienestar_estudio_archivo(control_id, nombre_original, ruta_archivo, "
+                "fecha_subida) VALUES(1, 'a.pdf', 'a.pdf', '2026-01-01')");
+    mono_guion(menu_bienestar, "8\n6\n\n1\ns\n\n0\n0\n");
+    muestra("Control medico eliminado.");
+    TEST_ASSERT_EQUAL_INT(0, entorno_entero("SELECT COUNT(*) FROM bienestar_control_medico"));
+    TEST_ASSERT_EQUAL_INT(0, entorno_entero("SELECT COUNT(*) FROM bienestar_estudio_archivo"));
+}
+
 static void test_si_falla_un_paso_del_torneo_no_queda_nada_a_medias(void)
 {
     sembrar_torneo();
@@ -962,6 +1034,10 @@ int main(void)
     RUN_TEST(test_si_no_se_puede_confirmar_se_deshace_y_avisa);
     RUN_TEST(test_contrasena_de_una_cuenta_borrada_no_dice_que_se_guardo);
     RUN_TEST(test_si_falla_un_paso_del_torneo_no_queda_nada_a_medias);
+    RUN_TEST(test_borrar_un_jugador_o_equipo_con_historia);
+    RUN_TEST(test_no_se_borra_un_equipo_que_juega_un_torneo);
+    RUN_TEST(test_borrar_un_plan_conserva_la_progresion);
+    RUN_TEST(test_borrar_un_control_medico_con_estudios);
     entorno_cerrar();
     return UNITY_END();
 }

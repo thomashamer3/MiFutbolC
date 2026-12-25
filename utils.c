@@ -100,12 +100,19 @@ void db_stmt_release(sqlite3_stmt *stmt)
     sqlite3_finalize(stmt);
 }
 
+const char *db_motivo_error(void)
+{
+    return sqlite3_extended_errcode(db) == SQLITE_CONSTRAINT_FOREIGNKEY
+           ? "otros datos dependen de este registro, o falta uno que tendria que existir"
+           : sqlite3_errmsg(db);
+}
+
 int db_stmt_ejecutar(sqlite3_stmt *stmt)
 {
     int ok = sqlite3_step(stmt) == SQLITE_DONE;
     if (!ok)
     {
-        ui_error("No se pudo guardar: %s\n", sqlite3_errmsg(db));
+        ui_error("No se pudo guardar: %s\n", db_motivo_error());
         app_log_event("DB", sqlite3_errmsg(db));
     }
     sqlite3_finalize(stmt);

@@ -9,6 +9,11 @@ La última versión publicada es la 4.8.1.
 ### Agregado
 - **La lista de usuarios tiene copia de seguridad.** Al entrar se copia junto a las demás, en `Documentos\MiFutbolC\Backups\users.db`. Si la lista se pierde, la app ofrece recuperarla. Una cuenta eliminada a pedido no vuelve.
 
+### Cambiado
+- **Borrar algo ya no deja restos.** Al eliminar una temporada, un equipo, un jugador, un plan de entrenamiento o un control médico se va también lo que dependía de él; lo que se puede conservar, como la progresión de un plan, se conserva. Un equipo que participa en un torneo no se elimina: hay que eliminar antes el torneo o desactivar el equipo.
+- **La base se actualiza una vez al abrir esta versión.** Antes guarda una copia en `Documentos\MiFutbolC\Backups`, con un nombre que empieza en `antes_v18_`. No borra ningún registro.
+- **La app abre más rápido:** ya no vuelve a revisar toda la base cada vez.
+
 ### Corregido
 - **La app ya no dice que guardó si no pudo.** Con la base ocupada o el disco lleno, crear una lesión, modificar una transacción o una temporada, marcar un favorito, cambiar el tema, el modo o el idioma y las notificaciones mostraban que había salido bien. Ahora avisan con el motivo.
 - **Torneos y equipos no quedan a medias.** Cargar un resultado, finalizar o eliminar un torneo y eliminar un equipo guardan todos sus pasos o ninguno.
@@ -58,6 +63,7 @@ La última versión publicada es la 4.8.1.
 - **Restablecer los ajustes también vuelve al español**, y una cancha creada con el alta simple guarda 1 cancha en lugar de 0.
 
 ### Desarrollo
+- **`foreign_keys` está activado** en todas las conexiones de la app. Un cambio de esquema tiene que subir `DB_VERSION_CURRENT`, porque una base al día no se revisa al abrir; `test_esquema` falla si se olvida.
 - **`db_stmt_ejecutar`, `db_ejecutar_por_id` y `db_ejecutar_todas_por_id`** (`utils.h`) ejecutan, liberan y avisan si no se guardó. `test_base_falla` recorre todos los menús con la base en solo lectura y falla si alguna pantalla dice que guardó.
 - **Una prueba escribía en los datos reales, corregido.** Desde el 23/12, `test_inicio_sesion` vaciaba `users.db` (la lista de usuarios) de quien la corriera en Windows; las bases de partidos no se tocaban. Ahora todas las pruebas quedan encerradas en su carpeta y el ejecutor falla si cambia un archivo personal.
 - **Documentación de pruebas** en `docs/testing/`: arquitectura, guía, auditoría, cuellos de botella, comparación de lenguajes, rendimiento, informe y matriz de cobertura. La revisión semanal suma mutación.

@@ -23,6 +23,21 @@ static int preparar_stmt(sqlite3_stmt **stmt, const char *sql)
     return db_prepare_stmt(stmt, sql);
 }
 
+static int equipo_en_torneo(int equipo_id)
+{
+    sqlite3_stmt *stmt;
+    if (!preparar_stmt(&stmt, "SELECT 1 FROM equipo_torneo WHERE equipo_id = ?1 UNION ALL "
+                       "SELECT 1 FROM partido_torneo WHERE ?1 IN (equipo1_id, equipo2_id) UNION ALL "
+                       "SELECT 1 FROM equipo_historial WHERE equipo_id = ?1 LIMIT 1;"))
+    {
+        return 0;
+    }
+    sqlite3_bind_int(stmt, 1, equipo_id);
+    int esta = sqlite3_step(stmt) == SQLITE_ROW;
+    sqlite3_finalize(stmt);
+    return esta;
+}
+
 static int abrir_imagen_en_sistema(const char *ruta)
 {
     if (!ruta || ruta[0] == '\0')
@@ -1655,23 +1670,18 @@ void eliminar_jugador_existente(const int *jugadores_ids, const int *jugadores_n
         return;
     }
 
-    sqlite3_stmt *stmt;
-    const char *sql_delete = "DELETE FROM jugador WHERE id = ?;";
+    static const char *const sqls[] = {
+        "DELETE FROM jugador_estadisticas WHERE jugador_id = ?;",
+        "DELETE FROM jugador_temporada_fatiga WHERE jugador_id = ?;",
+        "DELETE FROM progresion_jugador WHERE jugador_id = ?;",
+        "UPDATE temporada_resumen SET mejor_goleador_jugador_id = NULL "
+        "WHERE mejor_goleador_jugador_id = ?;",
+        "DELETE FROM jugador WHERE id = ?;", NULL
+    };
     if (confirmar("Esta seguro que desea eliminar este jugador?") &&
-            sqlite3_prepare_v2(db, sql_delete, -1, &stmt, 0) == SQLITE_OK)
+            db_ejecutar_todas_por_id(sqls, jugadores_ids[jugador_idx]))
     {
-        sqlite3_bind_int(stmt, 1, jugadores_ids[jugador_idx]);
-
-        if (sqlite3_step(stmt) == SQLITE_DONE)
-        {
-            mostrar_alerta_operacion("Jugador", "Eliminado del Equipo", NULL);
-        }
-        else
-        {
-            ui_error("Error al eliminar el jugador: %s\n", sqlite3_errmsg(db));
-            pause_console();
-        }
-        sqlite3_finalize(stmt);
+        mostrar_alerta_operacion("Jugador", "Eliminado del Equipo", NULL);
     }
 
     pause_console();
@@ -2351,10 +2361,28 @@ void eliminar_equipo(void)
 
     if (confirmar("Esta seguro que desea eliminar este equipo? Esta accion no se puede deshacer."))
     {
-        static const char *const sqls[] = {"DELETE FROM jugador WHERE equipo_id = ?;",
-                                           "DELETE FROM equipo WHERE id = ?;", NULL
-                                          };
-        if (db_ejecutar_todas_por_id(sqls, equipo_id))
+        /* Sus partidos de torneo no se borran con el: cambiarian la tabla de los demas. */
+        static const char *const sqls[] = {
+            "DELETE FROM jugador_temporada_fatiga WHERE jugador_id IN "
+            "(SELECT id FROM jugador WHERE equipo_id = ?);",
+            "DELETE FROM progresion_jugador WHERE jugador_id IN "
+            "(SELECT id FROM jugador WHERE equipo_id = ?);",
+            "DELETE FROM equipo_temporada_fatiga WHERE equipo_id = ?;",
+            "DELETE FROM equipo_temporada_evolucion WHERE equipo_id = ?;",
+            "UPDATE temporada_resumen SET mejor_goleador_jugador_id = NULL WHERE "
+            "mejor_goleador_jugador_id IN (SELECT id FROM jugador WHERE equipo_id = ?);",
+            "UPDATE temporada_resumen SET equipo_campeon_id = NULL WHERE equipo_campeon_id = ?;",
+            "UPDATE mensual_resumen SET mejor_equipo_mes = NULL WHERE mejor_equipo_mes = ?;",
+            "UPDATE mensual_resumen SET peor_equipo_mes = NULL WHERE peor_equipo_mes = ?;",
+            "DELETE FROM jugador WHERE equipo_id = ?;", "DELETE FROM equipo WHERE id = ?;", NULL
+        };
+        if (equipo_en_torneo(equipo_id))
+        {
+            ui_error("El equipo participa en un torneo. Elimine antes el torneo, o desactive el "
+                     "equipo.\n");
+            pause_console();
+        }
+        else if (db_ejecutar_todas_por_id(sqls, equipo_id))
         {
             mostrar_alerta_operacion("Equipo", "Eliminado", NULL);
         }

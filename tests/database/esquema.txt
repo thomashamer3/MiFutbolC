@@ -388,7 +388,7 @@ jugador_temporada_fatiga.lesiones_acumuladas INTEGER DEFAULT 0
 jugador_temporada_fatiga.minutos_jugados_total INTEGER DEFAULT 0
 jugador_temporada_fatiga.rendimiento_promedio REAL DEFAULT 0
 jugador_temporada_fatiga.temporada_id INTEGER NOT NULL
-lesion.camiseta_id INTEGER NOT NULL
+lesion.camiseta_id INTEGER
 lesion.descripcion TEXT NOT NULL
 lesion.estado TEXT DEFAULT 'Activa'
 lesion.fecha TEXT NOT NULL

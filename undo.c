@@ -326,7 +326,7 @@ static int restaurar_handle_create(const char *tabla, int record_id)
 
     if (rc != SQLITE_DONE)
     {
-        ui_error("Error al deshacer creacion: %s\n", sqlite3_errmsg(db));
+        ui_error("Error al deshacer creacion: %s\n", db_motivo_error());
         return 0;
     }
     return 1;

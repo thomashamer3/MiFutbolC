@@ -4,6 +4,7 @@
  * que una tabla nueva queda cubierta sin tocar nada.
  */
 #include "helpers/entorno.h"
+#include "utils.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -195,16 +196,70 @@ static void test_claves_foraneas_bien_declaradas(void)
     por_tabla(relaciones_apuntan_a_algo);
 }
 
-/* La app no activa foreign_keys (ver TESTING_AUDIT.md): los borrados cuidan las
- * relaciones a mano. Con la opcion activada, SQLite tiene que respetarlas. */
-static void test_claves_foraneas_con_la_opcion_activada(void)
+static void test_claves_foraneas_activadas(void)
 {
-    TEST_ASSERT_EQUAL_INT(0, entorno_entero("PRAGMA foreign_keys"));
-    entorno_sql("PRAGMA foreign_keys = ON");
+    TEST_ASSERT_EQUAL_INT(1, entorno_entero("PRAGMA foreign_keys"));
     TEST_ASSERT_EQUAL_INT(SQLITE_CONSTRAINT_FOREIGNKEY,
                           probar(sqlite3_mprintf("INSERT INTO equipo_torneo(torneo_id, equipo_id) "
                                   "VALUES(99, 99)")));
-    entorno_sql("PRAGMA foreign_keys = OFF");
+}
+
+/* Una base al dia no se revisa al abrir: si el esquema cambia sin subir la version, las
+ * bases que ya existen se quedan sin el cambio. */
+static void test_un_cambio_de_esquema_sube_la_version(void)
+{
+    static const char *const FIRMA = "18:242906986";
+    unsigned firma = 2166136261u;
+    sqlite3_stmt *stmt = NULL;
+    TEST_ASSERT_EQUAL_INT(SQLITE_OK, sqlite3_prepare_v2(
+                              db, "SELECT sql FROM sqlite_master WHERE sql IS NOT NULL AND name NOT "
+                              "LIKE 'sqlite_%' ORDER BY type, name", -1, &stmt, NULL));
+    while (sqlite3_step(stmt) == SQLITE_ROW)
+    {
+        for (const unsigned char *c = sqlite3_column_text(stmt, 0); *c; c++)
+        {
+            firma = (firma ^ *c) * 16777619u;
+        }
+    }
+    sqlite3_finalize(stmt);
+    char actual[40];
+    snprintf(actual, sizeof(actual), "%lld:%u", entorno_entero("PRAGMA user_version"), firma);
+    TEST_ASSERT_EQUAL_STRING_MESSAGE(FIRMA, actual, "si cambio el esquema, subir "
+                                     "DB_VERSION_CURRENT en db.c y poner aca la firma nueva");
+}
+
+/* Bases hasta la version 17: 0 era "sin camiseta" y los borrados dejaban restos. */
+static void test_una_base_vieja_pasa_a_relaciones_activas(void)
+{
+    entorno_sql("PRAGMA writable_schema = ON; UPDATE sqlite_master SET sql = replace(sql, "
+                "'camiseta_id INTEGER,', 'camiseta_id INTEGER NOT NULL,') WHERE name = 'lesion'; "
+                "PRAGMA writable_schema = RESET; PRAGMA user_version = 17;");
+    TEST_ASSERT_EQUAL_INT(1, entorno_entero("SELECT \"notnull\" FROM pragma_table_info('lesion') "
+                                            "WHERE name = 'camiseta_id'"));
+    entorno_sql("INSERT INTO camiseta(id, nombre) VALUES(1, 'Roja');"
+                "INSERT INTO lesion(id, jugador, tipo, descripcion, fecha, camiseta_id) VALUES"
+                "(1, 'a', 't', 'd', '2026-01-01', 0), (2, 'a', 't', 'd', '2026-01-01', 1);"
+                "INSERT INTO partido(id, cancha_id, camiseta_id, fecha_hora, goles, asistencias) "
+                "VALUES(1, 77, 1, '2026-01-01 10:00', 1, 0)");
+    TEST_ASSERT_TRUE(entorno_reabrir());
+
+    TEST_ASSERT_EQUAL_INT(18, entorno_entero("PRAGMA user_version"));
+    TEST_ASSERT_EQUAL_INT(1, entorno_entero("PRAGMA foreign_keys"));
+    TEST_ASSERT_TRUE(entorno_base_integra());
+    TEST_ASSERT_EQUAL_STRING("1:sin,2:1", entorno_texto("SELECT group_concat(id || ':' || "
+                             "IFNULL(camiseta_id, 'sin')) FROM lesion"));
+    /* El partido de una cancha que ya no existe se conserva. */
+    TEST_ASSERT_EQUAL_INT(1, entorno_entero("SELECT COUNT(*) FROM partido"));
+
+    char copia[1200];
+    char nombre[260];
+    char archivo[300];
+    TEST_ASSERT_TRUE(app_get_file_name_from_path(entorno_ruta_db(), nombre, sizeof(nombre)));
+    snprintf(archivo, sizeof(archivo), "antes_v18_%s", nombre);
+    app_build_path(copia, sizeof(copia), get_backups_dir(), archivo);
+    char *bytes = entorno_leer(copia, NULL);
+    TEST_ASSERT_NOT_NULL_MESSAGE(bytes, copia);
+    free(bytes);
 }
 
 static void test_check_de_fila_unica(void)
@@ -400,7 +455,9 @@ int main(void)
     RUN_TEST(test_not_null);
     RUN_TEST(test_claves_primarias_y_unicas);
     RUN_TEST(test_claves_foraneas_bien_declaradas);
-    RUN_TEST(test_claves_foraneas_con_la_opcion_activada);
+    RUN_TEST(test_claves_foraneas_activadas);
+    RUN_TEST(test_un_cambio_de_esquema_sube_la_version);
+    RUN_TEST(test_una_base_vieja_pasa_a_relaciones_activas);
     RUN_TEST(test_check_de_fila_unica);
     RUN_TEST(test_rollback_deshace_todo);
     RUN_TEST(test_savepoint_deshace_solo_su_parte);
