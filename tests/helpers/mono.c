@@ -19,6 +19,7 @@
 #define fd_fileno _fileno
 #define DISPOSITIVO_NULO "NUL"
 #else
+#include <termios.h>
 #include <unistd.h>
 #define fd_dup dup
 #define fd_dup2 dup2
@@ -360,7 +361,12 @@ int __real_tcgetattr(int fd, void *t);
 /* La lectura de contrasenas pide una terminal: se le dice que la hay. */
 int __wrap_tcgetattr(int fd, void *t)
 {
-    return g.activo ? 0 : __real_tcgetattr(fd, t);
+    if (!g.activo)
+    {
+        return __real_tcgetattr(fd, t);
+    }
+    memset(t, 0, sizeof(struct termios));
+    return 0;
 }
 #endif
 

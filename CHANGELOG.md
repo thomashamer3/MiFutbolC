@@ -81,7 +81,9 @@ La última versión publicada es la 4.8.1.
 - **Piloto de Mull.** La revisión semanal se puede correr a mano con otra herramienta de mutación, solo en Linux y solo sobre finanzas, para ver si encuentra algo que la propia no ve.
 - **Prueba de ida y vuelta de partidos.** Exporta partidos con textos al azar a CSV, JSON y HTML, los vuelve a importar y comprueba que queden iguales, incluidos el resultado, el clima y la franja del día.
 - **Unity 2.7.0 oficial.** `tests/unity` tenía una versión intermedia modificada a mano; ahora son los archivos publicados, sin cambios, y las pruebas pueden comparar números `double`.
-- **AFL++ puede compilar en la revisión semanal.** El trabajo usaba GCC 14 con un paquete hecho para GCC 13, que se niega a funcionar con otra versión. Ahora corre en Ubuntu 26.04 con GCC 15.
+- **AFL++ puede compilar en la revisión semanal.** El plugin de GCC del paquete exige la misma compilación exacta de GCC y Ubuntu ya la había actualizado. Ahora usa el clang 21 del que depende el paquete, en Ubuntu 26.04.
+- **El ejecutor de pruebas entiende CMake 4.5,** que cambió el resumen de `ctest`. La cobertura semanal fallaba por eso.
+- **Valgrind sin falsas alarmas.** La terminal simulada de las pruebas dejaba datos sin inicializar, y una prueba comprueba algo que Valgrind no puede ver.
 - **Avisos de SonarCloud y CodeFactor resueltos.** Se dividieron las funciones con más de 15 caminos (`crear_partido`, `crear_lesion`, la restauración de bases, la sincronización y el ejecutor de pruebas) sin cambiar lo que hacen. Los avisos que no son errores llevan el motivo al lado (`NOSONAR` o `Flawfinder: ignore`).
 - **ASan y UBSan en cada PR,** con las suites rápidas en Linux. Antes corrían solo una vez por semana.
 - **La prueba de rendimiento mide importar partidos nuevos.** Solo importaba partidos que ya existían, diez veces más rápido que el caso real.
