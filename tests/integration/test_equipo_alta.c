@@ -571,6 +571,7 @@ static void test_ver_imagen_archivo_presente_abre(void)
                 "activa, imagen_ruta) VALUES (1, 'Con Foto', 0, 0, 0, -1, 1, 'foto.jpg');");
 
     mock_sistema.bloquear = 1;
+    mock_visor_instalar();
     mock_sistema.abrir_ok = 1;
 
     mono_guion(ver_imagen_equipo, "\n1\n\n");

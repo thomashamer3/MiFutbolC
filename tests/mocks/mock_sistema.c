@@ -204,8 +204,13 @@ WINBOOL WINAPI mock_FlushFileBuffers([[maybe_unused]] HANDLE archivo)
 }
 void *__imp_FlushFileBuffers = (void *)mock_FlushFileBuffers;
 
+void mock_visor_instalar(void)
+{
+}
+
 #else
 #include <errno.h>
+#include <fcntl.h>
 #include <spawn.h>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -222,6 +227,21 @@ const char *mock_sandbox(void)
     return g_sandbox;
 }
 
+void mock_visor_instalar(void)
+{
+    char ruta[700];
+    char carpetas[8192];
+    snprintf(ruta, sizeof(ruta), "%s/xdg-open", mock_sandbox());
+    int fd = open(ruta, O_CREAT | O_WRONLY, 0700);
+    if (fd >= 0)
+    {
+        close(fd);
+    }
+    const char *previas = getenv("PATH");
+    snprintf(carpetas, sizeof(carpetas), "%s:%s", mock_sandbox(), previas ? previas : "");
+    setenv("PATH", carpetas, 1);
+}
+
 int __real_posix_spawnp(pid_t *pid, const char *archivo, const posix_spawn_file_actions_t *acciones,
                         const posix_spawnattr_t *attr, char *const argv[], char *const envp[]);
 
@@ -230,6 +250,14 @@ int __wrap_posix_spawnp(pid_t *pid, const char *archivo, const posix_spawn_file_
 {
     mock_sistema.procesos++;
     anotar(archivo);
+    if (mock_sistema.bloquear && mock_sistema.abrir_ok && strcmp(archivo, "xdg-open") == 0)
+    {
+        /* La app espera a que el visor termine bien. */
+        char nada[] = "true";
+        char *const sin_efecto[] = {nada, NULL};
+        mock_sistema.abiertos++;
+        return __real_posix_spawnp(pid, nada, NULL, NULL, sin_efecto, envp);
+    }
     if (mock_sistema.bloquear)
     {
         return ENOENT;
