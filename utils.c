@@ -2954,7 +2954,7 @@ void trim_whitespace(char *str)
     size_t len = (size_t)(end - start);
     if (start != str)
     {
-        memmove(str, start, len);
+        memmove(str, start, len); // NOSONAR: start esta dentro de str y len no pasa de su largo
     }
     str[len] = '\0';
 }
@@ -4215,7 +4215,9 @@ int app_select_existing_file(char *ruta, size_t size, [[maybe_unused]] const cha
     }
     return ruta[0] != '\0';
 #else
-    input_string(prompt, ruta, (int)size);
+    /* input_string() no acepta '/' ni '_': con ella no se podia escribir ninguna ruta. */
+    ui_printf("%s", prompt);
+    app_leer_linea(ruta, (int)size);
     trim_whitespace(ruta);
     return app_is_path_safe_for_shell(ruta) && app_validate_file_exists(ruta);
 #endif

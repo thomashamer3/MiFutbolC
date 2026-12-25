@@ -21,6 +21,7 @@ La última versión publicada es la 4.8.1.
 
 ### Corregido
 - **Las copias de tu base ya no incluyen tu sesión de sincronización.** La base exportada y las copias de seguridad llevaban la clave de la sesión: quien recibiera ese archivo podía entrar a tu cuenta. Al restaurar o importar una base tampoco se toma la sesión de otra persona; si la copia es de tu misma cuenta y servidor, tu sesión sigue abierta. Si compartiste un archivo hecho con una versión anterior, cambia la contraseña de la sincronización.
+- **En Linux ya puedes elegir imágenes y adjuntar estudios.** El campo donde se escribe la ruta rechazaba «/» y «_», así que no aceptaba casi ningún archivo.
 - **En Linux, tus datos son solo tuyos.** Las carpetas de datos, exportaciones y copias se creaban legibles para cualquier usuario del equipo. Las que ya existen se corrigen al abrir la app.
 - **El actualizador de Windows usa solo el componente de descarga del sistema.** Antes también lo buscaba junto al programa, donde alguien podía dejar uno falso.
 - **La app ya no dice que guardó si no pudo.** Con la base ocupada o el disco lleno, crear una lesión, modificar una transacción o una temporada, marcar un favorito, cambiar el tema, el modo o el idioma y las notificaciones mostraban que había salido bien. Ahora avisan con el motivo.
