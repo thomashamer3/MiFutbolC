@@ -386,11 +386,13 @@ static int sembrar_tabla(const char *tabla, int filas)
     {
         /* OR IGNORE: hay tablas de una sola fila (CHECK id = 1) y con UNIQUE. */
         int n = snprintf(sql, sizeof(sql), "INSERT OR IGNORE INTO %s(%s) VALUES(", tabla, columnas);
-        for (int c = 0; c < total && n > 0 && (size_t)n < sizeof(sql) - 200; c++)
+        int c = 0;
+        while (c < total && n > 0 && (size_t)n < sizeof(sql) - 200)
         {
             char valor[160];
             valor_columna(tabla, nombres[c], tipos[c], i, valor, sizeof(valor));
             n += snprintf(sql + n, sizeof(sql) - (size_t)n, "%s%s", c ? "," : "", valor);
+            c++;
         }
         strcat_s(sql, sizeof(sql), ")");
         if (sqlite3_exec(db, sql, NULL, NULL, NULL) != SQLITE_OK)
