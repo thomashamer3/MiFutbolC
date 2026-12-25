@@ -751,6 +751,39 @@ static void reimportar(const char *archivo, const char *borrar, void (*importar)
     importar();
 }
 
+static void test_atajaste_y_resultado_de_ida_y_vuelta(void)
+{
+    static const struct
+    {
+        const char *archivo;
+        void (*exportar)(void);
+        void (*importar)(void);
+    } formatos[] = {{"partidos.csv", exportar_partidos_csv, importar_partidos_csv},
+        {"partidos.txt", exportar_partidos_txt, importar_partidos_txt},
+        {"partidos.json", exportar_partidos_json, importar_partidos_json},
+        {"partidos.html", exportar_partidos_html, importar_partidos_html}
+    };
+    static const char *const todo = "SELECT group_concat(atajaste_todo_el_partido || resultado || "
+                                    "clima || dia || comentario_personal, ' ') FROM "
+                                    "(SELECT * FROM partido ORDER BY fecha_hora)";
+    for (size_t i = 0; i < sizeof(formatos) / sizeof(formatos[0]); i++)
+    {
+        TEST_ASSERT_TRUE(entorno_base_limpia());
+        entorno_sql("INSERT INTO cancha(id, nombre) VALUES(1, 'Norte')");
+        entorno_sql("INSERT INTO camiseta(id, nombre) VALUES(1, 'Roja')");
+        entorno_sql("INSERT INTO partido(id, cancha_id, fecha_hora, goles, asistencias, camiseta_id, "
+                    "resultado, clima, dia, rendimiento_general, cansancio, estado_animo, "
+                    "comentario_personal, atajaste_todo_el_partido) VALUES"
+                    "(1, 1, '2025-03-04 20:00', 2, 1, 1, 1, 2, 6, 8, 5, 7, 'a', 0),"
+                    "(2, 1, '2025-03-05 20:00', 2, 1, 1, 2, 1, 1, 8, 5, 7, 'b', 1),"
+                    "(3, 1, '2025-03-06 20:00', 2, 1, 1, 3, 3, 2, 8, 5, 7, 'c', 2)");
+        formatos[i].exportar();
+        reimportar(formatos[i].archivo, "DELETE FROM partido", formatos[i].importar);
+        TEST_ASSERT_EQUAL_STRING_MESSAGE("0126a 1211b 2332c", entorno_texto(todo),
+                                         formatos[i].archivo);
+    }
+}
+
 static void test_camisetas_y_lesiones_de_ida_y_vuelta(void)
 {
     static const struct
@@ -1025,6 +1058,7 @@ int main(void)
     RUN_TEST(test_muchos_recordatorios_que_se_repiten);
     RUN_TEST(test_equipo_nuevo_desde_un_torneo);
     RUN_TEST(test_html_de_partidos_de_ida_y_vuelta);
+    RUN_TEST(test_atajaste_y_resultado_de_ida_y_vuelta);
     RUN_TEST(test_camisetas_y_lesiones_de_ida_y_vuelta);
     RUN_TEST(test_resumen_mensual_ingresos_gastos_y_equipos);
     RUN_TEST(test_comparar_temporadas_con_un_campeon_de_nombre_largo);

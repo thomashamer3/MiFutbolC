@@ -16,6 +16,7 @@ La última versión publicada es la 4.8.1.
 
 ### Corregido
 - **La app ya no dice que guardó si no pudo.** Con la base ocupada o el disco lleno, crear una lesión, modificar una transacción o una temporada, marcar un favorito, cambiar el tema, el modo o el idioma y las notificaciones mostraban que había salido bien. Ahora avisan con el motivo.
+- **Importar partidos conserva los datos.** "Atajaste todo el partido" quedaba en SI aunque el archivo no lo dijera; "Noche" volvía como "Mediodia" y "Tarde" como "Manana"; desde JSON se perdían además el resultado y el clima, desde HTML el resultado, y desde TXT el comentario empezaba con "Atajaste:". Los partidos que ya se importaron así hay que corregirlos a mano, porque no se distinguen de los demás.
 - **Torneos y equipos no quedan a medias.** Cargar un resultado, finalizar o eliminar un torneo y eliminar un equipo guardan todos sus pasos o ninguno.
 - **Marcar o eliminar una notificación que no existe lo avisa.**
 - **Cambiar o quitar la contraseña de una cuenta que ya se borró avisa que no se pudo.** Decía que había salido bien sin guardar nada.

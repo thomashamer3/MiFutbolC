@@ -88,7 +88,7 @@ static void test_partidos_txt_importa_y_convierte_fecha(void)
     TEST_ASSERT_TRUE(entorno_entero("SELECT asistencias FROM partido") == 1);
     TEST_ASSERT_TRUE(entorno_entero("SELECT resultado FROM partido") == 1);
     TEST_ASSERT_TRUE(entorno_entero("SELECT clima FROM partido") == 1);
-    TEST_ASSERT_TRUE(entorno_entero("SELECT dia FROM partido") == 3);
+    TEST_ASSERT_TRUE(entorno_entero("SELECT dia FROM partido") == 6);
     TEST_ASSERT_TRUE(entorno_entero("SELECT rendimiento_general FROM partido") == 8);
     TEST_ASSERT_TRUE(entorno_entero("SELECT cansancio FROM partido") == 6);
     TEST_ASSERT_TRUE(entorno_entero("SELECT estado_animo FROM partido") == 7);
@@ -111,7 +111,7 @@ static void test_partidos_txt_omite_camiseta_inexistente_y_duplicado(void)
     TEST_ASSERT_TRUE(entorno_entero("SELECT goles FROM partido") == 1);
     TEST_ASSERT_TRUE(entorno_entero("SELECT resultado FROM partido") == 2);
     TEST_ASSERT_TRUE(entorno_entero("SELECT clima FROM partido") == 3);
-    TEST_ASSERT_TRUE(entorno_entero("SELECT dia FROM partido") == 2);
+    TEST_ASSERT_TRUE(entorno_entero("SELECT dia FROM partido") == 4);
     TEST_ASSERT_TRUE(entorno_entero("SELECT COUNT(*) FROM cancha") == 1);
 }
 
@@ -130,7 +130,7 @@ static void test_partidos_csv_importa_campos(void)
     TEST_ASSERT_TRUE(entorno_entero("SELECT asistencias FROM partido") == 2);
     TEST_ASSERT_TRUE(entorno_entero("SELECT resultado FROM partido") == 1);
     TEST_ASSERT_TRUE(entorno_entero("SELECT clima FROM partido") == 1);
-    TEST_ASSERT_TRUE(entorno_entero("SELECT dia FROM partido") == 3);
+    TEST_ASSERT_TRUE(entorno_entero("SELECT dia FROM partido") == 6);
     TEST_ASSERT_TRUE(entorno_entero("SELECT rendimiento_general FROM partido") == 9);
     TEST_ASSERT_TRUE(entorno_entero("SELECT cansancio FROM partido") == 4);
     TEST_ASSERT_TRUE(entorno_entero("SELECT estado_animo FROM partido") == 8);
@@ -157,7 +157,7 @@ static void test_hook_partidos_csv_desde_ruta(void)
     TEST_ASSERT_TRUE(entorno_entero("SELECT goles FROM partido WHERE camiseta_id=2") == 2);
     TEST_ASSERT_TRUE(entorno_entero("SELECT resultado FROM partido WHERE camiseta_id=2") == 3);
     TEST_ASSERT_TRUE(entorno_entero("SELECT clima FROM partido WHERE camiseta_id=2") == 8);
-    TEST_ASSERT_TRUE(entorno_entero("SELECT dia FROM partido WHERE camiseta_id=2") == 2);
+    TEST_ASSERT_TRUE(entorno_entero("SELECT dia FROM partido WHERE camiseta_id=2") == 4);
     TEST_ASSERT_TRUE(entorno_entero("SELECT COUNT(*) FROM cancha WHERE nombre='C1'") == 1);
 }
 
@@ -177,7 +177,7 @@ static void test_hook_partidos_txt_desde_ruta(void)
     TEST_ASSERT_TRUE(entorno_entero("SELECT COUNT(*) FROM partido") == 1);
     TEST_ASSERT_TRUE(entorno_entero("SELECT resultado FROM partido") == 2);
     TEST_ASSERT_TRUE(entorno_entero("SELECT clima FROM partido") == 2);
-    TEST_ASSERT_TRUE(entorno_entero("SELECT dia FROM partido") == 1);
+    TEST_ASSERT_TRUE(entorno_entero("SELECT dia FROM partido") == 0); /* "Dia" no es un momento del dia */
     TEST_ASSERT_TRUE(entorno_entero("SELECT rendimiento_general FROM partido") == 1);
     TEST_ASSERT_TRUE(entorno_entero("SELECT cansancio FROM partido") == 2);
     TEST_ASSERT_TRUE(entorno_entero("SELECT estado_animo FROM partido") == 3);
@@ -251,7 +251,7 @@ static void test_partidos_html_importa_y_omite_duplicado(void)
     TEST_ASSERT_TRUE(entorno_entero("SELECT asistencias FROM partido") == 1);
     TEST_ASSERT_TRUE(entorno_entero("SELECT resultado FROM partido") == 1);
     TEST_ASSERT_TRUE(entorno_entero("SELECT clima FROM partido") == 4);
-    TEST_ASSERT_TRUE(entorno_entero("SELECT dia FROM partido") == 3);
+    TEST_ASSERT_TRUE(entorno_entero("SELECT dia FROM partido") == 6);
     TEST_ASSERT_TRUE(entorno_entero("SELECT rendimiento_general FROM partido") == 9);
     TEST_ASSERT_TRUE(entorno_entero("SELECT cansancio FROM partido") == 3);
     TEST_ASSERT_TRUE(entorno_entero("SELECT estado_animo FROM partido") == 8);

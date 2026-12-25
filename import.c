@@ -37,6 +37,7 @@ typedef struct
     int cansancio;
     int estado_animo;
     const char *comentario_personal;
+    int atajaste; /* 0 = el archivo no lo dice */
 } PartidoData;
 
 typedef int (*PartidoLineParser)(const char *line);
@@ -56,6 +57,7 @@ typedef struct
     int cansancio;
     int estado_animo;
     const char *comentario;
+    int atajaste;
 } PartidoInput;
 
 typedef struct
@@ -72,6 +74,7 @@ typedef struct
     int cansancio;
     int estado_animo;
     const char *comentario;
+    int atajaste;
 } PartidoRawInput;
 
 typedef struct CamisetaData CamisetaData;
@@ -339,7 +342,7 @@ static int procesar_e_insertar_partido(const PartidoInput *input)
                                 input->resultado,   input->clima,
                                 input->dia,         input->rendimiento_general,
                                 input->cansancio,   input->estado_animo,
-                                input->comentario
+                                input->comentario,  input->atajaste
                                };
     if (!insertar_partido(partido_data))
     {
@@ -1158,8 +1161,8 @@ static int insertar_partido(PartidoData data)
     long long id = partido_siguiente_id();
     if (!preparar_stmt("INSERT INTO partido(id, cancha_id, fecha_hora, mes_anio, goles, asistencias, "
                        "camiseta_id, resultado, clima, dia, rendimiento_general, cansancio, "
-                       "estado_animo, comentario_personal) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, "
-                       "?, ?, ?, ?)",
+                       "estado_animo, comentario_personal, atajaste_todo_el_partido) "
+                       "VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                        &stmt))
     {
         return 0;
@@ -1178,9 +1181,24 @@ static int insertar_partido(PartidoData data)
     sqlite3_bind_int(stmt, 12, data.cansancio);
     sqlite3_bind_int(stmt, 13, data.estado_animo);
     sqlite3_bind_text(stmt, 14, data.comentario_personal, -1, DB_TRANSIENT);
+    sqlite3_bind_int(stmt, 15, data.atajaste);
     int result = sqlite3_step(stmt);
     sqlite3_finalize(stmt);
     return result == SQLITE_DONE;
+}
+
+static int convertir_resultado(const char *resultado_str);
+static int convertir_clima(const char *clima_str);
+static int convertir_dia(const char *dia_str);
+
+/* La exportacion escribe estos campos como texto; otros archivos traen el numero. */
+static int json_numero_o_texto(cJSON const *campo, int (*convertir)(const char *))
+{
+    if (cJSON_IsString(campo))
+    {
+        return convertir(campo->valuestring);
+    }
+    return campo ? campo->valueint : 0;
 }
 
 static int procesar_partido_json_item(cJSON const *item)
@@ -1215,9 +1233,11 @@ static int procesar_partido_json_item(cJSON const *item)
     int goles = goles_json->valueint;
     int asistencias = asistencias_json->valueint;
     const char *camiseta_nombre = camiseta_json->valuestring;
-    int resultado = resultado_json ? resultado_json->valueint : 0;
-    int clima = clima_json ? clima_json->valueint : 0;
-    int dia = dia_json ? dia_json->valueint : 0;
+    int resultado = json_numero_o_texto(resultado_json, convertir_resultado);
+    int clima = json_numero_o_texto(clima_json, convertir_clima);
+    int dia = json_numero_o_texto(dia_json, convertir_dia);
+    cJSON const *atajaste_json = cJSON_GetObjectItem(item, "atajaste_todo_el_partido");
+    int atajaste = atajaste_json ? atajaste_json->valueint : 0;
     int rendimiento_general = rendimiento_general_json ? rendimiento_general_json->valueint : 0;
     int cansancio = cansancio_json ? cansancio_json->valueint : 0;
     int estado_animo = estado_animo_json ? estado_animo_json->valueint : 0;
@@ -1226,7 +1246,8 @@ static int procesar_partido_json_item(cJSON const *item)
 
     PartidoInput input = {cancha_nombre,       fecha,     goles,        asistencias,
                           camiseta_nombre,     resultado, clima,        dia,
-                          rendimiento_general, cansancio, estado_animo, comentario_personal
+                          rendimiento_general, cansancio, estado_animo, comentario_personal,
+                          atajaste == 1 || atajaste == 2 ? atajaste : 0
                          };
 
     return procesar_e_insertar_partido(&input);
@@ -1623,17 +1644,19 @@ void importar_camisetas_txt(void)
 
 static int convertir_resultado(const char *resultado_str)
 {
-    if (strcmp(resultado_str, "VICTORIA") == 0)
+    for (int i = 1; i <= 3; i++)
     {
-        return 1;
-    }
-    if (strcmp(resultado_str, "EMPATE") == 0)
-    {
-        return 2;
-    }
-    if (strcmp(resultado_str, "DERROTA") == 0)
-    {
-        return 3;
+        /* La planilla HTML los escribe como "Victoria". */
+        const char *nombre = resultado_to_text(i);
+        size_t n = 0;
+        while (nombre[n] && toupper((unsigned char)resultado_str[n]) == nombre[n])
+        {
+            n++;
+        }
+        if (!nombre[n])
+        {
+            return i;
+        }
     }
     return 0;
 }
@@ -1678,17 +1701,12 @@ static int convertir_clima(const char *clima_str)
 
 static int convertir_dia(const char *dia_str)
 {
-    if (strcmp(dia_str, "Dia") == 0)
+    for (int i = 1; i <= 6; i++)
     {
-        return 1;
-    }
-    if (strcmp(dia_str, "Tarde") == 0)
-    {
-        return 2;
-    }
-    if (strcmp(dia_str, "Noche") == 0)
-    {
-        return 3;
+        if (strcmp(dia_str, dia_to_text(i)) == 0)
+        {
+            return i;
+        }
     }
     return 0;
 }
@@ -1703,7 +1721,7 @@ static int procesar_partido_desde_raw(const PartidoRawInput *raw)
     {
         raw->cancha,       raw->fecha,     raw->goles, raw->asistencias,         raw->camiseta,
         resultado,         clima,          dia,        raw->rendimiento_general, raw->cansancio,
-        raw->estado_animo, raw->comentario
+        raw->estado_animo, raw->comentario, raw->atajaste
     };
 
     return procesar_e_insertar_partido(&input);
@@ -1754,6 +1772,16 @@ static int parsear_campo_meta_partido(const char *meta, const char *inicio_tag, 
     return dest[0] != '\0';
 }
 
+/* Como lo escriben las exportaciones: "SI" o 1, "NO" o 2, "-" si no se cargo. */
+static int convertir_atajaste(const char *texto)
+{
+    if (strncmp(texto, "SI", 2) == 0 || texto[0] == '1')
+    {
+        return 1;
+    }
+    return strncmp(texto, "NO", 2) == 0 || texto[0] == '2' ? 2 : 0;
+}
+
 static int procesar_partido_txt_line(const char *line)
 {
     char cancha[256];
@@ -1794,6 +1822,16 @@ static int procesar_partido_txt_line(const char *line)
     trim_whitespace(meta);
     trim_whitespace(comentario);
 
+    /* La exportacion pone "Atajaste:SI | " delante del comentario. */
+    int atajaste = 0;
+    char *fin_atajaste = strchr(comentario, '|');
+    if (strncmp(comentario, "Atajaste:", 9) == 0 && fin_atajaste)
+    {
+        atajaste = convertir_atajaste(comentario + 9);
+        memmove(comentario, fin_atajaste + 1, strlen(fin_atajaste + 1) + 1);
+        trim_whitespace(comentario);
+    }
+
     if (!parsear_campo_meta_partido(meta, "Res:", " Cli:", resultado_str, sizeof(resultado_str)) ||
             !parsear_campo_meta_partido(meta, "Cli:", " Dia:", clima_str, sizeof(clima_str)) ||
             !parsear_campo_meta_partido(meta, "Dia:", " RG:", dia_str, sizeof(dia_str)) ||
@@ -1810,7 +1848,7 @@ static int procesar_partido_txt_line(const char *line)
 
     PartidoRawInput raw = {cancha,        fecha,     goles,   asistencias,         camiseta,
                            resultado_str, clima_str, dia_str, rendimiento_general, cansancio,
-                           estado_animo,  comentario
+                           estado_animo,  comentario, atajaste
                           };
 
     return procesar_partido_desde_raw(&raw);
@@ -1838,15 +1876,17 @@ void importar_camisetas_csv(void)
     importar_camisetas_desde_archivo("camisetas.csv", "CSV", parse_camiseta_csv_line);
 }
 
-/* La exportacion agrega al final la columna "atajaste" ("-", 0 o 1). */
-static void quitar_columna_atajaste(char *comentario)
+/* La exportacion agrega al final la columna "atajaste" ("-", 1 o 2). */
+static int separar_columna_atajaste(char *comentario)
 {
     comentario[strcspn(comentario, "\r\n")] = '\0';
     char *coma = strrchr(comentario, ',');
-    if (coma && coma[1] != '\0' && coma[2] == '\0' && strchr("-01", coma[1]))
+    if (coma && coma[1] != '\0' && coma[2] == '\0' && strchr("-012", coma[1]))
     {
         *coma = '\0';
+        return convertir_atajaste(coma + 1);
     }
+    return 0;
 }
 
 static int procesar_partido_csv_line(const char *linea)
@@ -1886,14 +1926,14 @@ static int procesar_partido_csv_line(const char *linea)
         return 0;
     }
 
-    quitar_columna_atajaste(csv_comentario);
+    int atajaste = separar_columna_atajaste(csv_comentario);
     csv_restaurar_comas(csv_cancha);
     csv_restaurar_comas(csv_camiseta);
     csv_restaurar_comas(csv_comentario);
 
     PartidoRawInput raw = {csv_cancha,   csv_fecha,   goles,   asistencias,         csv_camiseta,
                            resultado_str, clima_str, dia_str, csv_rendimiento, csv_cansancio,
-                           csv_animo,     csv_comentario
+                           csv_animo,     csv_comentario, atajaste
                           };
 
     return procesar_partido_desde_raw(&raw);
@@ -2040,6 +2080,7 @@ typedef struct
     int h_rendimiento;
     int h_cansancio;
     int h_animo;
+    int h_atajaste;
 } PartidoHtmlRowData;
 
 static void asignar_celda_partido_html(PartidoHtmlRowData *data, int idx, const char *value)
@@ -2062,6 +2103,8 @@ static void asignar_celda_partido_html(PartidoHtmlRowData *data, int idx, const 
         strncpy_s(data->h_camiseta, sizeof(data->h_camiseta), value, sizeof(data->h_camiseta) - 1);
         break;
     case 5:
+        /* Viene dentro de una insignia: <span ...>Victoria</span> */
+        value = strchr(value, '>') ? strchr(value, '>') + 1 : value;
         strncpy_s(data->resultado_str, sizeof(data->resultado_str), value, sizeof(data->resultado_str) - 1);
         break;
     case 6:
@@ -2082,6 +2125,9 @@ static void asignar_celda_partido_html(PartidoHtmlRowData *data, int idx, const 
     case 11:
         strncpy_s(data->h_comentario, sizeof(data->h_comentario), value, sizeof(data->h_comentario) - 1);
         break;
+    case 12:
+        data->h_atajaste = convertir_atajaste(value);
+        break;
     default:
         break;
     }
@@ -2093,9 +2139,16 @@ static int procesar_partido_html_row(char **ptr)
     memset(&data, 0, sizeof(data));
 
     // Extraer celdas
-    for (int i = 0; i < 12; i++)
+    for (int i = 0; i < 13; i++)
     {
         char *td = NULL;
+        /* La ultima celda (atajaste) falta en los archivos viejos. */
+        char *fin_fila = strstr(*ptr, "</tr>");
+        char *celda = strstr(*ptr, "<td");
+        if (i == 12 && (!celda || (fin_fila && fin_fila < celda)))
+        {
+            break;
+        }
         if (!extraer_siguiente_td_html(ptr, &td))
         {
             return 0;
@@ -2106,7 +2159,8 @@ static int procesar_partido_html_row(char **ptr)
     PartidoRawInput input = {data.h_cancha,    data.h_fecha,      data.goles,
                              data.asistencias, data.h_camiseta,   data.resultado_str,
                              data.clima_str,   data.dia_str,      data.h_rendimiento,
-                             data.h_cansancio, data.h_animo,      data.h_comentario
+                             data.h_cansancio, data.h_animo,      data.h_comentario,
+                             data.h_atajaste
                             };
 
     return procesar_partido_desde_raw(&input);
