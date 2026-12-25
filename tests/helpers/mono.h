@@ -10,7 +10,7 @@ typedef enum
 {
     MONO_VALIDO,  /* respuestas razonables para cada pregunta */
     MONO_MIXTO,   /* una de cada cuatro es basura */
-    MONO_HOSTIL,  /* casi todo basura: vacios, numeros enormes, comillas... */
+    MONO_HOSTIL,  /* mayoria de basura: vacios, numeros enormes, comillas... */
     MONO_EOF      /* la entrada esta cerrada desde el principio */
 } MonoModo;
 
