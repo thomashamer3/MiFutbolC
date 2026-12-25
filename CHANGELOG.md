@@ -77,6 +77,7 @@ La última versión publicada es la 4.8.1.
 - **Restablecer los ajustes también vuelve al español**, y una cancha creada con el alta simple guarda 1 cancha en lugar de 0.
 
 ### Desarrollo
+- **Avisos de SonarCloud y CodeFactor resueltos.** Se dividieron las funciones con más de 15 caminos (`crear_partido`, `crear_lesion`, la restauración de bases, la sincronización y el ejecutor de pruebas) sin cambiar lo que hacen. Los avisos que no son errores llevan el motivo al lado (`NOSONAR` o `Flawfinder: ignore`).
 - **ASan y UBSan en cada PR,** con las suites rápidas en Linux. Antes corrían solo una vez por semana.
 - **La prueba de rendimiento mide importar partidos nuevos.** Solo importaba partidos que ya existían, diez veces más rápido que el caso real.
 - **Se quitaron unas 2.500 líneas que ningún menú podía ejecutar,** entre ellas un segundo sistema de contraseñas, anterior al actual, y las exportaciones de un solo formato. Las encontró el enlazador (`-ffunction-sections` con `--print-gc-sections`). Las tablas y columnas viejas siguen en la base.
