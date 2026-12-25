@@ -63,7 +63,9 @@ static void tienda_con_id(int id, const char *nombre)
 {
     char sql[200];
     mono_guion(menu_tiendas, "0\n");
-    snprintf(sql, sizeof(sql), "INSERT INTO tienda (id, nombre) VALUES (%d, '%s')", id, nombre);
+    /* Fecha fija, como en un backup: con la de ahora dos altas pueden diferir en un segundo. */
+    snprintf(sql, sizeof(sql), "INSERT INTO tienda (id, nombre, fecha_agregado) "
+             "VALUES (%d, '%s', '2024-01-01')", id, nombre);
     entorno_sql(sql);
 }
 

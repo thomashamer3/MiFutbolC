@@ -8,6 +8,7 @@
 #include "compat_port.h"
 #include "utils.h"
 #include <ctype.h>
+#include <errno.h>
 #include <inttypes.h>
 #include <stdint.h>
 #include <stdio.h>
