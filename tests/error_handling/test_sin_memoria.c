@@ -4,6 +4,7 @@
  * que siguen. La accion puede avisar que no pudo, pero no cerrar el programa ni
  * dejar algo abierto.
  */
+#include "export_pdf.h"
 #include "helpers/entorno.h"
 #include "helpers/mono.h"
 #include "mocks/mock_memoria.h"
@@ -97,6 +98,34 @@ static void test_ninguna_accion_se_cae_sin_memoria(void)
     TEST_ASSERT_EQUAL_INT_MESSAGE(0, g_problemas, "ver el detalle arriba");
 }
 
+static int g_pdf;
+
+static void informe_del_mes(void)
+{
+    g_pdf = generar_informe_personal_mensual_pdf("2024-03");
+}
+
+/* Sin memoria para una pagina se cerraba el programa; el azar rara vez cae ahi. */
+static void test_el_informe_mensual_soporta_que_falle_cualquier_reserva(void)
+{
+    TEST_ASSERT_TRUE(entorno_base_limpia());
+    TEST_ASSERT_TRUE(entorno_sembrar(FILAS));
+    mock_memoria_fallar(0, 0);
+    mono_guion(informe_del_mes, "\n\n");
+    long total = mock_memoria_reservas();
+    TEST_ASSERT_EQUAL_INT(1, g_pdf);
+    TEST_ASSERT_GREATER_THAN_INT(3, (int)total);
+    for (long n = 1; n <= total; n++)
+    {
+        for (int todas = 0; todas <= 1; todas++)
+        {
+            mock_memoria_fallar(n, todas);
+            mono_guion(informe_del_mes, "\n\n");
+            mock_memoria_fallar(0, 0);
+        }
+    }
+}
+
 int main(void)
 {
     if (!entorno_abrir("sin_memoria"))
@@ -104,6 +133,7 @@ int main(void)
         return 1;
     }
     UNITY_BEGIN();
+    RUN_TEST(test_el_informe_mensual_soporta_que_falle_cualquier_reserva);
     RUN_TEST(test_ninguna_accion_se_cae_sin_memoria);
     entorno_cerrar();
     return UNITY_END();

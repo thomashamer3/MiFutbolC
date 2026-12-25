@@ -47,8 +47,10 @@ static void registro_sqlite([[maybe_unused]] void *nada, int codigo, const char 
 {
     /* Las migraciones prueban agregar la columna y siguen si ya estaba. La otra
      * pantalla pide un dato que la app no guarda (el fin del torneo): ver
-     * TESTING_AUDIT.md. */
+     * TESTING_AUDIT.md. Sin memoria SQLite deshace solo, y el ROLLBACK de la
+     * app llega tarde sin hacer dano. */
     static const char *const conocidos[] = {"duplicate column name",
+                                            "cannot rollback - no transaction is active",
                                             "no such column: fecha_fin in \"SELECT nombre, fecha_fin FROM torneo"
                                            };
     for (size_t i = 0; i < sizeof(conocidos) / sizeof(conocidos[0]); i++)
