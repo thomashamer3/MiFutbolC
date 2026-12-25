@@ -77,6 +77,11 @@ La última versión publicada es la 4.8.1.
 - **Restablecer los ajustes también vuelve al español**, y una cancha creada con el alta simple guarda 1 cancha en lugar de 0.
 
 ### Desarrollo
+- **Finanzas y equipos, mejor comprobados.** Las pruebas ahora miran los totales, los límites del presupuesto, los archivos exportados, los capitanes y el partido simulado: detectan 89 de 150 errores puestos a propósito, contra 63 de antes.
+- **Piloto de Mull.** La revisión semanal se puede correr a mano con otra herramienta de mutación, solo en Linux y solo sobre finanzas, para ver si encuentra algo que la propia no ve.
+- **Prueba de ida y vuelta de partidos.** Exporta partidos con textos al azar a CSV, JSON y HTML, los vuelve a importar y comprueba que queden iguales. Todavía no compara el resultado, el clima ni la franja del día, que hoy se pierden al importar.
+- **Unity 2.7.0 oficial.** `tests/unity` tenía una versión intermedia modificada a mano; ahora son los archivos publicados, sin cambios, y las pruebas pueden comparar números `double`.
+- **AFL++ puede compilar en la revisión semanal.** El trabajo usaba GCC 14 con un paquete hecho para GCC 13, que se niega a funcionar con otra versión. Ahora corre en Ubuntu 26.04 con GCC 15.
 - **Avisos de SonarCloud y CodeFactor resueltos.** Se dividieron las funciones con más de 15 caminos (`crear_partido`, `crear_lesion`, la restauración de bases, la sincronización y el ejecutor de pruebas) sin cambiar lo que hacen. Los avisos que no son errores llevan el motivo al lado (`NOSONAR` o `Flawfinder: ignore`).
 - **ASan y UBSan en cada PR,** con las suites rápidas en Linux. Antes corrían solo una vez por semana.
 - **La prueba de rendimiento mide importar partidos nuevos.** Solo importaba partidos que ya existían, diez veces más rápido que el caso real.

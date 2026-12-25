@@ -573,6 +573,252 @@ static void test_gol_simulado_suma_gol_y_asistencia_de_otro(void)
     }
 }
 
+/* ---------------------------- equipos momentaneos --------------------------- */
+
+/* Tampoco estan en equipo.h. */
+void agregar_jugador_momentaneo(Equipo *equipo);
+void crear_dos_equipos_momentaneos(void);
+void gestionar_equipo_individual(Equipo *equipo, const char *tipo_equipo);
+int select_capitan(Equipo *equipo);
+int generar_evento_aleatorio(void);
+void mostrar_resultado_final(const Equipo *equipo_local, const Equipo *equipo_visitante,
+                             int goles_local, int goles_visitante);
+void simular_partido(const Equipo *equipo_local, const Equipo *equipo_visitante);
+
+static int g_capitan;
+
+static void gestionar_momentaneo(void)
+{
+    gestionar_equipo_individual(&g_momentaneo, "LOCAL");
+}
+
+static void agregar_al_momentaneo(void)
+{
+    agregar_jugador_momentaneo(&g_momentaneo);
+}
+
+static void elegir_capitan(void)
+{
+    g_capitan = select_capitan(&g_momentaneo);
+}
+
+static void armar_momentaneo(void)
+{
+    g_momentaneo = (Equipo){.nombre = "M", .tipo = MOMENTANEO, .tipo_futbol = FUTBOL_5,
+                            .partido_id = -1, .num_jugadores = 3,
+                            .jugadores = {{"Uno", 1, ARQUERO, 0}, {"Dos", 2, DEFENSOR, 1},
+                                          {"Tres", 3, DELANTERO, 0}}};
+}
+
+static int contar(const char *texto, const char *buscado)
+{
+    int veces = 0;
+    for (const char *p = strstr(texto, buscado); p; p = strstr(p + 1, buscado))
+    {
+        veces++;
+    }
+    return veces;
+}
+
+static void test_capitan_solo_dentro_de_la_lista(void)
+{
+    static const struct
+    {
+        const char *tecla;
+        int capitan;
+    } casos[] = {{"0\n", -1}, {"1\n", 0}, {"3\n", 2}, {"4\n", -1}};
+    for (size_t i = 0; i < sizeof(casos) / sizeof(casos[0]); i++)
+    {
+        armar_momentaneo();
+        g_momentaneo.jugadores[1].es_capitan = 0;
+        mono_guion(elegir_capitan, casos[i].tecla);
+        TEST_ASSERT_EQUAL_INT(casos[i].capitan, g_capitan);
+        for (int j = 0; j < 3; j++)
+        {
+            TEST_ASSERT_EQUAL_INT(j == casos[i].capitan, g_momentaneo.jugadores[j].es_capitan);
+        }
+    }
+    g_momentaneo.num_jugadores = 0;
+    mono_guion(elegir_capitan, "1\n");
+    TEST_ASSERT_EQUAL_INT(-1, g_capitan);
+    g_momentaneo.num_jugadores = 11;
+    mono_guion(elegir_capitan, "11\n");
+    TEST_ASSERT_EQUAL_INT(10, g_capitan);
+}
+
+static void test_agregar_al_momentaneo_valida_numero_arquero_y_cupo(void)
+{
+    armar_momentaneo();
+    mono_guion(agregar_al_momentaneo, "Otro\n9\n1\n\n");
+    TEST_ASSERT_NOT_NULL(strstr(mono_salida(), "Ya hay un arquero"));
+    TEST_ASSERT_EQUAL_INT(3, g_momentaneo.num_jugadores);
+
+    mono_guion(agregar_al_momentaneo, "Cuatro\n3\n4\n3\n\n");
+    TEST_ASSERT_NOT_NULL(strstr(mono_salida(), "El numero ya esta en uso"));
+    TEST_ASSERT_EQUAL_INT(4, g_momentaneo.num_jugadores);
+    TEST_ASSERT_EQUAL_STRING("Cuatro", g_momentaneo.jugadores[3].nombre);
+    TEST_ASSERT_EQUAL_INT(4, g_momentaneo.jugadores[3].numero);
+    TEST_ASSERT_EQUAL_INT(MEDIOCAMPISTA, g_momentaneo.jugadores[3].posicion);
+
+    mono_guion(agregar_al_momentaneo, "Cinco\n5\n2\n\n");
+    TEST_ASSERT_EQUAL_INT(5, g_momentaneo.num_jugadores);
+    mono_guion(agregar_al_momentaneo, "Seis\n6\n2\n\n");
+    TEST_ASSERT_NOT_NULL(strstr(mono_salida(), "maximo de jugadores (5)"));
+    TEST_ASSERT_EQUAL_INT(5, g_momentaneo.num_jugadores);
+
+    /* Sin arquero cargado, el puesto esta libre. */
+    armar_momentaneo();
+    g_momentaneo.jugadores[0].posicion = DEFENSOR;
+    mono_guion(agregar_al_momentaneo, "Otro\n9\n1\n\n");
+    TEST_ASSERT_EQUAL_INT(ARQUERO, g_momentaneo.jugadores[3].posicion);
+}
+
+static void test_gestion_del_momentaneo_sigue_despues_de_un_error(void)
+{
+    armar_momentaneo();
+    /* opcion invalida; capitan al 3; capitan invalido; volver */
+    mono_guion(gestionar_momentaneo, "9\n\n4\n3\n\n4\n4\n\n5\n");
+    TEST_ASSERT_EQUAL_INT(0, g_momentaneo.jugadores[1].es_capitan);
+    TEST_ASSERT_EQUAL_INT(1, g_momentaneo.jugadores[2].es_capitan);
+    /* Cada accion vuelve al menu: cuatro elecciones, cuatro menus. */
+    TEST_ASSERT_EQUAL_INT(4, contar(mono_salida(), "Opciones de gestion para equipo LOCAL"));
+
+    /* jugador 2: nombre; numero repetido; numero libre; arquero ocupado; mediocampista */
+    mono_guion(gestionar_momentaneo, "1\n2\n1\nDora\n\n1\n2\n2\n3\n\n5\n");
+    TEST_ASSERT_EQUAL_STRING("Dora", g_momentaneo.jugadores[1].nombre);
+    TEST_ASSERT_EQUAL_INT(2, g_momentaneo.jugadores[1].numero);
+    mono_guion(gestionar_momentaneo, "1\n2\n2\n8\n\n1\n2\n3\n1\n\n5\n");
+    TEST_ASSERT_EQUAL_INT(8, g_momentaneo.jugadores[1].numero);
+    TEST_ASSERT_EQUAL_INT(DEFENSOR, g_momentaneo.jugadores[1].posicion);
+    mono_guion(gestionar_momentaneo, "1\n2\n3\n3\n\n5\n");
+    TEST_ASSERT_EQUAL_INT(MEDIOCAMPISTA, g_momentaneo.jugadores[1].posicion);
+}
+
+static void test_eliminar_momentaneo_muestra_a_todos(void)
+{
+    armar_momentaneo();
+    mono_guion(eliminar_del_momentaneo, "3\nn\n\n");
+    TEST_ASSERT_NOT_NULL(strstr(mono_salida(), "1. Uno"));
+    TEST_ASSERT_NOT_NULL(strstr(mono_salida(), "3. Tres"));
+    TEST_ASSERT_EQUAL_INT(3, g_momentaneo.num_jugadores);
+}
+
+static void test_dos_equipos_asignan_cada_capitan(void)
+{
+    static const struct
+    {
+        const char *local;
+        const char *visitante;
+        int validos;
+    } casos[] = {{"1", "5", 2}, {"5", "1", 2}, {"0", "6", 0}, {"6", "0", 0}};
+    /* C pide el arco, que ya es de B, y hay que cargarlo otra vez. */
+    const char *cinco = "A\n2\nB\n1\nC\n1\n\nC\n2\nD\n3\nE\n4\n";
+    for (size_t i = 0; i < sizeof(casos) / sizeof(casos[0]); i++)
+    {
+        char guion[300];
+        snprintf(guion, sizeof(guion), "1\nLocales\n%s%s\nVisitantes\n%s%s\n4\n\n", cinco,
+                 casos[i].local, cinco, casos[i].visitante);
+        mono_guion(crear_dos_equipos_momentaneos, guion);
+        const char *s = mono_salida();
+        TEST_ASSERT_NOT_NULL(strstr(s, "Nombre: Locales"));
+        TEST_ASSERT_NOT_NULL(strstr(s, "Nombre: Visitantes"));
+        TEST_ASSERT_EQUAL_INT(2, contar(s, "Ya hay un arquero cargado"));
+        TEST_ASSERT_EQUAL_INT(2, contar(s, "Posicion: Arquero"));
+        TEST_ASSERT_EQUAL_INT(4, contar(s, "5. E")); /* al elegir capitan y en la ficha */
+        TEST_ASSERT_EQUAL_INT(casos[i].validos, contar(s, "[CAPITAN]"));
+        TEST_ASSERT_EQUAL_INT(2 - casos[i].validos, contar(s, "No se asignara capitan"));
+    }
+}
+
+static void test_eventos_simulados_cubren_todos_los_tipos(void)
+{
+    int veces[5] = {0};
+    for (int i = 0; i < 2000; i++)
+    {
+        int evento = generar_evento_aleatorio();
+        TEST_ASSERT_TRUE(evento >= 0 && evento <= 4);
+        veces[evento]++;
+    }
+    /* Se esperan 300, 500, 500, 400 y 300: 150 queda a mas de nueve desvios. */
+    for (int i = 0; i < 5; i++)
+    {
+        TEST_ASSERT_GREATER_THAN_INT(150, veces[i]);
+    }
+}
+
+static int g_goles_local;
+static int g_goles_visitante;
+static const Equipo g_rival = {.nombre = "Rival", .num_jugadores = 1, .jugadores = {{"R", 1, ARQUERO, 0}}};
+
+static void ver_resultado(void)
+{
+    mostrar_resultado_final(&g_momentaneo, &g_rival, g_goles_local, g_goles_visitante);
+}
+
+static void simular(void)
+{
+    simular_partido(&g_momentaneo, &g_rival);
+}
+
+static void test_resultado_final_nombra_al_ganador(void)
+{
+    armar_momentaneo();
+    for (g_goles_local = 0; g_goles_local < 3; g_goles_local++)
+    {
+        g_goles_visitante = 1;
+        mono_guion(ver_resultado, "");
+        const char *s = mono_salida();
+        TEST_ASSERT_EQUAL_INT(g_goles_local == 0, strstr(s, "Rival GANA") != NULL);
+        TEST_ASSERT_EQUAL_INT(g_goles_local == 1, strstr(s, "EMPATE") != NULL);
+        TEST_ASSERT_EQUAL_INT(g_goles_local == 2, strstr(s, "M GANA") != NULL);
+    }
+}
+
+static void test_simulacion_juega_60_minutos_y_suma_cada_gol(void)
+{
+    int local = -1;
+    int visitante = -1;
+    armar_momentaneo();
+    mono_guion(simular, "\n");
+    const char *s = mono_salida();
+    TEST_ASSERT_EQUAL_INT(60, contar(s, "MINUTO: "));
+    TEST_ASSERT_NOT_NULL(strstr(s, "MINUTO: 60"));
+    const char *final = strstr(s, "*** M ");
+    TEST_ASSERT_NOT_NULL(final);
+    TEST_ASSERT_EQUAL_INT(2, sscanf(final, "*** M %d - %d", &local, &visitante));
+    TEST_ASSERT_EQUAL_INT(contar(s, "GOOOOL!"), local + visitante);
+}
+
+static void test_volver_no_es_una_opcion_invalida(void)
+{
+    sembrar_equipo(1, "Rojo", 1, 1, 1);
+    sembrar_jugador(1, 5, "Ana", 0, 0);
+    mono_guion(modificar_equipo, "1\n4\n5\n\n");
+    TEST_ASSERT_NULL(strstr(mono_salida(), "Opcion invalida"));
+    mono_guion(modificar_equipo, "1\n4\n9\n\n\n");
+    TEST_ASSERT_NOT_NULL(strstr(mono_salida(), "Opcion invalida"));
+}
+
+static void test_eliminar_jugador_informa_el_resultado(void)
+{
+    sembrar_equipo(1, "Rojo", 1, 1, 1);
+    sembrar_jugador(1, 5, "Ana", 0, 0);
+    mono_guion(modificar_equipo, "1\n4\n3\n5\ns\n\n\n");
+    TEST_ASSERT_NOT_NULL(strstr(mono_salida(), "Eliminado del Equipo"));
+    TEST_ASSERT_NULL(strstr(mono_salida(), "Error al eliminar"));
+}
+
+static void test_listar_avisa_solo_si_no_hay_jugadores(void)
+{
+    const char *aviso = "No hay jugadores registrados para este equipo";
+    sembrar_equipo(1, "Rojo", 1, 1, 1);
+    mono_guion(listar_equipos, "\n");
+    TEST_ASSERT_NOT_NULL(strstr(mono_salida(), aviso));
+    sembrar_jugador(1, 5, "Ana", 0, 0);
+    mono_guion(listar_equipos, "\n");
+    TEST_ASSERT_NULL(strstr(mono_salida(), aviso));
+}
+
 int main(void)
 {
     if (!entorno_abrir("equipo_gestion"))
@@ -616,6 +862,17 @@ int main(void)
     RUN_TEST(test_nombres_de_posicion_y_tipo);
     RUN_TEST(test_eliminar_jugador_momentaneo_corre_los_demas);
     RUN_TEST(test_gol_simulado_suma_gol_y_asistencia_de_otro);
+    RUN_TEST(test_capitan_solo_dentro_de_la_lista);
+    RUN_TEST(test_agregar_al_momentaneo_valida_numero_arquero_y_cupo);
+    RUN_TEST(test_gestion_del_momentaneo_sigue_despues_de_un_error);
+    RUN_TEST(test_eliminar_momentaneo_muestra_a_todos);
+    RUN_TEST(test_dos_equipos_asignan_cada_capitan);
+    RUN_TEST(test_eventos_simulados_cubren_todos_los_tipos);
+    RUN_TEST(test_resultado_final_nombra_al_ganador);
+    RUN_TEST(test_simulacion_juega_60_minutos_y_suma_cada_gol);
+    RUN_TEST(test_volver_no_es_una_opcion_invalida);
+    RUN_TEST(test_eliminar_jugador_informa_el_resultado);
+    RUN_TEST(test_listar_avisa_solo_si_no_hay_jugadores);
     int fallos = UNITY_END();
 
     entorno_cerrar();

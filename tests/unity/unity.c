@@ -35,7 +35,7 @@ const char UNITY_PROGMEM UnityStrFail[]                          = "FAIL";
 const char UNITY_PROGMEM UnityStrIgnore[]                        = "IGNORE";
 #endif
 static const char UNITY_PROGMEM UnityStrNull[]                   = "NULL";
-static const char UNITY_PROGMEM UnityStrSpacer[]                 = ". ";
+static const char UNITY_PROGMEM UnityStrSpacer[]                 = UNITY_FAILURE_DETAIL_SEPARATOR;
 static const char UNITY_PROGMEM UnityStrExpected[]               = " Expected ";
 static const char UNITY_PROGMEM UnityStrWas[]                    = " Was ";
 static const char UNITY_PROGMEM UnityStrGt[]                     = " to be greater than ";
@@ -44,6 +44,7 @@ static const char UNITY_PROGMEM UnityStrOrEqual[]                = "or equal to 
 static const char UNITY_PROGMEM UnityStrNotEqual[]               = " to be not equal to ";
 static const char UNITY_PROGMEM UnityStrElement[]                = " Element ";
 static const char UNITY_PROGMEM UnityStrByte[]                   = " Byte ";
+static const char UNITY_PROGMEM UnityStrCharacter[]              = " Character ";
 static const char UNITY_PROGMEM UnityStrMemory[]                 = " Memory Mismatch.";
 static const char UNITY_PROGMEM UnityStrDelta[]                  = " Values Not Within Delta ";
 static const char UNITY_PROGMEM UnityStrPointless[]              = " You Asked Me To Compare Nothing, Which Was Pointless.";
@@ -197,41 +198,48 @@ void UnityPrintLen(const char* string, const UNITY_UINT32 length)
 /*-----------------------------------------------*/
 void UnityPrintIntNumberByStyle(const UNITY_INT number, const UNITY_DISPLAY_STYLE_T style)
 {
-    if ((style & UNITY_DISPLAY_RANGE_INT) == UNITY_DISPLAY_RANGE_INT)
+    if (style == UNITY_DISPLAY_STYLE_CHAR)
     {
-        if (style == UNITY_DISPLAY_STYLE_CHAR)
+        /* printable characters plus CR & LF are printed */
+        UNITY_OUTPUT_CHAR('\'');
+        if ((number <= 126) && (number >= 32))
         {
-            /* printable characters plus CR & LF are printed */
-            UNITY_OUTPUT_CHAR('\'');
-            if ((number <= 126) && (number >= 32))
-            {
-                UNITY_OUTPUT_CHAR((int)number);
-            }
-            /* write escaped carriage returns */
-            else if (number == 13)
-            {
-                UNITY_OUTPUT_CHAR('\\');
-                UNITY_OUTPUT_CHAR('r');
-            }
-            /* write escaped line feeds */
-            else if (number == 10)
-            {
-                UNITY_OUTPUT_CHAR('\\');
-                UNITY_OUTPUT_CHAR('n');
-            }
-            /* unprintable characters are shown as codes */
-            else
-            {
-                UNITY_OUTPUT_CHAR('\\');
-                UNITY_OUTPUT_CHAR('x');
-                UnityPrintNumberHex((UNITY_UINT)number, 2);
-            }
-            UNITY_OUTPUT_CHAR('\'');
+            UNITY_OUTPUT_CHAR((int)number);
         }
+        /* write escaped carriage returns */
+        else if (number == 13)
+        {
+            UNITY_OUTPUT_CHAR('\\');
+            UNITY_OUTPUT_CHAR('r');
+        }
+        /* write escaped line feeds */
+        else if (number == 10)
+        {
+            UNITY_OUTPUT_CHAR('\\');
+            UNITY_OUTPUT_CHAR('n');
+        }
+        /* unprintable characters are shown as codes */
         else
         {
-            UnityPrintNumber(number);
+            UNITY_OUTPUT_CHAR('\\');
+            UNITY_OUTPUT_CHAR('x');
+            UnityPrintNumberHex((UNITY_UINT)number, 2);
         }
+        UNITY_OUTPUT_CHAR('\'');
+    }
+    else if ((style & UNITY_DISPLAY_RANGE_INT) == UNITY_DISPLAY_RANGE_INT)
+    {
+        UnityPrintNumber(number);
+    }
+    else if ((style & UNITY_DISPLAY_RANGE_UINT) == UNITY_DISPLAY_RANGE_UINT)
+    {
+        UnityPrintNumberUnsigned((UNITY_UINT)number);
+    }
+    else
+    {
+        UNITY_OUTPUT_CHAR('0');
+        UNITY_OUTPUT_CHAR('x');
+        UnityPrintNumberHex((UNITY_UINT)number, (char)((style & 0xF) * 2));
     }
 }
 
@@ -245,7 +253,7 @@ void UnityPrintUintNumberByStyle(const UNITY_UINT number, const UNITY_DISPLAY_ST
     {
         UNITY_OUTPUT_CHAR('0');
         UNITY_OUTPUT_CHAR('x');
-        UnityPrintNumberHex(number, (char)((style & 0xF) * 2));
+        UnityPrintNumberHex((UNITY_UINT)number, (char)((style & 0xF) * 2));
     }
 }
 
@@ -313,7 +321,9 @@ void UnityPrintNumberHex(const UNITY_UINT number, const char nibbles_to_print)
 void UnityPrintMask(const UNITY_UINT mask, const UNITY_UINT number)
 {
     UNITY_UINT current_bit = (UNITY_UINT)1 << (UNITY_INT_WIDTH - 1);
-    for (UNITY_INT32 i = 0; i < UNITY_INT_WIDTH; i++)
+    UNITY_INT32 i;
+
+    for (i = 0; i < UNITY_INT_WIDTH; i++)
     {
         if (current_bit & mask)
         {
@@ -336,133 +346,6 @@ void UnityPrintMask(const UNITY_UINT mask, const UNITY_UINT number)
 
 /*-----------------------------------------------*/
 #ifndef UNITY_EXCLUDE_FLOAT_PRINT
-static void UnityPrintFloatScaleSmall(UNITY_DOUBLE *number, int *exponent,
-                                      const UNITY_INT32 min_scaled,
-                                      const UNITY_INT32 max_scaled)
-{
-    UNITY_DOUBLE factor = 1.0f;
-    while (*number < (UNITY_DOUBLE)max_scaled / 1e10f)
-    {
-        *number *= 1e10f;
-        *exponent -= 10;
-    }
-    while ((*number) * factor < (UNITY_DOUBLE)min_scaled)
-    {
-        factor *= 10.0f;
-        (*exponent)--;
-    }
-    *number *= factor;
-}
-
-static void UnityPrintFloatScaleLarge(UNITY_DOUBLE *number, int *exponent,
-                                      const UNITY_INT32 min_scaled,
-                                      const UNITY_INT32 max_scaled)
-{
-    UNITY_DOUBLE divisor = 1.0f;
-    while (*number > (UNITY_DOUBLE)min_scaled * 1e10f)
-    {
-        *number /= 1e10f;
-        *exponent += 10;
-    }
-    while ((*number) / divisor > (UNITY_DOUBLE)max_scaled)
-    {
-        divisor *= 10.0f;
-        (*exponent)++;
-    }
-    *number /= divisor;
-}
-
-static void UnityPrintFloatScaleMid(UNITY_DOUBLE *number, int *exponent,
-                                    UNITY_INT32 *n_int,
-                                    const UNITY_INT32 min_scaled)
-{
-    UNITY_DOUBLE factor = 1.0f;
-    *n_int = (UNITY_INT32)*number;
-    *number -= (UNITY_DOUBLE)(*n_int);
-    while (*n_int < min_scaled)
-    {
-        *n_int *= 10;
-        factor *= 10.0f;
-        (*exponent)--;
-    }
-    *number *= factor;
-}
-
-static void UnityPrintFloatExponent(int exponent)
-{
-    UNITY_OUTPUT_CHAR('e');
-    if (exponent < 0)
-    {
-        UNITY_OUTPUT_CHAR('-');
-        exponent = -exponent;
-    }
-    else
-    {
-        UNITY_OUTPUT_CHAR('+');
-    }
-    UnityPrintNumberUnsigned((UNITY_UINT)exponent);
-}
-
-static void UnityPrintFloatNormal(UNITY_DOUBLE number, const int sig_digits,
-                                   const UNITY_INT32 min_scaled,
-                                   const UNITY_INT32 max_scaled)
-{
-    UNITY_INT32 n_int = 0;
-    UNITY_INT32 n;
-    int exponent = 0;
-    int decimals;
-    int digits;
-    char buf[16] = {0};
-
-    if (number < 1.0f)
-        UnityPrintFloatScaleSmall(&number, &exponent, min_scaled, max_scaled);
-    else if (number > (UNITY_DOUBLE)max_scaled)
-        UnityPrintFloatScaleLarge(&number, &exponent, min_scaled, max_scaled);
-    else
-        UnityPrintFloatScaleMid(&number, &exponent, &n_int, min_scaled);
-
-    n = ((UNITY_INT32)(number + number) + 1) / 2;
-
-#ifndef UNITY_ROUND_TIES_AWAY_FROM_ZERO
-    if ((n & 1) && (((UNITY_DOUBLE)n - number) == 0.5f))
-        n--;
-#endif
-
-    n += n_int;
-
-    if (n >= max_scaled)
-    {
-        n = min_scaled;
-        exponent++;
-    }
-
-    decimals = ((exponent <= 0) && (exponent >= -(sig_digits + 3))) ? (-exponent) : (sig_digits - 1);
-    exponent += decimals;
-
-    while ((decimals > 0) && ((n % 10) == 0))
-    {
-        n /= 10;
-        decimals--;
-    }
-
-    digits = 0;
-    while ((n != 0) || (digits <= decimals))
-    {
-        buf[digits++] = (char)('0' + n % 10);
-        n /= 10;
-    }
-
-    while (digits > 0)
-    {
-        if (digits == decimals)
-            UNITY_OUTPUT_CHAR('.');
-        UNITY_OUTPUT_CHAR(buf[--digits]);
-    }
-
-    if (exponent != 0)
-        UnityPrintFloatExponent(exponent);
-}
-
 /*
  * This function prints a floating-point value in a format similar to
  * printf("%.7g") on a single-precision machine or printf("%.9g") on a
@@ -476,40 +359,169 @@ void UnityPrintFloat(const UNITY_DOUBLE input_number)
     static const int sig_digits = 9;
     static const UNITY_INT32 min_scaled = 100000000;
     static const UNITY_INT32 max_scaled = 1000000000;
+    static const UNITY_DOUBLE epsilon = UNITY_DOUBLE_PRECISION;
 #else
     static const int sig_digits = 7;
     static const UNITY_INT32 min_scaled = 1000000;
     static const UNITY_INT32 max_scaled = 10000000;
+    static const UNITY_DOUBLE epsilon = UNITY_FLOAT_PRECISION;
 #endif
 
     UNITY_DOUBLE number = input_number;
 
-    /* print minus sign (does not handle negative zero) */
-    if (number < 0.0f)
-    {
-        UNITY_OUTPUT_CHAR('-');
-        number = -number;
-    }
-
     /* handle zero, NaN, and +/- infinity */
-    if (number == 0.0f)
+    if (UNITY_ABS(number) < epsilon)
     {
         UnityPrint("0");
     }
     else if (UNITY_IS_NAN(number))
     {
-        UnityPrint("nan");
+        UnityPrint(UnityStrNaN);
     }
     else if (UNITY_IS_INF(number))
     {
-        UnityPrint("inf");
+        if (number < 0.0f) 
+        {
+            UnityPrint(UnityStrNegInf);
+        }
+        else
+        {
+            UnityPrint(UnityStrInf);
+        }
     }
     else
     {
-        UnityPrintFloatNormal(number, sig_digits, min_scaled, max_scaled);
+        UNITY_INT32 n_int = 0;
+        UNITY_INT32 n;
+        int         exponent = 0;
+        int         decimals;
+        int         digits;
+        char        buf[16] = {0};
+
+        if (number < 0.0f)
+        {
+            UNITY_OUTPUT_CHAR('-');
+            number = -number;
+        }
+        /*
+         * Scale up or down by powers of 10.  To minimize rounding error,
+         * start with a factor/divisor of 10^10, which is the largest
+         * power of 10 that can be represented exactly.  Finally, compute
+         * (exactly) the remaining power of 10 and perform one more
+         * multiplication or division.
+         */
+        if (number < 1.0f)
+        {
+            UNITY_DOUBLE factor = 1.0f;
+
+            while (number < (UNITY_DOUBLE)max_scaled / 1e10f)  { number *= 1e10f; exponent -= 10; }
+            while (number * factor < (UNITY_DOUBLE)min_scaled) { factor *= 10.0f; exponent--; }
+
+            number *= factor;
+        }
+        else if (number > (UNITY_DOUBLE)max_scaled)
+        {
+            UNITY_DOUBLE divisor = 1.0f;
+
+            while (number > (UNITY_DOUBLE)min_scaled * 1e10f)   { number  /= 1e10f; exponent += 10; }
+            while (number / divisor > (UNITY_DOUBLE)max_scaled) { divisor *= 10.0f; exponent++; }
+
+            number /= divisor;
+        }
+        else
+        {
+            /*
+             * In this range, we can split off the integer part before
+             * doing any multiplications.  This reduces rounding error by
+             * freeing up significant bits in the fractional part.
+             */
+            UNITY_DOUBLE factor = 1.0f;
+            n_int = (UNITY_INT32)number;
+            number -= (UNITY_DOUBLE)n_int;
+
+            while (n_int < min_scaled) { n_int *= 10; factor *= 10.0f; exponent--; }
+
+            number *= factor;
+        }
+
+        /* round to nearest integer */
+        {
+            UNITY_DOUBLE two_number = number + number;
+            UNITY_INT32  two_n_trunc = (UNITY_INT32)two_number;
+            n = (two_n_trunc + 1) / 2;
+
+#ifndef UNITY_ROUND_TIES_AWAY_FROM_ZERO
+            /* round to even if exactly between two integers */
+            if ((n & 1) && (two_n_trunc & 1) && !((UNITY_DOUBLE)two_n_trunc < two_number))
+                n--;
+#endif
+        }
+
+        n += n_int;
+
+        if (n >= max_scaled)
+        {
+            n = min_scaled;
+            exponent++;
+        }
+
+        /* determine where to place decimal point */
+        decimals = ((exponent <= 0) && (exponent >= -(sig_digits + 3))) ? (-exponent) : (sig_digits - 1);
+        exponent += decimals;
+
+        /* truncate trailing zeroes after decimal point */
+        while ((decimals > 0) && ((n % 10) == 0))
+        {
+            n /= 10;
+            decimals--;
+        }
+
+        /* build up buffer in reverse order */
+        digits = 0;
+        while ((n != 0) || (digits <= decimals))
+        {
+            buf[digits++] = (char)('0' + n % 10);
+            n /= 10;
+        }
+
+        /* print out buffer (backwards) */
+        while (digits > 0)
+        {
+            if (digits == decimals)
+            {
+                UNITY_OUTPUT_CHAR('.');
+            }
+            UNITY_OUTPUT_CHAR(buf[--digits]);
+        }
+
+        /* print exponent if needed */
+        if (exponent != 0)
+        {
+            UNITY_OUTPUT_CHAR('e');
+
+            if (exponent < 0)
+            {
+                UNITY_OUTPUT_CHAR('-');
+                exponent = -exponent;
+            }
+            else
+            {
+                UNITY_OUTPUT_CHAR('+');
+            }
+
+            digits = 0;
+            while ((exponent != 0) || (digits < 2))
+            {
+                buf[digits++] = (char)('0' + exponent % 10);
+                exponent /= 10;
+            }
+            while (digits > 0)
+            {
+                UNITY_OUTPUT_CHAR(buf[--digits]);
+            }
+        }
     }
 }
-
 #endif /* ! UNITY_EXCLUDE_FLOAT_PRINT */
 
 /*-----------------------------------------------*/
@@ -642,7 +654,21 @@ static void UnityAddMsgIfSpecified(const char* msg)
 }
 
 /*-----------------------------------------------*/
-static void UnityPrintExpectedAndActualStrings(const char* expected, const char* actual)
+static void UnityPrintFirstStringDifference(const char *expected, const char *actual, UNITY_UINT32 i_diff)
+{
+    if ((expected != NULL) && (actual != NULL))
+    {
+        UnityPrint(UnityStrCharacter);
+        UnityPrintNumberUnsigned(i_diff);
+        UnityPrint(UnityStrExpected);
+        UnityPrintIntNumberByStyle(expected[i_diff], UNITY_DISPLAY_STYLE_CHAR);
+        UnityPrint(UnityStrWas);
+        UnityPrintIntNumberByStyle(actual[i_diff], UNITY_DISPLAY_STYLE_CHAR);
+    }
+}
+
+/*-----------------------------------------------*/
+static void UnityPrintExpectedAndActualStrings(const char* expected, const char* actual, UNITY_UINT32 i_diff)
 {
     UnityPrint(UnityStrExpected);
     if (expected != NULL)
@@ -666,12 +692,14 @@ static void UnityPrintExpectedAndActualStrings(const char* expected, const char*
     {
         UnityPrint(UnityStrNull);
     }
+    UnityPrintFirstStringDifference(expected, actual, i_diff);
 }
 
 /*-----------------------------------------------*/
 static void UnityPrintExpectedAndActualStringsLen(const char* expected,
                                                   const char* actual,
-                                                  const UNITY_UINT32 length)
+                                                  UNITY_UINT32 length,
+                                                  UNITY_UINT32 i_diff)
 {
     UnityPrint(UnityStrExpected);
     if (expected != NULL)
@@ -695,6 +723,7 @@ static void UnityPrintExpectedAndActualStringsLen(const char* expected,
     {
         UnityPrint(UnityStrNull);
     }
+    UnityPrintFirstStringDifference(expected, actual, i_diff);
 }
 
 /*-----------------------------------------------
@@ -875,6 +904,8 @@ void UnityAssertEqualIntArray(UNITY_INTERNAL_PTR expected,
                               const UNITY_DISPLAY_STYLE_T style,
                               const UNITY_FLAGS_T flags)
 {
+    UNITY_INT expect_val   = 0;
+    UNITY_INT actual_val   = 0;
     UNITY_UINT32 elements  = num_elements;
     unsigned int length    = style & 0xF;
     unsigned int increment = 0;
@@ -900,16 +931,10 @@ void UnityAssertEqualIntArray(UNITY_INTERNAL_PTR expected,
         UNITY_FAIL_AND_BAIL;
     }
 
-    while (elements > 0)
+    while ((elements > 0) && (elements--))
     {
-        UNITY_INT expect_val;
-        UNITY_INT actual_val;
-
-        elements--;
-
         switch (length)
         {
-            default:
             case 1:
                 expect_val = *(UNITY_PTR_ATTRIBUTE const UNITY_INT8*)expected;
                 actual_val = *(UNITY_PTR_ATTRIBUTE const UNITY_INT8*)actual;
@@ -940,6 +965,7 @@ void UnityAssertEqualIntArray(UNITY_INTERNAL_PTR expected,
                 break;
 #endif
 
+            default: /* default is length 4 bytes */
             case 4:
                 expect_val = *(UNITY_PTR_ATTRIBUTE const UNITY_INT32*)expected;
                 actual_val = *(UNITY_PTR_ATTRIBUTE const UNITY_INT32*)actual;
@@ -1362,9 +1388,9 @@ void UnityAssertDoublesNotWithin(const UNITY_DOUBLE delta,
     {
         UnityTestResultsFailBegin(lineNumber);
         UnityPrint(UnityStrExpected);
-        UnityPrintFloat(expected);
+        UnityPrintFloat((UNITY_DOUBLE)expected);
         UnityPrint(UnityStrNotEqual);
-        UnityPrintFloat(actual);
+        UnityPrintFloat((UNITY_DOUBLE)actual);
         UnityAddMsgIfSpecified(msg);
         UNITY_FAIL_AND_BAIL;
     }
@@ -1537,89 +1563,14 @@ void UnityAssertUintNumbersWithin(const UNITY_UINT delta,
 }
 
 /*-----------------------------------------------*/
-static void UnityNumbersArrayReadValues(UNITY_INTERNAL_PTR expected,
-                                        UNITY_INTERNAL_PTR actual,
-                                        unsigned int length,
-                                        const UNITY_DISPLAY_STYLE_T style,
-                                        UNITY_INT *expect_val,
-                                        UNITY_INT *actual_val,
-                                        unsigned int *increment)
-{
-    switch (length)
-    {
-        default:
-        case 1:
-            if ((style & UNITY_DISPLAY_RANGE_INT) == UNITY_DISPLAY_RANGE_INT)
-            {
-                *expect_val = *(UNITY_PTR_ATTRIBUTE const UNITY_INT8*)expected;
-                *actual_val = *(UNITY_PTR_ATTRIBUTE const UNITY_INT8*)actual;
-                *increment = sizeof(UNITY_INT8);
-            }
-            else
-            {
-                *expect_val = (UNITY_INT)*(UNITY_PTR_ATTRIBUTE const UNITY_UINT8*)expected;
-                *actual_val = (UNITY_INT)*(UNITY_PTR_ATTRIBUTE const UNITY_UINT8*)actual;
-                *increment = sizeof(UNITY_UINT8);
-            }
-            break;
-
-        case 2:
-            if ((style & UNITY_DISPLAY_RANGE_INT) == UNITY_DISPLAY_RANGE_INT)
-            {
-                *expect_val = *(UNITY_PTR_ATTRIBUTE const UNITY_INT16*)expected;
-                *actual_val = *(UNITY_PTR_ATTRIBUTE const UNITY_INT16*)actual;
-                *increment = sizeof(UNITY_INT16);
-            }
-            else
-            {
-                *expect_val = (UNITY_INT)*(UNITY_PTR_ATTRIBUTE const UNITY_UINT16*)expected;
-                *actual_val = (UNITY_INT)*(UNITY_PTR_ATTRIBUTE const UNITY_UINT16*)actual;
-                *increment = sizeof(UNITY_UINT16);
-            }
-            break;
-
-#ifdef UNITY_SUPPORT_64
-        case 8:
-            if ((style & UNITY_DISPLAY_RANGE_INT) == UNITY_DISPLAY_RANGE_INT)
-            {
-                *expect_val = *(UNITY_PTR_ATTRIBUTE const UNITY_INT64*)expected;
-                *actual_val = *(UNITY_PTR_ATTRIBUTE const UNITY_INT64*)actual;
-                *increment = sizeof(UNITY_INT64);
-            }
-            else
-            {
-                *expect_val = (UNITY_INT)*(UNITY_PTR_ATTRIBUTE const UNITY_UINT64*)expected;
-                *actual_val = (UNITY_INT)*(UNITY_PTR_ATTRIBUTE const UNITY_UINT64*)actual;
-                *increment = sizeof(UNITY_UINT64);
-            }
-            break;
-#endif
-
-        case 4:
-            if ((style & UNITY_DISPLAY_RANGE_INT) == UNITY_DISPLAY_RANGE_INT)
-            {
-                *expect_val = *(UNITY_PTR_ATTRIBUTE const UNITY_INT32*)expected;
-                *actual_val = *(UNITY_PTR_ATTRIBUTE const UNITY_INT32*)actual;
-                *increment = sizeof(UNITY_INT32);
-            }
-            else
-            {
-                *expect_val = (UNITY_INT)*(UNITY_PTR_ATTRIBUTE const UNITY_UINT32*)expected;
-                *actual_val = (UNITY_INT)*(UNITY_PTR_ATTRIBUTE const UNITY_UINT32*)actual;
-                *increment = sizeof(UNITY_UINT32);
-            }
-            break;
-    }
-}
-
-/*-----------------------------------------------*/
 void UnityAssertNumbersArrayWithin(const UNITY_UINT delta,
                                    UNITY_INTERNAL_PTR expected,
                                    UNITY_INTERNAL_PTR actual,
                                    const UNITY_UINT32 num_elements,
                                    const char* msg,
                                    const UNITY_LINE_TYPE lineNumber,
-                                   const UNITY_DISPLAY_STYLE_T style)
+                                   const UNITY_DISPLAY_STYLE_T style,
+                                   const UNITY_FLAGS_T flags)
 {
     UNITY_UINT32 elements = num_elements;
     unsigned int length   = style & 0xF;
@@ -1646,47 +1597,131 @@ void UnityAssertNumbersArrayWithin(const UNITY_UINT delta,
         UNITY_FAIL_AND_BAIL;
     }
 
-    while (elements > 0)
+    while ((elements > 0) && (elements--))
     {
         UNITY_INT expect_val;
         UNITY_INT actual_val;
-        elements--;
 
-        UnityNumbersArrayReadValues(expected, actual, length, style, &expect_val, &actual_val, &increment);
-
+        switch (length)
         {
-            int failed = 0;
-            if ((style & UNITY_DISPLAY_RANGE_INT) == UNITY_DISPLAY_RANGE_INT)
-                failed = (actual_val > expect_val)
-                    ? (((UNITY_UINT)actual_val - (UNITY_UINT)expect_val) > delta)
-                    : (((UNITY_UINT)expect_val - (UNITY_UINT)actual_val) > delta);
-            else
-                failed = ((UNITY_UINT)actual_val > (UNITY_UINT)expect_val)
-                    ? (((UNITY_UINT)actual_val - (UNITY_UINT)expect_val) > delta)
-                    : (((UNITY_UINT)expect_val - (UNITY_UINT)actual_val) > delta);
-
-            if (failed)
-            {
-                if ((style & UNITY_DISPLAY_RANGE_UINT) && (length < (UNITY_INT_WIDTH / 8)))
+            case 1:
+                /* fixing problems with signed overflow on unsigned numbers */
+                if ((style & UNITY_DISPLAY_RANGE_INT) == UNITY_DISPLAY_RANGE_INT)
                 {
-                    UNITY_INT mask = (1 << (8 * length)) - 1;
-                    expect_val &= mask;
-                    actual_val &= mask;
+                    expect_val = *(UNITY_PTR_ATTRIBUTE const UNITY_INT8*)expected;
+                    actual_val = *(UNITY_PTR_ATTRIBUTE const UNITY_INT8*)actual;
+                    increment  = sizeof(UNITY_INT8);
                 }
-                UnityTestResultsFailBegin(lineNumber);
-                UnityPrint(UnityStrDelta);
-                UnityPrintIntNumberByStyle((UNITY_INT)delta, style);
-                UnityPrint(UnityStrElement);
-                UnityPrintNumberUnsigned(num_elements - elements - 1);
-                UnityPrint(UnityStrExpected);
-                UnityPrintIntNumberByStyle(expect_val, style);
-                UnityPrint(UnityStrWas);
-                UnityPrintIntNumberByStyle(actual_val, style);
-                UnityAddMsgIfSpecified(msg);
-                UNITY_FAIL_AND_BAIL;
+                else
+                {
+                    expect_val = (UNITY_INT)*(UNITY_PTR_ATTRIBUTE const UNITY_UINT8*)expected;
+                    actual_val = (UNITY_INT)*(UNITY_PTR_ATTRIBUTE const UNITY_UINT8*)actual;
+                    increment  = sizeof(UNITY_UINT8);
+                }
+                break;
+
+            case 2:
+                /* fixing problems with signed overflow on unsigned numbers */
+                if ((style & UNITY_DISPLAY_RANGE_INT) == UNITY_DISPLAY_RANGE_INT)
+                {
+                    expect_val = *(UNITY_PTR_ATTRIBUTE const UNITY_INT16*)expected;
+                    actual_val = *(UNITY_PTR_ATTRIBUTE const UNITY_INT16*)actual;
+                    increment  = sizeof(UNITY_INT16);
+                }
+                else
+                {
+                    expect_val = (UNITY_INT)*(UNITY_PTR_ATTRIBUTE const UNITY_UINT16*)expected;
+                    actual_val = (UNITY_INT)*(UNITY_PTR_ATTRIBUTE const UNITY_UINT16*)actual;
+                    increment  = sizeof(UNITY_UINT16);
+                }
+                break;
+
+#ifdef UNITY_SUPPORT_64
+            case 8:
+                /* fixing problems with signed overflow on unsigned numbers */
+                if ((style & UNITY_DISPLAY_RANGE_INT) == UNITY_DISPLAY_RANGE_INT)
+                {
+                    expect_val = *(UNITY_PTR_ATTRIBUTE const UNITY_INT64*)expected;
+                    actual_val = *(UNITY_PTR_ATTRIBUTE const UNITY_INT64*)actual;
+                    increment  = sizeof(UNITY_INT64);
+                }
+                else
+                {
+                    expect_val = (UNITY_INT)*(UNITY_PTR_ATTRIBUTE const UNITY_UINT64*)expected;
+                    actual_val = (UNITY_INT)*(UNITY_PTR_ATTRIBUTE const UNITY_UINT64*)actual;
+                    increment  = sizeof(UNITY_UINT64);
+                }
+                break;
+#endif
+
+            default: /* default is length 4 bytes */
+            case 4:
+                /* fixing problems with signed overflow on unsigned numbers */
+                if ((style & UNITY_DISPLAY_RANGE_INT) == UNITY_DISPLAY_RANGE_INT)
+                {
+                    expect_val = *(UNITY_PTR_ATTRIBUTE const UNITY_INT32*)expected;
+                    actual_val = *(UNITY_PTR_ATTRIBUTE const UNITY_INT32*)actual;
+                    increment  = sizeof(UNITY_INT32);
+                }
+                else
+                {
+                    expect_val = (UNITY_INT)*(UNITY_PTR_ATTRIBUTE const UNITY_UINT32*)expected;
+                    actual_val = (UNITY_INT)*(UNITY_PTR_ATTRIBUTE const UNITY_UINT32*)actual;
+                    increment  = sizeof(UNITY_UINT32);
+                }
+                length = 4;
+                break;
+        }
+
+        if ((style & UNITY_DISPLAY_RANGE_INT) == UNITY_DISPLAY_RANGE_INT)
+        {
+            if (actual_val > expect_val)
+            {
+                Unity.CurrentTestFailed = (((UNITY_UINT)actual_val - (UNITY_UINT)expect_val) > delta);
+            }
+            else
+            {
+                Unity.CurrentTestFailed = (((UNITY_UINT)expect_val - (UNITY_UINT)actual_val) > delta);
             }
         }
-        expected = (UNITY_INTERNAL_PTR)((const char*)expected + increment);
+        else
+        {
+            if ((UNITY_UINT)actual_val > (UNITY_UINT)expect_val)
+            {
+                Unity.CurrentTestFailed = (((UNITY_UINT)actual_val - (UNITY_UINT)expect_val) > delta);
+            }
+            else
+            {
+                Unity.CurrentTestFailed = (((UNITY_UINT)expect_val - (UNITY_UINT)actual_val) > delta);
+            }
+        }
+
+        if (Unity.CurrentTestFailed)
+        {
+            if ((style & UNITY_DISPLAY_RANGE_UINT) && (length < (UNITY_INT_WIDTH / 8)))
+            {   /* For UINT, remove sign extension (padding 1's) from signed type casts above */
+                UNITY_INT mask = 1;
+                mask = (mask << 8 * length) - 1;
+                expect_val &= mask;
+                actual_val &= mask;
+            }
+            UnityTestResultsFailBegin(lineNumber);
+            UnityPrint(UnityStrDelta);
+            UnityPrintIntNumberByStyle((UNITY_INT)delta, style);
+            UnityPrint(UnityStrElement);
+            UnityPrintNumberUnsigned(num_elements - elements - 1);
+            UnityPrint(UnityStrExpected);
+            UnityPrintIntNumberByStyle(expect_val, style);
+            UnityPrint(UnityStrWas);
+            UnityPrintIntNumberByStyle(actual_val, style);
+            UnityAddMsgIfSpecified(msg);
+            UNITY_FAIL_AND_BAIL;
+        }
+        /* Walk through array by incrementing the pointers */
+        if (flags == UNITY_ARRAY_TO_ARRAY)
+        {
+            expected = (UNITY_INTERNAL_PTR)((const char*)expected + increment);
+        }
         actual = (UNITY_INTERNAL_PTR)((const char*)actual + increment);
     }
 }
@@ -1698,6 +1733,7 @@ void UnityAssertEqualString(const char* expected,
                             const UNITY_LINE_TYPE lineNumber)
 {
     UNITY_UINT32 i;
+    UNITY_UINT32 i_diff = 0;
 
     RETURN_IF_FAIL_OR_IGNORE;
 
@@ -1709,6 +1745,7 @@ void UnityAssertEqualString(const char* expected,
             if (expected[i] != actual[i])
             {
                 Unity.CurrentTestFailed = 1;
+                i_diff = i;
                 break;
             }
         }
@@ -1724,7 +1761,7 @@ void UnityAssertEqualString(const char* expected,
     if (Unity.CurrentTestFailed)
     {
         UnityTestResultsFailBegin(lineNumber);
-        UnityPrintExpectedAndActualStrings(expected, actual);
+        UnityPrintExpectedAndActualStrings(expected, actual, i_diff);
         UnityAddMsgIfSpecified(msg);
         UNITY_FAIL_AND_BAIL;
     }
@@ -1738,6 +1775,7 @@ void UnityAssertEqualStringLen(const char* expected,
                                const UNITY_LINE_TYPE lineNumber)
 {
     UNITY_UINT32 i;
+    UNITY_UINT32 i_diff = 0;
 
     RETURN_IF_FAIL_OR_IGNORE;
 
@@ -1749,6 +1787,7 @@ void UnityAssertEqualStringLen(const char* expected,
             if (expected[i] != actual[i])
             {
                 Unity.CurrentTestFailed = 1;
+                i_diff = i;
                 break;
             }
         }
@@ -1764,24 +1803,10 @@ void UnityAssertEqualStringLen(const char* expected,
     if (Unity.CurrentTestFailed)
     {
         UnityTestResultsFailBegin(lineNumber);
-        UnityPrintExpectedAndActualStringsLen(expected, actual, length);
+        UnityPrintExpectedAndActualStringsLen(expected, actual, length, i_diff);
         UnityAddMsgIfSpecified(msg);
         UNITY_FAIL_AND_BAIL;
     }
-}
-
-/*-----------------------------------------------*/
-static int UnityCompareStrings(const char* expd, const char* act)
-{
-    if (expd && act)
-    {
-        for (UNITY_UINT32 i = 0; expd[i] || act[i]; i++)
-        {
-            if (expd[i] != act[i]) return 0;
-        }
-        return 1;
-    }
-    return (expd == act) ? 1 : 0;
 }
 
 /*-----------------------------------------------*/
@@ -1792,6 +1817,8 @@ void UnityAssertEqualStringArray(UNITY_INTERNAL_PTR expected,
                                  const UNITY_LINE_TYPE lineNumber,
                                  const UNITY_FLAGS_T flags)
 {
+    UNITY_UINT32 i = 0;
+    UNITY_UINT32 i_diff = 0;
     UNITY_UINT32 j = 0;
     const char* expd = NULL;
     const char* act = NULL;
@@ -1813,7 +1840,7 @@ void UnityAssertEqualStringArray(UNITY_INTERNAL_PTR expected,
         return; /* Both are NULL or same pointer */
     }
 
-    if (UnityIsOneArrayNull(expected, (UNITY_INTERNAL_PTR)actual, lineNumber, msg))
+    if (UnityIsOneArrayNull((UNITY_INTERNAL_PTR)expected, (UNITY_INTERNAL_PTR)actual, lineNumber, msg))
     {
         UNITY_FAIL_AND_BAIL;
     }
@@ -1831,9 +1858,25 @@ void UnityAssertEqualStringArray(UNITY_INTERNAL_PTR expected,
             expd = ((const char* const*)expected)[j];
         }
 
-        if (!UnityCompareStrings(expd, act))
+        /* if both pointers not null compare the strings */
+        if (expd && act)
         {
-            Unity.CurrentTestFailed = 1;
+            for (i = 0; expd[i] || act[i]; i++)
+            {
+                if (expd[i] != act[i])
+                {
+                    Unity.CurrentTestFailed = 1;
+                    i_diff = i;
+                    break;
+                }
+            }
+        }
+        else
+        { /* handle case of one pointers being null (if both null, test should pass) */
+            if (expd != act)
+            {
+                Unity.CurrentTestFailed = 1;
+            }
         }
 
         if (Unity.CurrentTestFailed)
@@ -1844,11 +1887,184 @@ void UnityAssertEqualStringArray(UNITY_INTERNAL_PTR expected,
                 UnityPrint(UnityStrElement);
                 UnityPrintNumberUnsigned(j);
             }
-            UnityPrintExpectedAndActualStrings(expd, act);
+            UnityPrintExpectedAndActualStrings(expd, act, i_diff);
             UnityAddMsgIfSpecified(msg);
             UNITY_FAIL_AND_BAIL;
         }
     } while (++j < num_elements);
+}
+
+/*-----------------------------------------------*/
+void UnityAssertNotEqualString(const char* expected,
+                               const char* actual,
+                               const char* msg,
+                               const UNITY_LINE_TYPE lineNumber)
+{
+    UNITY_UINT32 i;
+    
+    RETURN_IF_FAIL_OR_IGNORE;
+
+    /* If both pointers are null or same pointer, they are equal (FAIL) */
+    if (expected == actual)
+    {
+        Unity.CurrentTestFailed = 1;
+    }
+    /* If only one is null, they are not equal (PASS) */
+    else if ((expected == NULL) || (actual == NULL))
+    {
+        return;
+    }
+    else
+    {
+        for (i = 0; expected[i] || actual[i]; i++)
+        {
+            if (expected[i] != actual[i])
+            {
+                return; /* Strings are different (PASS) */
+            }
+        }
+
+        /* Strings are equal (FAIL) */
+        Unity.CurrentTestFailed = 1;
+    }
+
+    if (Unity.CurrentTestFailed)
+    {
+        UnityTestResultsFailBegin(lineNumber);
+        UnityPrint(UnityStrExpected);
+
+        if (msg)
+        {
+            UnityAddMsgIfSpecified(msg);
+        }
+        else
+        {
+            UnityPrint(" Expected strings to be different");
+        }
+
+        UNITY_FAIL_AND_BAIL;
+    }
+}
+
+/*-----------------------------------------------*/
+void UnityAssertNotEqualStringLen(const char* expected,
+                                  const char* actual,
+                                  const UNITY_UINT32 length,
+                                  const char* msg,
+                                  const UNITY_LINE_TYPE lineNumber)
+{
+    UNITY_UINT32 i;
+
+    RETURN_IF_FAIL_OR_IGNORE;
+
+    if (length == 0)
+    {
+        UnityPrintPointlessAndBail();
+    }
+
+    /* If both pointers are same (including both NULL), they are equal (FAIL) */
+    if (expected == actual)
+    {
+        Unity.CurrentTestFailed = 1;
+    }
+    /* If only one is null, they are not equal (PASS) */
+    else if ((expected == NULL) || (actual == NULL))
+    {
+        return;
+    }
+    else
+    {
+        for (i = 0; (i < length) && (expected[i] || actual[i]); i++)
+        {
+            if (expected[i] != actual[i])
+            {
+                return; /* Strings are different (PASS) */
+            }
+        }
+
+        /* Strings are equal within length (FAIL) */
+        Unity.CurrentTestFailed = 1;
+    }
+
+    if (Unity.CurrentTestFailed)
+    {
+        UnityTestResultsFailBegin(lineNumber);
+        UnityPrintExpectedAndActualStringsLen(expected, actual, length, length);
+
+        if (msg)
+        {
+            UnityAddMsgIfSpecified(msg);
+        }
+        else
+        {
+            UnityPrint(" Expected strings to be different");
+        }
+        
+        UNITY_FAIL_AND_BAIL;
+    }
+}
+
+/*-----------------------------------------------*/
+void UnityAssertNotEqualMemory(UNITY_INTERNAL_PTR expected,
+                               UNITY_INTERNAL_PTR actual,
+                               const UNITY_UINT32 length,
+                               const char* msg,
+                               const UNITY_LINE_TYPE lineNumber)
+{
+    UNITY_PTR_ATTRIBUTE const unsigned char* ptr_exp = (UNITY_PTR_ATTRIBUTE const unsigned char*)expected;
+    UNITY_PTR_ATTRIBUTE const unsigned char* ptr_act = (UNITY_PTR_ATTRIBUTE const unsigned char*)actual;
+    UNITY_UINT32 bytes;
+
+    RETURN_IF_FAIL_OR_IGNORE;
+
+    if (length == 0)
+    {
+        UnityPrintPointlessAndBail();
+    }
+
+    if (expected == actual)
+    {
+        /* Both are NULL or same pointer (FAIL) */
+        Unity.CurrentTestFailed = 1;
+    }
+    else if (expected == NULL || actual == NULL)
+    {
+        /* One is NULL and other is not (PASS) */
+        return;
+    }
+    else
+    {
+        bytes = length;
+        while (bytes--)
+        {
+            if (*ptr_exp != *ptr_act)
+            {
+                return; /* Memory is different (PASS) */
+            }
+            ptr_exp++;
+            ptr_act++;
+        }
+
+        /* Memory is equal (PASS) */
+        Unity.CurrentTestFailed = 1;
+    }
+
+    if (Unity.CurrentTestFailed)
+    {
+        UnityTestResultsFailBegin(lineNumber);
+        UnityPrint(UnityStrMemory);
+
+        if (msg)
+        {
+            UnityAddMsgIfSpecified(msg);
+        }
+        else
+        {
+            UnityPrint(" Expected memory to be different");
+        }
+
+        UNITY_FAIL_AND_BAIL;
+    }
 }
 
 /*-----------------------------------------------*/
@@ -1863,7 +2079,7 @@ void UnityAssertEqualMemory(UNITY_INTERNAL_PTR expected,
     UNITY_PTR_ATTRIBUTE const unsigned char* ptr_exp = (UNITY_PTR_ATTRIBUTE const unsigned char*)expected;
     UNITY_PTR_ATTRIBUTE const unsigned char* ptr_act = (UNITY_PTR_ATTRIBUTE const unsigned char*)actual;
     UNITY_UINT32 elements = num_elements;
-
+    UNITY_UINT32 bytes;
 
     RETURN_IF_FAIL_OR_IGNORE;
 
@@ -1892,36 +2108,30 @@ void UnityAssertEqualMemory(UNITY_INTERNAL_PTR expected,
 
     while (elements--)
     {
-        UNITY_UINT32 b;
-        int mismatch = 0;
-        for (b = 0; b < length; b++)
+        bytes = length;
+        while (bytes--)
         {
-            if (ptr_exp[b] != ptr_act[b])
+            if (*ptr_exp != *ptr_act)
             {
-                mismatch = 1;
-                break;
+                UnityTestResultsFailBegin(lineNumber);
+                UnityPrint(UnityStrMemory);
+                if (num_elements > 1)
+                {
+                    UnityPrint(UnityStrElement);
+                    UnityPrintNumberUnsigned(num_elements - elements - 1);
+                }
+                UnityPrint(UnityStrByte);
+                UnityPrintNumberUnsigned(length - bytes - 1);
+                UnityPrint(UnityStrExpected);
+                UnityPrintIntNumberByStyle(*ptr_exp, UNITY_DISPLAY_STYLE_HEX8);
+                UnityPrint(UnityStrWas);
+                UnityPrintIntNumberByStyle(*ptr_act, UNITY_DISPLAY_STYLE_HEX8);
+                UnityAddMsgIfSpecified(msg);
+                UNITY_FAIL_AND_BAIL;
             }
+            ptr_exp++;
+            ptr_act++;
         }
-        if (mismatch)
-        {
-            UnityTestResultsFailBegin(lineNumber);
-            UnityPrint(UnityStrMemory);
-            if (num_elements > 1)
-            {
-                UnityPrint(UnityStrElement);
-                UnityPrintNumberUnsigned(num_elements - elements - 1);
-            }
-            UnityPrint(UnityStrByte);
-            UnityPrintNumberUnsigned(length - b - 1);
-            UnityPrint(UnityStrExpected);
-            UnityPrintIntNumberByStyle(ptr_exp[b], UNITY_DISPLAY_STYLE_HEX8);
-            UnityPrint(UnityStrWas);
-            UnityPrintIntNumberByStyle(ptr_act[b], UNITY_DISPLAY_STYLE_HEX8);
-            UnityAddMsgIfSpecified(msg);
-            UNITY_FAIL_AND_BAIL;
-        }
-        ptr_exp += length;
-        ptr_act += length;
         if (flags == UNITY_ARRAY_TO_VAL)
         {
             ptr_exp = (UNITY_PTR_ATTRIBUTE const unsigned char*)expected;
@@ -2079,139 +2289,135 @@ static enum UnityLengthModifier UnityLengthModifierGet(const char *pch, int *len
 /*-----------------------------------------------
  * printf helper function
  *-----------------------------------------------*/
-static void UnityPrintFHandler(const char* pch, enum UnityLengthModifier length_mod, va_list va)
-{
-    va_list va_mut; /* NOSONAR - S995: va_list is char* on this platform, must be mutable for va_arg */
-    va_copy(va_mut, va);
-
-    switch (*pch)
-    {
-        case 'd':
-        case 'i':
-            {
-                UNITY_INT number;
-                UNITY_EXTRACT_ARG(UNITY_INT, number, length_mod, va_mut, int);
-                UnityPrintNumber(number);
-                break;
-            }
-#ifndef UNITY_EXCLUDE_FLOAT_PRINT
-        case 'f':
-        case 'g':
-            {
-                const double number = va_arg(va_mut, double);
-                UnityPrintFloat(number);
-                break;
-            }
-#endif
-        case 'u':
-            {
-                UNITY_UINT number;
-                UNITY_EXTRACT_ARG(UNITY_UINT, number, length_mod, va_mut, unsigned int);
-                UnityPrintNumberUnsigned(number);
-                break;
-            }
-        case 'b':
-            {
-                UNITY_UINT number;
-                UNITY_EXTRACT_ARG(UNITY_UINT, number, length_mod, va_mut, unsigned int);
-                const UNITY_UINT mask = (UNITY_UINT)0 - (UNITY_UINT)1;
-                UNITY_OUTPUT_CHAR('0');
-                UNITY_OUTPUT_CHAR('b');
-                UnityPrintMask(mask, number);
-                break;
-            }
-        case 'x':
-        case 'X':
-            {
-                UNITY_UINT number;
-                UNITY_EXTRACT_ARG(UNITY_UINT, number, length_mod, va_mut, unsigned int);
-                UNITY_OUTPUT_CHAR('0');
-                UNITY_OUTPUT_CHAR('x');
-                UnityPrintNumberHex(number, UNITY_MAX_NIBBLES);
-                break;
-            }
-        case 'p':
-            {
-                UNITY_UINT number;
-                char nibbles_to_print = 8;
-                if (UNITY_POINTER_WIDTH == 64)
-                {
-                    length_mod = UNITY_LENGTH_MODIFIER_LONG_LONG;
-                    nibbles_to_print = 16;
-                }
-                UNITY_EXTRACT_ARG(UNITY_UINT, number, length_mod, va_mut, unsigned int);
-                UNITY_OUTPUT_CHAR('0');
-                UNITY_OUTPUT_CHAR('x');
-                UnityPrintNumberHex(number, nibbles_to_print);
-                break;
-            }
-        case 'c':
-            {
-                const int ch = va_arg(va_mut, int);
-                UnityPrintChar((const char *)&ch);
-                break;
-            }
-        case 's':
-            {
-                const char * string = va_arg(va_mut, const char *);
-                UnityPrint(string);
-                break;
-            }
-        case '%':
-            {
-                UnityPrintChar(pch);
-                break;
-            }
-        default:
-            {
-                /* print the unknown format character */
-                UNITY_OUTPUT_CHAR('%');
-                UnityPrintChar(pch);
-                break;
-            }
-    }
-
-    va_end(va_mut);
-}
-
 static void UnityPrintFVA(const char* format, va_list va)
 {
-    if (format == NULL) return;
     const char* pch = format;
-    while (*pch)
+    if (pch != NULL)
     {
-        /* format identification character */
-        if (*pch == '%')
+        while (*pch)
         {
-            int length_mod_size;
-            enum UnityLengthModifier length_mod;
-            pch++;
-            length_mod = UnityLengthModifierGet(pch, &length_mod_size);
-            pch += length_mod_size;
-            UnityPrintFHandler(pch, length_mod, va);
-        }
-#ifdef UNITY_OUTPUT_COLOR
-        else if ((*pch == 27) && (*(pch + 1) == '['))
-        {
-            pch += UnityPrintAnsiEscapeString(pch);
-            continue;
-        }
-#endif
-        else if (*pch == '\n')
-        {
-            UNITY_PRINT_EOL();
-        }
-        else
-        {
-            UnityPrintChar(pch);
-        }
+            /* format identification character */
+            if (*pch == '%')
+            {
+                pch++;
 
-        pch++;
+                if (pch != NULL)
+                {
+                    int length_mod_size;
+                    enum UnityLengthModifier length_mod = UnityLengthModifierGet(pch, &length_mod_size);
+                    pch += length_mod_size;
+
+                    switch (*pch)
+                    {
+                        case 'd':
+                        case 'i':
+                            {
+                                UNITY_INT number;
+                                UNITY_EXTRACT_ARG(UNITY_INT, number, length_mod, va, int);
+                                UnityPrintNumber((UNITY_INT)number);
+                                break;
+                            }
+#ifndef UNITY_EXCLUDE_FLOAT_PRINT
+                        case 'f':
+                        case 'g':
+                            {
+                                const double number = va_arg(va, double);
+                                UnityPrintFloat((UNITY_DOUBLE)number);
+                                break;
+                            }
+#endif
+                        case 'u':
+                            {
+                                UNITY_UINT number;
+                                UNITY_EXTRACT_ARG(UNITY_UINT, number, length_mod, va, unsigned int);
+                                UnityPrintNumberUnsigned(number);
+                                break;
+                            }
+                        case 'b':
+                            {
+                                UNITY_UINT number;
+                                UNITY_EXTRACT_ARG(UNITY_UINT, number, length_mod, va, unsigned int);
+                                const UNITY_UINT mask = (UNITY_UINT)0 - (UNITY_UINT)1;
+                                UNITY_OUTPUT_CHAR('0');
+                                UNITY_OUTPUT_CHAR('b');
+                                UnityPrintMask(mask, number);
+                                break;
+                            }
+                        case 'x':
+                        case 'X':
+                            {
+                                UNITY_UINT number;
+                                UNITY_EXTRACT_ARG(UNITY_UINT, number, length_mod, va, unsigned int);
+                                UNITY_OUTPUT_CHAR('0');
+                                UNITY_OUTPUT_CHAR('x');
+                                UnityPrintNumberHex(number, UNITY_MAX_NIBBLES);
+                                break;
+                            }
+                        case 'p':
+                            {
+                                UNITY_UINT number;
+                                char nibbles_to_print = 8;
+                                if (UNITY_POINTER_WIDTH == 64)
+                                {
+                                    length_mod = UNITY_LENGTH_MODIFIER_LONG_LONG;
+                                    nibbles_to_print = 16;
+                                }
+                                UNITY_EXTRACT_ARG(UNITY_UINT, number, length_mod, va, unsigned int);
+                                UNITY_OUTPUT_CHAR('0');
+                                UNITY_OUTPUT_CHAR('x');
+                                UnityPrintNumberHex((UNITY_UINT)number, nibbles_to_print);
+                                break;
+                            }
+                        case 'c':
+                            {
+                                const int ch = va_arg(va, int);
+                                UnityPrintChar((const char *)&ch);
+                                break;
+                            }
+                        case 's':
+                            {
+                                const char * string = va_arg(va, const char *);
+                                UnityPrint(string);
+                                break;
+                            }
+                        case '%':
+                            {
+                                UnityPrintChar(pch);
+                                break;
+                            }
+                        default:
+                            {
+                                /* print the unknown format character */
+                                UNITY_OUTPUT_CHAR('%');
+                                UnityPrintChar(pch);
+                                break;
+                            }
+                    }
+                }
+            }
+#ifdef UNITY_OUTPUT_COLOR
+            /* print ANSI escape code */
+            else if ((*pch == 27) && (*(pch + 1) == '['))
+            {
+                pch += UnityPrintAnsiEscapeString(pch);
+                continue;
+            }
+#endif
+            else if (*pch == '\n')
+            {
+                UNITY_PRINT_EOL();
+            }
+            else
+            {
+                UnityPrintChar(pch);
+            }
+
+            pch++;
+        }
     }
 }
 
-void UnityPrintF(const UNITY_LINE_TYPE line, const char* format, ...) /* NOSONAR - S923: variadic required for printf-like API */
-
+void UnityPrintF(const UNITY_LINE_TYPE line, const char* format, ...)
 {
     UnityTestResultsBegin(Unity.TestFile, line);
     UnityPrint("INFO");
@@ -2401,118 +2607,86 @@ void UnityPopDetail(UNITY_DETAIL_LABEL_TYPE label, UNITY_DETAIL_VALUE_TYPE value
  *-----------------------------------------------*/
 #ifdef UNITY_USE_COMMAND_LINE_ARGS
 
-const char* UnityOptionIncludeNamed = NULL;
-const char* UnityOptionExcludeNamed = NULL;
+char* UnityOptionIncludeNamed = NULL;
+char* UnityOptionExcludeNamed = NULL;
 int UnityVerbosity            = 1;
 int UnityStrictMatch          = 0;
 
 /*-----------------------------------------------*/
-static int UnityParseNamedArg(const char* arg, int* idx, int argc)
-{
-    if (arg[2] == '=')
-    {
-        return 0; /* value is in arg itself */
-    }
-    (*idx)++;
-    if (*idx < argc)
-    {
-        return 0; /* value is in next argv */
-    }
-    return 1; /* error */
-}
-
-static int UnityParseIncludeArg(const char* arg, int* idx, int argc, char** argv)
-{
-    if (UnityParseNamedArg(arg, idx, argc) == 0)
-    {
-        UnityStrictMatch = (arg[1] == 'n');
-        if (arg[2] == '=')
-            UnityOptionIncludeNamed = &arg[3];
-        else
-            UnityOptionIncludeNamed = argv[*idx];
-        return 0;
-    }
-    UnityPrint("ERROR: No Test String to Include Matches For");
-    UNITY_PRINT_EOL();
-    return 1;
-}
-
-static int UnityParseExcludeArg(const char* arg, int* idx, int argc, char** argv)
-{
-    if (UnityParseNamedArg(arg, idx, argc) == 0)
-    {
-        if (arg[2] == '=')
-            UnityOptionExcludeNamed = &arg[3];
-        else
-            UnityOptionExcludeNamed = argv[*idx];
-        return 0;
-    }
-    UnityPrint("ERROR: No Test String to Exclude Matches For");
-    UNITY_PRINT_EOL();
-    return 1;
-}
-
-static void UnityPrintOptions(void)
-{
-    UnityPrint("Options: "); UNITY_PRINT_EOL();
-    UnityPrint("-l        List all tests and exit"); UNITY_PRINT_EOL();
-    UnityPrint("-f NAME   Filter to run only tests whose name includes NAME"); UNITY_PRINT_EOL();
-    UnityPrint("-n NAME   Run only the test named NAME"); UNITY_PRINT_EOL();
-    UnityPrint("-h        show this Help menu"); UNITY_PRINT_EOL();
-    UnityPrint("-q        Quiet/decrease verbosity"); UNITY_PRINT_EOL();
-    UnityPrint("-v        increase Verbosity"); UNITY_PRINT_EOL();
-    UnityPrint("-x NAME   eXclude tests whose name includes NAME"); UNITY_PRINT_EOL();
-    UNITY_OUTPUT_FLUSH();
-}
-
-static int UnityHandleOption(char option, const char* arg, int* idx, int argc, char** argv)
-{
-    int result = 0;
-    switch (option)
-    {
-        case 'l':
-            return -1;
-        case 'n':
-        case 'f':
-            result = UnityParseIncludeArg(arg, idx, argc, argv);
-            break;
-        case 'q':
-            UnityVerbosity = 0;
-            break;
-        case 'v':
-            UnityVerbosity = 2;
-            break;
-        case 'x':
-            result = UnityParseExcludeArg(arg, idx, argc, argv);
-            break;
-        case 'h':
-            UnityPrintOptions();
-            return 1;
-        default:
-            UnityPrint("ERROR: Unknown Option ");
-            UNITY_OUTPUT_CHAR(option);
-            UNITY_PRINT_EOL();
-            UnityPrintOptions();
-            return 1;
-    }
-    return result;
-}
-
 int UnityParseOptions(int argc, char** argv)
 {
-    int i = 1;
+    int i;
     UnityOptionIncludeNamed = NULL;
     UnityOptionExcludeNamed = NULL;
     UnityStrictMatch = 0;
 
-    while (i < argc)
+    for (i = 1; i < argc; i++)
     {
         if (argv[i][0] == '-')
         {
-            int rc = UnityHandleOption(argv[i][1], argv[i], &i, argc, argv);
-            if (rc != 0) return rc;
+            switch (argv[i][1])
+            {
+                case 'l': /* list tests */
+                    return -1;
+                case 'n': /* include tests with name including this string */
+                case 'f': /* an alias for -n */
+                    UnityStrictMatch = (argv[i][1] == 'n'); /* strictly match this string if -n */
+                    if (argv[i][2] == '=')
+                    {
+                        UnityOptionIncludeNamed = &argv[i][3];
+                    }
+                    else if (++i < argc)
+                    {
+                        UnityOptionIncludeNamed = argv[i];
+                    }
+                    else
+                    {
+                        UnityPrint("ERROR: No Test String to Include Matches For");
+                        UNITY_PRINT_EOL();
+                        return 1;
+                    }
+                    break;
+                case 'q': /* quiet */
+                    UnityVerbosity = 0;
+                    break;
+                case 'v': /* verbose */
+                    UnityVerbosity = 2;
+                    break;
+                case 'x': /* exclude tests with name including this string */
+                    if (argv[i][2] == '=')
+                    {
+                        UnityOptionExcludeNamed = &argv[i][3];
+                    }
+                    else if (++i < argc)
+                    {
+                        UnityOptionExcludeNamed = argv[i];
+                    }
+                    else
+                    {
+                        UnityPrint("ERROR: No Test String to Exclude Matches For");
+                        UNITY_PRINT_EOL();
+                        return 1;
+                    }
+                    break;
+                default:
+                    UnityPrint("ERROR: Unknown Option ");
+                    UNITY_OUTPUT_CHAR(argv[i][1]);
+                    UNITY_PRINT_EOL();
+                    /* Now display help */
+                    /* FALLTHRU */
+                case 'h':
+                    UnityPrint("Options: "); UNITY_PRINT_EOL();
+                    UnityPrint("-l        List all tests and exit"); UNITY_PRINT_EOL();
+                    UnityPrint("-f NAME   Filter to run only tests whose name includes NAME"); UNITY_PRINT_EOL();
+                    UnityPrint("-n NAME   Run only the test named NAME"); UNITY_PRINT_EOL();
+                    UnityPrint("-h        show this Help menu"); UNITY_PRINT_EOL();
+                    UnityPrint("-q        Quiet/decrease verbosity"); UNITY_PRINT_EOL();
+                    UnityPrint("-v        increase Verbosity"); UNITY_PRINT_EOL();
+                    UnityPrint("-x NAME   eXclude tests whose name includes NAME"); UNITY_PRINT_EOL();
+                    UNITY_OUTPUT_FLUSH();
+                    return 1;
+            }
         }
-        i++;
     }
 
     return 0;
@@ -2523,7 +2697,7 @@ static int IsStringInBiggerString(const char* longstring, const char* shortstrin
 {
     const char* lptr = longstring;
     const char* sptr = shortstring;
-    const char* lnext = NULL;
+    const char* lnext = lptr;
 
     if (*sptr == '*')
     {
