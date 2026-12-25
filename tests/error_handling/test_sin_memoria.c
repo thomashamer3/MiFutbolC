@@ -58,7 +58,7 @@ static void despues_de_accion(const char *camino, MonoFin fin)
     }
     preparar_datos();
     entorno_fijar_descriptores();
-    long total = g_accion < (int)(sizeof(g_reservas) / sizeof(g_reservas[0]))
+    long total = g_accion >= 0 && g_accion < (int)(sizeof(g_reservas) / sizeof(g_reservas[0]))
                  ? g_reservas[g_accion] : 0;
     if (g_vuelta > 0 && total > 0)
     {

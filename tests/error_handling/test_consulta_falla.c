@@ -53,7 +53,7 @@ static void despues_de_accion(const char *camino, MonoFin fin)
         abort();
     }
     entorno_fijar_descriptores();
-    long total = g_accion < tope ? g_llamadas[g_accion] : 0;
+    long total = g_accion >= 0 && g_accion < tope ? g_llamadas[g_accion] : 0;
     if (g_vuelta > 0 && total > 0)
     {
         g_azar = g_azar * 1103515245u + 12345u;

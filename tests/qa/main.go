@@ -447,7 +447,7 @@ func carpeta(partes ...string) string {
 }
 
 func commit() string {
-	b, err := exec.Command("git", "-C", raiz, "rev-parse", "--short", "HEAD").Output()
+	b, err := exec.Command("git", "-C", raiz, "rev-parse", "--short", "HEAD").Output() // NOSONAR: el git de quien corre las pruebas
 	if err != nil {
 		return "?"
 	}
