@@ -322,7 +322,6 @@ static void finalizar_ejecucion(sqlite3_stmt *stmt, const char *ok_msg, const ch
     pause_console();
 }
 
-static void pedir_fecha(const char *prompt, char *buffer, int size);
 static int input_bool(const char *prompt);
 static int input_rango(const char *prompt, int min, int max);
 
@@ -413,94 +412,6 @@ static void actualizar_campo_texto(const char *tabla, int ent_id, const char *ca
     sqlite3_bind_int(stmt, 2, ent_id);
 
     finalizar_ejecucion(stmt, ok_msg, err_msg);
-}
-
-static int validar_fecha(const char *fecha)
-{
-    if (!fecha || safe_strnlen(fecha, 11) != 10)
-    {
-        return 0;
-    }
-
-    for (int i = 0; i < 10; i++)
-    {
-        if (i == 2 || i == 5)
-        {
-            if (fecha[i] != '/')
-            {
-                return 0;
-            }
-        }
-        else if (!isdigit((unsigned char)fecha[i]))
-        {
-            return 0;
-        }
-    }
-    return 1;
-}
-
-static void fecha_hoy(char *buffer, int size)
-{
-    time_t ahora = time(NULL);
-    struct tm tm_info;
-#ifdef _WIN32
-    if (localtime_s(&tm_info, &ahora) != 0)
-    {
-        buffer[0] = '\0';
-        return;
-    }
-#else
-    if (!localtime_r(&ahora, &tm_info))
-    {
-        buffer[0] = '\0';
-        return;
-    }
-#endif
-    strftime(buffer, (size_t)size, "%Y-%m-%d", &tm_info);
-}
-
-static int convertir_fecha_iso(const char *entrada, char *salida, int size)
-{
-    if (!validar_fecha(entrada) || size < 11)
-    {
-        return 0;
-    }
-
-    char dia[3] = {entrada[0], entrada[1], '\0'};
-    char mes[3] = {entrada[3], entrada[4], '\0'};
-    char yyyy[5] = {entrada[6], entrada[7], entrada[8], entrada[9], '\0'};
-
-    snprintf(salida, (size_t)size, "%s-%s-%s", yyyy, mes, dia);
-    return 1;
-}
-
-static void pedir_fecha(const char *prompt, char *buffer, int size)
-{
-    while (1)
-    {
-        char entrada[32];
-        ui_printf("%s", prompt);
-        if (!app_leer_linea(entrada, sizeof(entrada)))
-        {
-            continue;
-        }
-        entrada[strcspn(entrada, "\r\n")] = '\0';
-
-        if (safe_strnlen(entrada, sizeof(entrada)) == 0)
-        {
-            fecha_hoy(buffer, size);
-            if (safe_strnlen(buffer, (size_t)size) > 0)
-            {
-                return;
-            }
-        }
-
-        if (convertir_fecha_iso(entrada, buffer, size))
-        {
-            return;
-        }
-        ui_error("Fecha invalida. Use formato DD/MM/AAAA o Enter para hoy.\n");
-    }
 }
 
 static int input_bool(const char *prompt)

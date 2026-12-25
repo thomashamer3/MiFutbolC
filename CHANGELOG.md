@@ -16,6 +16,8 @@ La última versión publicada es la 4.8.1.
 
 ### Corregido
 - **La app ya no dice que guardó si no pudo.** Con la base ocupada o el disco lleno, crear una lesión, modificar una transacción o una temporada, marcar un favorito, cambiar el tema, el modo o el idioma y las notificaciones mostraban que había salido bien. Ahora avisan con el motivo.
+- **El resumen mensual de temporada cuenta los partidos de torneo.** Siempre daba 0, porque el resultado se guardaba sin fecha. Ahora, al cargarlo, se pide la fecha (Enter es hoy). Los partidos de torneo ya jugados siguen sin fecha y no entran en ningún mes.
+- **Las fechas de bienestar no aceptan un día o un mes imposible,** como 40/13/2026.
 - **Importar partidos conserva los datos.** "Atajaste todo el partido" quedaba en SI aunque el archivo no lo dijera; "Noche" volvía como "Mediodia" y "Tarde" como "Manana"; desde JSON se perdían además el resultado y el clima, desde HTML el resultado, y desde TXT el comentario empezaba con "Atajaste:". Los partidos que ya se importaron así hay que corregirlos a mano, porque no se distinguen de los demás.
 - **Torneos y equipos no quedan a medias.** Cargar un resultado, finalizar o eliminar un torneo y eliminar un equipo guardan todos sus pasos o ninguno.
 - **Marcar o eliminar una notificación que no existe lo avisa.**

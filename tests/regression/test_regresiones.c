@@ -8,6 +8,7 @@
 #include "mocks/mock_base.h"
 #include "analisis.h"
 #include "bienestar.h"
+#include "camiseta.h"
 #include "cancha.h"
 #include "equipo.h"
 #include "export.h"
@@ -240,7 +241,7 @@ static void test_nombres_de_los_dos_equipos(void)
 static void test_resultado_de_torneo_se_carga_una_vez(void)
 {
     sembrar_torneo();
-    mono_guion(cargar_resultado, "1\n3\n1\n\n");
+    mono_guion(cargar_resultado, "1\n3\n1\n\n\n");
     muestra("Verde 3 - 1 Azul");
     mono_guion(cargar_resultado, "1\n9\n0\n\n");
     muestra("ya jugado");
@@ -256,6 +257,36 @@ static void finalizar(void)
 }
 
 /* Cada paso se guardaba aparte y sin mirar si habia salido bien. */
+static void test_el_resumen_mensual_cuenta_los_partidos_de_torneo(void)
+{
+    sembrar_torneo();
+    entorno_sql("UPDATE partido_torneo SET fecha = NULL, estado = NULL");
+    entorno_sql("INSERT INTO temporada(id, nombre, anio, fecha_inicio, fecha_fin) "
+                "VALUES(1, 'T', 2026, '2026-01-01', '2026-12-31')");
+    entorno_sql("INSERT INTO torneo_temporada(torneo_id, temporada_id) VALUES(1, 1)");
+    g_torneo = 1;
+    mono_guion(cargar_resultado, "1\n3\n1\n40/13/2026\n09/05/2026\n\n");
+    mono_guion(cargar_resultado, "2\n0\n0\n\n\n");
+    TEST_ASSERT_EQUAL_STRING("2026-05-09", entorno_texto("SELECT fecha FROM partido_torneo "
+                             "WHERE id = 1"));
+    TEST_ASSERT_EQUAL_INT(1, entorno_entero("SELECT fecha = date('now', 'localtime') FROM "
+                                            "partido_torneo WHERE id = 2"));
+    generar_resumen_mensual(1, "2026-05");
+    TEST_ASSERT_EQUAL_INT(1, entorno_entero("SELECT total_partidos FROM mensual_resumen"));
+}
+
+static void test_borrar_una_camiseta_con_estadisticas_importadas(void)
+{
+    entorno_sql("INSERT INTO camiseta(id, nombre) VALUES(1, 'Roja')");
+    escribir(get_import_dir(), "estadisticas.csv",
+             "camiseta,goles,asistencias,partidos,victorias,empates,derrotas\nRoja,5,1,10,4,3,3\n");
+    importar_estadisticas_csv();
+    TEST_ASSERT_EQUAL_INT(1, entorno_entero("SELECT COUNT(*) FROM estadistica"));
+    mono_guion(eliminar_camiseta, "1\ns\nBORRAR CAMISETA 1\n");
+    TEST_ASSERT_EQUAL_INT(0, entorno_entero("SELECT COUNT(*) FROM camiseta"));
+    TEST_ASSERT_EQUAL_INT(0, entorno_entero("SELECT COUNT(*) FROM estadistica"));
+}
+
 static void sembrar_jugador_con_historia(void)
 {
     sembrar_equipo(1);
@@ -334,14 +365,14 @@ static void test_si_falla_un_paso_del_torneo_no_queda_nada_a_medias(void)
                 "(1, 1, 'J1', 1, 0, 1), (2, 2, 'J2', 2, 0, 1)");
 
     mock_base_fallar_sql("UPDATE jugador_estadisticas");
-    mono_guion(cargar_resultado, "1\n3\n1\n\n");
+    mono_guion(cargar_resultado, "1\n3\n1\n\n\n");
     muestra("El resultado no se registro");
     no_muestra("Resultado registrado");
     TEST_ASSERT_EQUAL_STRING("Pendiente", entorno_texto("SELECT estado FROM partido_torneo WHERE id = 1"));
     TEST_ASSERT_EQUAL_INT(0, entorno_entero("SELECT COUNT(*) FROM equipo_torneo_estadisticas"));
 
     mock_base_fallar_sql(NULL);
-    mono_guion(cargar_resultado, "1\n3\n1\n\n");
+    mono_guion(cargar_resultado, "1\n3\n1\n\n\n");
     muestra("Verde 3 - 1 Azul");
     TEST_ASSERT_EQUAL_INT(3, entorno_entero("SELECT puntos FROM equipo_torneo_estadisticas "
                                             "WHERE equipo_id = 1"));
@@ -1068,6 +1099,8 @@ int main(void)
     RUN_TEST(test_si_no_se_puede_confirmar_se_deshace_y_avisa);
     RUN_TEST(test_contrasena_de_una_cuenta_borrada_no_dice_que_se_guardo);
     RUN_TEST(test_si_falla_un_paso_del_torneo_no_queda_nada_a_medias);
+    RUN_TEST(test_el_resumen_mensual_cuenta_los_partidos_de_torneo);
+    RUN_TEST(test_borrar_una_camiseta_con_estadisticas_importadas);
     RUN_TEST(test_borrar_un_jugador_o_equipo_con_historia);
     RUN_TEST(test_no_se_borra_un_equipo_que_juega_un_torneo);
     RUN_TEST(test_borrar_un_plan_conserva_la_progresion);

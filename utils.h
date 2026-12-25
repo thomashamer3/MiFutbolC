@@ -166,6 +166,13 @@ void app_test_reiniciar_eof(void);
  */
 void input_date(const char *msg, char *buffer, int size);
 
+/** @brief Fecha de hoy como aaaa-mm-dd. */
+void fecha_hoy(char *buffer, int size);
+/** @brief Pasa dd/mm/aaaa a aaaa-mm-dd. @return 0 si no es una fecha. */
+int convertir_fecha_iso(const char *entrada, char *salida, int size);
+/** @brief Pide dd/mm/aaaa hasta que sea valida y la deja como aaaa-mm-dd; Enter es hoy. */
+void pedir_fecha(const char *prompt, char *buffer, int size);
+
 void input_string_default(const char *msg, const char *default_val, char *buffer, int size);
 double input_double_default(const char *msg, double default_val, double min_val);
 void input_date_default(const char *msg, const char *default_val, char *buffer, int size);

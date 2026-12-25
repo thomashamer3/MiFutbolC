@@ -2296,7 +2296,7 @@ typedef struct
     const char *valor_sin_partido;
 } PartidoDependencia;
 
-static int partido_tabla_existe(const char *tabla)
+int partido_tabla_existe(const char *tabla)
 {
     sqlite3_stmt *stmt = NULL;
     int existe = 0;

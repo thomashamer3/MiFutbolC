@@ -1806,6 +1806,96 @@ void input_date(const char *msg, char *buffer, int size)
     }
 }
 
+static int validar_fecha(const char *fecha)
+{
+    if (!fecha || safe_strnlen(fecha, 11) != 10)
+    {
+        return 0;
+    }
+
+    for (int i = 0; i < 10; i++)
+    {
+        if (i == 2 || i == 5)
+        {
+            if (fecha[i] != '/')
+            {
+                return 0;
+            }
+        }
+        else if (!isdigit((unsigned char)fecha[i]))
+        {
+            return 0;
+        }
+    }
+    int dia = (fecha[0] - '0') * 10 + fecha[1] - '0';
+    int mes = (fecha[3] - '0') * 10 + fecha[4] - '0';
+    return dia >= 1 && dia <= 31 && mes >= 1 && mes <= 12;
+}
+
+void fecha_hoy(char *buffer, int size)
+{
+    time_t ahora = time(NULL);
+    struct tm tm_info;
+#ifdef _WIN32
+    if (localtime_s(&tm_info, &ahora) != 0)
+    {
+        buffer[0] = '\0';
+        return;
+    }
+#else
+    if (!localtime_r(&ahora, &tm_info))
+    {
+        buffer[0] = '\0';
+        return;
+    }
+#endif
+    strftime(buffer, (size_t)size, "%Y-%m-%d", &tm_info);
+}
+
+int convertir_fecha_iso(const char *entrada, char *salida, int size)
+{
+    if (!validar_fecha(entrada) || size < 11)
+    {
+        return 0;
+    }
+
+    char dia[3] = {entrada[0], entrada[1], '\0'};
+    char mes[3] = {entrada[3], entrada[4], '\0'};
+    char yyyy[5] = {entrada[6], entrada[7], entrada[8], entrada[9], '\0'};
+
+    snprintf(salida, (size_t)size, "%s-%s-%s", yyyy, mes, dia);
+    return 1;
+}
+
+void pedir_fecha(const char *prompt, char *buffer, int size)
+{
+    while (1)
+    {
+        char entrada[32];
+        ui_printf("%s", prompt);
+        if (!app_leer_linea(entrada, sizeof(entrada)))
+        {
+            continue;
+        }
+        entrada[strcspn(entrada, "\r\n")] = '\0';
+
+        if (safe_strnlen(entrada, sizeof(entrada)) == 0)
+        {
+            fecha_hoy(buffer, size);
+            if (safe_strnlen(buffer, (size_t)size) > 0)
+            {
+                return;
+            }
+        }
+
+        if (convertir_fecha_iso(entrada, buffer, size))
+        {
+            return;
+        }
+        ui_error("Fecha invalida. Use formato DD/MM/AAAA o Enter para hoy.\n");
+    }
+}
+
 /**
  * Proporciona una representacion legible de la fecha y hora actual para mostrar
  * en interfaces de usuario, mejorando la experiencia al contextualizar acciones

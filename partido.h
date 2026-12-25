@@ -121,6 +121,9 @@ int partido_borrar_dependencias(long long partido_id);
  */
 int partido_eliminar_por_id(long long partido_id);
 
+/** @brief Hay tablas que se crean recien al usarse. */
+int partido_tabla_existe(const char *tabla);
+
 /**
  * @brief Igual que partido_eliminar_por_id y, si @p borrar_gasto, tambien borra la
  *        transaccion de cancha del partido en financiamiento, en un mismo SAVEPOINT.

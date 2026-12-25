@@ -180,13 +180,13 @@ void test_ingresar_resultados_actualizan_tabla(void)
     insertar_partido(1, 1, 1, 2, "NULL");
     insertar_partido(2, 1, 2, 1, "NULL");
     g_arg1 = 1;
-    mono_guion(wrap_ingresar_resultado, "1\n3\n1\n\n");
+    mono_guion(wrap_ingresar_resultado, "1\n3\n1\n\n\n");
     TEST_ASSERT_EQUAL_STRING("Jugado", entorno_texto("SELECT estado FROM partido_torneo WHERE id = 1;"));
     /* Alfa gano 3-1: 3 pts, 1 PJ, 1 PG, GF 3, GC 1 */
     TEST_ASSERT_EQUAL_STRING("3/1/1/0/0/3/1", snapshot_equipo(1));
     TEST_ASSERT_EQUAL_STRING("0/1/0/0/1/1/3", snapshot_equipo(2));
     /* segundo partido: Beta local 2 - 2 Alfa (empate) */
-    mono_guion(wrap_ingresar_resultado, "2\n2\n2\n\n");
+    mono_guion(wrap_ingresar_resultado, "2\n2\n2\n\n\n");
     /* Alfa: 4 pts, 2 PJ, 1 PG, 1 PE, GF 3+2=5, GC 1+2=3 */
     TEST_ASSERT_EQUAL_STRING("4/2/1/1/0/5/3", snapshot_equipo(1));
     /* Beta: 1 pt, 2 PJ, 1 PE, 1 PP, GF 1+2=3, GC 3+2=5 */
@@ -219,7 +219,7 @@ void test_eliminacion_directa_marca_clasificado_y_eliminado(void)
     entorno_sql("INSERT INTO equipo_fase (torneo_id, equipo_id, fase_id, grupo) VALUES (1, 1, 1, 'A'), (1, 2, 1, 'A');");
     insertar_partido(1, 1, 1, 2, "NULL");
     g_arg1 = 1;
-    mono_guion(wrap_ingresar_resultado, "1\n2\n0\n\n");
+    mono_guion(wrap_ingresar_resultado, "1\n2\n0\n\n\n");
     TEST_ASSERT_EQUAL_INT(1, (int)entorno_entero("SELECT clasificado FROM equipo_fase WHERE torneo_id = 1 AND equipo_id = 1;"));
     TEST_ASSERT_EQUAL_INT(0, (int)entorno_entero("SELECT eliminado FROM equipo_fase WHERE torneo_id = 1 AND equipo_id = 1;"));
     TEST_ASSERT_EQUAL_INT(1, (int)entorno_entero("SELECT eliminado FROM equipo_fase WHERE torneo_id = 1 AND equipo_id = 2;"));
@@ -238,10 +238,10 @@ void test_eliminacion_empate_o_liga_no_tocan_fases(void)
     insertar_partido(2, 2, 1, 2, "NULL");
     /* empate en copa: no debe marcar a nadie */
     g_arg1 = 1;
-    mono_guion(wrap_ingresar_resultado, "1\n1\n1\n\n");
+    mono_guion(wrap_ingresar_resultado, "1\n1\n1\n\n\n");
     /* victoria en liga: el tipo no es eliminacion, no toca equipo_fase */
     g_arg1 = 2;
-    mono_guion(wrap_ingresar_resultado, "2\n3\n0\n\n");
+    mono_guion(wrap_ingresar_resultado, "2\n3\n0\n\n\n");
     TEST_ASSERT_EQUAL_INT(0, (int)entorno_entero("SELECT COUNT(*) FROM equipo_fase WHERE clasificado <> 0 OR eliminado <> 0;"));
 }
 

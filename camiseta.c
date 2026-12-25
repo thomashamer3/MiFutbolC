@@ -667,6 +667,8 @@ static int eliminar_camiseta_en_transaccion(int camiseta_id, int destino, int bo
 
     ok = ok &&
          ejecutar_paso_borrado("DELETE FROM lesion WHERE camiseta_id = ?", camiseta_id, 0, 0) &&
+         (!partido_tabla_existe("estadistica") ||
+          ejecutar_paso_borrado("DELETE FROM estadistica WHERE camiseta_id = ?", camiseta_id, 0, 0)) &&
          ejecutar_paso_borrado("DELETE FROM camiseta WHERE id = ?", camiseta_id, 0, 1);
 
     if (!ok)

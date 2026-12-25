@@ -1328,9 +1328,12 @@ void ingresar_resultado(int torneo_id)
         return;
     }
 
+    char fecha[16];
+    pedir_fecha("Fecha del partido (DD/MM/AAAA, Enter=hoy): ", fecha, sizeof(fecha));
+
     sqlite3_stmt *stmt;
     const char *sql_upd = "UPDATE partido_torneo SET goles_equipo1 = ?, goles_equipo2 = ?, estado "
-                          "= 'Jugado' WHERE id = ? AND torneo_id = ?;";
+                          "= 'Jugado', fecha = ? WHERE id = ? AND torneo_id = ?;";
 
     /* Una sola transaccion cubre el resultado y las tres actualizaciones de
      * agregados: sin ella cada sentencia paga su propia escritura de journal y
@@ -1349,8 +1352,9 @@ void ingresar_resultado(int torneo_id)
     {
         sqlite3_bind_int(stmt, 1, goles1);
         sqlite3_bind_int(stmt, 2, goles2);
-        sqlite3_bind_int(stmt, 3, partido_id);
-        sqlite3_bind_int(stmt, 4, torneo_id);
+        sqlite3_bind_text(stmt, 3, fecha, -1, DB_TRANSIENT);
+        sqlite3_bind_int(stmt, 4, partido_id);
+        sqlite3_bind_int(stmt, 5, torneo_id);
         registrado = (sqlite3_step(stmt) == SQLITE_DONE);
         if (!registrado)
         {
