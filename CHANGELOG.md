@@ -20,6 +20,7 @@ La última versión publicada es la 4.8.1.
 - **La app abre más rápido:** ya no vuelve a revisar toda la base cada vez.
 
 ### Corregido
+- **La fecha de nacimiento se puede guardar en los equipos que ya tenías.** Con una base creada en una versión anterior la opción daba error y los avisos de cumpleaños seguían vacíos.
 - **Las copias de tu base ya no incluyen tu sesión de sincronización.** La base exportada y las copias de seguridad llevaban la clave de la sesión: quien recibiera ese archivo podía entrar a tu cuenta. Al restaurar o importar una base tampoco se toma la sesión de otra persona; si la copia es de tu misma cuenta y servidor, tu sesión sigue abierta. Si compartiste un archivo hecho con una versión anterior, cambia la contraseña de la sincronización.
 - **En Linux ya puedes elegir imágenes y adjuntar estudios.** El campo donde se escribe la ruta rechazaba «/» y «_», así que no aceptaba casi ningún archivo.
 - **En Linux, tus datos son solo tuyos.** Las carpetas de datos, exportaciones y copias se creaban legibles para cualquier usuario del equipo. Las que ya existen se corrigen al abrir la app.

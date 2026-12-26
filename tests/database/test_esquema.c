@@ -209,7 +209,7 @@ static void test_claves_foraneas_activadas(void)
  * bases que ya existen se quedan sin el cambio. */
 static void test_un_cambio_de_esquema_sube_la_version(void)
 {
-    static const char *const FIRMA = "18:3753420505";
+    static const char *const FIRMA = "19:3753420505";
     unsigned firma = 2166136261u;
     sqlite3_stmt *stmt = NULL;
     TEST_ASSERT_EQUAL_INT(SQLITE_OK, sqlite3_prepare_v2(
@@ -244,7 +244,7 @@ static void test_una_base_vieja_pasa_a_relaciones_activas(void)
                 "VALUES(1, 77, 1, '2026-01-01 10:00', 1, 0)");
     TEST_ASSERT_TRUE(entorno_reabrir());
 
-    TEST_ASSERT_EQUAL_INT(18, entorno_entero("PRAGMA user_version"));
+    TEST_ASSERT_EQUAL_INT(19, entorno_entero("PRAGMA user_version"));
     TEST_ASSERT_EQUAL_INT(1, entorno_entero("PRAGMA foreign_keys"));
     TEST_ASSERT_TRUE(entorno_base_integra());
     TEST_ASSERT_EQUAL_STRING("1:sin,2:1", entorno_texto("SELECT group_concat(id || ':' || "
@@ -382,6 +382,27 @@ static void test_migrar_base_antigua_conserva_los_datos(void)
     TEST_ASSERT_EQUAL_INT(1, entorno_entero("SELECT COUNT(*) FROM partido"));
 }
 
+static void test_base_existente_recibe_la_fecha_de_nacimiento(void)
+{
+    /* La 18 se marcaba al dia sin la columna: tambien hay que repararla. */
+    static const int versiones[] = {12, 17, 18};
+    for (int i = 0; i < 3; i++)
+    {
+        char sql[400];
+        TEST_ASSERT_TRUE(entorno_base_limpia());
+        snprintf(sql, sizeof(sql),
+                 "INSERT INTO equipo(id, nombre, tipo, tipo_futbol, num_jugadores) VALUES(1, 'A', 1, 1, 1);"
+                 "INSERT INTO jugador(id, equipo_id, nombre, numero, posicion, es_capitan) "
+                 "VALUES(1, 1, 'Ana', 7, 0, 1);"
+                 "ALTER TABLE jugador DROP COLUMN fecha_nacimiento; PRAGMA user_version = %d;",
+                 versiones[i]);
+        entorno_sql(sql);
+        TEST_ASSERT_TRUE(entorno_reabrir());
+        TEST_ASSERT_EQUAL_STRING("Ana:7:", entorno_texto("SELECT nombre || ':' || numero || ':' || "
+                                 "fecha_nacimiento FROM jugador"));
+    }
+}
+
 /* ---------- archivo danado ---------- */
 
 static void test_archivo_que_no_es_una_base(void)
@@ -466,6 +487,7 @@ int main(void)
     RUN_TEST(test_savepoint_deshace_solo_su_parte);
     RUN_TEST(test_lo_confirmado_sobrevive_al_cierre);
     RUN_TEST(test_migrar_base_antigua_conserva_los_datos);
+    RUN_TEST(test_base_existente_recibe_la_fecha_de_nacimiento);
     RUN_TEST(test_archivo_que_no_es_una_base);
     RUN_TEST(test_base_con_paginas_danadas_no_se_cae);
     RUN_TEST(test_consultas_frecuentes_usan_indice);

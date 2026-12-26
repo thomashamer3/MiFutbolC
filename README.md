@@ -1167,7 +1167,7 @@ Campos clave (selección, no exhaustivo):
 
 Para el detalle completo, ver la creación del esquema en [db.c](db.c).
 
-El esquema está versionado con `PRAGMA user_version`: **`DB_VERSION_CURRENT = 17`**. Cada versión agrupa
+El esquema está versionado con `PRAGMA user_version`: **`DB_VERSION_CURRENT = 19`**. Cada versión agrupa
 migraciones que se aplican solas al abrir la aplicación (por ejemplo la **15** añade `botin.sorteada`,
 la **12** `partido.botin_id` y `settings.botin_predeterminado`, y la **14** `partido.diferencia_gol`).
 Al terminar las migraciones, `user_version` queda en la versión actual.
@@ -1656,7 +1656,7 @@ Proyecto desarrollado como ejemplo educativo y de uso personal de programación 
 Referencial y sujeto a cambios:
 
 - **Archivos**: 88 archivos `.c` en la raíz, incluidas las bibliotecas SQLite, cJSON y pdfgen (los de `tests/` se cuentan aparte: 30 archivos de prueba más el runner `unity.c`).
-- **Esquema**: `DB_VERSION_CURRENT = 17` y 51 índices `CREATE INDEX` en `db.c`.
+- **Esquema**: `DB_VERSION_CURRENT = 19` y 51 índices `CREATE INDEX` en `db.c`.
 - **Duplicación**: alrededor del 2% de las líneas, según `duplications.json`.
 - **Calidad**: sin incidencias abiertas de fiabilidad ni de seguridad (`reliability-open.json`, `security-open.json`).
 - **Tablas de BD**: esquema y migraciones definidos en `db.c`.
