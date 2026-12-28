@@ -105,6 +105,8 @@ static void solicitar_telefono_no_vacio(const char *prompt, char *buffer, int si
                              "El telefono debe contener al menos un numero.");
 }
 
+/* Ningun codigo de las listas tiene mas de dos cifras. */
+#define CODIGO_MAXIMO 999
 #define TIPO_CANCHA_MULTI_BASE 1000
 #define SUPERFICIE_MULTI_BASE 2000
 
@@ -223,6 +225,10 @@ static int parsear_seleccion_tipo_cancha(const char *entrada, int *out_mask, int
         while (*flag && isdigit((unsigned char)*flag))
         {
             codigo = codigo * 10 + (*flag - '0');
+            if (codigo > CODIGO_MAXIMO)
+            {
+                return 0;
+            }
             flag++;
         }
 
@@ -289,11 +295,7 @@ static int solicitar_tipo_cancha_codigo(void)
 
         if (count == 1)
         {
-            int codigo_unico = tipo_cancha_codigo_unico_desde_mask(mask);
-            if (codigo_unico != 0)
-            {
-                return codigo_unico;
-            }
+            return tipo_cancha_codigo_unico_desde_mask(mask);
         }
 
         return TIPO_CANCHA_MULTI_BASE + mask;
@@ -391,6 +393,10 @@ static int parsear_codigo_lista(const char **cursor, int *out_codigo)
     while (*punt && isdigit((unsigned char)*punt))
     {
         codigo = codigo * 10 + (*punt - '0');
+        if (codigo > CODIGO_MAXIMO)
+        {
+            return 0;
+        }
         punt++;
     }
 
@@ -530,10 +536,7 @@ static int solicitar_superficie_codigo(void)
             {
                 return 3;
             }
-            if (mask == (1 << 3))
-            {
-                return 4;
-            }
+            return 4;
         }
 
         return SUPERFICIE_MULTI_BASE + mask;
@@ -705,21 +708,14 @@ static int parsear_hora_hhmm(const char *texto, int *out_minutos)
     int hora = 0;
     int minutos = 0;
 
-    if (len == 4 && texto[1] == ':')
+    if (len == 4)
     {
         if (!parsear_hora_formato_corto(texto, &hora, &minutos))
         {
             return 0;
         }
     }
-    else if (len == 5 && texto[2] == ':')
-    {
-        if (!parsear_hora_formato_largo(texto, &hora, &minutos))
-        {
-            return 0;
-        }
-    }
-    else
+    else if (!parsear_hora_formato_largo(texto, &hora, &minutos))
     {
         return 0;
     }

@@ -20,6 +20,9 @@ La última versión publicada es la 4.8.1.
 - **La app abre más rápido:** ya no vuelve a revisar toda la base cada vez.
 
 ### Corregido
+- **Al modificar una lesión, apretar Enter ya no borra el partido asociado.** Solo S y N cambian algo; cualquier otra respuesta deja todo como estaba.
+- **Bienestar avisa si el ID no existe.** Marcar un entrenamiento como omitido, cambiar el estado de un objetivo, editar un control médico o eliminar un archivo decía que salió bien aunque ese registro no existiera.
+- **Un código de cancha con demasiadas cifras se rechaza.** Algunos números enormes se leían como otro código válido.
 - **Escribir tildes u otros signos raros en un importe o en una fecha ya no puede cerrar el programa.** Se rechazan como cualquier otro dato inválido.
 - **El límite de largo de las rutas de archivos se aplica.** La comprobación existía, pero nunca llegaba a rechazar una ruta demasiado larga.
 - **Borrar una camiseta, una cancha, un botín o un partido ya no puede quedar a medio guardar.** Si la base estaba ocupada justo al final, la app decía "Eliminado" sin haberlo guardado, y lo que cargaras después podía perderse al cerrar. Ahora avisa y no borra nada.

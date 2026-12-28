@@ -588,6 +588,12 @@ static void modificar_partido_lesion(void)
     {
         partido_id = solicitar_partido_id(0);
     }
+    else if (respuesta[0] != 'N' && respuesta[0] != 'n')
+    {
+        ui_error("Respuesta invalida: no se cambio nada.\n");
+        pause_console();
+        return;
+    }
     if (partido_id < 0)
     {
         return;
