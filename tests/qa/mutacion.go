@@ -193,18 +193,24 @@ func ordenNinja(build, objetivo string) ([]string, error) {
 	}
 	for _, parte := range strings.Split(texto, "&&") {
 		if strings.Contains(parte, " -o ") {
-			return partir(strings.ReplaceAll(parte, `\`, "/")), nil
+			return partir(parte), nil
 		}
 	}
 	return nil, fmt.Errorf("no se entiende la orden de %s", objetivo)
 }
 
-// partir separa los argumentos por espacios, respetando las comillas.
+// partir separa los argumentos por espacios, respetando las comillas. Una comilla
+// escapada es parte del argumento; las demas barras invertidas son de una ruta.
 func partir(orden string) (args []string) {
+	const escapada = '\x00'
+	orden = strings.ReplaceAll(strings.ReplaceAll(orden, `\"`, string(escapada)), `\`, "/")
 	var actual strings.Builder
 	comilla, hay := rune(0), false
 	for _, r := range orden + " " {
 		switch {
+		case r == escapada:
+			actual.WriteRune('"')
+			hay = true
 		case comilla != 0 && r == comilla:
 			comilla = 0
 		case comilla == 0 && (r == '"' || r == '\''):
@@ -297,7 +303,10 @@ func (b *banco) compilarMutante(nombre, fuente, objeto, dir string) error {
 	// Sin optimizar compila mucho mas rapido, y es lo que mas se repite.
 	compilar := exec.Command(orden[0], append(orden[1:], "-I", raiz, "-w", "-O0")...)
 	compilar.Dir = b.build
-	return compilar.Run()
+	if texto, err := compilar.CombinedOutput(); err != nil {
+		return fmt.Errorf("%w: %s", err, texto[:min(len(texto), 300)])
+	}
+	return nil
 }
 
 // ordenEnlace es la orden que enlaza la prueba con el objeto mutado: antes que los
@@ -344,8 +353,8 @@ func (b *banco) probar(m mutante, tests []prueba, dir string) (string, string) {
 					return noCompila, err.Error()
 				}
 			}
-			if b.compilarMutante(nombre, desde, objetos[incluye], dir) != nil {
-				return noCompila, ""
+			if err := b.compilarMutante(nombre, desde, objetos[incluye], dir); err != nil {
+				return noCompila, strings.Join(strings.Fields(err.Error()), " ")
 			}
 		}
 		exe := filepath.Join(dir, conExe(t))

@@ -1,11 +1,11 @@
 package main
 
 import (
-	"strings"
 	"os"
 	"path/filepath"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -42,6 +42,13 @@ func TestMutarSoloLoQueSeCompilaAca(t *testing.T) {
 	}
 	if !vistas[propias] || !vistas["x = "] || vistas[ajenas] || vistas["m = "] {
 		t.Errorf("%v", vistas)
+	}
+}
+
+func TestPartirConservaUnaComillaEscapada(t *testing.T) {
+	quiero := []string{"cc", `-DDIR="D:/Lenguaje C/t"`, "a/b.c"}
+	if got := partir(`cc "-DDIR=\"D:/Lenguaje C/t\"" a\b.c`); !reflect.DeepEqual(got, quiero) {
+		t.Errorf("%q", got)
 	}
 }
 
