@@ -52,6 +52,24 @@ static int contar_subcadena(const char *texto, const char *aguja)
     return total;
 }
 
+/* Cada tramo del grafico de lineas se dibuja segun suba, baje o se mantenga. */
+static void ejecutar_lineas(void)
+{
+    static const double sube_baja[] = {0, 10, 0};
+    static const double plano[] = {5, 5, 5};
+    dibujar_grafico_lineas(sube_baja, 3, "PICO", 13, 7);
+    dibujar_grafico_lineas(plano, 3, "PLANO", 5, 3);
+}
+
+static void test_lineas_dibuja_subidas_y_bajadas(void)
+{
+    const char *salida = dibujar_con_guion_vacio(ejecutar_lineas);
+    TEST_ASSERT_NOT_NULL(strstr(salida, "10.0 |       *      "));
+    TEST_ASSERT_NOT_NULL(strstr(salida, "0.0 | *           *"));
+    TEST_ASSERT_NOT_NULL(strstr(salida, "/ \\"));
+    TEST_ASSERT_NOT_NULL(strstr(salida, "*-*-*"));
+}
+
 /* ---------------------------------------------------------------
  * chart_min / chart_max
  * --------------------------------------------------------------- */
@@ -164,6 +182,7 @@ int main(void)
         return 1;
     }
     UNITY_BEGIN();
+    RUN_TEST(test_lineas_dibuja_subidas_y_bajadas);
     RUN_TEST(test_chart_min_max_valores);
     RUN_TEST(test_chart_min_max_vacio);
     RUN_TEST(test_minigrafico_sin_variacion);

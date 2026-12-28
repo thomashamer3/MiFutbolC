@@ -46,4 +46,7 @@ void mono_olvidar_visitados(void);
 /* Cuantas acciones distintas se ejecutaron desde mono_olvidar_visitados(). */
 int mono_acciones(void);
 
+/* La accion numero @p i de esas, y el camino de menus hasta ella (puede ser NULL). */
+void (*mono_accion(int i, const char **camino))(void);
+
 #endif

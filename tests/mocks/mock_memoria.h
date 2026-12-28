@@ -7,6 +7,7 @@
 #ifndef MOCK_MEMORIA_H
 #define MOCK_MEMORIA_H
 
+#include "puntos.h"
 #include <stddef.h>
 
 /* Antes de abrir la base: separa las reservas de SQLite de las de la app. */
@@ -18,6 +19,9 @@ void mock_memoria_fallar(long n, int todas);
 
 /* Reservas hechas desde el ultimo mock_memoria_fallar(). */
 long mock_memoria_reservas(void);
+
+/* Anota en @p p los lugares donde se puede hacer fallar una reserva; NULL deja de anotar. */
+void mock_memoria_anotar(Puntos *p);
 
 /* Empieza a anotar bloques; lo reservado antes no cuenta. */
 void mock_memoria_vigilar(int activo);

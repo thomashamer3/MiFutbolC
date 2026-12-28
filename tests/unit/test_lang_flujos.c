@@ -1,14 +1,15 @@
 /*
- * lang.c: sistema de traducciones (carga de langs/<cod>.json, fallback,
- * cambio de idioma y limpieza).
+ * lang.c: sistema de traducciones (carga de langs/<cod>.json, fallback y
+ * cambio de idioma).
  *
  * Cubre: lang_init (sin archivos -> fallback, prefiere es, cae a en),
  * lang_set (archivo valido, inexistente, vacio/NULL, JSON invalido o sin
  * "strings"), tr (claves presentes, claves ausentes, cadena vacia, NULL),
- * lang_get_current y lang_cleanup.
+ * lang_get_current.
  */
 #include "helpers/entorno.h"
 #include "helpers/mono.h"
+#include "mocks/mock_archivos.h"
 #include "mocks/mock_sistema.h"
 #include "lang.h"
 #include <stdio.h>
@@ -104,6 +105,53 @@ static void test_init_prefiere_es(void)
     borrar_archivos_idioma();
 }
 
+/* Sin ningun archivo de idioma la app se muestra igual, en ingles. */
+static void test_sin_archivos_usa_los_textos_incluidos(void)
+{
+    mock_archivos_fallar(1, 1);
+    int cargo = lang_init();
+    mock_archivos_fallar(0, 0);
+    TEST_ASSERT_EQUAL_INT(0, cargo);
+    TEST_ASSERT_EQUAL_STRING("en", lang_get_current());
+    TEST_ASSERT_EQUAL_STRING("Calendar", tr("menu_calendario"));
+    TEST_ASSERT_EQUAL_STRING("Reset Settings", tr("reset_settings"));
+    TEST_ASSERT_EQUAL_STRING("no_existe", tr("no_existe"));
+    TEST_ASSERT_EQUAL_STRING("", tr(NULL));
+}
+
+/* Un archivo ilegible, vacio o con otra forma no cambia el idioma. */
+static void test_archivo_roto_deja_el_idioma_anterior(void)
+{
+    static const char *const rotos[] = {"", "{", "[]", "{\"strings\":[1]}", "{\"otra\":{}}"};
+    TEST_ASSERT_TRUE(escribir_lang("es", "{\"strings\":{\"k\":\"bien\",\"n\":3}}"));
+    TEST_ASSERT_EQUAL_INT(1, lang_init());
+    /* Un valor que no es texto se ignora. */
+    TEST_ASSERT_EQUAL_STRING("n", tr("n"));
+    for (size_t i = 0; i < sizeof(rotos) / sizeof(rotos[0]); i++)
+    {
+        TEST_ASSERT_TRUE(escribir_lang("raro", rotos[i]));
+        lang_set("raro");
+        TEST_ASSERT_EQUAL_STRING("es", lang_get_current());
+        TEST_ASSERT_EQUAL_STRING("bien", tr("k"));
+    }
+    lang_set(NULL);
+    lang_set("");
+    TEST_ASSERT_EQUAL_STRING("es", lang_get_current());
+    /* Si falla al medirlo o al leerlo, tampoco. */
+    TEST_ASSERT_TRUE(escribir_lang("raro", "{\"strings\":{\"k\":\"otro\"}}"));
+    for (long n = 2; n <= 3; n++)
+    {
+        mock_archivos_fallar(n, 1);
+        lang_set("raro");
+        mock_archivos_fallar(0, 0);
+        TEST_ASSERT_EQUAL_STRING("bien", tr("k"));
+    }
+    lang_set("raro");
+    TEST_ASSERT_EQUAL_STRING("raro", lang_get_current());
+    TEST_ASSERT_EQUAL_STRING("otro", tr("k"));
+    borrar_archivos_idioma();
+}
+
 int main(void)
 {
     if (!entorno_abrir("lang_flujos"))
@@ -112,6 +160,8 @@ int main(void)
     }
     UNITY_BEGIN();
     RUN_TEST(test_init_prefiere_es);
+    RUN_TEST(test_sin_archivos_usa_los_textos_incluidos);
+    RUN_TEST(test_archivo_roto_deja_el_idioma_anterior);
     int fallos = UNITY_END();
     entorno_cerrar();
     return fallos;
