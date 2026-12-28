@@ -118,6 +118,10 @@ func TestRepetirConservaLosDemasResultados(t *testing.T) {
 		t.Fatalf("se repiten %v", otra)
 	}
 	otra[0].Estado = muerto
+	if faltan := sinProbar([]mutante{{Clave: "a"}, {Clave: "b"}, {Clave: "nuevo"}}, anteriores); len(faltan) != 1 ||
+		faltan[0].Clave != "nuevo" {
+		t.Fatalf("faltan %v", faltan)
+	}
 	estados := map[string]string{}
 	for _, m := range juntar(anteriores, otra) {
 		estados[m.Clave] += m.Estado

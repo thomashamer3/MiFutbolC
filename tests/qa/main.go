@@ -66,6 +66,7 @@ type corrida struct {
 	limite   int
 	modulos  string
 	repetir  bool
+	seguir   bool
 	informar bool
 	minimo   float64
 	cortar   bool
@@ -621,6 +622,7 @@ func main() {
 	flag.IntVar(&c.mutantes, "mutantes", 25, "por modulo (0: todos)")
 	flag.StringVar(&c.modulos, "modulos", strings.Join(modulosMutados, ","), "modulos que se mutan, o todos")
 	flag.BoolVar(&c.repetir, "repetir", false, "solo los mutantes que sobrevivieron en la corrida anterior")
+	flag.BoolVar(&c.seguir, "seguir", false, "solo los mutantes que todavia no se probaron (corrida cortada)")
 	flag.BoolVar(&c.informar, "informar", false, "cobertura: no corre las pruebas, informa lo ya contado en build/cobertura")
 	flag.Uint64Var(&c.semilla, "semilla", 1, "eleccion de los mutantes")
 	flag.IntVar(&c.limite, "limite", 90, "segundos por test y mutante")

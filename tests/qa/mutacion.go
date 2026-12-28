@@ -14,6 +14,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -493,13 +494,27 @@ func soloSobrevivientes(elegidos, anteriores []mutante) []mutante {
 	return slices.DeleteFunc(elegidos, func(m mutante) bool { return !vivos[m.Clave] })
 }
 
+// sinProbar deja los que no estan en la corrida anterior.
+func sinProbar(elegidos, anteriores []mutante) []mutante {
+	probados := map[string]bool{}
+	for _, m := range anteriores {
+		probados[m.Clave] = true
+	}
+	return slices.DeleteFunc(elegidos, func(m mutante) bool { return probados[m.Clave] })
+}
+
+func (c *corrida) guardarMutantes(lista []mutante) error {
+	texto, _ := json.MarshalIndent(map[string]any{"semilla": c.semilla, "mutantes": lista}, "", " ")
+	return os.WriteFile(filepath.Join(carpeta(), "mutacion.json"), texto, 0o644)
+}
+
 // juntar suma a los recien probados lo que se sabia de los demas.
 func juntar(anteriores, nuevos []mutante) []mutante {
 	probados := map[string]bool{}
 	for _, m := range nuevos {
 		probados[m.Clave] = true
 	}
-	return append(slices.DeleteFunc(anteriores, func(m mutante) bool { return probados[m.Clave] }), nuevos...)
+	return append(slices.DeleteFunc(slices.Clone(anteriores), func(m mutante) bool { return probados[m.Clave] }), nuevos...)
 }
 
 func (c *corrida) mutacion() error {
@@ -539,6 +554,9 @@ func (c *corrida) mutacion() error {
 	if c.repetir {
 		elegidos = soloSobrevivientes(elegidos, anteriores)
 	}
+	if c.seguir {
+		elegidos = sinProbar(elegidos, anteriores)
+	}
 	// Sin cambios tienen que pasar; si no, todos los mutantes "mueren".
 	enParalelo(c.j, len(base), func(i int) { probar(&base[i], b.mapa.todosLosTests(base[i].Modulo)) })
 	for _, m := range base {
@@ -547,6 +565,8 @@ func (c *corrida) mutacion() error {
 		}
 	}
 	equivalentes := leerRevisados("mutantes_equivalentes.txt")
+	var turno sync.Mutex
+	var listos []mutante
 	enParalelo(c.j, len(elegidos), func(i int) {
 		m := &elegidos[i]
 		probar(m, b.mapa.deLinea(m.Modulo, m.Linea))
@@ -554,6 +574,15 @@ func (c *corrida) mutacion() error {
 			m.Estado = equivalente
 		}
 		m.texto = nil
+		// Puede tardar horas: lo hecho no se pierde si se corta.
+		turno.Lock()
+		defer turno.Unlock()
+		if listos = append(listos, *m); len(listos)%100 == 0 {
+			fmt.Printf("%d de %d\n", len(listos), len(elegidos))
+			if err := c.guardarMutantes(juntar(anteriores, listos)); err != nil {
+				fmt.Println(err)
+			}
+		}
 	})
 
 	elegidos = juntar(anteriores, elegidos)
@@ -561,6 +590,5 @@ func (c *corrida) mutacion() error {
 		return cmp.Or(strings.Compare(a.Modulo, b.Modulo), a.Linea-b.Linea)
 	})
 	c.informarMutacion(elegidos)
-	texto, _ := json.MarshalIndent(map[string]any{"semilla": c.semilla, "mutantes": elegidos}, "", " ")
-	return os.WriteFile(filepath.Join(carpeta(), "mutacion.json"), texto, 0o644)
+	return c.guardarMutantes(elegidos)
 }
