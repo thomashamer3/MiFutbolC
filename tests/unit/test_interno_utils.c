@@ -821,7 +821,7 @@ static void test_que_ordenes_existen(void)
 
     TEST_ASSERT_TRUE(app_command_exists_windows(curl));
     TEST_ASSERT_TRUE(app_command_exists_windows("cmd.exe"));
-    TEST_ASSERT_TRUE(app_command_exists_windows("notepad"));
+    TEST_ASSERT_TRUE(app_command_exists_windows("tasklist"));
     TEST_ASSERT_FALSE(app_command_exists_windows("no_existe_mifutbol"));
     TEST_ASSERT_FALSE(app_command_exists_windows("no_existe.exe"));
     TEST_ASSERT_FALSE(app_command_exists_windows(largo));
@@ -829,8 +829,8 @@ static void test_que_ordenes_existen(void)
     TEST_ASSERT_FALSE(app_command_exists_windows("cmd.exe"));
     g_falla = "snprintf";
     g_escritos = -1;
-    /* No "cmd": en algunos equipos el PATH tiene una carpeta con ese nombre. */
-    TEST_ASSERT_FALSE(app_command_exists_windows("notepad"));
+    /* No "cmd" ni "notepad": hay equipos con algo de ese nombre, sin extension, en el PATH. */
+    TEST_ASSERT_FALSE(app_command_exists_windows("tasklist"));
     g_falla = NULL;
 
     TEST_ASSERT_TRUE(app_command_has_safe_chars("a_b-c.d/e\\f:1"));
