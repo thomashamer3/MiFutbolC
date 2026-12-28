@@ -52,6 +52,15 @@ static struct
     long desde; /* donde empieza en SALIDA lo de la accion actual */
 } g;
 
+/* Lo que lee el mono no cuenta como una lectura de la app (ver mock_archivos). */
+FILE *__real_fopen(const char *ruta, const char *modo);
+long __real_ftell(FILE *f);
+size_t __real_fread(void *p, size_t tam, size_t n, FILE *f);
+char *__real_malloc(size_t n);
+#define fopen __real_fopen
+#define ftell __real_ftell
+#define fread __real_fread
+
 /* SALIDA desde el byte @p desde hasta el final; NULL si no se puede leer. */
 static char *leer_salida(long desde, long *fin)
 {
@@ -84,6 +93,7 @@ char *mono_salida_accion(void)
 }
 
 static void (*g_visitados[MAX_VISITADOS])(void);
+static char g_caminos[MAX_VISITADOS][160];
 static int g_total_visitados;
 static char *g_texto_salida;
 
@@ -399,6 +409,15 @@ int mono_acciones(void)
     return g_total_visitados;
 }
 
+void (*mono_accion(int i, const char **camino))(void)
+{
+    if (camino)
+    {
+        *camino = g_caminos[i];
+    }
+    return g_visitados[i];
+}
+
 /* Una accion con su propio punto de retorno y su propia cuota de respuestas. */
 static MonoFin ejecutar_accion(void (*accion)(void), int respuestas)
 {
@@ -445,6 +464,7 @@ void __wrap_ejecutar_menu(const char *titulo, const MenuItem *items, int cantida
             continue;
         }
         snprintf(g.camino + largo, sizeof(g.camino) - largo, " > %s", items[i].texto);
+        snprintf(g_caminos[g_total_visitados - 1], sizeof(g_caminos[0]), "%.159s", g.camino);
         if (getenv("MONO_TRAZA")) // NOSONAR: solo para depurar
         {
             fprintf(stderr, "> %s\n", g.camino);

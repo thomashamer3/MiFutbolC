@@ -62,14 +62,16 @@ func veces(n int64) int64 {
 	return n
 }
 
-// notasDe busca en build las notas de gcov de los .c de la app.
+// notasDe busca en build las notas de gcov de los .c de la app. Los test_interno_* y
+// test_arranque (main.c) incluyen el .c que prueban: ahi las notas son las del test.
 func notasDe(build string) (notas []string, err error) {
-	propios := map[string]bool{}
+	propios := map[string]bool{"test_arranque.c": true}
 	for _, f := range fuentes() {
 		propios[f] = true
 	}
 	err = filepath.WalkDir(build, func(ruta string, d fs.DirEntry, err error) error {
-		if err == nil && propios[strings.TrimSuffix(d.Name(), ".gcno")] {
+		if err == nil && strings.HasSuffix(ruta, ".gcno") &&
+			(propios[strings.TrimSuffix(d.Name(), ".gcno")] || strings.HasPrefix(d.Name(), "test_interno_")) {
 			notas = append(notas, ruta)
 		}
 		return err
@@ -185,15 +187,26 @@ func (m *modulo) resumen() resumen {
 	return r
 }
 
-func (c *corrida) cobertura() error {
+func (c *corrida) buildCobertura() (string, error) {
 	build := filepath.Join(raiz, "build", "cobertura")
 	if err := c.configurar(build, "None", "gcc", nil, "-DCMAKE_C_FLAGS=--coverage -O0 -g"); err != nil {
-		return err
+		return "", err
 	}
-	if err := c.construir(build, nil); err != nil {
+	return build, c.construir(build, nil)
+}
+
+func (c *corrida) cobertura() error {
+	build, err := c.buildCobertura()
+	if err != nil {
 		return err
 	}
 	modulos := map[string]*modulo{}
+	if c.informar {
+		if err := c.sumar(build, "unit", modulos); err != nil {
+			return err
+		}
+		return c.informarCobertura(modulos)
+	}
 	for _, suite := range suitesCobertura {
 		if err := borrarConteos(build); err != nil {
 			return err
@@ -245,13 +258,27 @@ func (c *corrida) informarCobertura(modulos map[string]*modulo) error {
 	return nil
 }
 
-// anotarFuente escribe build/qa/cobertura/<modulo>.txt: veces que corrio cada linea.
+// ramasSinTomar cuenta, por linea, las ramas que nunca se tomaron. En una linea que
+// no corrio no hace falta: ya figura con #####.
+func (m *modulo) ramasSinTomar() map[int]int {
+	faltan := map[int]int{}
+	for r, n := range m.ramas {
+		if n == 0 && m.lineas[r.linea] > 0 {
+			faltan[r.linea]++
+		}
+	}
+	return faltan
+}
+
+// anotarFuente escribe build/qa/cobertura/<modulo>.txt: veces que corrio cada linea
+// y, con "!", cuantas de sus ramas no se tomaron nunca.
 func anotarFuente(nombre string, m *modulo) error {
 	b, err := os.ReadFile(filepath.Join(raiz, nombre))
 	if err != nil {
 		return err
 	}
 	var s strings.Builder
+	faltan := m.ramasSinTomar()
 	for i, texto := range strings.Split(strings.ReplaceAll(string(b), "\r\n", "\n"), "\n") {
 		cuantas := "-"
 		if n, hay := m.lineas[i+1]; hay && n == 0 {
@@ -259,7 +286,11 @@ func anotarFuente(nombre string, m *modulo) error {
 		} else if hay {
 			cuantas = fmt.Sprint(n)
 		}
-		fmt.Fprintf(&s, "%12s %5d  %s\n", cuantas, i+1, texto)
+		ramas := ""
+		if n := faltan[i+1]; n > 0 {
+			ramas = fmt.Sprintf("!%d", n)
+		}
+		fmt.Fprintf(&s, "%12s %4s %5d  %s\n", cuantas, ramas, i+1, texto)
 	}
 	return os.WriteFile(filepath.Join(carpeta("cobertura"), nombre+".txt"), []byte(s.String()), 0o644)
 }

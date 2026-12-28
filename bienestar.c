@@ -314,6 +314,10 @@ static void finalizar_ejecucion(sqlite3_stmt *stmt, const char *ok_msg, const ch
     {
         printf("%s\n", err_msg);
     }
+    else if (sqlite3_changes(db) == 0)
+    {
+        ui_error("No existe un registro con ese ID.\n");
+    }
     else
     {
         printf("%s\n", ok_msg);
@@ -405,8 +409,7 @@ static void actualizar_campo_texto(const char *tabla, int ent_id, const char *ca
     {
         max_len = sizeof(texto);
     }
-    int size_int = (max_len > (size_t)INT_MAX) ? INT_MAX : (int)max_len;
-    input_string(prompt, texto, size_int);
+    input_string(prompt, texto, (int)max_len);
 
     char sql[128];
     snprintf(sql, sizeof(sql), "UPDATE %s SET %s = ? WHERE id = ?", tabla, campo);
@@ -1759,7 +1762,7 @@ static void pedir_mes_anio(char *salida, int size)
                 char tmp[16];
                 int written = snprintf(tmp, sizeof(tmp), "%04d-%02d", tm_info.tm_year + 1900,
                                        tm_info.tm_mon + 1);
-                if (written < 0 || (size_t)written >= sizeof(tmp))
+                if ((size_t)written >= sizeof(tmp))
                 {
                     continue;
                 }

@@ -167,16 +167,13 @@ static sqlite3_stmt *obtener_datos_camisetas_filtrado(int *count)
         usados += (size_t)snprintf(cond + usados, sizeof(cond) - usados, "IFNULL(c.activa, 1) = 0");
     }
 
-    if (g_cam_con_nombre && usados < sizeof(cond))
+    if (g_cam_con_nombre)
     {
         if (usados > 0)
         {
             usados += (size_t)snprintf(cond + usados, sizeof(cond) - usados, " AND ");
         }
-        if (usados < sizeof(cond))
-        {
-            snprintf(cond + usados, sizeof(cond) - usados, "c.nombre LIKE '%%' || ? || '%%'");
-        }
+        snprintf(cond + usados, sizeof(cond) - usados, "c.nombre LIKE '%%' || ? || '%%'");
     }
 
     if (cond[0] != '\0')

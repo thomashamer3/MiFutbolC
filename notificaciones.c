@@ -202,9 +202,12 @@ static void alertas_financieras(void)
 static void torneos_por_vencer(void)
 {
     sqlite3_stmt *stmt;
-    if (!preparar_stmt("SELECT nombre, fecha_fin FROM torneo "
-                       "WHERE fecha_fin >= date('now') AND fecha_fin <= date('now', '+30 days') "
-                       "ORDER BY fecha_fin", &stmt))
+    /* El torneo no guarda fecha de fin: vence con la temporada a la que esta asociado. */
+    if (!preparar_stmt("SELECT t.nombre, MAX(substr(s.fecha_fin, 1, 10)) AS fin FROM torneo t "
+                       "JOIN torneo_temporada tt ON tt.torneo_id = t.id "
+                       "JOIN temporada s ON s.id = tt.temporada_id GROUP BY t.id "
+                       "HAVING fin BETWEEN date('now', 'localtime') "
+                       "AND date('now', 'localtime', '+30 days') ORDER BY fin", &stmt))
     {
         mostrar_no_hay_registros("torneos por vencer");
         return;

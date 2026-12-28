@@ -105,6 +105,8 @@ static void solicitar_telefono_no_vacio(const char *prompt, char *buffer, int si
                              "El telefono debe contener al menos un numero.");
 }
 
+/* Ningun codigo de las listas tiene mas de dos cifras. */
+#define CODIGO_MAXIMO 999
 #define TIPO_CANCHA_MULTI_BASE 1000
 #define SUPERFICIE_MULTI_BASE 2000
 
@@ -191,6 +193,22 @@ static int caracter_valido_tras_numero(int caracter)
     return caracter == '\0' || es_separador_lista((unsigned char)caracter);
 }
 
+/* Lee el numero en *texto y lo avanza. Devuelve 0, que no es un codigo, si es demasiado grande. */
+static int leer_codigo(const char **texto)
+{
+    int codigo = 0;
+    while (isdigit((unsigned char)**texto))
+    {
+        codigo = codigo * 10 + (**texto - '0');
+        if (codigo > CODIGO_MAXIMO)
+        {
+            return 0;
+        }
+        (*texto)++;
+    }
+    return codigo;
+}
+
 static int parsear_seleccion_tipo_cancha(const char *entrada, int *out_mask, int *out_count)
 {
     if (!entrada || !out_mask || !out_count)
@@ -214,19 +232,7 @@ static int parsear_seleccion_tipo_cancha(const char *entrada, int *out_mask, int
             break;
         }
 
-        if (!isdigit((unsigned char)*flag))
-        {
-            return 0;
-        }
-
-        int codigo = 0;
-        while (*flag && isdigit((unsigned char)*flag))
-        {
-            codigo = codigo * 10 + (*flag - '0');
-            flag++;
-        }
-
-        int bit = tipo_cancha_bit_desde_codigo(codigo);
+        int bit = tipo_cancha_bit_desde_codigo(leer_codigo(&flag));
         if (bit == 0)
         {
             return 0;
@@ -289,11 +295,7 @@ static int solicitar_tipo_cancha_codigo(void)
 
         if (count == 1)
         {
-            int codigo_unico = tipo_cancha_codigo_unico_desde_mask(mask);
-            if (codigo_unico != 0)
-            {
-                return codigo_unico;
-            }
+            return tipo_cancha_codigo_unico_desde_mask(mask);
         }
 
         return TIPO_CANCHA_MULTI_BASE + mask;
@@ -391,6 +393,10 @@ static int parsear_codigo_lista(const char **cursor, int *out_codigo)
     while (*punt && isdigit((unsigned char)*punt))
     {
         codigo = codigo * 10 + (*punt - '0');
+        if (codigo > CODIGO_MAXIMO)
+        {
+            return 0;
+        }
         punt++;
     }
 
@@ -530,10 +536,7 @@ static int solicitar_superficie_codigo(void)
             {
                 return 3;
             }
-            if (mask == (1 << 3))
-            {
-                return 4;
-            }
+            return 4;
         }
 
         return SUPERFICIE_MULTI_BASE + mask;
@@ -705,21 +708,14 @@ static int parsear_hora_hhmm(const char *texto, int *out_minutos)
     int hora = 0;
     int minutos = 0;
 
-    if (len == 4 && texto[1] == ':')
+    if (len == 4)
     {
         if (!parsear_hora_formato_corto(texto, &hora, &minutos))
         {
             return 0;
         }
     }
-    else if (len == 5 && texto[2] == ':')
-    {
-        if (!parsear_hora_formato_largo(texto, &hora, &minutos))
-        {
-            return 0;
-        }
-    }
-    else
+    else if (!parsear_hora_formato_largo(texto, &hora, &minutos))
     {
         return 0;
     }
@@ -1462,12 +1458,7 @@ static int eliminar_cancha_y_partidos_asociados(int cancha_id, int borrar_gastos
         }
     }
 
-    if (!ok)
-    {
-        sqlite3_exec(db, "ROLLBACK TO cancha_eliminar", NULL, NULL, NULL);
-    }
-    sqlite3_exec(db, "RELEASE cancha_eliminar", NULL, NULL, NULL);
-    return ok;
+    return db_savepoint_cerrar("cancha_eliminar", ok, motivo, tam_motivo);
 }
 
 static int abrir_imagen_en_sistema(const char *ruta)

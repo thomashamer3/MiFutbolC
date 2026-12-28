@@ -716,12 +716,12 @@ static int copy_trimmed_span(const char *start, const char *end, char *dest, siz
 
 static int parse_id_prefix(const char *line, char separator, int *id, const char **rest)
 {
-    const char *sep = strchr(line, separator);
+    const char *sep = line ? strchr(line, separator) : NULL;
     char id_text[32];
     char *end_ptr = NULL;
-    long value;
+    long long value;
 
-    if (!line || !id || !rest || !sep)
+    if (!sep || !id || !rest)
     {
         return 0;
     }
@@ -731,8 +731,8 @@ static int parse_id_prefix(const char *line, char separator, int *id, const char
         return 0;
     }
 
-    value = strtol(id_text, &end_ptr, 10);
-    if (end_ptr == NULL || *end_ptr != '\0' || value < INT_MIN || value > INT_MAX)
+    value = strtoll(id_text, &end_ptr, 10);
+    if (*end_ptr != '\0' || value < INT_MIN || value > INT_MAX)
     {
         return 0;
     }
@@ -1763,11 +1763,6 @@ static int parsear_campo_meta_partido(const char *meta, const char *inicio_tag, 
         fin = meta + strlen_s(meta, (size_t)-1);
     }
 
-    if (fin < inicio)
-    {
-        return 0;
-    }
-
     size_t i = 0;
     while (inicio < fin && i < (dest_size - 1))
     {
@@ -2010,8 +2005,10 @@ static int extraer_siguiente_td_html(char **ptr, char **td_value)
         return 0;
     }
 
+    /* Una fila corta no se completa con las celdas de la siguiente. */
+    const char *fin_fila = strstr(*ptr, "</tr>");
     char *td = strstr(*ptr, "<td>");
-    if (!td)
+    if (!td || (fin_fila && td > fin_fila))
     {
         return 0;
     }
@@ -2359,7 +2356,7 @@ static bool extraer_datos_estadisticas_html(char **ptr, EstadisticasData *data)
         {
             data->empates = texto_a_int(td, 0);
         }
-        else if (i == 6)
+        else
         {
             data->derrotas = texto_a_int(td, 0);
         }

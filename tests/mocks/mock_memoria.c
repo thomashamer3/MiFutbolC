@@ -8,6 +8,7 @@
 void *__real_malloc(size_t n);
 void *__real_calloc(size_t n, size_t m);
 void *__real_realloc(void *p, size_t n);
+char *__real_strdup(const char *texto);
 void __real_free(void *p);
 
 /* Tabla abierta de tamano fijo: anotar no puede reservar memoria. */
@@ -26,6 +27,7 @@ static int g_vigilar;
 static long g_cuenta;
 static long g_fallar_en;
 static int g_fallar_todas;
+static Puntos *g_puntos;
 
 static size_t hash_puntero(const void *p)
 {
@@ -66,16 +68,20 @@ static void olvidar(const void *p)
     }
 }
 
-static int toca_fallar(void)
+static int toca_fallar(void *donde)
 {
     g_cuenta++;
+    if (g_puntos)
+    {
+        puntos_anotar(g_puntos, (uintptr_t)donde, g_cuenta);
+    }
     return g_fallar_en > 0 &&
            (g_cuenta == g_fallar_en || (g_fallar_todas && g_cuenta > g_fallar_en));
 }
 
 void *__wrap_malloc(size_t n)
 {
-    if (toca_fallar())
+    if (toca_fallar(__builtin_return_address(0)))
     {
         return NULL;
     }
@@ -86,7 +92,7 @@ void *__wrap_malloc(size_t n)
 
 void *__wrap_calloc(size_t n, size_t m)
 {
-    if (toca_fallar())
+    if (toca_fallar(__builtin_return_address(0)))
     {
         return NULL;
     }
@@ -97,7 +103,7 @@ void *__wrap_calloc(size_t n, size_t m)
 
 void *__wrap_realloc(void *viejo, size_t n)
 {
-    if (toca_fallar())
+    if (toca_fallar(__builtin_return_address(0)))
     {
         return NULL;
     }
@@ -105,6 +111,17 @@ void *__wrap_realloc(void *viejo, size_t n)
     olvidar(viejo);
     void *p = __real_realloc(viejo, n);
     anotar(p, n, __builtin_return_address(0));
+    return p;
+}
+
+char *__wrap_strdup(const char *texto)
+{
+    if (toca_fallar(__builtin_return_address(0)))
+    {
+        return NULL;
+    }
+    char *p = __real_strdup(texto);
+    anotar(p, strlen(texto) + 1, __builtin_return_address(0));
     return p;
 }
 
@@ -177,6 +194,11 @@ void mock_memoria_fallar(long n, int todas)
     g_cuenta = 0;
     g_fallar_en = n;
     g_fallar_todas = todas;
+}
+
+void mock_memoria_anotar(Puntos *p)
+{
+    g_puntos = p;
 }
 
 long mock_memoria_reservas(void)

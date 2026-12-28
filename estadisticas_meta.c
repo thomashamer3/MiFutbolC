@@ -143,6 +143,17 @@ static void mostrar_partidos_con_sql(const char *titulo, const char *descripcion
     pause_console();
 }
 
+/* Cierra la lista de los altos y abre la de los bajos. */
+static void titulo_atipicos_bajos(int hay_alto)
+{
+    if (!hay_alto)
+    {
+        printf("No se encontraron partidos atipicos altos.\n");
+    }
+    printf("\nPartidos con rendimiento excepcionalmente bajo (-2 desviaciones):\n");
+    printf("----------------------------------------\n");
+}
+
 void mostrar_partidos_outliers(void)
 {
     clear_screen();
@@ -163,16 +174,14 @@ void mostrar_partidos_outliers(void)
         "AVG(rendimiento_general) * AVG(rendimiento_general))) AS limite_inferior"
         "  FROM partido"
         ") "
-        "SELECT id, fecha_hora, rendimiento_general, goles, asistencias, "
-        "  CASE WHEN rendimiento_general > limite_superior THEN 'alto' ELSE 'bajo' END AS tipo "
+        "SELECT id, fecha_hora, rendimiento_general, goles, asistencias, 0 AS es_bajo "
         "FROM partido, stats "
         "WHERE rendimiento_general > limite_superior "
         "UNION ALL "
-        "SELECT id, fecha_hora, rendimiento_general, goles, asistencias, "
-        "  CASE WHEN rendimiento_general < limite_inferior THEN 'bajo' ELSE 'alto' END AS tipo "
+        "SELECT id, fecha_hora, rendimiento_general, goles, asistencias, 1 AS es_bajo "
         "FROM partido, stats "
         "WHERE rendimiento_general < limite_inferior "
-        "ORDER BY tipo DESC, rendimiento_general DESC";
+        "ORDER BY es_bajo, rendimiento_general DESC";
 
     if (!preparar_stmt_export(&stmt, sql))
     {
@@ -188,38 +197,23 @@ void mostrar_partidos_outliers(void)
 
     while (sqlite3_step(stmt) == SQLITE_ROW)
     {
-        const char *tipo = (const char *)sqlite3_column_text(stmt, 5);
-        if (tipo && tipo[0] == 'b' && hay_alto > 0)
+        int es_bajo = sqlite3_column_int(stmt, 5);
+        if (es_bajo && !hay_bajo)
         {
-            printf("\nPartidos con rendimiento excepcionalmente bajo (-2 desviaciones):\n");
-            printf("----------------------------------------\n");
+            titulo_atipicos_bajos(hay_alto);
         }
         printf("Partido ID: %d, Fecha: %s, Rendimiento: %d, Goles: %d, Asistencias: %d\n",
                sqlite3_column_int(stmt, 0), sqlite3_column_text(stmt, 1),
                sqlite3_column_int(stmt, 2), sqlite3_column_int(stmt, 3),
                sqlite3_column_int(stmt, 4));
-        if (tipo && tipo[0] == 'a')
-        {
-            hay_alto = 1;
-        }
-        else
-        {
-            hay_bajo = 1;
-        }
+        hay_alto |= !es_bajo;
+        hay_bajo |= es_bajo;
     }
     sqlite3_finalize(stmt);
 
-    if (!hay_alto)
-    {
-        printf("No se encontraron partidos atipicos altos.\n");
-    }
     if (!hay_bajo)
     {
-        if (hay_alto)
-        {
-            printf("\nPartidos con rendimiento excepcionalmente bajo (-2 desviaciones):\n");
-            printf("----------------------------------------\n");
-        }
+        titulo_atipicos_bajos(hay_alto);
         printf("No se encontraron partidos atipicos bajos.\n");
     }
 
@@ -921,7 +915,7 @@ void mostrar_tendencia_rendimiento_sparkline(void)
     printf("\n  Tendencia: ");
     dibujar_minigrafico(valores, count, count > 20 ? 20 : count);
     printf("\n\n  ▁ Min: %.0f  █ Max: %.0f  Promedio: %.1f\n", chart_min(valores, count),
-           chart_max(valores, count), count > 0 ? suma / count : 0.0);
+           chart_max(valores, count), suma / count);
 
     pause_console();
 }

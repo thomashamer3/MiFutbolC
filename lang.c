@@ -302,8 +302,3 @@ const char *tr(const char *key)
     }
     return key;
 }
-
-void lang_cleanup(void)
-{
-    s_count = 0;
-}

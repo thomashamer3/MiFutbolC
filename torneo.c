@@ -292,6 +292,12 @@ static void agregar_equipo_nombre_torneo(int torneo_id)
         }
         sqlite3_finalize(stmt);
     }
+    else
+    {
+        ui_error("No se pudo comprobar si el equipo ya existe: %s\n", sqlite3_errmsg(db));
+        pause_console();
+        return;
+    }
 
     const char *sql_insert = "INSERT INTO equipo_torneo_nombre (torneo_id, nombre) VALUES (?, ?);";
     if (preparar_stmt(sql_insert, &stmt))

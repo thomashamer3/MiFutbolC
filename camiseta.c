@@ -671,12 +671,7 @@ static int eliminar_camiseta_en_transaccion(int camiseta_id, int destino, int bo
           ejecutar_paso_borrado("DELETE FROM estadistica WHERE camiseta_id = ?", camiseta_id, 0, 0)) &&
          ejecutar_paso_borrado("DELETE FROM camiseta WHERE id = ?", camiseta_id, 0, 1);
 
-    if (!ok)
-    {
-        sqlite3_exec(db, "ROLLBACK TO camiseta_eliminar", NULL, NULL, NULL);
-    }
-    sqlite3_exec(db, "RELEASE camiseta_eliminar", NULL, NULL, NULL);
-    return ok;
+    return db_savepoint_cerrar("camiseta_eliminar", ok, g_motivo_borrado, sizeof(g_motivo_borrado));
 }
 
 static void solicitar_nombre_camiseta(const char *prompt, char *buffer, int size)

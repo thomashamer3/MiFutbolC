@@ -1103,7 +1103,7 @@ static int lista_columnas(const Entidad *e, const char *sufijo, char *sql, size_
     {
         int n = snprintf(sql + usado, tam - usado, "%s%s%s", i ? ", " : "",
                          e->campos[i].columna, sufijo);
-        if (n < 0 || (size_t)n >= tam - usado)
+        if ((size_t)n >= tam - usado)
         {
             return 0;
         }

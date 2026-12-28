@@ -289,18 +289,10 @@ static void auth_get_user_data_paths(const char *username, char *db_path, size_t
     if (!found)
     {
         strcpy_s(data_dir, sizeof(data_dir), "./data");
-        found = 1;
     }
 
-    if (found)
-    {
-        build_user_file_path(db_path, db_size, data_dir, safe_username, ".db");
-        build_user_file_path(log_path, log_size, data_dir, safe_username, ".log");
-        return;
-    }
-
-    db_path[0] = '\0';
-    log_path[0] = '\0';
+    build_user_file_path(db_path, db_size, data_dir, safe_username, ".db");
+    build_user_file_path(log_path, log_size, data_dir, safe_username, ".log");
 }
 
 static int auth_ensure_parent_dirs(void)
@@ -438,7 +430,10 @@ static void auth_ofrecer_respaldo(sqlite3 *auth_db)
         if (confirmar("Recuperarlos"))
         {
             sqlite3_backup *paso = sqlite3_backup_init(auth_db, "main", copia, "main");
-            sqlite3_backup_step(paso, -1);
+            if (paso)
+            {
+                sqlite3_backup_step(paso, -1);
+            }
             if (paso && sqlite3_backup_finish(paso) == SQLITE_OK)
             {
                 ui_exito("Usuarios recuperados.\n");
@@ -701,11 +696,6 @@ static void leer_nombre_no_vacio(const char *prompt, const char *prompt_vacio, c
     }
 }
 
-static int password_symbols_enabled(void)
-{
-    return 1;
-}
-
 static int es_simbolo_password_permitido(unsigned char c)
 {
     const char *allowed = "!@#$%^&*()-_=+[]{};:,.?";
@@ -733,7 +723,7 @@ static int password_es_alfanumerica_con_reglas(const char *password)
     for (int i = 0; password[i] != '\0'; i++)
     {
         unsigned char c = (unsigned char)password[i];
-        if (!isalnum(c) && !(password_symbols_enabled() && es_simbolo_password_permitido(c)))
+        if (!isalnum(c) && !es_simbolo_password_permitido(c))
         {
             return 0;
         }

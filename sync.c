@@ -211,13 +211,13 @@ int sync_conflict_resolve(int id, int conservar_local)
                                      conservar_local);
     }
     sqlite3_finalize(stmt);
-    if (ok && sqlite3_prepare_v2(db, "DELETE FROM sync_conflicto WHERE id=?;", -1, &stmt,
-                                 NULL) == SQLITE_OK)
+    if (!ok || sqlite3_prepare_v2(db, "DELETE FROM sync_conflicto WHERE id=?;", -1, &stmt,
+                                  NULL) != SQLITE_OK)
     {
-        sqlite3_bind_int(stmt, 1, id);
-        ok = db_stmt_ejecutar(stmt);
+        return 0;
     }
-    return ok;
+    sqlite3_bind_int(stmt, 1, id);
+    return db_stmt_ejecutar(stmt);
 }
 
 /* ----------------------------------------------------------------------- HTTP */
@@ -558,8 +558,14 @@ static void sync_menu_conflictos(void)
         }
         if (opcion == 1 || opcion == 2)
         {
-            sync_conflict_resolve(conflicto.id, opcion == 1);
-            printf("Conflicto resuelto.\n");
+            if (sync_conflict_resolve(conflicto.id, opcion == 1))
+            {
+                printf("Conflicto resuelto.\n");
+            }
+            else
+            {
+                ui_error("No se pudo resolver el conflicto.\n");
+            }
         }
         cJSON_Delete(local);
         cJSON_Delete(remoto);

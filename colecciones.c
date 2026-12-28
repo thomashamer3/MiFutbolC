@@ -197,8 +197,21 @@ static int obtener_id_inventario_por_camiseta(int camiseta_id)
     return id;
 }
 
+static int es_id_nuevo_del_mapa(const IdMap *map, int map_count, int id)
+{
+    for (int i = 0; i < map_count; i++)
+    {
+        if (map[i].new_id == id)
+        {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+/* usados: items que ya emparejo esta importacion; dos iguales no comparten fila. */
 static int obtener_item_inventario_equivalente(int tipo, const char *nombre, int estado,
-        double valor, const char *fecha_compra)
+        double valor, const char *fecha_compra, const IdMap *usados, int cuantos_usados)
 {
     sqlite3_stmt *stmt;
     int id = 0;
@@ -208,7 +221,7 @@ static int obtener_item_inventario_equivalente(int tipo, const char *nombre, int
                        "WHERE tipo = ? AND COALESCE(nombre, '') = ? AND estado = ? "
                        "AND ABS(COALESCE(valor, 0) - ?) < 0.000001 "
                        "AND COALESCE(fecha_compra, '') = ? AND camiseta_id IS NULL "
-                       "LIMIT 1"))
+                       "ORDER BY id"))
     {
         return 0;
     }
@@ -219,9 +232,13 @@ static int obtener_item_inventario_equivalente(int tipo, const char *nombre, int
     sqlite3_bind_double(stmt, 4, valor);
     sqlite3_bind_text(stmt, 5, fecha_compra ? fecha_compra : "", -1, DB_TRANSIENT);
 
-    if (sqlite3_step(stmt) == SQLITE_ROW)
+    while (id == 0 && sqlite3_step(stmt) == SQLITE_ROW)
     {
-        id = sqlite3_column_int(stmt, 0);
+        int candidato = sqlite3_column_int(stmt, 0);
+        if (!es_id_nuevo_del_mapa(usados, cuantos_usados, candidato))
+        {
+            id = candidato;
+        }
     }
 
     sqlite3_finalize(stmt);
@@ -1172,12 +1189,13 @@ static int guardar_item_camiseta_importado(int estado, double valor, const char 
 }
 
 static int guardar_item_generico_importado(int tipo, const char *nombre, int estado,
-        double valor, const char *fecha_compra)
+        double valor, const char *fecha_compra, const IdMap *usados, int cuantos_usados)
 {
     const char *fecha_segura = texto_seguro(fecha_compra);
     const char *nombre_final = (nombre && nombre[0] != '\0') ? nombre : "Item importado";
 
-    int existente_id = obtener_item_inventario_equivalente(tipo, nombre_final, estado, valor, fecha_segura);
+    int existente_id = obtener_item_inventario_equivalente(tipo, nombre_final, estado, valor, fecha_segura,
+                       usados, cuantos_usados);
     if (existente_id > 0)
     {
         return existente_id;
@@ -1208,7 +1226,7 @@ static int guardar_item_generico_importado(int tipo, const char *nombre, int est
 }
 
 static int guardar_item_inventario_importado(int tipo, const char *nombre, int estado,
-        double valor, const char *fecha_compra, int camiseta_id)
+        double valor, const char *fecha_compra, int camiseta_id, const IdMap *usados, int cuantos_usados)
 {
     int estado_normalizado = normalizar_estado_inventario(estado);
 
@@ -1222,7 +1240,8 @@ static int guardar_item_inventario_importado(int tipo, const char *nombre, int e
         return 0;
     }
 
-    return guardar_item_generico_importado(tipo, nombre, estado_normalizado, valor, fecha_compra);
+    return guardar_item_generico_importado(tipo, nombre, estado_normalizado, valor, fecha_compra,
+                                           usados, cuantos_usados);
 }
 
 static int importar_colecciones_desde_json(cJSON *colecciones, IdMap *coleccion_map, int map_capacity)
@@ -1279,7 +1298,8 @@ static int importar_inventario_desde_json(cJSON *inventario, IdMap *inventario_m
         const char *fecha_compra = cjson_obj_string_or(item, "fecha_compra", "");
         int camiseta_id = cjson_obj_int_or(item, "camiseta_id", 0);
 
-        int new_id = guardar_item_inventario_importado(tipo, nombre, estado, valor, fecha_compra, camiseta_id);
+        int new_id = guardar_item_inventario_importado(tipo, nombre, estado, valor, fecha_compra, camiseta_id,
+                     inventario_map, map_count);
         if (new_id > 0)
         {
             inventario_map[map_count].old_id = old_id;

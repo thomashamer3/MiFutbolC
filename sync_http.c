@@ -116,7 +116,7 @@ static int parsear_respuesta_http(char *datos, int rc, SyncHttp *salida)
     salida->body = datos;
     if (salida->status == 0)
     {
-        salida->error = (salida->body && *salida->body)
+        salida->error = *salida->body
                         ? strdup(salida->body)
                         : strdup("No se pudo conectar al servidor");
     }
@@ -221,7 +221,7 @@ static char *escribir_encabezado_auth(const char *token)
 {
     char encabezado[SYNC_BUF];
     int largo = snprintf(encabezado, sizeof(encabezado), "Authorization: %s\n", token);
-    char *ruta = largo > 0 && (size_t)largo < sizeof(encabezado) ? escribir_temporal(encabezado)
+    char *ruta = (size_t)largo < sizeof(encabezado) ? escribir_temporal(encabezado)
                  : NULL;
     secure_zero(encabezado, sizeof(encabezado));
     return ruta;

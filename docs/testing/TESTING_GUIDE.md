@@ -91,6 +91,14 @@ Reglas:
 - Comprobar lo que quedó guardado, no solo lo que se mostró.
 - **Todo defecto corregido lleva su prueba en `tests/regression/`**, y hay que verla fallar sin el arreglo.
 
+### Probar un módulo por dentro
+
+`tests/unit/test_interno_<modulo>.c` incluye el `.c` completo. Así llega a sus funciones `static` y puede cambiar, con
+macros, lo que el módulo le pide al sistema. Sirve para los errores que casi nunca ocurren: un archivo que no se cierra,
+una carpeta que no se crea. El patrón está en `tests/helpers/interno.h`. Solo se compilan en Windows.
+
+Si alcanza con una prueba que use la pantalla, preferirla: estas dependen de cómo está escrito el módulo.
+
 ## Cuando algo falla
 
 | Falla | Qué hacer |
@@ -126,4 +134,8 @@ Volver a lo normal en `tearDown`.
 | `-segundos` | libFuzzer, por objetivo | 300 |
 | `-mutantes`, `-modulos`, `-semilla` | mutantes por módulo (0: todos), qué módulos y cuáles se eligen | 25, los 12 principales, 1 |
 | `-minimo-lineas` | cobertura de líneas exigida | 0 |
+| `-modulos todos` | mutar todos los módulos: unos 14.600 mutantes, muchas horas | — |
+| `-seguir` | mutación: continuar una corrida cortada (se guarda cada 100 mutantes) | no |
+| `-repetir` | mutación: probar solo los que sobrevivieron la vez anterior | no |
+| `-informar` | cobertura: informar lo ya contado, sin correr las pruebas | no |
 | `-cortar` | detenerse en la primera falla | no |

@@ -74,6 +74,30 @@ int db_transaccion_confirmar(void)
     return 1;
 }
 
+int db_savepoint_cerrar(const char *nombre, int ok, char *motivo, size_t tam_motivo)
+{
+    char liberar[80];
+    char deshacer[80];
+    snprintf(liberar, sizeof(liberar), "RELEASE %s", nombre);
+    snprintf(deshacer, sizeof(deshacer), "ROLLBACK TO %s", nombre);
+    if (ok)
+    {
+        if (sqlite3_exec(db, liberar, NULL, NULL, NULL) == SQLITE_OK)
+        {
+            return 1;
+        }
+        snprintf(motivo, tam_motivo, "No se pudo guardar: %s", sqlite3_errmsg(db));
+    }
+    sqlite3_exec(db, deshacer, NULL, NULL, NULL);
+    /* Dentro de otra transaccion RELEASE no escribe en el disco y no falla: si falla es
+     * la de afuera, y se cierra entera. */
+    if (sqlite3_exec(db, liberar, NULL, NULL, NULL) != SQLITE_OK)
+    {
+        sqlite3_exec(db, "ROLLBACK", NULL, NULL, NULL);
+    }
+    return 0;
+}
+
 void db_stmt_release(sqlite3_stmt *stmt)
 {
     sqlite3_finalize(stmt);
@@ -685,7 +709,7 @@ static int is_thousands_separator(const char *buffer, int position)
     // Contar digitos despues del punto actual
     for (int k = position + 1; buffer[k] != '\0'; k++)
     {
-        if (isdigit(buffer[k]))
+        if (isdigit((unsigned char)buffer[k]))
         {
             remaining_digits++;
         }
@@ -759,7 +783,6 @@ static void process_numeric_input(const char *input, char *output, size_t output
 {
     size_t j = 0;
     int has_decimal = 0;
-    int ok = 1;
 
     if (input == NULL || output == NULL || output_size == 0)
     {
@@ -771,11 +794,9 @@ static void process_numeric_input(const char *input, char *output, size_t output
     }
 
     int i = 0;
-    while (input[i] != '\0' && j < output_size - 1 && ok)
+    while (input[i] != '\0' &&
+            process_character(input[i], output, &j, output_size, &has_decimal, input, i) != -1)
     {
-        char c = input[i];
-
-        ok = (process_character(c, output, &j, output_size, &has_decimal, input, i) != -1);
         i++;
     }
 
@@ -788,7 +809,8 @@ static void process_numeric_input(const char *input, char *output, size_t output
  * Acepta tanto punto como coma como separador decimal, y maneja separadores de
  * miles.
  */
-double input_double(const char *msg)
+/* Con la entrada cerrada, o con Enter si se admite, devuelve @p sin_dato. */
+static double leer_double(const char *msg, double sin_dato, int admite_vacio)
 {
     char buffer[100];
     char processed[100];
@@ -800,9 +822,13 @@ double input_double(const char *msg)
 
         if (!app_leer_linea(buffer, sizeof(buffer)))
         {
-            return -1.0;
+            return sin_dato;
         }
         buffer[strcspn(buffer, "\n")] = 0;
+        if (admite_vacio && buffer[0] == '\0')
+        {
+            return sin_dato;
+        }
 
         process_numeric_input(buffer, processed, sizeof(processed));
 
@@ -818,6 +844,11 @@ double input_double(const char *msg)
         ui_error("Entrada invalida. Ingrese un numero valido (ej: 250, 1.500, "
                  "12.500, 250.000): ");
     }
+}
+
+double input_double(const char *msg)
+{
+    return leer_double(msg, -1.0, 0);
 }
 
 int input_centavos(const char *msg)
@@ -1017,7 +1048,7 @@ static int validar_fecha_chars(const char *buffer)
 {
     for (int i = 0; buffer[i] != '\0'; i++)
     {
-        if (!isdigit(buffer[i]) && buffer[i] != '/' && buffer[i] != ':' && buffer[i] != ' ' &&
+        if (!isdigit((unsigned char)buffer[i]) && buffer[i] != '/' && buffer[i] != ':' && buffer[i] != ' ' &&
                 buffer[i] != '-')
         {
             return 0;
@@ -2372,6 +2403,11 @@ int input_int_rango(const char *msg, int min, int max)
         if (valor < min || valor > max)
         {
             printf("Ingrese un valor entre %d y %d.\n", min, max);
+            /* Con la entrada cerrada no va a llegar ninguno. */
+            if (feof(stdin))
+            {
+                return min;
+            }
         }
     }
     while (valor < min || valor > max);
@@ -2391,7 +2427,7 @@ void input_string_default(const char *msg, const char *default_val, char *buffer
 double input_double_default(const char *msg, double default_val, double min_val)
 {
     printf("%s [%.2f]: ", msg, default_val);
-    double v = input_double("");
+    double v = leer_double("", default_val, 1);
     return (v < min_val) ? default_val : v;
 }
 
@@ -3062,7 +3098,7 @@ static int app_command_exists_windows(const char *cmd)
     {
         char candidate[MAX_PATH];
         int n = snprintf(candidate, sizeof(candidate), "%s%s", cmd, extensions[i]);
-        if (n <= 0 || (size_t)n >= sizeof(candidate))
+        if ((size_t)n >= sizeof(candidate))
         {
             continue;
         }
@@ -3099,7 +3135,7 @@ static int app_resolve_command_path_posix(const char *cmd, char *resolved_path,
         }
 
         int n = snprintf(resolved_path, resolved_size, "%s", cmd);
-        return n > 0 && (size_t)n < resolved_size;
+        return (size_t)n < resolved_size;
     }
 
     const char *path_env = getenv("PATH");
@@ -3137,7 +3173,7 @@ static int app_resolve_command_path_posix(const char *cmd, char *resolved_path,
                 int n = snprintf(resolved_path, resolved_size, "%s", candidate);
                 free(candidate);
                 free(path_copy);
-                return n > 0 && (size_t)n < resolved_size;
+                return (size_t)n < resolved_size;
             }
             free(candidate);
         }
@@ -3235,7 +3271,7 @@ int app_open_with_command(const char *command, const char *path)
 
     char parameters[2048];
     int n = snprintf(parameters, sizeof(parameters), "\"%s\"", path);
-    if (n <= 0 || (size_t)n >= sizeof(parameters))
+    if ((size_t)n >= sizeof(parameters))
     {
         return 0;
     }
@@ -3326,10 +3362,6 @@ static int app_captura_ejecutar(const char *const argv[], char *ruta,
     guardado = _dup(_fileno(stdout));
     if (guardado < 0 || fopen_s(&archivo, ruta, "wb") != 0 || !archivo)
     {
-        if (archivo)
-        {
-            fclose(archivo);
-        }
         if (guardado >= 0)
         {
             _close(guardado);
@@ -3911,7 +3943,26 @@ int app_reemplazar_archivo(const char *origen, const char *destino)
         return 0;
     }
 #ifdef _WIN32
-    return MoveFileExA(origen, destino, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != 0;
+    /* Un antivirus o el indexador pueden tener abierto el archivo un instante. */
+    const DWORD espera_ms = 50;
+    DWORD error = ERROR_SUCCESS;
+    for (int reintentos = 5; ; reintentos--)
+    {
+        if (MoveFileExA(origen, destino, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
+        {
+            return 1;
+        }
+        error = GetLastError();
+        if (reintentos == 0 || (error != ERROR_ACCESS_DENIED && error != ERROR_SHARING_VIOLATION))
+        {
+            break;
+        }
+        Sleep(espera_ms);
+    }
+    char detalle[64];
+    snprintf(detalle, sizeof(detalle), "No se pudo reemplazar un archivo: error %lu", error);
+    app_log_event("ARCHIVO", detalle);
+    return 0;
 #else
     return rename(origen, destino) == 0;
 #endif
@@ -4088,14 +4139,7 @@ char *utils_file_read_to_buffer(const char *path, long *out_size)
     }
     size_t read = fread(buf, 1, (size_t)len, f);
     fclose(f);
-    if (read > 0 && read <= (size_t)len)
-    {
-        buf[read] = '\0';
-    }
-    else
-    {
-        buf[0] = '\0';
-    }
+    buf[read] = '\0';
     if (out_size)
     {
         *out_size = (long)read;
@@ -4110,8 +4154,7 @@ int app_is_path_safe_for_shell(const char *path)
         return 0;
     }
 
-    size_t len = safe_strnlen(path, 4096);
-    if (len > 4096)
+    if (safe_strnlen(path, 4097) > 4096)
     {
         return 0;
     }

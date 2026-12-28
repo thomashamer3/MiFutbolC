@@ -49,9 +49,4 @@ const char *lang_get_current(void);
  */
 const char *tr(const char *key);
 
-/**
- * @brief Libera recursos del sistema de idiomas
- */
-void lang_cleanup(void);
-
 #endif /* LANG_H */

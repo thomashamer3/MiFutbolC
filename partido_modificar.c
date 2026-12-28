@@ -224,15 +224,8 @@ static void modificar_campo_texto_partido(const char *campo, const char *prompt,
 
     mostrar_valor_actual_partido(campo);
     printf("%s", prompt);
-    size_t valor_size = (size_t)buffer_size;
-    if (valor_size > (size_t)INT_MAX)
-    {
-        free(valor);
-        return;
-    }
-
     /* En EOF se cancela: guardar "" borraria el texto actual. */
-    if (fgets(valor, (int)valor_size, stdin) == NULL)
+    if (fgets(valor, buffer_size, stdin) == NULL)
     {
         ui_aviso("Operacion cancelada\n");
         free(valor);
@@ -675,6 +668,11 @@ static void modificar_marcador_global_partido(void)
     {
         goles_rival = input_int("Valor invalido. Ingrese -1 o un numero mayor: ");
     }
+    /* Sin entrada, input_int devuelve -1 y se borraria el marcador. */
+    if (feof(stdin))
+    {
+        return;
+    }
 
     sqlite3_stmt *stmt;
     if (!preparar_update_partido("UPDATE partido SET goles_equipo=?, goles_rival=? WHERE id=?",
@@ -749,6 +747,10 @@ static void modificar_temperatura_partido(void)
     sqlite3_stmt *stmt;
     if (buffer[0] == '\0')
     {
+        if (feof(stdin))
+        {
+            return;
+        }
         if (!preparar_update_partido("UPDATE partido SET temperatura_c=NULL WHERE id=?", &stmt))
         {
             pause_console();
@@ -767,12 +769,12 @@ static void modificar_temperatura_partido(void)
 
     char *endptr = NULL;
     double temperatura = strtod(buffer, &endptr);
-    while (endptr && *endptr && isspace((unsigned char)*endptr))
+    while (isspace((unsigned char)*endptr))
     {
         endptr++;
     }
 
-    if (!endptr || *endptr != '\0' || temperatura < -30.0 || temperatura > 60.0)
+    if (*endptr != '\0' || temperatura < -30.0 || temperatura > 60.0)
     {
         ui_error("Temperatura invalida. Ingrese un valor numerico entre -30 y 60, o "
                  "Enter para vaciar.\n");

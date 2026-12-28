@@ -1202,7 +1202,7 @@ void ver_balance_gastos(void)
     printf("\n=== RESUMEN EJECUTIVO ===\n");
     printf("Total gastado por el equipo: $");
     mostrar_monto(total_gastos);
-    float promedio = num_gastos > 0 ? (float)total_gastos / (float)num_gastos : 0.0F;
+    float promedio = (float)total_gastos / (float)num_gastos;
     printf("Promedio por gasto: $%.2f\n", promedio);
 
     pause_console();
@@ -1314,7 +1314,7 @@ static void preparar_archivos_exportacion(ExportPrepParams *params)
     // HTML
     snprintf(params->html_filename, 300, "%s%sfinanciamiento_%s.html", params->export_dir, PATH_SEP,
              params->timestamp);
-    if (*params->csv_file && *params->txt_file)
+    if (*params->csv_file)
     {
         abrir_archivo(params->html_file, params->html_filename, "w", "HTML");
         if (*params->html_file)
@@ -1337,7 +1337,7 @@ static void preparar_archivos_exportacion(ExportPrepParams *params)
     // JSON
     snprintf(params->json_filename, 300, "%s%sfinanciamiento_%s.json", params->export_dir, PATH_SEP,
              params->timestamp);
-    if (*params->csv_file && *params->txt_file && *params->html_file)
+    if (*params->csv_file)
     {
         abrir_archivo(params->json_file, params->json_filename, "w", "JSON");
         if (*params->json_file)

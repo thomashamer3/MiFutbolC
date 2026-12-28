@@ -90,7 +90,7 @@ static int cargar_recordatorios(Reminder **out_arr, int *out_count)
     for (int i = 0; i < count; i++)
     {
         cJSON const *it = cJSON_GetArrayItem(root, i);
-        if (it && cJSON_IsObject(it))
+        if (cJSON_IsObject(it))
         {
             extraer_datos_reminder(it, &arr[i], i);
         }

@@ -15,6 +15,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#ifdef _WIN32
+#include <windows.h> // NOSONAR: Windows no distingue mayusculas
+#endif
 
 static void ruta_export(const char *nombre, char *dest, size_t tam)
 {
@@ -171,6 +174,83 @@ static void test_escribir_atomico_y_reemplazar(void)
     free(leido);
     TEST_ASSERT_EQUAL_INT(0, app_reemplazar_archivo(NULL, destino));
 }
+
+#ifdef _WIN32
+/* Lo que hace un antivirus: tener el archivo abierto sin compartirlo. */
+static HANDLE g_ocupado = INVALID_HANDLE_VALUE;
+static int g_esperas = 0;
+static int g_soltar_en = 0;
+
+static void ocupar(const char *ruta)
+{
+    g_esperas = 0;
+    g_ocupado = CreateFileA(ruta, GENERIC_READ, 0, NULL, OPEN_EXISTING, 0, NULL);
+    TEST_ASSERT_TRUE(g_ocupado != INVALID_HANDLE_VALUE);
+}
+
+static void soltar(void)
+{
+    if (g_ocupado != INVALID_HANDLE_VALUE)
+    {
+        CloseHandle(g_ocupado);
+        g_ocupado = INVALID_HANDLE_VALUE;
+    }
+}
+
+static void contar_espera(void)
+{
+    if (++g_esperas == g_soltar_en)
+    {
+        soltar();
+    }
+}
+
+static void test_reemplazar_espera_a_que_suelten_el_archivo(void)
+{
+    char ruta[512];
+    ruta_export("ocupado.txt", ruta, sizeof(ruta));
+    entorno_escribir(ruta, "viejo", 5);
+    mock_sistema.al_dormir = contar_espera;
+
+    g_soltar_en = 2;
+    ocupar(ruta);
+    int ok = app_escribir_archivo_atomico(ruta, "nuevo", 5);
+    soltar();
+    TEST_ASSERT_EQUAL_INT(1, ok);
+    TEST_ASSERT_EQUAL_INT(2, g_esperas);
+    char *leido = entorno_leer(ruta, NULL);
+    TEST_ASSERT_EQUAL_STRING("nuevo", leido);
+    free(leido);
+    mock_sistema.al_dormir = NULL;
+}
+
+static void test_reemplazar_un_archivo_que_no_sueltan_no_lo_toca(void)
+{
+    char ruta[512];
+    char temporal[520];
+    ruta_export("siempre_ocupado.txt", ruta, sizeof(ruta));
+    snprintf(temporal, sizeof(temporal), "%s.tmp", ruta);
+    entorno_escribir(ruta, "viejo", 5);
+    mock_sistema.al_dormir = contar_espera;
+
+    g_soltar_en = 0;
+    ocupar(ruta);
+    int ok = app_escribir_archivo_atomico(ruta, "nuevo", 5);
+    soltar();
+    TEST_ASSERT_EQUAL_INT(0, ok);
+    TEST_ASSERT_EQUAL_INT(5, g_esperas);
+    char *leido = entorno_leer(ruta, NULL);
+    TEST_ASSERT_EQUAL_STRING("viejo", leido);
+    free(leido);
+    TEST_ASSERT_EQUAL_INT(0, app_validate_file_exists(temporal));
+
+    /* Un origen que no existe no se arregla esperando. */
+    g_esperas = 0;
+    TEST_ASSERT_EQUAL_INT(0, app_reemplazar_archivo(temporal, ruta));
+    TEST_ASSERT_EQUAL_INT(0, g_esperas);
+    mock_sistema.al_dormir = NULL;
+}
+#endif
 
 static void test_copiar_archivos_y_wrappers(void)
 {
@@ -496,6 +576,10 @@ int main(void)
     RUN_TEST(test_rutas_seguras_y_validacion);
     RUN_TEST(test_leer_archivos_y_ampliar_buffer);
     RUN_TEST(test_escribir_atomico_y_reemplazar);
+#ifdef _WIN32
+    RUN_TEST(test_reemplazar_espera_a_que_suelten_el_archivo);
+    RUN_TEST(test_reemplazar_un_archivo_que_no_sueltan_no_lo_toca);
+#endif
     RUN_TEST(test_copiar_archivos_y_wrappers);
     RUN_TEST(test_cerrar_escritura_y_sha256);
     RUN_TEST(test_ruta_temporal);

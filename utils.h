@@ -192,6 +192,15 @@ double input_double_default(const char *msg, double default_val, double min_val)
  */
 [[nodiscard]] int db_transaccion_confirmar(void);
 
+/**
+ * @brief Cierra el SAVEPOINT @p nombre: lo guarda si @p ok, o lo deshace.
+ *
+ * Guardar tambien puede fallar (base ocupada, disco lleno). En ese caso deshace todo y
+ * deja en @p motivo por que.
+ * @return 1 solo si los cambios quedaron guardados.
+ */
+[[nodiscard]] int db_savepoint_cerrar(const char *nombre, int ok, char *motivo, size_t tam_motivo);
+
 void db_stmt_release(sqlite3_stmt *stmt);
 
 /** @brief sqlite3_errmsg(db), con palabras propias para las relaciones entre datos. */

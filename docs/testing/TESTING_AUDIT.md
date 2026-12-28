@@ -95,7 +95,7 @@ aprobación del dueño del proyecto, se borraron o se conectaron a un menú.
 - `exportar_*_ods` y `exportar_*_xlsx`, `exportar_partidos_html`, `exportar_partido_especifico_json` y `_html`.
 - `exportar_estadisticas_html`, `_md` y `exportar_estadisticas_por_anio_html`.
 - `mostrar_calendario`, `mostrar_ultimo_partido`, `mostrar_combinacion_simple` y `mostrar_temporada_simple`.
-- `sync_json_copiar_texto`, `tutorial_completado`, `lang_cleanup`, `convertir_fecha_ddmmyyyy_a_yyyymmdd` y
+- `sync_json_copiar_texto`, `tutorial_completado`, `convertir_fecha_ddmmyyyy_a_yyyymmdd` y
   `ensure_console_maximized_windows`.
 
 ## Riesgos teóricos

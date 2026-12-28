@@ -278,12 +278,7 @@ static int eliminar_botin_en_transaccion(int id, char *motivo, size_t tam_motivo
                                    id, 0, motivo, tam_motivo) &&
              ejecutar_paso_borrado("DELETE FROM botin WHERE id = ?", id, 1, motivo, tam_motivo);
 
-    if (!ok)
-    {
-        sqlite3_exec(db, "ROLLBACK TO botin_eliminar", NULL, NULL, NULL);
-    }
-    sqlite3_exec(db, "RELEASE botin_eliminar", NULL, NULL, NULL);
-    return ok;
+    return db_savepoint_cerrar("botin_eliminar", ok, motivo, tam_motivo);
 }
 
 void eliminar_botin(void)

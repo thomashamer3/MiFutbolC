@@ -212,7 +212,7 @@ static void ver_progresion_jugador(void)
         }
         for (int i = 0; i < 5; i++)
         {
-            promedios[i] = (count > 0) ? promedios[i] / count : 0;
+            promedios[i] /= count;
         }
 
         printf("\nPromedio por atributo:\n");

@@ -18,18 +18,23 @@ add_library(mifutbolc_test_soporte OBJECT
     mocks/mock_sistema.c
     mocks/mock_memoria.c
     mocks/mock_base.c
+    mocks/mock_archivos.c
+    mocks/mock_consola.c
     helpers/entorno.c
     helpers/mono.c
+    helpers/barrido.c
 )
 target_compile_definitions(mifutbolc_test_soporte PRIVATE UNIT_TEST PUBLIC UNITY_INCLUDE_DOUBLE)
 target_include_directories(mifutbolc_test_soporte PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(mifutbolc_test_soporte PUBLIC mifutbolc_vendor)
 
 # Funciones que los mocks interceptan en todo el ejecutable.
-set(WRAP malloc calloc realloc free fgets getchar exit ejecutar_menu
-    sqlite3_prepare_v2 sqlite3_step sqlite3_exec)
-if(NOT WIN32)
-    list(APPEND WRAP getc __fgets_chk tcgetattr posix_spawnp sleep usleep fsync fdatasync)
+set(WRAP malloc calloc realloc strdup free fgets getchar exit ejecutar_menu
+    sqlite3_prepare_v2 sqlite3_step sqlite3_exec fopen ftell fread fwrite remove rename)
+if(WIN32)
+    list(APPEND WRAP _mkdir _localtime64_s)
+else()
+    list(APPEND WRAP mkdir getc __fgets_chk tcgetattr posix_spawnp sleep usleep fsync fdatasync)
 endif()
 list(TRANSFORM WRAP PREPEND "-Wl,--wrap=")
 
@@ -51,6 +56,10 @@ set(LIMITE_error_handling 1500)
 set(LIMITE_stress 1500)
 set(LIMITE_performance 900)
 
+# Se reparte en varios procesos: la prueba recibe "parte total".
+set(PARTES_test_barrido_fallas 20)
+set(PARTES_test_barrido_flujos 6)
+
 function(agregar_test archivo suite)
     get_filename_component(nombre ${archivo} NAME_WE)
     add_executable(${nombre} ${archivo})
@@ -69,13 +78,23 @@ function(agregar_test archivo suite)
     endif()
     # Los ejecutables quedan donde estaban, en la raiz del build.
     set_target_properties(${nombre} PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
-    add_test(NAME ${nombre} COMMAND ${nombre} ${ARGN} WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
+    if(DEFINED PARTES_${nombre})
+        math(EXPR _ultima "${PARTES_${nombre}} - 1")
+        foreach(_p RANGE ${_ultima})
+            add_test(NAME ${nombre}_${_p} COMMAND ${nombre} ${_p} ${PARTES_${nombre}}
+                WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
+            list(APPEND _tests ${nombre}_${_p})
+        endforeach()
+    else()
+        add_test(NAME ${nombre} COMMAND ${nombre} ${ARGN} WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
+        set(_tests ${nombre})
+    endif()
     if(DEFINED LIMITE_${suite})
         set(limite ${LIMITE_${suite}})
     else()
         set(limite 300)
     endif()
-    set_tests_properties(${nombre} PROPERTIES LABELS ${suite} TIMEOUT ${limite})
+    set_tests_properties(${_tests} PROPERTIES LABELS ${suite} TIMEOUT ${limite})
     set_property(GLOBAL APPEND PROPERTY TESTS_${suite} ${nombre})
 endfunction()
 
@@ -94,6 +113,10 @@ endforeach()
 
 foreach(_suite ${SUITES})
     file(GLOB _archivos CONFIGURE_DEPENDS ${_suite}/test_*.c)
+    if(NOT WIN32)
+        # Reemplazan llamadas de Windows dentro del modulo (ver helpers/interno.h).
+        list(FILTER _archivos EXCLUDE REGEX "/test_interno_")
+    endif()
     foreach(_f ${_archivos})
         agregar_test(${_f} ${_suite})
     endforeach()

@@ -10,26 +10,6 @@ static int preparar_stmt(const char *sql, sqlite3_stmt **stmt)
     return sqlite3_prepare_v2(db, sql, -1, stmt, 0) == SQLITE_OK;
 }
 
-static int copiar_cadena_segura(char *dest, size_t dest_size, const char *src)
-{
-    if (!dest || !src || dest_size == 0)
-    {
-        return 1;
-    }
-
-#if defined(__STDC_LIB_EXT1__)
-    return strncpy_s(dest, dest_size, src, dest_size - 1);
-#elif defined(_MSC_VER)
-    return strncpy_s(dest, dest_size, src, _TRUNCATE);
-#else
-    if (snprintf(dest, dest_size, "%s", src) < 0)
-    {
-        dest[0] = '\0';
-    }
-    return 0;
-#endif
-}
-
 static size_t longitud_segura(const char *texto, size_t max_len)
 {
     if (!texto)
@@ -68,22 +48,11 @@ static const char *linea_separadora_busqueda(void)
     return "--------------------------------------------------------";
 }
 
-static int construir_patron_busqueda(const char *termino, char *patron_lower, size_t patron_size)
+static void construir_patron_busqueda(const char *termino, char patron_lower[256])
 {
-    char patron[256];
-    if (snprintf(patron, sizeof(patron), "%%%s%%", termino) < 0)
-    {
-        patron[0] = '\0';
-    }
-
-    if (copiar_cadena_segura(patron_lower, patron_size, patron) != 0)
-    {
-        patron_lower[0] = '\0';
-        return 0;
-    }
-
+    patron_lower[0] = '\0';
+    snprintf(patron_lower, 256, "%%%s%%", termino);
     to_lowercase(patron_lower);
-    return 1;
 }
 
 static const char *texto_sqlite_o_default(const unsigned char *texto, const char *defecto)
@@ -404,10 +373,7 @@ int buscar_en_partidos(const char *termino)
                            "LIMIT ? OFFSET ?;";
 
     char patron_lower[256];
-    if (!construir_patron_busqueda(termino, patron_lower, sizeof(patron_lower)))
-    {
-        return 0;
-    }
+    construir_patron_busqueda(termino, patron_lower);
 
     return ejecutar_busqueda_generica(
                sql_count, sql_data, "🎯 Partidos encontrados:", "Partidos encontrados:", patron_lower, 2,
@@ -425,10 +391,7 @@ int buscar_en_equipos(const char *termino)
                            "ORDER BY nombre LIMIT ? OFFSET ?;";
 
     char patron_lower[256];
-    if (!construir_patron_busqueda(termino, patron_lower, sizeof(patron_lower)))
-    {
-        return 0;
-    }
+    construir_patron_busqueda(termino, patron_lower);
     return ejecutar_busqueda_generica(
                sql_count, sql_data, "👥 Equipos encontrados:", "Equipos encontrados:", patron_lower, 1,
                imprimir_fila_equipo);
@@ -444,10 +407,7 @@ int buscar_en_camisetas(const char *termino)
                            "ORDER BY nombre LIMIT ? OFFSET ?;";
 
     char patron_lower[256];
-    if (!construir_patron_busqueda(termino, patron_lower, sizeof(patron_lower)))
-    {
-        return 0;
-    }
+    construir_patron_busqueda(termino, patron_lower);
     return ejecutar_busqueda_generica(
                sql_count, sql_data, "Camisetas encontradas:", "Camisetas encontradas:", patron_lower, 2,
                imprimir_fila_camiseta);
@@ -463,10 +423,7 @@ int buscar_en_canchas(const char *termino)
                            "ORDER BY nombre LIMIT ? OFFSET ?;";
 
     char patron_lower[256];
-    if (!construir_patron_busqueda(termino, patron_lower, sizeof(patron_lower)))
-    {
-        return 0;
-    }
+    construir_patron_busqueda(termino, patron_lower);
     return ejecutar_busqueda_generica(sql_count, sql_data,
                                       " Canchas encontradas:", "Canchas encontradas:", patron_lower,
                                       1, imprimir_fila_cancha);
@@ -482,10 +439,7 @@ int buscar_en_jugadores(const char *termino)
                            "ORDER BY nombre LIMIT ? OFFSET ?;";
 
     char patron_lower[256];
-    if (!construir_patron_busqueda(termino, patron_lower, sizeof(patron_lower)))
-    {
-        return 0;
-    }
+    construir_patron_busqueda(termino, patron_lower);
     return ejecutar_busqueda_generica(
                sql_count, sql_data, "👤 Jugadores encontrados:", "Jugadores encontrados:", patron_lower, 1,
                imprimir_fila_jugador);
@@ -503,10 +457,7 @@ int buscar_en_lesiones(const char *termino)
                            "ORDER BY fecha DESC LIMIT ? OFFSET ?;";
 
     char patron_lower[256];
-    if (!construir_patron_busqueda(termino, patron_lower, sizeof(patron_lower)))
-    {
-        return 0;
-    }
+    construir_patron_busqueda(termino, patron_lower);
     return ejecutar_busqueda_generica(
                sql_count, sql_data, "Lesiones encontradas:", "Lesiones encontradas:", patron_lower, 3,
                imprimir_fila_lesion);
@@ -522,10 +473,7 @@ int buscar_en_torneos(const char *termino)
                            "ORDER BY nombre LIMIT ? OFFSET ?;";
 
     char patron_lower[256];
-    if (!construir_patron_busqueda(termino, patron_lower, sizeof(patron_lower)))
-    {
-        return 0;
-    }
+    construir_patron_busqueda(termino, patron_lower);
     return ejecutar_busqueda_generica(
                sql_count, sql_data, "🏆 Torneos encontrados:", "Torneos encontrados:", patron_lower, 1,
                imprimir_fila_torneo);
@@ -543,10 +491,7 @@ int buscar_en_temporadas(const char *termino)
                            "ORDER BY anio DESC LIMIT ? OFFSET ?;";
 
     char patron_lower[256];
-    if (!construir_patron_busqueda(termino, patron_lower, sizeof(patron_lower)))
-    {
-        return 0;
-    }
+    construir_patron_busqueda(termino, patron_lower);
     return ejecutar_busqueda_generica(
                sql_count, sql_data, "Temporadas encontradas:", "Temporadas encontradas:", patron_lower, 2,
                imprimir_fila_temporada);
@@ -564,10 +509,7 @@ int buscar_en_financiamiento(const char *termino)
                            "ORDER BY fecha DESC LIMIT ? OFFSET ?;";
 
     char patron_lower[256];
-    if (!construir_patron_busqueda(termino, patron_lower, sizeof(patron_lower)))
-    {
-        return 0;
-    }
+    construir_patron_busqueda(termino, patron_lower);
     return ejecutar_busqueda_generica(sql_count, sql_data, "Financiamiento encontrado:",
                                       "Financiamiento encontrado:", patron_lower, 2,
                                       imprimir_fila_financiamiento);
@@ -583,10 +525,7 @@ int buscar_en_bienestar(const char *termino)
                            "ORDER BY id LIMIT ? OFFSET ?;";
 
     char patron_lower[256];
-    if (!construir_patron_busqueda(termino, patron_lower, sizeof(patron_lower)))
-    {
-        return 0;
-    }
+    construir_patron_busqueda(termino, patron_lower);
     return ejecutar_busqueda_generica(
                sql_count, sql_data, "Bienestar encontrado:", "Bienestar encontrado:", patron_lower, 1,
                imprimir_fila_bienestar);

@@ -496,12 +496,21 @@ static void test_input_defaults(void)
     mono_guion(w_input_double_default, "3,5\n");
     TEST_ASSERT_TRUE(fabs(g_double - 3.5) < 1e-6);
 
+    /* Enter conserva el valor; antes daba error y tomaba la respuesta siguiente. */
+    mono_guion(w_input_double_default, "\n7\n");
+    TEST_ASSERT_TRUE(g_double > 5.49 && g_double < 5.51);
+    TEST_ASSERT_NULL(strstr(mono_salida(), "invalida"));
+    mono_guion(w_input_double_default, "");
+    TEST_ASSERT_TRUE(g_double > 5.49 && g_double < 5.51);
     mono_guion(w_input_double_default, "0,5\n");
     TEST_ASSERT_TRUE(fabs(g_double - 5.5) < 1e-6);
 }
 
 static void test_input_int_rango_y_confirmar(void)
 {
+    /* Con la entrada cerrada no se terminaba nunca. */
+    mono_guion(w_input_int_rango, "9\n");
+    TEST_ASSERT_EQUAL_INT(3, g_int);
     mono_guion(w_input_int_rango, "0\n7\n5\n");
     TEST_ASSERT_EQUAL_INT(5, g_int);
     TEST_ASSERT_NOT_NULL(strstr(mono_salida(), "Ingrese un valor entre 3 y 6."));

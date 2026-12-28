@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -41,6 +42,13 @@ func TestMutarSoloLoQueSeCompilaAca(t *testing.T) {
 	}
 	if !vistas[propias] || !vistas["x = "] || vistas[ajenas] || vistas["m = "] {
 		t.Errorf("%v", vistas)
+	}
+}
+
+func TestPartirConservaUnaComillaEscapada(t *testing.T) {
+	quiero := []string{"cc", `-DDIR="D:/Lenguaje C/t"`, "a/b.c"}
+	if got := partir(`cc "-DDIR=\"D:/Lenguaje C/t\"" a\b.c`); !reflect.DeepEqual(got, quiero) {
+		t.Errorf("%q", got)
 	}
 }
 
@@ -83,5 +91,53 @@ func TestHuellaNotaLoQueSeCreaCambiaOBorra(t *testing.T) {
 func TestVecesCorrigeEnterosDe32Bits(t *testing.T) {
 	if veces(-147753472) != 4147213824 || veces(5) != 5 {
 		t.Error("veces")
+	}
+}
+
+func TestMapaUsaLaUltimaLineaConCodigo(t *testing.T) {
+	a := prueba{nombre: "a"}
+	m := &mapa{map[string]map[int][]prueba{"m.c": {10: {a}, 12: nil}}}
+	if l := m.deLinea("m.c", 11); len(l) != 1 || l[0] != a {
+		t.Errorf("la 11 continua la 10: %v", l)
+	}
+	if l := m.deLinea("m.c", 12); len(l) != 0 {
+		t.Errorf("por la 12 no pasa ninguno: %v", l)
+	}
+	if l := m.deLinea("m.c", 9); l != nil {
+		t.Errorf("antes no hay codigo: %v", l)
+	}
+	if l := m.testsDelModulo("m.c"); len(l) != 1 {
+		t.Errorf("%v", l)
+	}
+}
+
+func TestRepetirConservaLosDemasResultados(t *testing.T) {
+	anteriores := []mutante{{Clave: "a", Estado: sobrevive}, {Clave: "b", Estado: muerto}, {Clave: "c", Estado: sobrevive}}
+	otra := soloSobrevivientes([]mutante{{Clave: "a"}, {Clave: "b"}, {Clave: "nuevo"}}, anteriores)
+	if len(otra) != 1 || otra[0].Clave != "a" {
+		t.Fatalf("se repiten %v", otra)
+	}
+	otra[0].Estado = muerto
+	if faltan := sinProbar([]mutante{{Clave: "a"}, {Clave: "b"}, {Clave: "nuevo"}}, anteriores); len(faltan) != 1 ||
+		faltan[0].Clave != "nuevo" {
+		t.Fatalf("faltan %v", faltan)
+	}
+	estados := map[string]string{}
+	for _, m := range juntar(anteriores, otra) {
+		estados[m.Clave] += m.Estado
+	}
+	if len(estados) != 3 || estados["a"] != muerto || estados["b"] != muerto || estados["c"] != sobrevive {
+		t.Fatalf("queda %v", estados)
+	}
+}
+
+func TestLaPruebaQueIncluyeElModuloSeEnlazaMutada(t *testing.T) {
+	orden := []string{"cc", "soporte.dir/unity.c.obj", "tests/test_interno_x.dir/unit/test_interno_x.c.obj", "libcore.a", "-o", "x.exe"}
+	if got := strings.Join(ordenEnlace(orden, "M.o", "m.exe", "test_interno_x"), " "); got !=
+		"cc M.o soporte.dir/unity.c.obj libcore.a -o m.exe" {
+		t.Error(got)
+	}
+	if got := strings.Join(ordenEnlace(orden, "M.o", "m.exe", ""), " "); !strings.Contains(got, "test_interno_x.c.obj") {
+		t.Error(got)
 	}
 }

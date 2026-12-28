@@ -1120,6 +1120,12 @@ void asociar_torneo_temporada(int torneo_id)
                 return;
             }
         }
+        else
+        {
+            ui_error("No se pudieron leer los torneos: %s\n", sqlite3_errmsg(db));
+            pause_console();
+            return;
+        }
     }
 
     // Mostrar temporadas disponibles

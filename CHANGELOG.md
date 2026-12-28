@@ -20,6 +20,35 @@ La última versión publicada es la 4.8.1.
 - **La app abre más rápido:** ya no vuelve a revisar toda la base cada vez.
 
 ### Corregido
+- **Un archivo de recordatorios dañado ya no se pisa.** Agregar o importar uno nuevo guardaba solo ese y se perdían los anteriores; ahora avisa y no guarda.
+- **Un recordatorio que se repite puede quedar sin fecha de fin.** Apretar Enter ponía la fecha de hoy y dejaba de repetirse.
+- **"Torneos por vencer" ahora muestra torneos.** Nunca encontraba ninguno. Usa la fecha de fin de la temporada a la que está asociado cada torneo.
+- **Los partidos atípicos salen bajo su título.** Los de rendimiento muy bajo aparecían entre los de rendimiento muy alto.
+- **El reporte de rendimiento en TXT agrupa por mes.** Agrupaba por día y mostraba la fecha cortada.
+- **La tabla de posiciones por año reconoce los dos formatos de fecha.**
+- **El ranking de amigos te muestra aunque no tengas goles.** Decía que no había partidos.
+- **Al editar un equipamiento, Enter conserva el precio.** Antes daba error y tomaba la respuesta siguiente como precio.
+- **Si la entrada se corta, los pedidos de un número dentro de un rango ya no se repiten sin fin.**
+- **Recuperar los usuarios desde la copia ya no puede cerrar la aplicación.** Si la copia no se podía empezar, el programa se cerraba de golpe; ahora avisa.
+- **No se borra nada que después no se pueda deshacer.** Si falla al guardar los datos para el historial, el registro queda donde estaba.
+- **Deshacer un cambio de un registro que ya no existe lo dice.** Antes aseguraba que se había deshecho.
+- **Dos copias de seguridad hechas en el mismo segundo ya no se pisan.**
+- **Configurar la copia automática avisa si no se pudo guardar.**
+- **Importar lesiones o camisetas desde HTML ya no mezcla filas.** A una fila incompleta le faltaban celdas y se completaba con las de la siguiente.
+- **Importar un archivo de texto rechaza los ID demasiado grandes** en lugar de cambiarlos por otro número.
+- **Importar colecciones conserva los artículos repetidos.** Dos botines iguales quedaban en uno solo.
+- **Un conflicto de sincronización que no se pudo resolver ya no figura como resuelto.**
+- **En un equipo momentáneo, una posición inválida o un nombre vacío no se dan por buenos.**
+- **Un equipo no se agrega al torneo si no se pudo comprobar que no esté repetido**, y asociar un torneo a una temporada se detiene si no se pueden leer los torneos.
+- **Si la entrada se corta, modificar la temperatura o el marcador no borra lo que había.**
+- **El gráfico de líneas ya no invierte el eje** cuando todos los valores son iguales y negativos.
+- **Al modificar una lesión, apretar Enter ya no borra el partido asociado.** Solo S y N cambian algo; cualquier otra respuesta deja todo como estaba.
+- **Bienestar avisa si el ID no existe.** Marcar un entrenamiento como omitido, cambiar el estado de un objetivo, editar un control médico o eliminar un archivo decía que salió bien aunque ese registro no existiera.
+- **Un código de cancha con demasiadas cifras se rechaza.** Algunos números enormes se leían como otro código válido.
+- **Escribir tildes u otros signos raros en un importe o en una fecha ya no puede cerrar el programa.** Se rechazan como cualquier otro dato inválido.
+- **El límite de largo de las rutas de archivos se aplica.** La comprobación existía, pero nunca llegaba a rechazar una ruta demasiado larga.
+- **Borrar una camiseta, una cancha, un botín o un partido ya no puede quedar a medio guardar.** Si la base estaba ocupada justo al final, la app decía "Eliminado" sin haberlo guardado, y lo que cargaras después podía perderse al cerrar. Ahora avisa y no borra nada.
+- **Guardar no falla porque otro programa esté mirando el archivo.** En Windows, si el antivirus tenía abiertos por un instante los recordatorios, el historial de deshacer o una copia de seguridad, el cambio no se guardaba. Ahora la app espera un momento y vuelve a intentarlo.
 - **Las copias de tu base ya no incluyen tu sesión de sincronización.** La base exportada y las copias de seguridad llevaban la clave de la sesión: quien recibiera ese archivo podía entrar a tu cuenta. Al restaurar o importar una base tampoco se toma la sesión de otra persona; si la copia es de tu misma cuenta y servidor, tu sesión sigue abierta. Si compartiste un archivo hecho con una versión anterior, cambia la contraseña de la sincronización.
 - **En Linux ya puedes elegir imágenes y adjuntar estudios.** El campo donde se escribe la ruta rechazaba «/» y «_», así que no aceptaba casi ningún archivo.
 - **En Linux, tus datos son solo tuyos.** Las carpetas de datos, exportaciones y copias se creaban legibles para cualquier usuario del equipo. Las que ya existen se corrigen al abrir la app.
@@ -77,6 +106,11 @@ La última versión publicada es la 4.8.1.
 - **Restablecer los ajustes también vuelve al español**, y una cancha creada con el alta simple guarda 1 cancha en lugar de 0.
 
 ### Desarrollo
+- **Pruebas internas por módulo.** Los `test_interno_<módulo>` incluyen el `.c` entero para llegar a sus funciones `static` y simular errores de Windows (`tests/helpers/interno.h`). Solo se compilan en Windows.
+- **Barrido completo de fallas.** `test_barrido_fallas` repite cada acción de cada menú haciendo fallar, de a una, cada consulta, cada reserva de memoria y cada uso de un archivo. `test_barrido_flujos` hace lo mismo al abrir y actualizar una base desde cada versión, copiarla, restaurarla, entrar y sincronizar, y comprueba que los datos sigan estando.
+- **El arranque completo y la consola de Windows se prueban.** `test_arranque` ejecuta `main()`; `test_consola` usa una consola simulada para los colores, la letra y la limpieza de pantalla.
+- **La prueba de mutación corre solo las pruebas que pasan por la línea cambiada.** `-modulos todos` recorre toda la app, `-repetir` vuelve sobre los errores que nadie detectó, y `-informar` rehace el informe de cobertura sin correr las pruebas.
+- **`db_savepoint_cerrar`** (`utils.h`) cierra un SAVEPOINT revisando que se haya guardado.
 - **Finanzas y equipos, mejor comprobados.** Las pruebas ahora miran los totales, los límites del presupuesto, los archivos exportados, los capitanes y el partido simulado: detectan 89 de 150 errores puestos a propósito, contra 63 de antes.
 - **Piloto de Mull.** La revisión semanal se puede correr a mano con otra herramienta de mutación, solo en Linux y solo sobre finanzas, para ver si encuentra algo que la propia no ve.
 - **Prueba de ida y vuelta de partidos.** Exporta partidos con textos al azar a CSV, JSON y HTML, los vuelve a importar y comprueba que queden iguales. Todavía no compara el resultado, el clima ni la franja del día, que hoy se pierden al importar.
