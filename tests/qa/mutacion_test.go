@@ -106,7 +106,7 @@ func TestMapaUsaLaUltimaLineaConCodigo(t *testing.T) {
 	if l := m.deLinea("m.c", 9); l != nil {
 		t.Errorf("antes no hay codigo: %v", l)
 	}
-	if l := m.todosLosTests("m.c"); len(l) != 1 {
+	if l := m.testsDelModulo("m.c"); len(l) != 1 {
 		t.Errorf("%v", l)
 	}
 }

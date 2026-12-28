@@ -122,7 +122,7 @@ func correrContando(gcov, build, test, dir string, notas map[string]string, prop
 	defer cancelar()
 	cmd := exec.CommandContext(ctx, filepath.Join(build, conExe(test)))
 	cmd.Dir = dir
-	// Todos los conteos quedan sueltos en esa carpeta, junto a sus notas.
+	// Los conteos quedan sueltos en esa carpeta, junto a sus notas.
 	cmd.Env = append(os.Environ(), "GCOV_PREFIX="+conteos, "GCOV_PREFIX_STRIP=99")
 	empezo := time.Now()
 	if texto, err := cmd.CombinedOutput(); err != nil {

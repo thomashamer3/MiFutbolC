@@ -112,18 +112,14 @@ static char *falso_getenv(const char *nombre)
 }
 
 /* sscanf lee un numero que no entra en un double. */
-static int falso_sscanf(const char *texto, const char *formato, ...)
+static int leer_infinito(const char *formato, ...)
 {
     va_list args;
     va_start(args, formato);
-    int rc = FALLA(sscanf) ? 1 : vsscanf(texto, formato, args);
-    if (FALLA(sscanf))
-    {
-        *va_arg(args, double *) = INFINITY;
-        g_falla = NULL;
-    }
+    *va_arg(args, double *) = INFINITY;
     va_end(args);
-    return rc;
+    g_falla = NULL;
+    return 1;
 }
 
 static int g_escritos;
@@ -177,7 +173,8 @@ static const char *falso_get_images_dir(void)
 #define GetExitCodeProcess falso_GetExitCodeProcess
 #define get_images_dir falso_get_images_dir
 #define getenv falso_getenv
-#define sscanf falso_sscanf
+#define sscanf(texto, ...) \
+    (FALLA(sscanf) ? leer_infinito(__VA_ARGS__) : sscanf(texto, __VA_ARGS__))
 #define snprintf falso_snprintf
 #define SearchPathA falso_SearchPathA
 #define MoveFileExA falso_MoveFileExA
@@ -824,7 +821,7 @@ static void test_que_ordenes_existen(void)
 
     TEST_ASSERT_TRUE(app_command_exists_windows(curl));
     TEST_ASSERT_TRUE(app_command_exists_windows("cmd.exe"));
-    TEST_ASSERT_TRUE(app_command_exists_windows("cmd"));
+    TEST_ASSERT_TRUE(app_command_exists_windows("notepad"));
     TEST_ASSERT_FALSE(app_command_exists_windows("no_existe_mifutbol"));
     TEST_ASSERT_FALSE(app_command_exists_windows("no_existe.exe"));
     TEST_ASSERT_FALSE(app_command_exists_windows(largo));
@@ -832,7 +829,8 @@ static void test_que_ordenes_existen(void)
     TEST_ASSERT_FALSE(app_command_exists_windows("cmd.exe"));
     g_falla = "snprintf";
     g_escritos = -1;
-    TEST_ASSERT_FALSE(app_command_exists_windows("cmd"));
+    /* No "cmd": en algunos equipos el PATH tiene una carpeta con ese nombre. */
+    TEST_ASSERT_FALSE(app_command_exists_windows("notepad"));
     g_falla = NULL;
 
     TEST_ASSERT_TRUE(app_command_has_safe_chars("a_b-c.d/e\\f:1"));

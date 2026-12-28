@@ -14,6 +14,14 @@
 #include <string.h>
 
 #ifndef _WIN32
+void setUp(void)
+{
+}
+
+void tearDown(void)
+{
+}
+
 int main(void)
 {
     UNITY_BEGIN(); /* la consola simulada es la de Windows */

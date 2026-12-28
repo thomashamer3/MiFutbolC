@@ -304,6 +304,17 @@ static char *responder(int status, const char *cuerpo)
     return texto;
 }
 
+/* Una pagina por coleccion; la siguiente viene vacia. */
+static const char *pagina(const char *url)
+{
+    const char *cuerpo = "{\"items\":[]}";
+    for (int i = 0; i < 4 && !strstr(url, "updated%3E"); i++)
+    {
+        cuerpo = strstr(url, g_entidades[i]) ? g_paginas[i] : cuerpo;
+    }
+    return cuerpo;
+}
+
 static int servidor(const char *const argv[], char **salida, int *codigo)
 {
     const char *metodo = "";
@@ -320,13 +331,7 @@ static int servidor(const char *const argv[], char **salida, int *codigo)
     }
     else if (strcmp(metodo, "GET") == 0 && strstr(url, "sort=updated"))
     {
-        /* Una pagina por coleccion; la siguiente viene vacia. */
-        const char *cuerpo = "{\"items\":[]}";
-        for (int i = 0; i < 4 && !strstr(url, "updated%3E"); i++)
-        {
-            cuerpo = strstr(url, g_entidades[i]) ? g_paginas[i] : cuerpo;
-        }
-        *salida = responder(200, cuerpo);
+        *salida = responder(200, pagina(url));
     }
     else if (strcmp(metodo, "GET") == 0)
     {

@@ -449,8 +449,8 @@ func (c *corrida) informarMutacion(elegidos []mutante) {
 		cuenta{k[muerto], k[muerto] + k[sobrevive]})
 }
 
-// todosLosTests devuelve los que pasan por alguna linea del modulo.
-func (m *mapa) todosLosTests(modulo string) (lista []prueba) {
+// testsDelModulo devuelve los que pasan por alguna linea del modulo.
+func (m *mapa) testsDelModulo(modulo string) (lista []prueba) {
 	for _, tests := range m.lineas[modulo] {
 		for _, t := range tests {
 			if !slices.Contains(lista, t) {
@@ -558,7 +558,7 @@ func (c *corrida) mutacion() error {
 		elegidos = sinProbar(elegidos, anteriores)
 	}
 	// Sin cambios tienen que pasar; si no, todos los mutantes "mueren".
-	enParalelo(c.j, len(base), func(i int) { probar(&base[i], b.mapa.todosLosTests(base[i].Modulo)) })
+	enParalelo(c.j, len(base), func(i int) { probar(&base[i], b.mapa.testsDelModulo(base[i].Modulo)) })
 	for _, m := range base {
 		if m.Estado != sobrevive {
 			return fmt.Errorf("%s: los tests ya fallan sin mutar (%s: %s)", m.Modulo, m.Estado, m.Test)

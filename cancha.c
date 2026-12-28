@@ -193,6 +193,22 @@ static int caracter_valido_tras_numero(int caracter)
     return caracter == '\0' || es_separador_lista((unsigned char)caracter);
 }
 
+/* Lee el numero en *texto y lo avanza. Devuelve 0, que no es un codigo, si es demasiado grande. */
+static int leer_codigo(const char **texto)
+{
+    int codigo = 0;
+    while (isdigit((unsigned char)**texto))
+    {
+        codigo = codigo * 10 + (**texto - '0');
+        if (codigo > CODIGO_MAXIMO)
+        {
+            return 0;
+        }
+        (*texto)++;
+    }
+    return codigo;
+}
+
 static int parsear_seleccion_tipo_cancha(const char *entrada, int *out_mask, int *out_count)
 {
     if (!entrada || !out_mask || !out_count)
@@ -216,23 +232,7 @@ static int parsear_seleccion_tipo_cancha(const char *entrada, int *out_mask, int
             break;
         }
 
-        if (!isdigit((unsigned char)*flag))
-        {
-            return 0;
-        }
-
-        int codigo = 0;
-        while (*flag && isdigit((unsigned char)*flag))
-        {
-            codigo = codigo * 10 + (*flag - '0');
-            if (codigo > CODIGO_MAXIMO)
-            {
-                return 0;
-            }
-            flag++;
-        }
-
-        int bit = tipo_cancha_bit_desde_codigo(codigo);
+        int bit = tipo_cancha_bit_desde_codigo(leer_codigo(&flag));
         if (bit == 0)
         {
             return 0;
