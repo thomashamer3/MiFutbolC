@@ -74,6 +74,30 @@ int db_transaccion_confirmar(void)
     return 1;
 }
 
+int db_savepoint_cerrar(const char *nombre, int ok, char *motivo, size_t tam_motivo)
+{
+    char liberar[80];
+    char deshacer[80];
+    snprintf(liberar, sizeof(liberar), "RELEASE %s", nombre);
+    snprintf(deshacer, sizeof(deshacer), "ROLLBACK TO %s", nombre);
+    if (ok)
+    {
+        if (sqlite3_exec(db, liberar, NULL, NULL, NULL) == SQLITE_OK)
+        {
+            return 1;
+        }
+        snprintf(motivo, tam_motivo, "No se pudo guardar: %s", sqlite3_errmsg(db));
+    }
+    sqlite3_exec(db, deshacer, NULL, NULL, NULL);
+    /* Dentro de otra transaccion RELEASE no escribe en el disco y no falla: si falla es
+     * la de afuera, y se cierra entera. */
+    if (sqlite3_exec(db, liberar, NULL, NULL, NULL) != SQLITE_OK)
+    {
+        sqlite3_exec(db, "ROLLBACK", NULL, NULL, NULL);
+    }
+    return 0;
+}
+
 void db_stmt_release(sqlite3_stmt *stmt)
 {
     sqlite3_finalize(stmt);

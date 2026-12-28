@@ -1462,12 +1462,7 @@ static int eliminar_cancha_y_partidos_asociados(int cancha_id, int borrar_gastos
         }
     }
 
-    if (!ok)
-    {
-        sqlite3_exec(db, "ROLLBACK TO cancha_eliminar", NULL, NULL, NULL);
-    }
-    sqlite3_exec(db, "RELEASE cancha_eliminar", NULL, NULL, NULL);
-    return ok;
+    return db_savepoint_cerrar("cancha_eliminar", ok, motivo, tam_motivo);
 }
 
 static int abrir_imagen_en_sistema(const char *ruta)

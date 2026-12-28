@@ -2149,7 +2149,11 @@ static int permitir_lesion_sin_camiseta(void)
                       "'camiseta_id INTEGER') WHERE type = 'table' AND name = 'lesion';",
                       NULL, NULL, NULL) == SQLITE_OK &&
          sqlite3_exec(db, sql, NULL, NULL, NULL) == SQLITE_OK;
-    ok = sqlite3_exec(db, ok ? "COMMIT;" : "ROLLBACK;", NULL, NULL, NULL) == SQLITE_OK && ok;
+    if (!ok || sqlite3_exec(db, "COMMIT;", NULL, NULL, NULL) != SQLITE_OK)
+    {
+        ok = 0;
+        sqlite3_exec(db, "ROLLBACK;", NULL, NULL, NULL);
+    }
     sqlite3_exec(db, "PRAGMA writable_schema = RESET;", NULL, NULL, NULL);
     return ok;
 }

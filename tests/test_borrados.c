@@ -14,6 +14,8 @@
 #include "botin.h"
 #include "camiseta.h"
 #include "cancha.h"
+#include "mocks/mock_base.h"
+#include "partido.h"
 #include "utils.h"
 #include <stdio.h>
 #include <string.h>
@@ -302,6 +304,46 @@ static void test_botin_error_al_contar_no_borra(void)
     CONTAR(1, "SELECT botin_predeterminado FROM settings WHERE id = 1;");
 }
 
+/* RELEASE es el que guarda: si la base esta ocupada, no se borra nada, se avisa y la
+ * transaccion no queda abierta (se llevaria lo que se guarde despues). */
+static void test_si_no_se_puede_guardar_no_se_borra(void)
+{
+    static const struct
+    {
+        void (*accion)(void);
+        const char *guion;
+        const char *aviso;
+    } casos[] =
+    {
+        {eliminar_botin, "1\ns\n\n", "Error al eliminar el botin: No se pudo guardar"},
+        {eliminar_camiseta, "1\n2\ns\nBORRAR CAMISETA 1\nS\n\n", "No se pudo guardar"},
+        {eliminar_cancha, "1\n2\ns\nBORRAR CANCHA 1\nS\n\n", "No se pudo guardar"}
+    };
+    preparar_botin_predeterminado();
+    for (size_t i = 0; i < sizeof(casos) / sizeof(casos[0]); i++)
+    {
+        mock_base_fallar_sql("RELEASE");
+        char *salida = correr_con_guion(casos[i].accion, casos[i].guion);
+        mock_base_fallar_sql(NULL);
+        TEST_ASSERT_TRUE_MESSAGE(sqlite3_get_autocommit(db), "transaccion abierta");
+        TEST_ASSERT_NULL_MESSAGE(strstr(salida, EXITO), salida);
+        TEST_ASSERT_NOT_NULL_MESSAGE(strstr(salida, casos[i].aviso), salida);
+        free(salida);
+        assert_nada_borrado();
+        CONTAR(1, "SELECT COUNT(*) FROM botin;");
+    }
+
+    mock_base_fallar_sql("RELEASE");
+    int solo = partido_eliminar_por_id(1);
+    int con_gasto = partido_eliminar_con_transaccion(2, 1);
+    mock_base_fallar_sql(NULL);
+    TEST_ASSERT_EQUAL_INT(0, solo);
+    TEST_ASSERT_EQUAL_INT(0, con_gasto);
+    TEST_ASSERT_TRUE(sqlite3_get_autocommit(db));
+    TEST_ASSERT_NOT_NULL(strstr(partido_error_eliminar(), "No se pudo guardar"));
+    assert_nada_borrado();
+}
+
 int main(void)
 {
     if (!guion_iniciar(PERFIL_TEST))
@@ -326,6 +368,7 @@ int main(void)
     RUN_TEST(test_botin_eliminar_limpia_predeterminado);
     RUN_TEST(test_botin_eliminar_rechazado_conserva_predeterminado);
     RUN_TEST(test_botin_error_al_contar_no_borra);
+    RUN_TEST(test_si_no_se_puede_guardar_no_se_borra);
 
     return fixture_terminar();
 }

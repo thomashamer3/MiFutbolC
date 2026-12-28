@@ -806,26 +806,6 @@ static void inicializar_datos_partido(DatosPartido *datos)
     datos->formal.rating.mental = 0;
 }
 
-[[maybe_unused]] static int pedir_id_existente(const char *prompt, const char *tabla,
-        const char *mensaje_error, int permite_cancelar)
-{
-    while (1)
-    {
-        int id = input_int(prompt);
-        if (permite_cancelar && id == 0)
-        {
-            return 0;
-        }
-
-        if (existe_id(tabla, id))
-        {
-            return id;
-        }
-
-        printf("%s\n", mensaje_error);
-    }
-}
-
 static int pedir_entero_minimo(const char *prompt_inicial, int minimo, const char *prompt_error)
 {
     int valor = input_int(prompt_inicial);
@@ -2430,10 +2410,8 @@ int partido_eliminar_por_id(long long partido_id)
     if (!ok)
     {
         anotar_error_eliminar(rc == SQLITE_DONE ? "el partido no existe" : sqlite3_errmsg(db));
-        sqlite3_exec(db, "ROLLBACK TO partido_eliminar", NULL, NULL, NULL);
     }
-    sqlite3_exec(db, "RELEASE partido_eliminar", NULL, NULL, NULL);
-    return ok;
+    return db_savepoint_cerrar("partido_eliminar", ok, g_error_eliminar, sizeof(g_error_eliminar));
 }
 
 int partido_eliminar_con_transaccion(long long partido_id, int borrar_gasto)
@@ -2467,12 +2445,7 @@ int partido_eliminar_con_transaccion(long long partido_id, int borrar_gasto)
     /* Si el partido no se borra, el gasto vuelve con el ROLLBACK. */
     ok = ok && partido_eliminar_por_id(partido_id);
 
-    if (!ok)
-    {
-        sqlite3_exec(db, "ROLLBACK TO partido_eliminar_gasto", NULL, NULL, NULL);
-    }
-    sqlite3_exec(db, "RELEASE partido_eliminar_gasto", NULL, NULL, NULL);
-    return ok;
+    return db_savepoint_cerrar("partido_eliminar_gasto", ok, g_error_eliminar, sizeof(g_error_eliminar));
 }
 
 const char *partido_error_eliminar(void)
