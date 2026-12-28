@@ -1,6 +1,7 @@
 package main
 
 import (
+	"strings"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -100,5 +101,32 @@ func TestMapaUsaLaUltimaLineaConCodigo(t *testing.T) {
 	}
 	if l := m.todosLosTests("m.c"); len(l) != 1 {
 		t.Errorf("%v", l)
+	}
+}
+
+func TestRepetirConservaLosDemasResultados(t *testing.T) {
+	anteriores := []mutante{{Clave: "a", Estado: sobrevive}, {Clave: "b", Estado: muerto}, {Clave: "c", Estado: sobrevive}}
+	otra := soloSobrevivientes([]mutante{{Clave: "a"}, {Clave: "b"}, {Clave: "nuevo"}}, anteriores)
+	if len(otra) != 1 || otra[0].Clave != "a" {
+		t.Fatalf("se repiten %v", otra)
+	}
+	otra[0].Estado = muerto
+	estados := map[string]string{}
+	for _, m := range juntar(anteriores, otra) {
+		estados[m.Clave] += m.Estado
+	}
+	if len(estados) != 3 || estados["a"] != muerto || estados["b"] != muerto || estados["c"] != sobrevive {
+		t.Fatalf("queda %v", estados)
+	}
+}
+
+func TestLaPruebaQueIncluyeElModuloSeEnlazaMutada(t *testing.T) {
+	orden := []string{"cc", "soporte.dir/unity.c.obj", "tests/test_interno_x.dir/unit/test_interno_x.c.obj", "libcore.a", "-o", "x.exe"}
+	if got := strings.Join(ordenEnlace(orden, "M.o", "m.exe", "test_interno_x"), " "); got !=
+		"cc M.o soporte.dir/unity.c.obj libcore.a -o m.exe" {
+		t.Error(got)
+	}
+	if got := strings.Join(ordenEnlace(orden, "M.o", "m.exe", ""), " "); !strings.Contains(got, "test_interno_x.c.obj") {
+		t.Error(got)
 	}
 }

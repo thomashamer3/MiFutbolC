@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -65,13 +66,19 @@ func (c *corrida) mapear(modulos []string, libres chan string) (*mapa, error) {
 		return nil, err
 	}
 	m := &mapa{map[string]map[int][]prueba{}}
+	incluidos := map[string]string{} // prueba -> su nota, que cuenta el modulo que incluye
+	for _, modulo := range modulos {
+		if t, ruta := quienIncluye(modulo); t != "" {
+			incluidos[t] = filepath.Join(build, "tests", "CMakeFiles", t+".dir", filepath.Base(filepath.Dir(ruta)), t+".c.gcno")
+		}
+	}
 	tests := testsDeMutacion()
 	errores := make([]error, len(tests))
 	var candado sync.Mutex
 	enParalelo(c.j, len(tests), func(i int) {
 		dir := <-libres
 		defer func() { libres <- dir }()
-		p, salidas, err := correrContando(gcov, build, tests[i], dir, notas)
+		p, salidas, err := correrContando(gcov, build, tests[i], dir, notas, incluidos[tests[i]])
 		if err != nil {
 			errores[i] = fmt.Errorf("%s: %w", tests[i], err)
 			return
@@ -88,14 +95,19 @@ func (c *corrida) mapear(modulos []string, libres chan string) (*mapa, error) {
 	return m, errors.Join(errores...)
 }
 
-func correrContando(gcov, build, test, dir string, notas map[string]string) (p prueba, s []gcovSalida, err error) {
+func correrContando(gcov, build, test, dir string, notas map[string]string, propia string) (p prueba,
+	s []gcovSalida, err error) {
 	conteos, err := os.MkdirTemp(dir, "gcov")
 	if err != nil {
 		return p, nil, err
 	}
 	defer os.RemoveAll(conteos)
 	var propias []string
-	for _, nota := range notas {
+	usadas := slices.Collect(maps.Values(notas))
+	if propia != "" {
+		usadas = append(usadas, propia)
+	}
+	for _, nota := range usadas {
 		b, err := os.ReadFile(nota)
 		if err != nil {
 			return p, nil, err

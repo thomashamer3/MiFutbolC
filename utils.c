@@ -783,7 +783,6 @@ static void process_numeric_input(const char *input, char *output, size_t output
 {
     size_t j = 0;
     int has_decimal = 0;
-    int ok = 1;
 
     if (input == NULL || output == NULL || output_size == 0)
     {
@@ -795,11 +794,9 @@ static void process_numeric_input(const char *input, char *output, size_t output
     }
 
     int i = 0;
-    while (input[i] != '\0' && j < output_size - 1 && ok)
+    while (input[i] != '\0' &&
+            process_character(input[i], output, &j, output_size, &has_decimal, input, i) != -1)
     {
-        char c = input[i];
-
-        ok = (process_character(c, output, &j, output_size, &has_decimal, input, i) != -1);
         i++;
     }
 
@@ -3350,10 +3347,6 @@ static int app_captura_ejecutar(const char *const argv[], char *ruta,
     guardado = _dup(_fileno(stdout));
     if (guardado < 0 || fopen_s(&archivo, ruta, "wb") != 0 || !archivo)
     {
-        if (archivo)
-        {
-            fclose(archivo);
-        }
         if (guardado >= 0)
         {
             _close(guardado);
@@ -4131,14 +4124,7 @@ char *utils_file_read_to_buffer(const char *path, long *out_size)
     }
     size_t read = fread(buf, 1, (size_t)len, f);
     fclose(f);
-    if (read > 0 && read <= (size_t)len)
-    {
-        buf[read] = '\0';
-    }
-    else
-    {
-        buf[0] = '\0';
-    }
+    buf[read] = '\0';
     if (out_size)
     {
         *out_size = (long)read;

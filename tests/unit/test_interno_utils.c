@@ -9,7 +9,9 @@
 
 #include <io.h>
 #include <locale.h>
+#include <math.h>
 #include <process.h>
+#include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -35,10 +37,13 @@ static int falso_fclose(FILE *f)
     return FALLA(fclose) ? EOF : rc;
 }
 
+/* Cuantas aperturas salen bien antes de fallar. */
+static int g_saltear;
+
 /* Un fopen_s que dice que abrio y no da nada. */
 static errno_t falso_fopen_s(FILE **f, const char *ruta, const char *modo)
 {
-    if (FALLA(fopen_s))
+    if (FALLA(fopen_s) && g_saltear-- <= 0)
     {
         *f = NULL;
         return 0;
@@ -100,6 +105,58 @@ static BOOL falso_GetExitCodeProcess(HANDLE h, DWORD *codigo)
     return FALLA(GetExitCodeProcess) ? FALSE : GetExitCodeProcess(h, codigo);
 }
 
+static char *falso_getenv(const char *nombre)
+{
+    static char vacia[1];
+    return FALLA(getenv) ? vacia : getenv(nombre);
+}
+
+/* sscanf lee un numero que no entra en un double. */
+static int falso_sscanf(const char *texto, const char *formato, ...)
+{
+    va_list args;
+    va_start(args, formato);
+    int rc = FALLA(sscanf) ? 1 : vsscanf(texto, formato, args);
+    if (FALLA(sscanf))
+    {
+        *va_arg(args, double *) = INFINITY;
+        g_falla = NULL;
+    }
+    va_end(args);
+    return rc;
+}
+
+static int g_escritos;
+
+static int falso_snprintf(char *b, size_t tam, const char *formato, ...)
+{
+    va_list args;
+    va_start(args, formato);
+    int rc = vsnprintf(b, tam, formato, args); // NOSONAR: el formato es el de la app
+    va_end(args);
+    return FALLA(snprintf) ? g_escritos : rc;
+}
+
+static DWORD falso_SearchPathA(const char *en, const char *nombre, const char *extension, DWORD tam,
+                               char *ruta, char **final)
+{
+    return FALLA(SearchPathA) ? tam : SearchPathA(en, nombre, extension, tam, ruta, final);
+}
+
+static DWORD g_error;
+static int g_intentos;
+
+static BOOL falso_MoveFileExA(const char *de, const char *a, DWORD modo)
+{
+    g_intentos++;
+    if (FALLA(MoveFileExA))
+    {
+        SetLastError(g_error);
+        return FALSE;
+    }
+    return MoveFileExA(de, a, modo);
+}
+
 static const char *falso_get_images_dir(void)
 {
     return FALLA(get_images_dir) ? NULL : get_images_dir();
@@ -119,6 +176,11 @@ static const char *falso_get_images_dir(void)
 #define WaitForSingleObject falso_WaitForSingleObject
 #define GetExitCodeProcess falso_GetExitCodeProcess
 #define get_images_dir falso_get_images_dir
+#define getenv falso_getenv
+#define sscanf falso_sscanf
+#define snprintf falso_snprintf
+#define SearchPathA falso_SearchPathA
+#define MoveFileExA falso_MoveFileExA
 #include "../../utils.c" // NOSONAR: es la forma de llegar a sus funciones static
 #undef fputs
 #undef fputc
@@ -134,6 +196,11 @@ static const char *falso_get_images_dir(void)
 #undef WaitForSingleObject
 #undef GetExitCodeProcess
 #undef get_images_dir
+#undef getenv
+#undef sscanf
+#undef snprintf
+#undef SearchPathA
+#undef MoveFileExA
 
 static int g_res;
 
@@ -163,6 +230,7 @@ static int contiene(const char *parte)
 void setUp(void)
 {
     g_falla = NULL;
+    g_saltear = 0;
     TEST_ASSERT_TRUE(entorno_base_limpia());
     entorno_fijar_descriptores();
     mock_sistema.bloquear = 1;
@@ -276,12 +344,21 @@ static void listar_equipamiento(void)
     listar_entidades("equipamiento_historial", "Equipamiento", "vacio");
 }
 
+static void listar_camisetas(void)
+{
+    listar_entidades("camiseta", "Camisetas", "vacio");
+}
+
 static void test_listar_entidades(void)
 {
     mono_guion(listar_sin_datos, "");
     TEST_ASSERT_EQUAL_STRING("", mono_salida());
     mono_guion(listar_equipamiento, "\n");
     TEST_ASSERT_TRUE(contiene("vacio"));
+    entorno_sql("INSERT INTO camiseta(id, nombre) VALUES(4, 'Roja')");
+    mono_guion(listar_camisetas, "\n");
+    TEST_ASSERT_TRUE(contiene("Roja"));
+    TEST_ASSERT_FALSE(contiene("vacio"));
 }
 
 static void equipos_sin_pausa(void)
@@ -388,6 +465,13 @@ static void test_textos_sin_lugar_o_sin_dato(void)
     TEST_ASSERT_EQUAL_INT(0, utils_get_env_var_copy(NULL, b, sizeof(b)));
     TEST_ASSERT_EQUAL_INT(0, utils_get_env_var_copy("PATH", NULL, sizeof(b)));
     TEST_ASSERT_EQUAL_INT(0, utils_get_env_var_copy("PATH", b, 0));
+    TEST_ASSERT_EQUAL_STRING("antes", b);
+    g_falla = "getenv";
+    TEST_ASSERT_EQUAL_INT(0, utils_get_env_var_copy("PATH", b, sizeof(b)));
+    g_falla = NULL;
+    TEST_ASSERT_EQUAL_STRING("", b);
+    TEST_ASSERT_EQUAL_INT(1, utils_get_env_var_copy("PATH", b, sizeof(b)));
+    strcpy(b, "antes");
     sanitizar_ascii_basico("x", NULL, sizeof(b));
     sanitizar_ascii_basico("x", b, 0);
     html_escape_a(NULL, sizeof(b), "x");
@@ -542,6 +626,7 @@ static void test_numeros_con_coma_o_punto(void)
     process_numeric_input(NULL, salida, sizeof(salida));
     TEST_ASSERT_EQUAL_STRING("", salida);
     process_numeric_input(NULL, NULL, sizeof(salida));
+    process_numeric_input("1", NULL, sizeof(salida));
     strcpy(salida, "x");
     process_numeric_input("1", salida, 0);
     process_numeric_input(NULL, salida, 0);
@@ -570,6 +655,19 @@ static void leer_linea_invalida(void)
             leer_contrasena_no_vacia("", b, 1);
 }
 
+static double g_doble;
+
+static void leer_doble(void)
+{
+    g_falla = "sscanf";
+    g_doble = input_double("Monto: ");
+}
+
+static void preguntar(void)
+{
+    g_res = confirmar("Seguro?");
+}
+
 static void leer_entero_con_retorno(void)
 {
     g_res = input_int("Numero: ");
@@ -590,11 +688,26 @@ static void test_leer_del_teclado(void)
     TEST_ASSERT_EQUAL_STRING("", mono_salida());
     mono_guion(leer_entero_con_retorno, "42\r\n");
     TEST_ASSERT_EQUAL_INT(42, g_res);
+    mono_guion(leer_doble, "9\n1,5\n");
+    TEST_ASSERT_TRUE(contiene("Entrada invalida."));
+    TEST_ASSERT_EQUAL_DOUBLE(1.5, g_doble);
+
+    /* Una respuesta mas larga que el lugar llega sin el Enter. */
+    char larga[400];
+    memset(larga, 's', sizeof(larga) - 2);
+    larga[sizeof(larga) - 2] = '\n';
+    larga[sizeof(larga) - 1] = '\0';
+    mono_guion(preguntar, larga);
+    TEST_ASSERT_EQUAL_INT(1, g_res);
+    mono_guion(preguntar, "\n");
+    TEST_ASSERT_EQUAL_INT(0, g_res);
 
     /* Retroceso (8 o 127) borra; sobre vacio no hace nada; lo que no entra se ignora. */
     mono_guion(leer_clave, "\b\x7F" "a\bbx\x7F\x01\xE1" "cdefghi\n");
     TEST_ASSERT_EQUAL_INT(1, g_res);
     TEST_ASSERT_EQUAL_STRING("bcdef", g_clave);
+    mono_guion(leer_clave, "wxyz\r");
+    TEST_ASSERT_EQUAL_STRING("wxyz", g_clave);
     mono_guion(leer_clave, "abc\nabcd\n");
     TEST_ASSERT_TRUE(contiene("al menos 4 caracteres"));
     TEST_ASSERT_EQUAL_STRING("abcd", g_clave);
@@ -652,6 +765,8 @@ static void test_numero_sin_configuracion_regional(void)
     format_double_es(1.5, b, sizeof(b), 2);
     TEST_ASSERT_EQUAL_STRING("1,50", b);
     format_double_es(3, b, sizeof(b), 0);
+    TEST_ASSERT_EQUAL_STRING("3", b);
+    format_double_es(1.5, b, 0, 2);
     TEST_ASSERT_EQUAL_STRING("3", b);
 }
 
@@ -713,6 +828,12 @@ static void test_que_ordenes_existen(void)
     TEST_ASSERT_FALSE(app_command_exists_windows("no_existe_mifutbol"));
     TEST_ASSERT_FALSE(app_command_exists_windows("no_existe.exe"));
     TEST_ASSERT_FALSE(app_command_exists_windows(largo));
+    g_falla = "SearchPathA"; /* la ruta encontrada no entra */
+    TEST_ASSERT_FALSE(app_command_exists_windows("cmd.exe"));
+    g_falla = "snprintf";
+    g_escritos = -1;
+    TEST_ASSERT_FALSE(app_command_exists_windows("cmd"));
+    g_falla = NULL;
 
     TEST_ASSERT_TRUE(app_command_has_safe_chars("a_b-c.d/e\\f:1"));
     TEST_ASSERT_FALSE(app_command_has_safe_chars("a b"));
@@ -729,7 +850,18 @@ static void test_abrir_un_archivo_con_un_programa(void)
     TEST_ASSERT_FALSE(app_open_with_command("cmd", "C:\\no_existe.txt"));
     TEST_ASSERT_FALSE(app_open_with_command("cmd & x", ruta));
     TEST_ASSERT_FALSE(app_open_with_command("no_existe_mifutbol", ruta));
+    static const int largos[] = {-1, 0, 2048};
+    for (int i = 0; i < 3; i++)
+    {
+        g_falla = "snprintf";
+        g_escritos = largos[i];
+        TEST_ASSERT_FALSE(app_open_with_command("cmd.exe", ruta));
+    }
     TEST_ASSERT_EQUAL_INT(0, mock_sistema.abiertos);
+    g_escritos = 2047;
+    TEST_ASSERT_TRUE(app_open_with_command("cmd.exe", ruta));
+    mock_sistema.abiertos = 0;
+    g_falla = NULL;
     TEST_ASSERT_TRUE(app_open_with_command("cmd", ruta));
     TEST_ASSERT_TRUE(app_open_with_command(NULL, ruta));
     TEST_ASSERT_TRUE(app_open_with_command("", ruta));
@@ -831,6 +963,10 @@ static void test_procesos(void)
     TEST_ASSERT_EQUAL_UINT32(WAIT_OBJECT_0, WaitForSingleObject(copia, 0));
     CloseHandle(copia);
     TEST_ASSERT_EQUAL_INT(0, p.activo);
+    p.pid = 5;
+    p.handle = &p; /* a medio cerrar: no se sabe como termino */
+    TEST_ASSERT_EQUAL_INT(-1, app_proceso_estado(&p, NULL));
+    p.handle = NULL;
     p.activo = 1;
     app_proceso_terminar(&p);
     TEST_ASSERT_EQUAL_INT(0, p.activo);
@@ -1010,6 +1146,34 @@ static void test_una_ruta_demasiado_larga_no_es_segura(void)
     TEST_ASSERT_FALSE(app_is_path_safe_for_shell(ruta));
 }
 
+/* Solo se insiste si otro programa tiene tomado el archivo. */
+static void test_cuando_se_reintenta_un_reemplazo(void)
+{
+    static const struct
+    {
+        DWORD error;
+        int intentos;
+    } casos[] =
+    {
+        {ERROR_ACCESS_DENIED, 6}, {ERROR_SHARING_VIOLATION, 6}, {ERROR_FILE_NOT_FOUND, 1},
+        {ERROR_DISK_FULL, 1}
+    };
+    const char *origen = archivo("origen.txt", "nuevo", 5);
+    const char *destino = archivo("destino.txt", "viejo", 5);
+    g_falla = "MoveFileExA";
+    for (int i = 0; i < 4; i++)
+    {
+        g_error = casos[i].error;
+        g_intentos = 0;
+        TEST_ASSERT_FALSE(app_reemplazar_archivo(origen, destino));
+        TEST_ASSERT_EQUAL_INT(casos[i].intentos, g_intentos);
+    }
+    char ruta[1200];
+    memset(ruta, 'a', sizeof(ruta) - 1);
+    ruta[sizeof(ruta) - 1] = '\0';
+    TEST_ASSERT_FALSE(app_escribir_archivo_atomico(ruta, "x", 1));
+}
+
 /* Un disco lleno puede aparecer recien al cerrar: el archivo de antes queda igual. */
 static void test_guardar_y_copiar_con_el_disco_lleno(void)
 {
@@ -1036,6 +1200,10 @@ static void test_guardar_y_copiar_con_el_disco_lleno(void)
         TEST_ASSERT_EQUAL_STRING("viejo", texto);
         free(texto);
     }
+    g_falla = "fopen_s";
+    g_saltear = 1;
+    TEST_ASSERT_FALSE(app_copy_binary_file(origen, destino));
+    g_falla = NULL;
     /* Falla cada paso, de a uno. */
     for (int n = 1; n < 6; n++)
     {
@@ -1109,6 +1277,10 @@ static void test_elegir_una_imagen(void)
     TEST_ASSERT_EQUAL_STRING(ruta + 9, guardado);
     free(guardado);
     /* Sin poder anotar cual fue, la imagen se copia igual. */
+    g_falla = "fopen_s";
+    g_saltear = 2;
+    TEST_ASSERT_TRUE(app_seleccionar_y_copiar_imagen(config, "p", ruta, sizeof(ruta)));
+    g_falla = NULL;
     TEST_ASSERT_TRUE(app_seleccionar_y_copiar_imagen("C:\\no\\existe.txt", "p", ruta, sizeof(ruta)));
 
     TEST_ASSERT_TRUE(app_cargar_imagen_entidad(1, "camiseta", config));
@@ -1173,6 +1345,7 @@ int main(void)
     RUN_TEST(test_ruta_temporal_sin_lugar);
     RUN_TEST(test_armar_una_ruta);
     RUN_TEST(test_una_ruta_demasiado_larga_no_es_segura);
+    RUN_TEST(test_cuando_se_reintenta_un_reemplazo);
     RUN_TEST(test_guardar_y_copiar_con_el_disco_lleno);
     RUN_TEST(test_elegir_un_archivo);
     RUN_TEST(test_elegir_una_imagen);

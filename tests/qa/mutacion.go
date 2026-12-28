@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -232,10 +233,24 @@ func cambiar(orden []string, bandera, valor string) []string {
 	return nueva
 }
 
+// quienIncluye devuelve la prueba que incluye el .c del modulo entero, si hay. No se
+// enlaza con la version mutada: se la compila con ella adentro.
+func quienIncluye(modulo string) (nombre, ruta string) {
+	nombre, carpeta := "test_interno_"+strings.TrimSuffix(modulo, ".c"), "unit"
+	if modulo == "main.c" {
+		nombre, carpeta = "test_arranque", "integration"
+	}
+	ruta = filepath.Join("tests", carpeta, nombre+".c")
+	if _, err := os.Stat(filepath.Join(raiz, ruta)); err != nil {
+		return "", ""
+	}
+	return nombre, ruta
+}
+
 type banco struct {
 	build    string
 	limite   time.Duration
-	compilar map[string][]string
+	compilar map[string][]string // de un modulo o de una prueba que incluye uno
 	enlazar  map[string][]string
 	mapa     *mapa
 }
@@ -248,9 +263,17 @@ func (c *corrida) prepararBanco(modulos []string, libres chan string) (*banco, e
 	}
 	var err error
 	for _, m := range modulos {
-		if b.compilar[m], err = ordenNinja(c.build,
-			"tests/CMakeFiles/mifutbolc_core_test.dir/__/"+m+sufijo); err != nil {
-			return nil, err
+		if m != "main.c" {
+			if b.compilar[m], err = ordenNinja(c.build,
+				"tests/CMakeFiles/mifutbolc_core_test.dir/__/"+m+sufijo); err != nil {
+				return nil, err
+			}
+		}
+		if t, ruta := quienIncluye(m); t != "" {
+			objeto := "tests/CMakeFiles/" + t + ".dir/" + filepath.Base(filepath.Dir(ruta)) + "/" + t + ".c" + sufijo
+			if b.compilar[t], err = ordenNinja(c.build, objeto); err != nil {
+				return nil, err
+			}
 		}
 	}
 	for _, t := range testsDeMutacion() {
@@ -264,17 +287,9 @@ func (c *corrida) prepararBanco(modulos []string, libres chan string) (*banco, e
 
 var reObjeto = regexp.MustCompile(`\.(obj|o|a)$`)
 
-// probar devuelve el estado y el test que detecto el cambio.
-func (b *banco) probar(m mutante, tests []prueba, dir string) (string, string) {
-	if len(tests) == 0 {
-		return sobrevive, "(ninguna prueba pasa por esa linea)"
-	}
-	// Con el nombre original para que __FILE__ y los .h relativos sean iguales.
-	fuente, objeto := filepath.Join(dir, m.Modulo), filepath.Join(dir, m.Modulo+".o")
-	if err := os.WriteFile(fuente, m.texto, 0o644); err != nil {
-		return noCompila, err.Error()
-	}
-	orden := b.compilar[m.Modulo]
+// compilarMutante compila el modulo mutado, o la prueba que lo incluye.
+func (b *banco) compilarMutante(nombre, fuente, objeto, dir string) error {
+	orden := b.compilar[nombre]
 	for bandera, valor := range map[string]string{"-o": objeto, "-c": fuente, "-MF": filepath.Join(dir, "dep"),
 		"-MT": "dep"} {
 		orden = cambiar(orden, bandera, valor)
@@ -282,23 +297,63 @@ func (b *banco) probar(m mutante, tests []prueba, dir string) (string, string) {
 	// Sin optimizar compila mucho mas rapido, y es lo que mas se repite.
 	compilar := exec.Command(orden[0], append(orden[1:], "-I", raiz, "-w", "-O0")...)
 	compilar.Dir = b.build
-	if compilar.Run() != nil {
-		return noCompila, ""
+	return compilar.Run()
+}
+
+// ordenEnlace es la orden que enlaza la prueba con el objeto mutado: antes que los
+// demas, o en el lugar del de la propia prueba si es la que incluye el modulo.
+func ordenEnlace(orden []string, objeto, exe, incluye string) (nueva []string) {
+	puesto := false
+	for _, a := range cambiar(orden, "-o", exe) {
+		if strings.HasPrefix(a, "-Wl,--out-implib") {
+			continue
+		}
+		if !puesto && reObjeto.MatchString(a) {
+			nueva, puesto = append(nueva, objeto), true
+		}
+		if incluye == "" || !strings.Contains(a, "/"+incluye+".c.o") {
+			nueva = append(nueva, a)
+		}
 	}
+	return nueva
+}
+
+// probar devuelve el estado y el test que detecto el cambio.
+func (b *banco) probar(m mutante, tests []prueba, dir string) (string, string) {
+	if len(tests) == 0 {
+		return sobrevive, "(ninguna prueba pasa por esa linea)"
+	}
+	// Con el nombre original para que __FILE__ y los .h relativos sean iguales.
+	fuente := filepath.Join(dir, m.Modulo)
+	if err := os.WriteFile(fuente, m.texto, 0o644); err != nil {
+		return noCompila, err.Error()
+	}
+	interna, ruta := quienIncluye(m.Modulo)
+	objetos := map[bool]string{}
 	for _, p := range tests {
 		t := p.nombre
-		exe := filepath.Join(dir, conExe(t))
-		var orden []string
-		puesto := false
-		for _, a := range cambiar(b.enlazar[t], "-o", exe) {
-			if strings.HasPrefix(a, "-Wl,--out-implib") {
-				continue
+		incluye := t == interna
+		if objetos[incluye] == "" {
+			objetos[incluye] = filepath.Join(dir, fmt.Sprintf("%s.%v.o", m.Modulo, incluye))
+			nombre, desde := m.Modulo, fuente
+			if incluye {
+				// Desde una copia en la misma posicion relativa, "../../modulo.c" es el mutado.
+				texto, err := os.ReadFile(filepath.Join(raiz, ruta))
+				nombre, desde = t, filepath.Join(dir, ruta)
+				if err = errors.Join(err, os.MkdirAll(filepath.Dir(desde), 0o755), os.WriteFile(desde, texto, 0o644)); err != nil {
+					return noCompila, err.Error()
+				}
 			}
-			if !puesto && reObjeto.MatchString(a) {
-				orden, puesto = append(orden, objeto), true
+			if b.compilarMutante(nombre, desde, objetos[incluye], dir) != nil {
+				return noCompila, ""
 			}
-			orden = append(orden, a)
 		}
+		exe := filepath.Join(dir, conExe(t))
+		propia := ""
+		if incluye {
+			propia = t
+		}
+		orden := ordenEnlace(b.enlazar[t], objetos[incluye], exe, propia)
 		enlazar := exec.Command(orden[0], orden[1:]...)
 		enlazar.Dir = b.build
 		if texto, err := enlazar.CombinedOutput(); err != nil {
@@ -359,11 +414,13 @@ func (c *corrida) elegirMutantes(modulos []string) (elegidos, base []mutante, er
 	return elegidos, base, nil
 }
 
-func (c *corrida) informarMutacion(modulos []string, elegidos []mutante) {
+func (c *corrida) informarMutacion(elegidos []mutante) {
+	var modulos []string
 	cuentas := map[string]map[string]int{"TOTAL": {}}
 	for _, m := range elegidos {
 		if cuentas[m.Modulo] == nil {
 			cuentas[m.Modulo] = map[string]int{}
+			modulos = append(modulos, m.Modulo)
 		}
 		cuentas[m.Modulo][m.Estado]++
 		cuentas["TOTAL"][m.Estado]++
@@ -371,11 +428,10 @@ func (c *corrida) informarMutacion(modulos []string, elegidos []mutante) {
 	}
 	fmt.Fprintf(c.registro, "\n%-24s%9s%12s%14s%13s%9s\n", "modulo", "muertos", "sobreviven", "equivalentes",
 		"no compilan", "puntaje")
-	for _, n := range append(append([]string{}, modulos...), "TOTAL") {
-		if k := cuentas[n]; k != nil {
-			fmt.Fprintf(c.registro, "%-24s%9d%12d%14d%13d%8v%%\n", n, k[muerto], k[sobrevive], k[equivalente],
-				k[noCompila], cuenta{k[muerto], k[muerto] + k[sobrevive]})
-		}
+	for _, n := range append(modulos, "TOTAL") {
+		k := cuentas[n]
+		fmt.Fprintf(c.registro, "%-24s%9d%12d%14d%13d%8v%%\n", n, k[muerto], k[sobrevive], k[equivalente],
+			k[noCompila], cuenta{k[muerto], k[muerto] + k[sobrevive]})
 	}
 	k := cuentas["TOTAL"]
 	c.anotar("%d mutantes, %d muertos, %d sobreviven, %d equivalentes, %d no compilan, puntaje %v %%",
@@ -395,21 +451,46 @@ func (m *mapa) todosLosTests(modulo string) (lista []prueba) {
 	return lista
 }
 
-// soloSobrevivientes deja los que no detecto nadie en la corrida anterior.
-func soloSobrevivientes(elegidos []mutante) ([]mutante, error) {
-	b, err := os.ReadFile(filepath.Join(carpeta(), "mutacion.json"))
-	if err != nil {
-		return nil, err
-	}
+// mutantesAnteriores lee la corrida anterior, sin los que ya no existen en el codigo.
+func mutantesAnteriores() (lista []mutante) {
 	var anterior struct{ Mutantes []mutante }
-	if err := json.Unmarshal(b, &anterior); err != nil {
-		return nil, err
+	b, err := os.ReadFile(filepath.Join(carpeta(), "mutacion.json"))
+	if err != nil || json.Unmarshal(b, &anterior) != nil {
+		return nil
 	}
-	vivos := map[string]bool{}
+	lineas := map[string]int{}
+	leidos := map[string]bool{}
 	for _, m := range anterior.Mutantes {
+		if !leidos[m.Modulo] {
+			leidos[m.Modulo] = true
+			texto, _ := os.ReadFile(filepath.Join(raiz, m.Modulo))
+			for _, actual := range mutar(m.Modulo, texto) {
+				lineas[actual.Clave] = actual.Linea
+			}
+		}
+		if m.Linea = lineas[m.Clave]; m.Linea > 0 {
+			lista = append(lista, m)
+		}
+	}
+	return lista
+}
+
+// soloSobrevivientes deja los que no detecto nadie en la corrida anterior.
+func soloSobrevivientes(elegidos, anteriores []mutante) []mutante {
+	vivos := map[string]bool{}
+	for _, m := range anteriores {
 		vivos[m.Clave] = m.Estado == sobrevive
 	}
-	return slices.DeleteFunc(elegidos, func(m mutante) bool { return !vivos[m.Clave] }), nil
+	return slices.DeleteFunc(elegidos, func(m mutante) bool { return !vivos[m.Clave] })
+}
+
+// juntar suma a los recien probados lo que se sabia de los demas.
+func juntar(anteriores, nuevos []mutante) []mutante {
+	probados := map[string]bool{}
+	for _, m := range nuevos {
+		probados[m.Clave] = true
+	}
+	return append(slices.DeleteFunc(anteriores, func(m mutante) bool { return probados[m.Clave] }), nuevos...)
 }
 
 func (c *corrida) mutacion() error {
@@ -442,11 +523,12 @@ func (c *corrida) mutacion() error {
 	}
 
 	elegidos, base, err := c.elegirMutantes(modulos)
-	if err == nil && c.repetir {
-		elegidos, err = soloSobrevivientes(elegidos)
-	}
 	if err != nil {
 		return err
+	}
+	anteriores := mutantesAnteriores()
+	if c.repetir {
+		elegidos = soloSobrevivientes(elegidos, anteriores)
 	}
 	// Sin cambios tienen que pasar; si no, todos los mutantes "mueren".
 	enParalelo(c.j, len(base), func(i int) { probar(&base[i], b.mapa.todosLosTests(base[i].Modulo)) })
@@ -465,7 +547,11 @@ func (c *corrida) mutacion() error {
 		m.texto = nil
 	})
 
-	c.informarMutacion(modulos, elegidos)
+	elegidos = juntar(anteriores, elegidos)
+	slices.SortStableFunc(elegidos, func(a, b mutante) int {
+		return cmp.Or(strings.Compare(a.Modulo, b.Modulo), a.Linea-b.Linea)
+	})
+	c.informarMutacion(elegidos)
 	texto, _ := json.MarshalIndent(map[string]any{"semilla": c.semilla, "mutantes": elegidos}, "", " ")
 	return os.WriteFile(filepath.Join(carpeta(), "mutacion.json"), texto, 0o644)
 }
