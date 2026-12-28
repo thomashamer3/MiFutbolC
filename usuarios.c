@@ -438,7 +438,10 @@ static void auth_ofrecer_respaldo(sqlite3 *auth_db)
         if (confirmar("Recuperarlos"))
         {
             sqlite3_backup *paso = sqlite3_backup_init(auth_db, "main", copia, "main");
-            sqlite3_backup_step(paso, -1);
+            if (paso)
+            {
+                sqlite3_backup_step(paso, -1);
+            }
             if (paso && sqlite3_backup_finish(paso) == SQLITE_OK)
             {
                 ui_exito("Usuarios recuperados.\n");

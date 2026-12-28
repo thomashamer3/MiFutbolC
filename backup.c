@@ -287,6 +287,12 @@ static int preparar_backup_paths(const char *descripcion, char *backup_dir, char
 
     snprintf_s(filename, size, "%s_%s.db", timestamp, desc_safe);
     build_backup_path(dest_path, size, backup_dir, filename);
+    /* Dos copias en el mismo segundo tendrian el mismo nombre. */
+    for (int n = 2; obtener_tamano_archivo(dest_path) >= 0; n++)
+    {
+        snprintf_s(filename, size, "%s_%s_%d.db", timestamp, desc_safe, n);
+        build_backup_path(dest_path, size, backup_dir, filename);
+    }
 
     if (!construir_ruta_db(db_path, size))
     {
@@ -813,6 +819,7 @@ static void configurar_auto_backup(void)
         if (sqlite3_step(stmt) == SQLITE_DONE)
         {
             printf("Auto-backup configurado (cada %d horas).\n", intervalo);
+            app_log_event("BACKUP", "Auto-backup configurado");
         }
         else
         {
@@ -820,7 +827,10 @@ static void configurar_auto_backup(void)
         }
         sqlite3_finalize(stmt);
     }
-    app_log_event("BACKUP", "Auto-backup configurado");
+    else
+    {
+        ui_error("Error al configurar auto-backup: %s\n", sqlite3_errmsg(db));
+    }
     pause_console();
 }
 

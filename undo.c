@@ -686,12 +686,17 @@ void undo_registrar(int tipo, const char *tabla, int registro_id,
 
 int undo_borrar_fila(const char *tabla, int id, const char *descripcion)
 {
+    /* Sin la foto no se podria deshacer: mejor no borrar. */
     char *antes = undo_tomar_snapshot(tabla, id);
+    if (!antes)
+    {
+        return 0;
+    }
     char sql[128];
     snprintf(sql, sizeof(sql), "DELETE FROM %s WHERE id = ?;", tabla);
 
     int ok = db_ejecutar_por_id(sql, id) && sqlite3_changes(db) > 0;
-    if (ok && antes)
+    if (ok)
     {
         undo_registrar(UNDO_DELETE, tabla, id, descripcion, antes, NULL);
     }
@@ -741,6 +746,17 @@ int undo_ejecutar(void)
             pause_console();
             return 0;
         }
+    }
+
+    /* Se descarta: si quedara, taparia las operaciones anteriores. */
+    if (entry->tipo == UNDO_UPDATE && undo_tabla_existe(entry->tabla) &&
+            !existe_id(entry->tabla, entry->registro_id))
+    {
+        ui_error("El registro ya no existe: el cambio no se puede deshacer.\n");
+        undo_eliminar_entrada(index);
+        undo_guardar();
+        pause_console();
+        return 0;
     }
 
     if (!restaurar_desde_snapshot(entry))

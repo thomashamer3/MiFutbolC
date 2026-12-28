@@ -20,6 +20,19 @@ La última versión publicada es la 4.8.1.
 - **La app abre más rápido:** ya no vuelve a revisar toda la base cada vez.
 
 ### Corregido
+- **Recuperar los usuarios desde la copia ya no puede cerrar la aplicación.** Si la copia no se podía empezar, el programa se cerraba de golpe; ahora avisa.
+- **No se borra nada que después no se pueda deshacer.** Si falla al guardar los datos para el historial, el registro queda donde estaba.
+- **Deshacer un cambio de un registro que ya no existe lo dice.** Antes aseguraba que se había deshecho.
+- **Dos copias de seguridad hechas en el mismo segundo ya no se pisan.**
+- **Configurar la copia automática avisa si no se pudo guardar.**
+- **Importar lesiones o camisetas desde HTML ya no mezcla filas.** A una fila incompleta le faltaban celdas y se completaba con las de la siguiente.
+- **Importar un archivo de texto rechaza los ID demasiado grandes** en lugar de cambiarlos por otro número.
+- **Importar colecciones conserva los artículos repetidos.** Dos botines iguales quedaban en uno solo.
+- **Un conflicto de sincronización que no se pudo resolver ya no figura como resuelto.**
+- **En un equipo momentáneo, una posición inválida o un nombre vacío no se dan por buenos.**
+- **Un equipo no se agrega al torneo si no se pudo comprobar que no esté repetido**, y asociar un torneo a una temporada se detiene si no se pueden leer los torneos.
+- **Si la entrada se corta, modificar la temperatura o el marcador no borra lo que había.**
+- **El gráfico de líneas ya no invierte el eje** cuando todos los valores son iguales y negativos.
 - **Al modificar una lesión, apretar Enter ya no borra el partido asociado.** Solo S y N cambian algo; cualquier otra respuesta deja todo como estaba.
 - **Bienestar avisa si el ID no existe.** Marcar un entrenamiento como omitido, cambiar el estado de un objetivo, editar un control médico o eliminar un archivo decía que salió bien aunque ese registro no existiera.
 - **Un código de cancha con demasiadas cifras se rechaza.** Algunos números enormes se leían como otro código válido.

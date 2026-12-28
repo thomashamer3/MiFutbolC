@@ -1928,6 +1928,8 @@ static int actualizar_posicion_jugador_momentaneo(Equipo *equipo, int jugador_id
         break;
     default:
         ui_error("Posicion invalida.\n");
+        pause_console();
+        return -1;
     }
 
     printf("Posicion actualizada.\n");
@@ -1944,6 +1946,12 @@ static int procesar_campo_jugador_momentaneo(Equipo *equipo, int jugador_idx, in
     {
         char nuevo_nombre[50];
         input_string("Nuevo nombre: ", nuevo_nombre, sizeof(nuevo_nombre));
+        if (nuevo_nombre[0] == '\0')
+        {
+            ui_error("El nombre no puede estar vacio.\n");
+            pause_console();
+            return -1;
+        }
         snprintf(jugador->nombre, sizeof(jugador->nombre), "%s", nuevo_nombre);
         printf("Nombre actualizado.\n");
         return 1;

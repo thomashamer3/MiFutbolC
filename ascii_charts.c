@@ -9,6 +9,7 @@
 #include "ascii_charts.h"
 #include "compat_port.h"
 #include "utils.h"
+#include <math.h>
 #include <stddef.h>
 #include <stdio.h>
 #include <string.h>
@@ -401,8 +402,9 @@ void dibujar_grafico_lineas(const double *values, int count, const char *title,
         }
         else
         {
-            min_val *= 0.9;
-            max_val *= 1.1;
+            double margen = fabs(max_val) * 0.1;
+            min_val -= margen;
+            max_val += margen;
         }
     }
     double range = max_val - min_val;
