@@ -22,6 +22,7 @@ typedef struct
      * esto no se puede cargar urlmon.dll. */
     const char *(*descargar)(const char *url);
     const char *en_lugar; /* Windows: orden a ejecutar en vez de la pedida */
+    void (*al_dormir)(void); /* Windows: se llama en cada Sleep, antes de dormir */
 } MockSistema;
 
 extern MockSistema mock_sistema;

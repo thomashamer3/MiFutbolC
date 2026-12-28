@@ -197,6 +197,10 @@ __declspec(dllexport) HRESULT WINAPI URLDownloadToFileA([[maybe_unused]] LPUNKNO
 
 void WINAPI mock_Sleep(DWORD ms)
 {
+    if (mock_sistema.al_dormir)
+    {
+        mock_sistema.al_dormir();
+    }
     if (!mock_sistema.bloquear)
     {
         SleepEx(ms, FALSE);

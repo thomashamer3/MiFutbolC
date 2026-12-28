@@ -3911,7 +3911,26 @@ int app_reemplazar_archivo(const char *origen, const char *destino)
         return 0;
     }
 #ifdef _WIN32
-    return MoveFileExA(origen, destino, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != 0;
+    /* Un antivirus o el indexador pueden tener abierto el archivo un instante. */
+    const DWORD espera_ms = 50;
+    DWORD error = ERROR_SUCCESS;
+    for (int reintentos = 5; ; reintentos--)
+    {
+        if (MoveFileExA(origen, destino, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
+        {
+            return 1;
+        }
+        error = GetLastError();
+        if (reintentos == 0 || (error != ERROR_ACCESS_DENIED && error != ERROR_SHARING_VIOLATION))
+        {
+            break;
+        }
+        Sleep(espera_ms);
+    }
+    char detalle[64];
+    snprintf(detalle, sizeof(detalle), "No se pudo reemplazar un archivo: error %lu", error);
+    app_log_event("ARCHIVO", detalle);
+    return 0;
 #else
     return rename(origen, destino) == 0;
 #endif
