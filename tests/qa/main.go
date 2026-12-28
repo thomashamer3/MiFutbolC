@@ -65,6 +65,8 @@ type corrida struct {
 	semilla  uint64
 	limite   int
 	modulos  string
+	repetir  bool
+	informar bool
 	minimo   float64
 	cortar   bool
 	registro *os.File
@@ -617,7 +619,9 @@ func main() {
 	flag.IntVar(&c.j, "j", max(2, runtime.NumCPU()/2), "procesos a la vez")
 	flag.IntVar(&c.segundos, "segundos", 300, "libFuzzer, por objetivo")
 	flag.IntVar(&c.mutantes, "mutantes", 25, "por modulo (0: todos)")
-	flag.StringVar(&c.modulos, "modulos", strings.Join(modulosMutados, ","), "modulos que se mutan")
+	flag.StringVar(&c.modulos, "modulos", strings.Join(modulosMutados, ","), "modulos que se mutan, o todos")
+	flag.BoolVar(&c.repetir, "repetir", false, "solo los mutantes que sobrevivieron en la corrida anterior")
+	flag.BoolVar(&c.informar, "informar", false, "cobertura: no corre las pruebas, informa lo ya contado en build/cobertura")
 	flag.Uint64Var(&c.semilla, "semilla", 1, "eleccion de los mutantes")
 	flag.IntVar(&c.limite, "limite", 90, "segundos por test y mutante")
 	flag.Float64Var(&c.minimo, "minimo-lineas", 0, "cobertura de lineas exigida")

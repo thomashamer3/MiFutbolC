@@ -85,3 +85,20 @@ func TestVecesCorrigeEnterosDe32Bits(t *testing.T) {
 		t.Error("veces")
 	}
 }
+
+func TestMapaUsaLaUltimaLineaConCodigo(t *testing.T) {
+	a := prueba{nombre: "a"}
+	m := &mapa{map[string]map[int][]prueba{"m.c": {10: {a}, 12: nil}}}
+	if l := m.deLinea("m.c", 11); len(l) != 1 || l[0] != a {
+		t.Errorf("la 11 continua la 10: %v", l)
+	}
+	if l := m.deLinea("m.c", 12); len(l) != 0 {
+		t.Errorf("por la 12 no pasa ninguno: %v", l)
+	}
+	if l := m.deLinea("m.c", 9); l != nil {
+		t.Errorf("antes no hay codigo: %v", l)
+	}
+	if l := m.todosLosTests("m.c"); len(l) != 1 {
+		t.Errorf("%v", l)
+	}
+}
