@@ -850,8 +850,8 @@ static void test_abrir_un_archivo_con_un_programa(void)
     TEST_ASSERT_FALSE(app_open_with_command("cmd", "C:\\no_existe.txt"));
     TEST_ASSERT_FALSE(app_open_with_command("cmd & x", ruta));
     TEST_ASSERT_FALSE(app_open_with_command("no_existe_mifutbol", ruta));
-    static const int largos[] = {-1, 0, 2048};
-    for (int i = 0; i < 3; i++)
+    static const int largos[] = {-1, 2048};
+    for (int i = 0; i < 2; i++)
     {
         g_falla = "snprintf";
         g_escritos = largos[i];

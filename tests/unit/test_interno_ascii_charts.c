@@ -340,6 +340,27 @@ static void test_una_serie_plana_negativa_no_invierte_el_eje(void)
     TEST_ASSERT_TRUE(arriba < abajo);
 }
 
+/* Con numeros enormes y casi iguales, interpolar redondea por encima del maximo. */
+static void test_el_minigrafico_no_se_pasa_del_nivel_mas_alto(void)
+{
+    static double v[2];
+    char todos[41];
+    g_v = v;
+    g_n = 2;
+    g_ancho = 40;
+    g_alto = 0;
+    for (int i = 0; i < 200; i++)
+    {
+        v[0] = 9007199254740993.0 + 2 * i;
+        v[1] = v[0] + 2;
+        mono_guion(interpolado, "");
+        memcpy(todos, salida(), 40);
+        todos[40] = '\0';
+        TEST_ASSERT_EQUAL_INT(40, strcspn(salida(), "\n"));
+        TEST_ASSERT_EQUAL_INT('#', todos[39]);
+    }
+}
+
 int main(void)
 {
     if (!entorno_abrir("interno_ascii_charts"))
@@ -364,6 +385,7 @@ int main(void)
     RUN_TEST(test_un_hueco_en_los_datos_dibuja_el_nivel_mas_bajo);
     RUN_TEST(test_un_minigrafico_no_pasa_de_200_columnas);
     RUN_TEST(test_una_serie_plana_negativa_no_invierte_el_eje);
+    RUN_TEST(test_el_minigrafico_no_se_pasa_del_nivel_mas_alto);
     entorno_cerrar();
     return UNITY_END();
 }

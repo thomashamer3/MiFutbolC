@@ -53,6 +53,20 @@ static int falso_app_fclose_escritura(FILE *f)
     return FALLA(app_fclose_escritura) ? 0 : ok;
 }
 
+static int g_columna;
+static const char *g_texto;
+
+/* Sin memoria, SQLite devuelve NULL aunque la consulta use COALESCE. */
+static const unsigned char *falso_column_text(sqlite3_stmt *stmt, int columna)
+{
+    if (FALLA(column_text) && (g_columna < 0 || columna == g_columna))
+    {
+        return (const unsigned char *)g_texto;
+    }
+    return sqlite3_column_text(stmt, columna);
+}
+
+#define sqlite3_column_text falso_column_text
 #define fseek falso_fseek
 #define ftell falso_ftell
 #define fread falso_fread
@@ -547,6 +561,18 @@ static void test_los_items_iguales_de_un_backup_se_conservan(void)
     TEST_ASSERT_EQUAL_INT(2, numero("SELECT COUNT(*) FROM coleccion_inventario"));
 }
 
+static void test_una_descripcion_que_no_se_pudo_leer_no_se_muestra(void)
+{
+    entorno_sql("INSERT INTO coleccion(id, nombre, descripcion) VALUES(1, 'Retro', 'del 86')");
+    mono_guion(listar_colecciones_completo, "\n");
+    TEST_ASSERT_TRUE(contiene("  del 86"));
+    g_falla = "column_text";
+    g_columna = 2;
+    mono_guion(listar_colecciones_completo, "\n");
+    TEST_ASSERT_TRUE(contiene("ID:1 | Retro | Items:0"));
+    TEST_ASSERT_FALSE(contiene("del 86"));
+}
+
 int main(void)
 {
     if (!entorno_abrir("interno_colecciones"))
@@ -579,6 +605,7 @@ int main(void)
     RUN_TEST(test_una_camiseta_sin_nombre_se_lista_igual);
     RUN_TEST(test_una_descripcion_vacia_no_deja_renglon);
     RUN_TEST(test_los_items_iguales_de_un_backup_se_conservan);
+    RUN_TEST(test_una_descripcion_que_no_se_pudo_leer_no_se_muestra);
     entorno_cerrar();
     return UNITY_END();
 }

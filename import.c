@@ -1763,11 +1763,6 @@ static int parsear_campo_meta_partido(const char *meta, const char *inicio_tag, 
         fin = meta + strlen_s(meta, (size_t)-1);
     }
 
-    if (fin < inicio)
-    {
-        return 0;
-    }
-
     size_t i = 0;
     while (inicio < fin && i < (dest_size - 1))
     {
@@ -2361,7 +2356,7 @@ static bool extraer_datos_estadisticas_html(char **ptr, EstadisticasData *data)
         {
             data->empates = texto_a_int(td, 0);
         }
-        else if (i == 6)
+        else
         {
             data->derrotas = texto_a_int(td, 0);
         }

@@ -224,15 +224,8 @@ static void modificar_campo_texto_partido(const char *campo, const char *prompt,
 
     mostrar_valor_actual_partido(campo);
     printf("%s", prompt);
-    size_t valor_size = (size_t)buffer_size;
-    if (valor_size > (size_t)INT_MAX)
-    {
-        free(valor);
-        return;
-    }
-
     /* En EOF se cancela: guardar "" borraria el texto actual. */
-    if (fgets(valor, (int)valor_size, stdin) == NULL)
+    if (fgets(valor, buffer_size, stdin) == NULL)
     {
         ui_aviso("Operacion cancelada\n");
         free(valor);

@@ -1355,10 +1355,6 @@ static void recopilar_marcador_partido(DatosPartido *datos, int solicita_resulta
 
     diferencia = pedir_entero_minimo("Diferencia de Gol: ", 0,
                                      "Diferencia invalida. Ingrese 0 o mas: ");
-    if (diferencia < 0)
-    {
-        diferencia = 0;
-    }
 
     if (datos->resultado == 1)
     {

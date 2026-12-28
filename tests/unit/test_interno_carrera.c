@@ -53,6 +53,20 @@ static int falso_snprintf(char *destino, size_t tam, const char *formato, ...)
     return n;
 }
 
+static int g_columna;
+static const char *g_texto;
+
+/* Sin memoria, SQLite devuelve NULL aunque la consulta use COALESCE. */
+static const unsigned char *falso_column_text(sqlite3_stmt *stmt, int columna)
+{
+    if (FALLA(column_text) && (g_columna < 0 || columna == g_columna))
+    {
+        return (const unsigned char *)g_texto;
+    }
+    return sqlite3_column_text(stmt, columna);
+}
+
+#define sqlite3_column_text falso_column_text
 #define hay_registros falso_hay_registros
 #define mktime falso_mktime
 #define time falso_time
@@ -954,6 +968,53 @@ static void test_la_mejor_racha_es_la_mas_larga(void)
     TEST_ASSERT_EQUAL_INT(2, calcular_mejor_racha_victorias());
 }
 
+static void sin_texto(int columna, void (*pantalla)(void), const char *esperado)
+{
+    g_columna = columna;
+    ver(pantalla, "\n");
+    TEST_ASSERT_TRUE_MESSAGE(contiene(esperado), esperado);
+}
+
+static void test_un_texto_que_no_se_pudo_leer_se_reemplaza(void)
+{
+    partido("2024-06-18 10:00", 1, 0, 1, 7);
+    entorno_sql("INSERT INTO carrera_partido_hito(partido_id, tipo_hito, nota) VALUES(1, 'Debut', 'n');"
+                "INSERT INTO torneo(id, nombre, tiene_equipo_fijo, cantidad_equipos, tipo_torneo, "
+                "formato_torneo) VALUES(1, 'Copa', 0, 2, 1, 1);"
+                "INSERT INTO temporada(nombre, anio, fecha_inicio, fecha_fin) "
+                "VALUES('Apertura', 2025, '2025-01-01', '2025-12-31');"
+                "PRAGMA foreign_keys=OFF;"
+                "INSERT INTO equipo_historial(equipo_id, torneo_id, posicion_final) VALUES(99, 1, 1)");
+    g_mes = HOY_MES;
+    g_texto = NULL;
+    g_falla = "column_text";
+    sin_texto(3, listar_partidos_hito, "Partido 1 | 2024-06-18 10:00 | Debut");
+    TEST_ASSERT_FALSE(contiene("Nota:"));
+    sin_texto(1, mostrar_timeline_carrera, "- N/A | Debut");
+    sin_texto(2, mostrar_timeline_carrera, "| Evento");
+    sin_texto(3, mostrar_timeline_carrera, "| Debut\r\n\r\n");
+    sin_texto(2, mostrar_hall_of_fame_personal, "    Equipo: N/A");
+    sin_texto(2, pantalla_mes, "Cancha: N/A");
+    sin_texto(3, pantalla_mes, "Rival: N/A");
+    sin_texto(8, pantalla_mes, "Camiseta: N/A");
+    sin_texto(2, mostrar_estadisticas_temporada_visual, "[Sin estado]");
+    int n = 0;
+    g_columna = 9;
+    TEST_ASSERT_TRUE(retro_cargar_partidos_hoy(g_rec, &n, 8, HOY_DIA, HOY_MES, HOY_ANIO));
+    TEST_ASSERT_EQUAL_STRING("VICTORIA | Cancha: N/A", g_rec[0].linea2);
+    n = 0;
+    g_columna = 10;
+    TEST_ASSERT_TRUE(retro_cargar_partidos_hoy(g_rec, &n, 8, HOY_DIA, HOY_MES, HOY_ANIO));
+    TEST_ASSERT_EQUAL_STRING("Camiseta: N/A | Cansancio: 0/10", g_rec[0].linea4);
+    /* Un partido de este anio no es un recuerdo. */
+    n = 0;
+    g_columna = 1;
+    g_texto = "2025-06-18 10:00";
+    TEST_ASSERT_TRUE(retro_cargar_partidos_hoy(g_rec, &n, 8, HOY_DIA, HOY_MES, HOY_ANIO));
+    TEST_ASSERT_EQUAL_INT(0, n);
+    sin_texto(1, pantalla_mes, "No hay recuerdos registrados para junio");
+}
+
 int main(void)
 {
     if (!entorno_abrir("interno_carrera"))
@@ -1006,6 +1067,7 @@ int main(void)
     RUN_TEST(test_la_lista_retro_ofrece_cuatro_partidos_como_mucho);
     RUN_TEST(test_temporadas_con_y_sin_partidos_o_datos);
     RUN_TEST(test_la_mejor_racha_es_la_mas_larga);
+    RUN_TEST(test_un_texto_que_no_se_pudo_leer_se_reemplaza);
     entorno_cerrar();
     return UNITY_END();
 }

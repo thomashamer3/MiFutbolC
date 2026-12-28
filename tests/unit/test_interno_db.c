@@ -116,6 +116,12 @@ static int falso__mkdir(const char *ruta)
     return FALLA(_mkdir) ? 0 : _mkdir(ruta);
 }
 
+static const char *falso_get_export_path(const char *nombre)
+{
+    return FALLA(get_export_path) ? NULL : get_export_path(nombre);
+}
+
+#define get_export_path falso_get_export_path
 #define sqlite3_exec falso_sqlite3_exec
 #define sqlite3_busy_timeout falso_sqlite3_busy_timeout
 #define sqlite3_mprintf falso_sqlite3_mprintf
@@ -1231,6 +1237,13 @@ static void test_importar_sin_conexion_copia_el_archivo(void)
     TEST_ASSERT_EQUAL_STRING("Azul", entorno_texto("SELECT group_concat(nombre) FROM camiseta"));
 }
 
+static void test_exportar_sin_carpeta_avisa(void)
+{
+    g_falla = "get_export_path";
+    mono_guion(exportar_base_datos, "\n");
+    TEST_ASSERT_NOT_NULL(strstr(mono_salida(), "No se pudo obtener la ruta de destino"));
+}
+
 int main(void)
 {
     mock_memoria_iniciar();
@@ -1285,6 +1298,7 @@ int main(void)
     RUN_TEST(test_importar_con_la_base_abierta);
     RUN_TEST(test_importar_con_una_migracion_pendiente_lo_anota);
     RUN_TEST(test_importar_sin_conexion_copia_el_archivo);
+    RUN_TEST(test_exportar_sin_carpeta_avisa);
     entorno_cerrar();
     return UNITY_END();
 }

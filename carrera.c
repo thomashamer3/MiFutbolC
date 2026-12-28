@@ -2761,7 +2761,7 @@ static void mostrar_modo_retro_hoy(void)
             continue;
         }
 
-        if (opcion == opt_comp && idx_partidos[0] >= 0 && idx_partidos[1] >= 0)
+        if (opcion == opt_comp)
         {
             retro_comparar_partidos(recuerdos[idx_partidos[0]].partido_id,
                                     recuerdos[idx_partidos[1]].partido_id);
@@ -2997,7 +2997,7 @@ static void mostrar_logros_carrera(void)
     {
         int objetivo = logros[i].objetivo;
         int progreso = logros[i].progreso;
-        int alcanzado = (objetivo > 0 && progreso >= objetivo);
+        int alcanzado = progreso >= objetivo;
         int mostrado = (progreso > objetivo) ? objetivo : progreso;
 
         if (alcanzado)

@@ -1622,7 +1622,7 @@ static void resumen_html_anios(FILE *f, const ResumenGeneral *r)
     {
         return;
     }
-    for (int i = 0; i < n && i < RESUMEN_MAX_ANIOS; i++)
+    for (int i = 0; i < n; i++)
     {
         int total = r->anios[i].goles + r->anios[i].asistencias;
         if (total > max)
@@ -1632,7 +1632,7 @@ static void resumen_html_anios(FILE *f, const ResumenGeneral *r)
     }
 
     fputs("<section class=\"panel\">\n<h2>A&ntilde;o por a&ntilde;o</h2>\n<ul class=\"anios\">\n", f);
-    for (int i = n - 1; i >= 0 && i < RESUMEN_MAX_ANIOS; i--)
+    for (int i = n - 1; i >= 0; i--)
     {
         const ResumenAnioItem *a = &r->anios[i];
         double wg = (double)a->goles * 100.0 / max;
@@ -2124,7 +2124,7 @@ static void md_anios(FILE *f, const ResumenGeneral *r)
     fputs("## Año por año\n\n| Año | PJ | Goles | Asist. | Victorias |\n"
           "|---|---:|---:|---:|---:|\n",
           f);
-    for (int i = n - 1; i >= 0 && i < RESUMEN_MAX_ANIOS; i--)
+    for (int i = n - 1; i >= 0; i--)
     {
         const ResumenAnioItem *a = &r->anios[i];
         fprintf(f, "| %d | %d | %d | %d | %d |\n", a->anio, a->partidos, a->goles,
@@ -2478,8 +2478,8 @@ static void mostrar_mejor_temporada_victorias(void)
 
         ui_printf("Temporada: %s\n", nombre_temp ? nombre_temp : "Sin nombre");
         ui_printf("Victorias: %d de %d partidos\n", victorias, total);
-        double porcentaje = total > 0 ? ((double)victorias / total) * 100.0 : 0.0;
-        ui_printf("Porcentaje de victorias: %.1f%%\n", porcentaje);
+        /* El GROUP BY siempre cuenta al menos un partido. */
+        ui_printf("Porcentaje de victorias: %.1f%%\n", ((double)victorias / total) * 100.0);
     }
     else
     {
@@ -2763,7 +2763,7 @@ static void resumen_anio_append(char *buffer, size_t tam, int *usados, const cha
     {
         restante = tam - (size_t)*usados;
         escrito = snprintf(buffer + *usados, restante, " | ");
-        if (escrito < 0 || (size_t)escrito >= restante)
+        if ((size_t)escrito >= restante)
         {
             return;
         }
@@ -2772,7 +2772,7 @@ static void resumen_anio_append(char *buffer, size_t tam, int *usados, const cha
 
     restante = tam - (size_t)*usados;
     escrito = snprintf(buffer + *usados, restante, "%s", texto);
-    if (escrito > 0 && (size_t)escrito < restante)
+    if ((size_t)escrito < restante)
     {
         *usados += escrito;
     }

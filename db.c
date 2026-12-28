@@ -2864,7 +2864,7 @@ int db_backup_de(sqlite3 *origen, const char *dest_path)
         return SQLITE_MISUSE;
     }
     int n = snprintf(tmp, sizeof(tmp), "%s.tmp", dest_path);
-    if (n < 0 || (size_t)n >= sizeof(tmp))
+    if ((size_t)n >= sizeof(tmp))
     {
         return SQLITE_CANTOPEN;
     }

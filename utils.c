@@ -3083,7 +3083,7 @@ static int app_command_exists_windows(const char *cmd)
     {
         char candidate[MAX_PATH];
         int n = snprintf(candidate, sizeof(candidate), "%s%s", cmd, extensions[i]);
-        if (n <= 0 || (size_t)n >= sizeof(candidate))
+        if ((size_t)n >= sizeof(candidate))
         {
             continue;
         }
@@ -3120,7 +3120,7 @@ static int app_resolve_command_path_posix(const char *cmd, char *resolved_path,
         }
 
         int n = snprintf(resolved_path, resolved_size, "%s", cmd);
-        return n > 0 && (size_t)n < resolved_size;
+        return (size_t)n < resolved_size;
     }
 
     const char *path_env = getenv("PATH");
@@ -3158,7 +3158,7 @@ static int app_resolve_command_path_posix(const char *cmd, char *resolved_path,
                 int n = snprintf(resolved_path, resolved_size, "%s", candidate);
                 free(candidate);
                 free(path_copy);
-                return n > 0 && (size_t)n < resolved_size;
+                return (size_t)n < resolved_size;
             }
             free(candidate);
         }
@@ -3256,7 +3256,7 @@ int app_open_with_command(const char *command, const char *path)
 
     char parameters[2048];
     int n = snprintf(parameters, sizeof(parameters), "\"%s\"", path);
-    if (n <= 0 || (size_t)n >= sizeof(parameters))
+    if ((size_t)n >= sizeof(parameters))
     {
         return 0;
     }

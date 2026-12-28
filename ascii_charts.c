@@ -227,10 +227,6 @@ void dibujar_grafico_barras(const double *values, const char **labels,
         {
             bar_len = 0;
         }
-        if (bar_len > max_width)
-        {
-            bar_len = max_width;
-        }
 
         /* Etiqueta truncada */
         char label_buf[MAX_LABEL];
@@ -340,7 +336,7 @@ static void imprimir_fila_grafico_lineas(int row, const LineChartRowConfig *cfg)
             col = 0;
         }
 
-        if (col >= 0 && col < cfg->width && cfg->rows[col] == row)
+        if (col < cfg->width && cfg->rows[col] == row)
         {
             line[col] = '*';
         }

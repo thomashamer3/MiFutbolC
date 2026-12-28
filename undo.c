@@ -43,7 +43,7 @@ static int undo_obtener_ruta(char *buffer, size_t size)
         return 0;
     }
     int n = snprintf(buffer, size, "%s" UNDO_SUFIJO, base);
-    return n > 0 && (size_t)n < size;
+    return (size_t)n < size;
 }
 
 /**
