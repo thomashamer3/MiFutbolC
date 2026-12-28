@@ -709,7 +709,7 @@ static int is_thousands_separator(const char *buffer, int position)
     // Contar digitos despues del punto actual
     for (int k = position + 1; buffer[k] != '\0'; k++)
     {
-        if (isdigit(buffer[k]))
+        if (isdigit((unsigned char)buffer[k]))
         {
             remaining_digits++;
         }
@@ -1041,7 +1041,7 @@ static int validar_fecha_chars(const char *buffer)
 {
     for (int i = 0; buffer[i] != '\0'; i++)
     {
-        if (!isdigit(buffer[i]) && buffer[i] != '/' && buffer[i] != ':' && buffer[i] != ' ' &&
+        if (!isdigit((unsigned char)buffer[i]) && buffer[i] != '/' && buffer[i] != ':' && buffer[i] != ' ' &&
                 buffer[i] != '-')
         {
             return 0;
@@ -4153,8 +4153,7 @@ int app_is_path_safe_for_shell(const char *path)
         return 0;
     }
 
-    size_t len = safe_strnlen(path, 4096);
-    if (len > 4096)
+    if (safe_strnlen(path, 4097) > 4096)
     {
         return 0;
     }

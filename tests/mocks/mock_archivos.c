@@ -52,7 +52,12 @@ long __wrap_ftell(FILE *f)
 
 size_t __wrap_fread(void *p, size_t tam, size_t n, FILE *f)
 {
-    return TOCA_FALLAR() ? 0 : __real_fread(p, tam, n, f);
+    if (TOCA_FALLAR())
+    {
+        (void)fputc('x', f); /* en un archivo abierto para leer deja anotado el error */
+        return 0;
+    }
+    return __real_fread(p, tam, n, f);
 }
 
 /* Lo que va a la pantalla tambien pasa por fwrite: eso no falla. */

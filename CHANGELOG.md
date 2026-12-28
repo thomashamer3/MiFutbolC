@@ -20,6 +20,8 @@ La última versión publicada es la 4.8.1.
 - **La app abre más rápido:** ya no vuelve a revisar toda la base cada vez.
 
 ### Corregido
+- **Escribir tildes u otros signos raros en un importe o en una fecha ya no puede cerrar el programa.** Se rechazan como cualquier otro dato inválido.
+- **El límite de largo de las rutas de archivos se aplica.** La comprobación existía, pero nunca llegaba a rechazar una ruta demasiado larga.
 - **Borrar una camiseta, una cancha, un botín o un partido ya no puede quedar a medio guardar.** Si la base estaba ocupada justo al final, la app decía "Eliminado" sin haberlo guardado, y lo que cargaras después podía perderse al cerrar. Ahora avisa y no borra nada.
 - **Guardar no falla porque otro programa esté mirando el archivo.** En Windows, si el antivirus tenía abiertos por un instante los recordatorios, el historial de deshacer o una copia de seguridad, el cambio no se guardaba. Ahora la app espera un momento y vuelve a intentarlo.
 - **Las copias de tu base ya no incluyen tu sesión de sincronización.** La base exportada y las copias de seguridad llevaban la clave de la sesión: quien recibiera ese archivo podía entrar a tu cuenta. Al restaurar o importar una base tampoco se toma la sesión de otra persona; si la copia es de tu misma cuenta y servidor, tu sesión sigue abierta. Si compartiste un archivo hecho con una versión anterior, cambia la contraseña de la sincronización.
@@ -79,6 +81,7 @@ La última versión publicada es la 4.8.1.
 - **Restablecer los ajustes también vuelve al español**, y una cancha creada con el alta simple guarda 1 cancha en lugar de 0.
 
 ### Desarrollo
+- **Pruebas internas por módulo.** Los `test_interno_<módulo>` incluyen el `.c` entero para llegar a sus funciones `static` y simular errores de Windows (`tests/helpers/interno.h`). Solo se compilan en Windows.
 - **Barrido completo de fallas.** `test_barrido_fallas` repite cada acción de cada menú haciendo fallar, de a una, cada consulta, cada reserva de memoria y cada uso de un archivo. `test_barrido_flujos` hace lo mismo al abrir y actualizar una base desde cada versión, copiarla, restaurarla, entrar y sincronizar, y comprueba que los datos sigan estando.
 - **El arranque completo y la consola de Windows se prueban.** `test_arranque` ejecuta `main()`; `test_consola` usa una consola simulada para los colores, la letra y la limpieza de pantalla.
 - **La prueba de mutación corre solo las pruebas que pasan por la línea cambiada.** `-modulos todos` recorre toda la app, `-repetir` vuelve sobre los errores que nadie detectó, y `-informar` rehace el informe de cobertura sin correr las pruebas.

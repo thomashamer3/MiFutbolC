@@ -62,15 +62,16 @@ func veces(n int64) int64 {
 	return n
 }
 
-// notasDe busca en build las notas de gcov de los .c de la app. main.c no esta en la
-// biblioteca de las pruebas: lo incluye test_arranque.c.
+// notasDe busca en build las notas de gcov de los .c de la app. Los test_interno_* y
+// test_arranque (main.c) incluyen el .c que prueban: ahi las notas son las del test.
 func notasDe(build string) (notas []string, err error) {
 	propios := map[string]bool{"test_arranque.c": true}
 	for _, f := range fuentes() {
 		propios[f] = true
 	}
 	err = filepath.WalkDir(build, func(ruta string, d fs.DirEntry, err error) error {
-		if err == nil && propios[strings.TrimSuffix(d.Name(), ".gcno")] {
+		if err == nil && strings.HasSuffix(ruta, ".gcno") &&
+			(propios[strings.TrimSuffix(d.Name(), ".gcno")] || strings.HasPrefix(d.Name(), "test_interno_")) {
 			notas = append(notas, ruta)
 		}
 		return err

@@ -113,6 +113,10 @@ endforeach()
 
 foreach(_suite ${SUITES})
     file(GLOB _archivos CONFIGURE_DEPENDS ${_suite}/test_*.c)
+    if(NOT WIN32)
+        # Reemplazan llamadas de Windows dentro del modulo (ver helpers/interno.h).
+        list(FILTER _archivos EXCLUDE REGEX "/test_interno_")
+    endif()
     foreach(_f ${_archivos})
         agregar_test(${_f} ${_suite})
     endforeach()
