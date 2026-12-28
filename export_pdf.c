@@ -587,20 +587,16 @@ static void write_wrapped_text(PdfCtx *ctx, const char *text, const char *font, 
     line[0] = '\0';
 
     const char *p = text;
-    while (p && *p)
+    while (*p)
     {
         p = skip_spaces(p);
-        if (!p || *p == '\0')
+        if (*p == '\0')
         {
             break;
         }
 
         char word[256];
         p = read_word(p, word, sizeof(word));
-        if (word[0] == '\0')
-        {
-            continue;
-        }
 
         if (try_append_word(ctx, line, sizeof(line), word, font, size, max_width))
         {

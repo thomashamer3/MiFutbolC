@@ -380,7 +380,7 @@ MenuItem *create_filtered_menu(int *count)
     for (int i = 0; i < max; i++)
     {
         const char *label = NULL;
-        if (i < (int)(sizeof(getters) / sizeof(getters[0])) && getters[i])
+        if (i < (int)(sizeof(getters) / sizeof(getters[0])))
         {
             label = getters[i]();
         }

@@ -9,6 +9,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <time.h>
 
 /* Ubicacion anterior, relativa a la carpeta desde donde se abre la app: solo
@@ -114,14 +115,7 @@ static char *read_text_file(const char *path)
     size_t read = fread(buf, 1, (size_t)len, f);
     fclose(f);
 
-    if (read > 0 && read <= (size_t)len)
-    {
-        buf[read] = '\0';
-    }
-    else
-    {
-        buf[0] = '\0';
-    }
+    buf[read] = '\0';
 
     return buf;
 }
@@ -159,7 +153,7 @@ static Reminder *parse_reminders_array(const cJSON *root, int *out_count)
     for (int i = 0; i < count; i++)
     {
         cJSON const *it = cJSON_GetArrayItem(root, i);
-        if (it && cJSON_IsObject(it))
+        if (cJSON_IsObject(it))
         {
             reminder_from_json(&arr[i], it, i + 1);
         }
@@ -177,6 +171,9 @@ static Reminder *parse_reminders_array(const cJSON *root, int *out_count)
     *out_count = count;
     return arr;
 }
+
+/* Definida en la seccion AGENDA. */
+static int parse_storage_datetime_to_tm(const char *s, struct tm *out_tm);
 
 static Reminder *load_reminders_from_path(const char *path, int *out_count)
 {
@@ -209,9 +206,18 @@ static Reminder *load_reminders_from_path(const char *path, int *out_count)
     return arr;
 }
 
+/* out_count queda en -1 si hay un archivo con datos que no se pudo leer: guardar
+ * encima los perderia. */
 static Reminder *load_reminders(int *out_count)
 {
-    return load_reminders_from_path(recordatorios_ruta(), out_count);
+    const char *ruta = recordatorios_ruta();
+    Reminder *arr = load_reminders_from_path(ruta, out_count);
+    struct stat info;
+    if (!arr && stat(ruta, &info) == 0 && info.st_size > 0)
+    {
+        *out_count = -1;
+    }
+    return arr;
 }
 
 static int write_reminders_to_file(const Reminder *arr, int count, const char *path)
@@ -366,6 +372,29 @@ static void elegir_periodicidad(char *out, int size)
     out[size - 1] = '\0';
 }
 
+/* input_date completa lo vacio con la fecha de hoy, y aca vacio es "sin fin". */
+static void pedir_fecha_fin(char fecha_fin[MAX_FECHA])
+{
+    for (;;)
+    {
+        char texto[MAX_FECHA] = "";
+        struct tm tm;
+        input_texto_libre("Fecha fin (dd/mm/yyyy hh:mm) - opcional, dejar vacío si no aplica:", texto,
+                          sizeof(texto));
+        if (texto[0] == '\0')
+        {
+            fecha_fin[0] = '\0';
+            return;
+        }
+        if (parse_storage_datetime_to_tm(texto, &tm))
+        {
+            convert_display_date_to_storage(texto, fecha_fin, MAX_FECHA);
+            return;
+        }
+        ui_error("Fecha invalida.\n");
+    }
+}
+
 static void agregar_recordatorio(void)
 {
     int count = 0;
@@ -373,7 +402,9 @@ static void agregar_recordatorio(void)
 
     if (count < 0)
     {
-        count = 0;
+        ui_error("No se pudo leer el archivo de recordatorios: no se agrega para no perder "
+                 "los que tiene.\n");
+        return;
     }
 
     Reminder nuevo;
@@ -388,15 +419,7 @@ static void agregar_recordatorio(void)
     nuevo.periodicidad = texto_a_int(per_buf, 0);
     if (nuevo.periodicidad != PERIODICIDAD_UNA_VEZ)
     {
-        input_date("Fecha fin (dd/mm/yyyy hh:mm) - opcional, dejar vacío si no aplica:", nuevo.fecha_fin, MAX_FECHA);
-        if (strnlen_s(nuevo.fecha_fin, (size_t)-1) == 0)
-        {
-            nuevo.fecha_fin[0] = '\0';
-        }
-    }
-    else
-    {
-        nuevo.fecha_fin[0] = '\0';
+        pedir_fecha_fin(nuevo.fecha_fin);
     }
 
     size_t new_count = (size_t)count + 1;
@@ -655,9 +678,9 @@ static int merge_and_save_reminders(Reminder *newarr, int new_count)
 {
     int exist_count = 0;
     Reminder *exist = load_reminders(&exist_count);
-    if (!exist)
+    if (exist_count < 0)
     {
-        exist_count = 0;
+        return 0;
     }
 
     size_t merged_count = (size_t)exist_count + (size_t)new_count;
@@ -764,8 +787,6 @@ static int fecha_coincide_con_hoy(struct tm const *tm_fecha)
             tm_fecha->tm_mday == tm_hoy.tm_mday);
 }
 
-/* Forward declaration for parse_storage_datetime_to_tm (defined in AGENDA section) */
-static int parse_storage_datetime_to_tm(const char *s, struct tm *out_tm);
 
 static int fecha_previo_o_hoy(struct tm *tm_fecha)
 {

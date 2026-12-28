@@ -20,6 +20,15 @@ La última versión publicada es la 4.8.1.
 - **La app abre más rápido:** ya no vuelve a revisar toda la base cada vez.
 
 ### Corregido
+- **Un archivo de recordatorios dañado ya no se pisa.** Agregar o importar uno nuevo guardaba solo ese y se perdían los anteriores; ahora avisa y no guarda.
+- **Un recordatorio que se repite puede quedar sin fecha de fin.** Apretar Enter ponía la fecha de hoy y dejaba de repetirse.
+- **"Torneos por vencer" ahora muestra torneos.** Nunca encontraba ninguno. Usa la fecha de fin de la temporada a la que está asociado cada torneo.
+- **Los partidos atípicos salen bajo su título.** Los de rendimiento muy bajo aparecían entre los de rendimiento muy alto.
+- **El reporte de rendimiento en TXT agrupa por mes.** Agrupaba por día y mostraba la fecha cortada.
+- **La tabla de posiciones por año reconoce los dos formatos de fecha.**
+- **El ranking de amigos te muestra aunque no tengas goles.** Decía que no había partidos.
+- **Al editar un equipamiento, Enter conserva el precio.** Antes daba error y tomaba la respuesta siguiente como precio.
+- **Si la entrada se corta, los pedidos de un número dentro de un rango ya no se repiten sin fin.**
 - **Recuperar los usuarios desde la copia ya no puede cerrar la aplicación.** Si la copia no se podía empezar, el programa se cerraba de golpe; ahora avisa.
 - **No se borra nada que después no se pueda deshacer.** Si falla al guardar los datos para el historial, el registro queda donde estaba.
 - **Deshacer un cambio de un registro que ya no existe lo dice.** Antes aseguraba que se había deshecho.

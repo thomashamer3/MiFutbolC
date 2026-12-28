@@ -542,7 +542,7 @@ void modificar_amigo(void)
         return;
     }
 
-    if (campo >= 1 && campo <= 2)
+    if (campo <= 2)
     {
         modificar_amigo_string(id, actual_nombre, campo);
     }
@@ -688,18 +688,11 @@ void mostrar_ranking(void)
     cargar_stats_local(&local_partidos, &local_goles, &local_asistencias,
                        &local_rendimiento);
 
-    if (total_amigos == 0 && local_goles == 0)
-    {
-        mostrar_no_hay_registros("amigos ni partidos para rankear");
-        pause_console();
-        return;
-    }
-
     int total_entries = total_amigos + (local_goles > 0 || local_partidos > 0 ? 1 : 0);
 
-    if (total_entries <= 0)
+    if (total_entries == 0)
     {
-        mostrar_no_hay_registros("datos para rankear");
+        mostrar_no_hay_registros("amigos ni partidos para rankear");
         pause_console();
         return;
     }

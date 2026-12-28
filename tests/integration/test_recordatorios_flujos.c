@@ -68,8 +68,7 @@ static void escribir_storage(const char *json)
 
 static void limpiar_storage(void)
 {
-    /* Contenido que no es JSON: load_reminders devuelve NULL y cuenta 0. */
-    escribir_storage("x");
+    escribir_storage("[]");
 }
 
 static char *leer_texto(const char *ruta)
@@ -186,7 +185,7 @@ static void test_listar_sin_registros_no_muestra_items(void)
     limpiar_storage();
     correr_menu("1\n\n0\n");
     assert_salida_no_contiene("----------------------------------------");
-    assert_storage_igual("x");
+    assert_storage_igual("[]");
 }
 
 static void test_agregar_una_vez_guarda_json(void)
@@ -325,7 +324,7 @@ static void test_editar_sin_registros_no_hace_nada(void)
     limpiar_storage();
     correr_menu("3\n\n0\n");
     assert_salida_no_contiene("Recordatorio actualizado.");
-    assert_storage_igual("x");
+    assert_storage_igual("[]");
 }
 
 static void test_eliminar_confirmado_borra_solo_ese_id(void)
@@ -489,7 +488,7 @@ static void test_agenda_vacia(void)
     limpiar_storage();
     correr_menu("8\n\n0\n");
     assert_salida_contiene("No hay entradas en la agenda.");
-    assert_storage_igual("x");
+    assert_storage_igual("[]");
 }
 
 static void test_recurrente_diario_ayer_genera_hoy(void)
@@ -576,7 +575,7 @@ static void test_recurrente_sin_registros_no_hace_nada(void)
     limpiar_storage();
     correr_menu("9\n\n0\n");
     assert_salida_no_contiene("Se generaron");
-    assert_storage_igual("x");
+    assert_storage_igual("[]");
 }
 
 void setUp(void)

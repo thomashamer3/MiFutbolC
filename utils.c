@@ -809,7 +809,8 @@ static void process_numeric_input(const char *input, char *output, size_t output
  * Acepta tanto punto como coma como separador decimal, y maneja separadores de
  * miles.
  */
-double input_double(const char *msg)
+/* Con la entrada cerrada, o con Enter si se admite, devuelve @p sin_dato. */
+static double leer_double(const char *msg, double sin_dato, int admite_vacio)
 {
     char buffer[100];
     char processed[100];
@@ -821,9 +822,13 @@ double input_double(const char *msg)
 
         if (!app_leer_linea(buffer, sizeof(buffer)))
         {
-            return -1.0;
+            return sin_dato;
         }
         buffer[strcspn(buffer, "\n")] = 0;
+        if (admite_vacio && buffer[0] == '\0')
+        {
+            return sin_dato;
+        }
 
         process_numeric_input(buffer, processed, sizeof(processed));
 
@@ -839,6 +844,11 @@ double input_double(const char *msg)
         ui_error("Entrada invalida. Ingrese un numero valido (ej: 250, 1.500, "
                  "12.500, 250.000): ");
     }
+}
+
+double input_double(const char *msg)
+{
+    return leer_double(msg, -1.0, 0);
 }
 
 int input_centavos(const char *msg)
@@ -2393,6 +2403,11 @@ int input_int_rango(const char *msg, int min, int max)
         if (valor < min || valor > max)
         {
             printf("Ingrese un valor entre %d y %d.\n", min, max);
+            /* Con la entrada cerrada no va a llegar ninguno. */
+            if (feof(stdin))
+            {
+                return min;
+            }
         }
     }
     while (valor < min || valor > max);
@@ -2412,7 +2427,7 @@ void input_string_default(const char *msg, const char *default_val, char *buffer
 double input_double_default(const char *msg, double default_val, double min_val)
 {
     printf("%s [%.2f]: ", msg, default_val);
-    double v = input_double("");
+    double v = leer_double("", default_val, 1);
     return (v < min_val) ? default_val : v;
 }
 

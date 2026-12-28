@@ -548,11 +548,11 @@ static int partido_listado_mostrar_pagina_actual(int pagina_actual, int partidos
 
     partido_listado_construir_where_clause(filtros, where_clause, sizeof(where_clause));
 
-    if (filtros && filtros->vista.orden_temperatura == PARTIDO_TEMP_MAS_FRIOS)
+    if (filtros->vista.orden_temperatura == PARTIDO_TEMP_MAS_FRIOS)
     {
         order_by_sql = "ORDER BY p.temperatura_c ASC, p.fecha_hora DESC LIMIT ? OFFSET ?";
     }
-    else if (filtros && filtros->vista.orden_temperatura == PARTIDO_TEMP_MAS_CALIDOS)
+    else if (filtros->vista.orden_temperatura == PARTIDO_TEMP_MAS_CALIDOS)
     {
         order_by_sql = "ORDER BY p.temperatura_c DESC, p.fecha_hora DESC LIMIT ? OFFSET ?";
     }

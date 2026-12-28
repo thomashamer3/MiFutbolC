@@ -253,7 +253,7 @@ static void generar_reporte_rendimiento_txt(void)
     fprintf(f, "  %s\n", fecha_str);
     fprintf(f, "============================================\n\n");
 
-    if (preparar_stmt("SELECT substr(fecha_hora,1,7) as mes, "
+    if (preparar_stmt("SELECT " SQL_FECHA_MES("fecha_hora") " as mes, "
                       "COUNT(*), SUM(CASE WHEN resultado=1 THEN 1 ELSE 0 END), "
                       "SUM(CASE WHEN resultado=2 THEN 1 ELSE 0 END), "
                       "SUM(CASE WHEN resultado=3 THEN 1 ELSE 0 END) "
