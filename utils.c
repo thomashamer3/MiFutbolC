@@ -282,6 +282,28 @@ int ui_putchar(int c)
     return fputc(c, stdout);
 }
 
+/* La consola de Windows no tiene bufer: cada fputs es una escritura. */
+void ui_repetir(const char *texto, int veces)
+{
+    char linea[512];
+    size_t largo = strlen(texto);
+    size_t usado = 0;
+
+    for (int i = 0; i < veces; i++)
+    {
+        if (usado + largo >= sizeof(linea))
+        {
+            fputs(linea, stdout);
+            usado = 0;
+        }
+        usado += (size_t)snprintf(linea + usado, sizeof(linea) - usado, "%s", texto);
+    }
+    if (usado > 0)
+    {
+        fputs(linea, stdout);
+    }
+}
+
 int ui_printf_centered_line(const char *fmt, ...) // NOSONAR
 {
     char buffer[512];
@@ -505,12 +527,11 @@ int listado_paginado_config(const ListadoConfig *cfg)
         return 0;
     }
 
-    clear_screen();
-    print_header(cfg->titulo);
-
     int total = listado_contar_filas(cfg->sql_conteo, cfg->filtro_texto);
     if (total <= 0)
     {
+        clear_screen();
+        print_header(cfg->titulo);
         return 0;
     }
 
@@ -1402,13 +1423,6 @@ static void free_nombre_usuario_if_needed(char *nombre_usuario)
 
 #define CABECERA_ANCHO 40
 
-static void imprimir_repetido(const char *texto, int veces)
-{
-    for (int i = 0; i < veces; i++)
-    {
-        fputs(texto, stdout);
-    }
-}
 
 static void imprimir_titulo_enmarcado(const char *titulo)
 {
@@ -1416,10 +1430,10 @@ static void imprimir_titulo_enmarcado(const char *titulo)
     int interior = columnas + 2 > CABECERA_ANCHO - 2 ? columnas + 2 : CABECERA_ANCHO - 2;
 
     printf("%s\xE2\x95\x94", estilo(ESTILO_TITULO));
-    imprimir_repetido("\xE2\x95\x90", interior);
+    ui_repetir("\xE2\x95\x90", interior);
     printf("\xE2\x95\x97\n\xE2\x95\x91 %s%*s\xE2\x95\x91\n\xE2\x95\x9A", titulo,
            interior - columnas - 1, "");
-    imprimir_repetido("\xE2\x95\x90", interior);
+    ui_repetir("\xE2\x95\x90", interior);
     printf("\xE2\x95\x9D%s\n", estilo_fin());
 }
 
@@ -1446,7 +1460,7 @@ static void print_header_stdout(const char *ascii, const char *titulo_display,
         printf(" Fecha  : %s\n", fecha);
     }
     fputs(estilo(ESTILO_ACENTO), stdout);
-    imprimir_repetido(unicode ? "\xE2\x94\x80" : "=", CABECERA_ANCHO);
+    ui_repetir(unicode ? "\xE2\x94\x80" : "=", CABECERA_ANCHO);
     printf("%s\n\n", estilo_fin());
 }
 

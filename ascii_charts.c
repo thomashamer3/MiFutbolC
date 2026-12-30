@@ -68,11 +68,8 @@ static Estilo estilo_de_serie(int indice)
 // NOLINTBEGIN(bugprone-easily-swappable-parameters)
 static void print_line_char(char character, int length)
 {
-    for (int i = 0; i < length; i++)
 // NOLINTEND(bugprone-easily-swappable-parameters)
-    {
-        ui_putchar(character);
-    }
+    ui_repetir((const char[]) {character, '\0'}, length);
 }
 
 /**
@@ -352,12 +349,7 @@ static void imprimir_fila_grafico_lineas(int row, const LineChartRowConfig *cfg)
         ylabel = cfg->label_min;
     }
 
-    ui_printf(" %*s | %s", cfg->label_w, ylabel, estilo(ESTILO_ACENTO));
-    for (int col = 0; col < cfg->width; col++)
-    {
-        ui_putchar(line[col]);
-    }
-    ui_printf("%s\n", estilo_fin());
+    ui_printf(" %*s | %s%s%s\n", cfg->label_w, ylabel, estilo(ESTILO_ACENTO), line, estilo_fin());
 }
 
 /* ---------------------------------------------------------------
