@@ -37,7 +37,7 @@
 #endif
 
 #define PERFIL_TEST "test_integridad"
-#define VERSION_ESPERADA 18
+#define VERSION_ESPERADA 19
 #define FILAS_BACKUP 50
 #define FILAS_EXTRA 25
 
