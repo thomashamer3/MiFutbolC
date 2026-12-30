@@ -15,6 +15,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
 /* Las migraciones quitan columnas que pueden no estar, y siguen. */
 #define YA_NO_ESTA "DROP COLUMN"
@@ -247,7 +248,11 @@ static void sin_usuarios(void)
     sqlite3 *usuarios = NULL;
     TEST_ASSERT_TRUE(entorno_base_limpia());
     app_build_path(ruta, sizeof(ruta), get_data_dir(), "users.db");
-    TEST_ASSERT_NOT_NULL_MESSAGE(strstr(ruta, "sandbox"), ruta);
+    /* En Linux la ruta es relativa a la carpeta de la prueba. */
+    char actual[1200];
+    const char *base = ruta[0] == '.' ? getcwd(actual, sizeof(actual)) : ruta;
+    TEST_ASSERT_NOT_NULL(base);
+    TEST_ASSERT_NOT_NULL_MESSAGE(strstr(base, "sandbox"), base);
     TEST_ASSERT_EQUAL_INT(SQLITE_OK, sqlite3_open(ruta, &usuarios));
     sqlite3_exec(usuarios, "DROP TABLE IF EXISTS local_users", NULL, NULL, NULL);
     sqlite3_close(usuarios);
