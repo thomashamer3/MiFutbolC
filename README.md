@@ -360,7 +360,7 @@ El sistema utiliza **SQLite3** como base de datos para almacenamiento persistent
 
 #### SQLite3 (Incluida)
 
-- **Versión**: 3.53.2
+- **Versión**: 3.55.0
 - **Archivos**: `sqlite3.c`, `sqlite3.h`
 - **Propósito**: Base de datos embebida para almacenamiento persistente
 - **Características**: Transacciones ACID, consultas SQL completas, sin servidor

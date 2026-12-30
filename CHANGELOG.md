@@ -18,6 +18,7 @@ La última versión publicada es la 4.8.1.
 - **Borrar algo ya no deja restos.** Al eliminar una temporada, un equipo, un jugador, un plan de entrenamiento o un control médico se va también lo que dependía de él; lo que se puede conservar, como la progresión de un plan, se conserva. Un equipo que participa en un torneo no se elimina: hay que eliminar antes el torneo o desactivar el equipo.
 - **La base se actualiza una vez al abrir esta versión.** Antes guarda una copia en `Documentos\MiFutbolC\Backups`, con un nombre que empieza en `antes_v18_`. No borra ningún registro.
 - **La app abre más rápido:** ya no vuelve a revisar toda la base cada vez.
+- **SQLite pasa de la 3.53.2 a la 3.55.0**, con correcciones de errores y mejoras de velocidad. Tus datos no cambian. En Windows necesita Vista o posterior.
 
 ### Corregido
 - **Un archivo de recordatorios dañado ya no se pisa.** Agregar o importar uno nuevo guardaba solo ese y se perdían los anteriores; ahora avisa y no guarda.
