@@ -40,7 +40,7 @@ jobs:
       UBSAN_OPTIONS: print_stacktrace=1:halt_on_error=1
       # Cortan pantallas a la mitad, como al cerrar la app: lo que esa pantalla
       # tenia reservado figura como fuga. Las de los menus las busca test_fugas.
-      CORTAN: ^(test_inicio_sesion|test_recorrido_menus|fuzz_guardados)$
+      CORTAN: ^(test_arranque|test_inicio_sesion|test_recorrido_menus|fuzz_guardados)$
     steps:
       - uses: actions/checkout@v5
       # clang 18 de la imagen no acepta todo C23: se usa gcc 14.

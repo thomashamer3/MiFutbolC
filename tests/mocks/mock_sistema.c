@@ -12,6 +12,7 @@
 #include <fcntl.h>
 #include <spawn.h>
 #include <sys/stat.h>
+#include <time.h>
 #endif
 
 MockSistema mock_sistema;
@@ -296,5 +297,12 @@ int __wrap_fdatasync([[maybe_unused]] int fd)
 int __wrap_usleep(useconds_t us)
 {
     return mock_sistema.bloquear ? 0 : __real_usleep(us);
+}
+
+int __real_nanosleep(const struct timespec *pedido, struct timespec *resto);
+
+int __wrap_nanosleep(const struct timespec *pedido, struct timespec *resto) /* Sleep() de compat_windows.h */
+{
+    return mock_sistema.bloquear ? 0 : __real_nanosleep(pedido, resto);
 }
 #endif
