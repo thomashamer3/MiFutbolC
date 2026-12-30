@@ -368,6 +368,16 @@ static void test_ver_imagen_con_visor_no_soportado(void)
     TEST_ASSERT_EQUAL_INT(1, mock_sistema.abiertos);
 }
 
+/* Antes se limpiaba y se dibujaba el encabezado dos veces: la pantalla parpadeaba. */
+static void test_el_listado_se_dibuja_una_sola_vez(void)
+{
+    TEST_ASSERT_TRUE(entorno_sembrar(3));
+    mono_guion(listar_camisetas, "0\n");
+    const char *primera = strstr(mono_salida(), "\033[2J");
+    TEST_ASSERT_NOT_NULL(primera);
+    TEST_ASSERT_NULL(strstr(primera + 1, "\033[2J"));
+}
+
 int main(void)
 {
     if (!entorno_abrir("camiseta_flujos"))
@@ -398,6 +408,7 @@ int main(void)
     RUN_TEST(test_ver_imagen_con_imagen_auto_llama_a_abrir);
     RUN_TEST(test_ver_imagen_con_visor_elegido);
     RUN_TEST(test_ver_imagen_con_visor_no_soportado);
+    RUN_TEST(test_el_listado_se_dibuja_una_sola_vez);
 
     int fallos = UNITY_END();
     entorno_cerrar();

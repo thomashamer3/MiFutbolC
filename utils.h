@@ -264,6 +264,9 @@ int ui_puts(const char *s);
  */
 int ui_putchar(int c);
 
+/** Imprime @p texto (corto) @p veces seguidas en una sola escritura. */
+void ui_repetir(const char *texto, int veces);
+
 /**
  * @brief Imprime una línea centrada (stdout).
  */

@@ -14,6 +14,7 @@ La última versión publicada es la 4.8.1.
 - **Fecha de nacimiento de cada jugador,** en Equipos → Modificar → jugadores, opción 6. Con ella funciona el aviso "Cumpleaños de jugadores" de Notificaciones, que siempre salía vacío.
 
 ### Cambiado
+- **El listado de camisetas y los demás listados por páginas ya no se dibujan dos veces al abrirse,** y los encabezados y gráficos se imprimen más rápido.
 - **Importar partidos nuevos tarda cerca de la mitad:** unos 200 ms cada 1.000 partidos, contra 385 de antes, en un disco SSD.
 - **Borrar algo ya no deja restos.** Al eliminar una temporada, un equipo, un jugador, un plan de entrenamiento o un control médico se va también lo que dependía de él; lo que se puede conservar, como la progresión de un plan, se conserva. Un equipo que participa en un torneo no se elimina: hay que eliminar antes el torneo o desactivar el equipo.
 - **La base se actualiza una vez al abrir esta versión.** Antes guarda una copia en `Documentos\MiFutbolC\Backups`, con un nombre que empieza en `antes_v18_`. No borra ningún registro.
@@ -110,6 +111,7 @@ La última versión publicada es la 4.8.1.
 - **Exportar sin datos ya no deja memoria ocupada.** Pasaba con camisetas, equipos, torneos, temporadas y bienestar si no había nada que exportar o no se podía crear el archivo. Eran unos bytes por vez.
 
 ### Desarrollo
+- **Code::Blocks compila con UCRT64, igual que el instalador.** Con MinGW64 (`msvcrt`) cada letra era una escritura en la consola: listar camisetas tardaba unos 450 ms y ahora 9. Hay que copiar los archivos de `codeblocks/` como explica el README.
 - **El CI de Linux vuelve a pasar.** `test_arranque` abría la app varias veces en el mismo proceso y encontraba tomado el candado de la vez anterior; con ASan, `test_lang_flujos` no llegaba a simular la falla de lectura porque glibc cambia `fread` por `__fread_chk`.
 - **Los dos últimos avisos de fiabilidad de SonarCloud, resueltos.** Si faltaba memoria al listar las versiones para descargar, quedaban punteros ya liberados; nada los usaba.
 - **Las suites largas ya no se cuelgan en Linux.** Esperaban de verdad los segundos de cada partido simulado, una y otra vez. También se corrigió una comprobación de rutas y una falsa fuga de memoria de la revisión semanal.
