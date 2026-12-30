@@ -958,6 +958,9 @@ static int cargar_releases_ejecutables(cJSON *root, char *release_names[], char 
             free(release_names[count]);
             free(asset_urls[count]);
             free(asset_digests[count]);
+            release_names[count] = NULL;
+            asset_urls[count] = NULL;
+            asset_digests[count] = NULL;
             break;
         }
         count++;
