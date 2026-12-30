@@ -804,6 +804,14 @@ static void marcar_version_actual(void)
         return;
     }
 
+    /* Con la base ocupada el ALTER pudo fallar: sin marcarla, el proximo arranque reintenta. */
+    if (sqlite3_table_column_metadata(db, "main", "jugador", "fecha_nacimiento", NULL, NULL, NULL,
+                                      NULL, NULL) != SQLITE_OK)
+    {
+        app_log_write("WARN", "DB", "Falta jugador.fecha_nacimiento: se reintenta al abrir");
+        return;
+    }
+
     if (!set_user_version(DB_VERSION_CURRENT))
     {
         snprintf(log_buf_, sizeof(log_buf_), "No se pudo actualizar user_version a %d: %s",

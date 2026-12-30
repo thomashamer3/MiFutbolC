@@ -120,7 +120,7 @@ static int map_get_new_id(const IdMap *map, int count, int old_id)
 
     for (int i = 0; i < count; i++)
     {
-        if (map[i].old_id == old_id)
+        if (map[i].old_id == old_id) // NOSONAR: count no pasa de los elementos reservados
         {
             return map[i].new_id;
         }

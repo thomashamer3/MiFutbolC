@@ -604,6 +604,23 @@ static void test_un_arranque_que_no_puede_confirmar_no_abre(void)
     datos_intactos();
 }
 
+/* Marcar la version sin la columna impediria repararla en el proximo arranque. */
+static void test_sin_la_columna_nueva_se_reintenta(void)
+{
+    sembrar();
+    entorno_sql("ALTER TABLE jugador DROP COLUMN fecha_nacimiento; PRAGMA user_version = 18;");
+    db_close();
+    mock_base_fallar_sql("ALTER TABLE jugador");
+    TEST_ASSERT_TRUE(db_init());
+    mock_base_fallar_sql(NULL);
+    TEST_ASSERT_EQUAL_INT(18, entorno_entero("PRAGMA user_version"));
+    db_close();
+    TEST_ASSERT_TRUE(db_init());
+    TEST_ASSERT_EQUAL_INT(DB_VERSION_CURRENT, entorno_entero("PRAGMA user_version"));
+    entorno_sql("SELECT fecha_nacimiento FROM jugador;");
+    datos_intactos();
+}
+
 static void test_sin_memoria_no_se_sueltan_referencias(void)
 {
     sembrar();
@@ -1270,6 +1287,7 @@ int main(void)
     RUN_TEST(test_una_columna_de_musica_vieja_se_quita);
     RUN_TEST(test_si_el_commit_falla_se_deshace);
     RUN_TEST(test_un_arranque_que_no_puede_confirmar_no_abre);
+    RUN_TEST(test_sin_la_columna_nueva_se_reintenta);
     RUN_TEST(test_sin_memoria_no_se_sueltan_referencias);
     RUN_TEST(test_copia_previa_a_migrar);
     RUN_TEST(test_el_perfil_sin_usuario_usa_la_base_general);
