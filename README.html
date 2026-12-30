@@ -27,7 +27,7 @@
                         >
                     </p>
                     <div class="meta">
-                        <span>Versión: 4.8.1</span>
+                        <span>Versión: 4.9.0</span>
                         <span>Diciembre 2026</span>
                         <span>Autor: Thomas Hamer</span>
                         <span
@@ -37,7 +37,7 @@
                         >
                     </div>
                     <p>
-                        <img src="https://img.shields.io/badge/version-4.8.1-blue.svg" alt="Version" />
+                        <img src="https://img.shields.io/badge/version-4.9.0-blue.svg" alt="Version" />
                         <img src="https://img.shields.io/badge/language-C-orange.svg" alt="Language" />
                         <img src="https://img.shields.io/badge/database-SQLite3-green.svg" alt="Database" />
                         <img
@@ -69,7 +69,7 @@
 
                 <div class="card-grid">
                     <div class="card">
-                        <div class="card-value">160</div>
+                        <div class="card-value">178</div>
                         <div class="card-label">Archivos .c + .h</div>
                     </div>
                     <div class="card card-info">
@@ -81,7 +81,7 @@
                         <div class="card-label">Formatos Exportación</div>
                     </div>
                     <div class="card card-warning">
-                        <div class="card-value">v4.8.1</div>
+                        <div class="card-value">v4.9.0</div>
                         <div class="card-label">Versión</div>
                     </div>
                 </div>
@@ -90,6 +90,7 @@
                     <h2>Tabla de Contenidos</h2>
                     <ul>
                         <li><a href="#descripción">📋 Descripción</a></li>
+                        <li><a href="#últimos-cambios-v4.9">🆕 Últimos Cambios (v4.9)</a></li>
                         <li><a href="#últimos-cambios-v4.8">🆕 Últimos Cambios (v4.8)</a></li>
                         <li><a href="#últimos-cambios-v4.7">🆕 Últimos Cambios (v4.7)</a></li>
                         <li><a href="#últimos-cambios-v4.6">🆕 Últimos Cambios (v4.6)</a></li>
@@ -177,6 +178,25 @@
                             persistente y eficiente, <strong>cJSON</strong> para manejo de datos JSON, y ofrece una
                             interfaz de consola intuitiva con menús jerárquicos y arte ASCII.
                         </p>
+                    </section>
+
+                    <section id="últimos-cambios-v4.9">
+                        <h2>🆕 Últimos Cambios (v4.9) <span class="badge badge-info">v4.9</span></h2>
+                        <ul>
+                            <li><strong>Deshacer funciona</strong> (<strong>Ajustes → Deshacer</strong>): recupera lo último que borraste en lesiones, transacciones, tiendas, amigos, media, equipamiento, hábitos, sesiones mentales y estadísticas de química.</li>
+                            <li><strong>Buscar partidos</strong> (<strong>Partidos → 10. Buscar</strong>) por camiseta, goles, asistencias, cancha o etiqueta.</li>
+                            <li><strong>Evolución temporal</strong> (<strong>Análisis → 5</strong>): goles, asistencias y rendimiento mes a mes, mejor y peor mes, y progreso total.</li>
+                            <li><strong>Fecha de nacimiento de cada jugador</strong> (<strong>Equipos → Modificar</strong>, en los datos del jugador): con ella funciona el aviso de cumpleaños de Notificaciones.</li>
+                            <li><strong>La lista de usuarios tiene copia de seguridad</strong> en <code>Documentos\MiFutbolC\Backups\users.db</code>, y la app ofrece recuperarla si se pierde.</li>
+                            <li><strong>Más rápida</strong>: los listados por páginas se dibujan una sola vez, la app ya no revisa toda la base en cada arranque e importar partidos nuevos tarda cerca de la mitad.</li>
+                            <li><strong>La base se actualiza una vez al abrir esta versión</strong> (esquema 19). Antes guarda una copia en <code>Documentos\MiFutbolC\Backups</code>, con un nombre que empieza en <code>antes_v18_</code>. No borra ningún registro.</li>
+                            <li><strong>Guardar es más seguro</strong>: si la base está ocupada o el disco lleno, la app avisa en lugar de decir que guardó. Torneos, equipos y borrados guardan todos sus pasos o ninguno, y el backup automático ahora sí se crea.</li>
+                            <li><strong>Importar y exportar</strong>: las planillas ODS y XLSX se abren en Excel y LibreOffice, los CSV respetan comas y comillas, importar lesiones y el <code>partidos.json</code> del móvil funciona, y las camisetas conservan el nombre completo.</li>
+                            <li><strong>Pantallas que siempre fallaban</strong>: se corrigieron unas 30 consultas que mostraban un error o una lista vacía, además de resúmenes de temporada, recordatorios y filtros por fecha.</li>
+                            <li><strong>Tus datos, más protegidos</strong>: las copias de la base ya no incluyen la sesión de sincronización, y en Linux las carpetas de datos solo las puede leer su dueño.</li>
+                            <li><strong>SQLite 3.55.0</strong> (antes 3.53.2). En Windows necesita Vista o posterior.</li>
+                            <li><strong>Desarrollo</strong>: Code::Blocks compila con UCRT64, igual que el instalador; <code>ctest</code> pasa de 30 a <strong>199</strong> pruebas en 13 suites; y se suman ASan y UBSan en cada PR y una revisión semanal con Valgrind, cobertura, mutación y AFL++. El detalle completo está en <a href="CHANGELOG.md">CHANGELOG.md</a>.</li>
+                        </ul>
                     </section>
 
                     <section id="últimos-cambios-v4.8">
@@ -1038,7 +1058,9 @@
                                 <strong>Instalar CodeBlocks</strong>:
                                 <ul>
                                     <li>Descarga desde <a href="https://www.codeblocks.org/">codeblocks.org</a></li>
-                                    <li>Asegúrate de instalar la versión con MinGW incluido</li>
+                                    <li>Instala <a href="https://www.msys2.org/">MSYS2</a> en <code>C:\msys64</code> y, en su terminal, el compilador: <code>pacman -S mingw-w64-ucrt-x86_64-gcc</code></li>
+                                    <li>Copia los dos archivos de <code>codeblocks/</code> a <code>%APPDATA%\CodeBlocks\share\codeblocks\compilers\</code> y reinicia CodeBlocks. Agregan el compilador <strong>GNU GCC MSYS UCRT64</strong>, que usa el proyecto</li>
+                                    <li>No lo cambies por el de MinGW64: usa <code>msvcrt</code>, que escribe en la consola letra por letra, y los listados tardan unas 30 veces más</li>
                                 </ul>
                             </li>
                             <li>
@@ -1631,6 +1653,7 @@ Menú Principal → Bienestar (15)
 │   ├── menu.c / menu.h                          # Sistema de menús interactivos
 │   ├── ascii_art.h                              # Arte ASCII para interfaz
 │   ├── ascii_charts.c / ascii_charts.h          # Gráficos ASCII
+│   ├── usuarios.c / usuarios.h                  # Usuarios locales, sesión y contraseñas
 │   └── utils.c / utils.h                        # Utilidades auxiliares
 │
 ├── ⚙️ CAPA DE LÓGICA DE NEGOCIO
@@ -1730,6 +1753,7 @@ Menú Principal → Bienestar (15)
 │
 ├── 🔧 ARCHIVOS DE CONFIGURACIÓN Y BUILD
 │   ├── MiFutbolC.cbp                            # Proyecto CodeBlocks
+│   ├── codeblocks/                              # Compilador UCRT64 para CodeBlocks
 │   ├── MiFutbolC.layout                         # Layout de CodeBlocks
 │   ├── MiFutbolC.depend                         # Dependencias del proyecto
 │   ├── MiFutbolC.cscope_file_list               # Lista de archivos cscope
@@ -1772,7 +1796,10 @@ Menú Principal → Bienestar (15)
 │   ├── LICENSE                                  # Licencia del proyecto
 │   ├── Manual_Usuario_MiFutbolC.md              # Manual de usuario (fuente Markdown)
 │   ├── manual_usuario.html                      # Manual de usuario (version HTML)
-│   └── Manual_Usuario_MiFutbolC.pdf             # Manual de usuario PDF
+│   ├── Manual_Usuario_MiFutbolC.pdf             # Manual de usuario PDF
+│   ├── CHANGELOG.md / CHANGELOG.pdf             # Cambios de cada versión
+│   ├── docs/testing/                            # Documentación de pruebas
+│   └── presentacion/                            # Diapositivas del proyecto (Slidev)
 │
 ├── 🏗️ DIRECTORIOS DE COMPILACIÓN
 │   ├── bin/                                     # Binarios compilados
@@ -1918,7 +1945,7 @@ Menú Principal → Bienestar (15)
                                         <td><strong>Core</strong></td>
                                         <td>
                                             <code>main.c</code>, <code>db.c</code>, <code>menu.c</code>,
-                                            <code>utils.c</code>, <code>settings.c</code>
+                                            <code>usuarios.c</code>, <code>utils.c</code>, <code>settings.c</code>
                                         </td>
                                         <td>Núcleo del sistema e interfaz base</td>
                                     </tr>
@@ -2161,7 +2188,7 @@ Menú Principal → Bienestar (15)
                         <p>Para el detalle completo, ver la creación del esquema en <a href="db.c">db.c</a>.</p>
                         <p>
                             El esquema está versionado con <code>PRAGMA user_version</code>:
-                            <strong><code>DB_VERSION_CURRENT = 17</code></strong
+                            <strong><code>DB_VERSION_CURRENT = 19</code></strong
                             >. Cada versión agrupa migraciones que se aplican solas al abrir la aplicación (por ejemplo
                             la <strong>15</strong> añade <code>botin.sorteada</code>, la <strong>12</strong>
                             <code>partido.botin_id</code> y <code>settings.botin_predeterminado</code>, y la
@@ -2918,6 +2945,9 @@ Menú Principal → Bienestar (15)
                                 <a href="Manual_Usuario_MiFutbolC.pdf">Manual_Usuario_MiFutbolC.pdf</a>: Manual de
                                 usuario en PDF.
                             </li>
+                            <li><a href="CHANGELOG.md">CHANGELOG.md</a>: Cambios de cada versión (también en <a href="CHANGELOG.pdf">PDF</a>).</li>
+                            <li><a href="docs/testing/TESTING_GUIDE.md">docs/testing/</a>: Cómo se prueba el proyecto y sus resultados.</li>
+                            <li><a href="presentacion/slides.md">presentacion/</a>: Presentación del proyecto en diapositivas, con <a href="https://github.com/slidevjs/slidev">Slidev</a>. Para verla (Node.js 22.22 o más): <code>cd presentacion</code>, <code>npm install</code> y <code>npm run dev</code>.</li>
                         </ul>
                         <p>
                             Nota: Los PDF se generan a partir de los <code>.md</code> (por ejemplo con Pandoc) si
@@ -3009,16 +3039,11 @@ Menú Principal → Bienestar (15)
                         <h3 id="testing">Testing</h3>
                         <h4 id="pruebas-automatizadas">Pruebas Automatizadas</h4>
                         <p>
-                            La carpeta <code>tests/</code> tiene <strong>25</strong> pruebas unitarias (Unity) que
-                            <code>ctest</code> registra solas: pruebas de humo por módulo y pruebas sobre una base
-                            SQLite real (<code>db_integridad</code>, <code>clima_diferido</code>, <code>import</code>,
-                            <code>sync</code>, <code>borrados</code>, <code>estadisticas_clima</code>,
-                            <code>resumen_general</code>, <code>resumen_anio</code>, <code>partido_modificar</code> y
-                            los de Modificar/Eliminar). Detalle en <a href="tests/README.md">tests/README.md</a>.
+                            La carpeta <code>tests/</code> tiene <strong>199</strong> pruebas (Unity) en 13 suites, que <code>ctest</code> registra solas: unitarias, de integración sobre una base SQLite real, de base de datos, regresión, fallas simuladas, fuzzing, seguridad, memoria, concurrencia, carga, rendimiento, portabilidad y un recorrido de todos los menús. Trabajan en una carpeta aislada y no tocan los datos del usuario. Detalle en <a href="tests/README.md">tests/README.md</a> y en <a href="docs/testing/TESTING_GUIDE.md">docs/testing/</a>.
                         </p>
-                        <pre><code>cmake --preset mingw-debug -DMIFUTBOLC_BUILD_TESTS=ON
-cmake --build --preset build-debug
-ctest --test-dir build/debug --output-on-failure</code></pre>
+                        <pre><code>cmake --preset mingw-release -DMIFUTBOLC_BUILD_TESTS=ON
+cmake --build --preset build-release
+ctest --test-dir build/release --output-on-failure</code></pre>
                         <h4 id="pruebas-manuales">Pruebas Manuales</h4>
                         <ul>
                             <li>✅ Compilar sin warnings</li>
@@ -3214,12 +3239,11 @@ ctest --test-dir build/debug --output-on-failure</code></pre>
                         <p>Referencial y sujeto a cambios:</p>
                         <ul>
                             <li>
-                                <strong>Archivos</strong>: 88 archivos <code>.c</code> en la raíz, incluidas las bibliotecas
-                                SQLite, cJSON y pdfgen (los de <code>tests/</code> se cuentan aparte: 30 archivos de
-                                prueba más el runner <code>unity.c</code>).
+                                <strong>Archivos</strong>: 89 archivos <code>.c</code> en la raíz, incluidas las bibliotecas
+                                SQLite, cJSON y pdfgen (los de <code>tests/</code> se cuentan aparte).
                             </li>
                             <li>
-                                <strong>Esquema</strong>: <code>DB_VERSION_CURRENT = 17</code> y 51 índices
+                                <strong>Esquema</strong>: <code>DB_VERSION_CURRENT = 19</code> y 51 índices
                                 <code>CREATE INDEX</code> en <code>db.c</code>.
                             </li>
                             <li>

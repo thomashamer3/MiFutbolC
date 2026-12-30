@@ -47,6 +47,20 @@ MiFutbolC es una herramienta integral diseñada para:
 - **Gestión de imágenes optimizada**: mejoras en selección, resolución y actualización de rutas de imágenes de camisetas.
 - **Mejor feedback en herramientas opcionales**: mensajes de éxito/advertencia más claros al configurar utilidades de imagen.
 
+### Novedades recientes (v4.9)
+
+- **Deshacer**: en **Ajustes → Deshacer** recuperas lo último que borraste: lesiones, transacciones, tiendas, amigos, media, equipamiento, hábitos, sesiones mentales y estadísticas de química. Para partidos, equipos, torneos y temporadas, restaura un backup.
+- **Buscar partidos**: en **Partidos → 10. Buscar** los encuentras por camiseta, goles, asistencias, cancha o etiqueta.
+- **Evolución temporal**: en **Análisis → 5** ves tus goles, asistencias y rendimiento mes a mes, tu mejor y peor mes y tu progreso total.
+- **Cumpleaños de jugadores**: carga la fecha de nacimiento en **Equipos → Modificar**, en los datos del jugador, y Notificaciones te avisa.
+- **Copia de tu lista de usuarios**: se guarda sola en `Documentos\MiFutbolC\Backups\users.db`. Si la lista se pierde, el programa te ofrece recuperarla.
+- **La primera vez que abras esta versión** se actualiza tu base de datos. Antes se guarda una copia en `Documentos\MiFutbolC\Backups`, con un nombre que empieza en `antes_v18_`. No se borra ningún registro.
+- **Más rápido**: los listados aparecen de una vez, el programa abre antes e importar partidos nuevos tarda cerca de la mitad.
+- **Avisos reales al guardar**: si la base está ocupada o el disco lleno, el programa avisa en lugar de decir que guardó. El backup automático, que no se creaba nunca, ahora funciona.
+- **Exportar e importar**: las planillas ODS y XLSX se abren en Excel y LibreOffice, los textos con comas ya no corren las columnas del CSV, y se pueden importar lesiones, una base externa y el `partidos.json` del móvil.
+- **Pantallas corregidas**: muchas búsquedas, estadísticas y filtros que mostraban un error o una lista vacía ya funcionan. También cuentan bien los resúmenes de temporada y los recordatorios que se repiten.
+- **Conviene revisar**: las canchas cuya latitud y longitud cargaste por separado, porque se perdía el signo menos, y los resúmenes mensuales de temporada ya guardados, que hay que generar de nuevo porque intercambiaban ingresos y gastos.
+
 ### Novedades recientes (v4.8)
 
 - **Novedades de la 4.8.1**: el modo **Personalizado** funciona y el menú principal se actualiza al volver de Ajustes, sin reiniciar. El instalador vuelve a traer todas las pantallas: en el primero de la 4.8.0 no abrían la lista de menús ni **Ajustes → Actualizar**. Si tienes esa versión, descarga `MiFutbolC_Setup.exe` desde la página de releases e instálalo encima; tus datos se conservan.
@@ -1989,8 +2003,8 @@ MiFutbolC es una herramienta completa y profesional para el seguimiento y análi
 ---
 
 **Desarrollado por**: Thomas Hamer
-**Versión**: 4.8.1
-**Última actualización**: 23/12/2026
+**Versión**: 4.9.0
+**Última actualización**: 30/12/2026
 **Licencia**: Open Source
 
 _Manual generado para MiFutbolC - Sistema Integral de Gestión de Fútbol_

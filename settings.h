@@ -10,7 +10,7 @@
 
 // Version actual de la aplicacion. Debe mantenerse en sincronia con el
 // instalador (MiFutbolC.iss)
-#define APP_VERSION "4.8.1"
+#define APP_VERSION "4.9.0"
 
 #include <stdio.h>
 
