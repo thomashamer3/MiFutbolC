@@ -373,12 +373,9 @@ static void test_el_listado_se_dibuja_una_sola_vez(void)
 {
     TEST_ASSERT_TRUE(entorno_sembrar(3));
     mono_guion(listar_camisetas, "0\n");
-    int veces = 0;
-    for (const char *p = mono_salida(); (p = strstr(p, "\033[2J")) != NULL; p++)
-    {
-        veces++;
-    }
-    TEST_ASSERT_EQUAL_INT(1, veces);
+    const char *primera = strstr(mono_salida(), "\033[2J");
+    TEST_ASSERT_NOT_NULL(primera);
+    TEST_ASSERT_NULL(strstr(primera + 1, "\033[2J"));
 }
 
 int main(void)
