@@ -59,7 +59,6 @@ typedef struct
             .write_header = hdr, .write_row = row, .write_footer = ftr }; \
         int count; \
         sqlite3_stmt *stmt = data_fn(&count); \
-        if (!stmt) return; \
         export_generic_rows(&config, stmt); \
     }
 
@@ -72,7 +71,8 @@ typedef struct
  * el callback de fila, y finalmente escribe el pie (si esta definido).
  *
  * @param config Configuracion con callbacks y nombre de archivo.
- * @param stmt Sentencia preparada que se finaliza antes de retornar.
+ * @param stmt Sentencia preparada que se finaliza antes de retornar. Con NULL
+ *             (no hay datos) solo libera el contexto.
  */
 void export_generic_rows(ExportConfig *config, sqlite3_stmt *stmt);
 

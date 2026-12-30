@@ -36,13 +36,30 @@ cJSON *export_json_item_id_nombre(sqlite3_stmt *stmt, const char *const claves[]
     return item;
 }
 
+/* El pie de JSON es quien libera el root cJSON del contexto: si no se llega a
+ * escribir, se libera aca. */
+static void liberar_contexto(const ExportConfig *config)
+{
+    if (config->write_footer == &export_write_json_footer)
+    {
+        cJSON_Delete((cJSON *)config->context);
+    }
+}
+
 void export_generic_rows(ExportConfig *config, sqlite3_stmt *stmt)
 {
+    if (!stmt)
+    {
+        liberar_contexto(config);
+        return;
+    }
+
     /* open_export_file ya finaliza el stmt cuando no puede abrir el archivo;
      * volver a finalizarlo aqui seria un doble free sobre el mismo puntero. */
     FILE *file = open_export_file(config->filename, stmt);
     if (!file)
     {
+        liberar_contexto(config);
         return;
     }
 
@@ -71,6 +88,10 @@ void export_all_formats(ExportDataFn data_fn, ExportConfig configs[], int num_fo
     sqlite3_stmt *stmt = data_fn(&count);
     if (!stmt)
     {
+        for (int i = 0; i < num_formats; i++)
+        {
+            liberar_contexto(&configs[i]);
+        }
         return;
     }
 
@@ -81,12 +102,7 @@ void export_all_formats(ExportDataFn data_fn, ExportConfig configs[], int num_fo
         FILE *file = abrir_archivo_exportacion(configs[i].filename, error_msg);
         if (!file)
         {
-            /* El pie de JSON es quien libera el root cJSON del contexto. Sin
-             * archivo el pie no se ejecuta, asi que se libera aqui. */
-            if (configs[i].write_footer == &export_write_json_footer)
-            {
-                cJSON_Delete((cJSON *)configs[i].context);
-            }
+            liberar_contexto(&configs[i]);
             continue;
         }
 

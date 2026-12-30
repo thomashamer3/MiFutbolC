@@ -36,6 +36,11 @@ jobs:
     name: ASan, UBSan y LeakSanitizer
     runs-on: ubuntu-24.04
     timeout-minutes: 90
+    env:
+      UBSAN_OPTIONS: print_stacktrace=1:halt_on_error=1
+      # Cortan pantallas a la mitad, como al cerrar la app: lo que esa pantalla
+      # tenia reservado figura como fuga. Las de los menus las busca test_fugas.
+      CORTAN: ^(test_inicio_sesion|test_recorrido_menus|fuzz_guardados)$
     steps:
       - uses: actions/checkout@v5
       # clang 18 de la imagen no acepta todo C23: se usa gcc 14.
@@ -45,10 +50,13 @@ jobs:
           -DCMAKE_C_COMPILER=gcc-14
           "-DCMAKE_C_FLAGS=-g -O1 -fno-omit-frame-pointer -fsanitize=address,undefined -fno-sanitize-recover=undefined"
       - run: cmake --build build/asan
-      - run: ctest --test-dir build/asan -j "$(nproc)" --output-on-failure -LE "^(stress|performance|error_handling)$"
+      - run: ctest --test-dir build/asan -j "$(nproc)" --output-on-failure -LE "^(stress|performance|error_handling)$" -E "$CORTAN"
         env:
           ASAN_OPTIONS: detect_leaks=1
-          UBSAN_OPTIONS: print_stacktrace=1:halt_on_error=1
+      - if: ${{ !cancelled() }}
+        run: ctest --test-dir build/asan -j "$(nproc)" --output-on-failure -R "$CORTAN"
+        env:
+          ASAN_OPTIONS: detect_leaks=0
 
   valgrind:
     name: Valgrind Memcheck

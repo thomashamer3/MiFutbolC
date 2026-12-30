@@ -105,6 +105,7 @@ La última versión publicada es la 4.8.1.
 - **Direcciones web, correos y notas de una tienda** aceptan todos los caracteres, como `:` y `/`.
 - **Deshacer es más seguro.** Un archivo de historial modificado a mano no puede ejecutar órdenes en la base, y un registro muy grande ya no se guarda cortado.
 - **Restablecer los ajustes también vuelve al español**, y una cancha creada con el alta simple guarda 1 cancha en lugar de 0.
+- **Exportar sin datos ya no deja memoria ocupada.** Pasaba con camisetas, equipos, torneos, temporadas y bienestar si no había nada que exportar o no se podía crear el archivo. Eran unos bytes por vez.
 
 ### Desarrollo
 - **Pruebas internas por módulo.** Los `test_interno_<módulo>` incluyen el `.c` entero para llegar a sus funciones `static` y simular errores de Windows (`tests/helpers/interno.h`). Solo se compilan en Windows.
@@ -119,6 +120,7 @@ La última versión publicada es la 4.8.1.
 - **AFL++ puede compilar en la revisión semanal.** El plugin de GCC del paquete exige la misma compilación exacta de GCC y Ubuntu ya la había actualizado. Ahora usa el clang 21 del que depende el paquete, en Ubuntu 26.04.
 - **El ejecutor de pruebas entiende CMake 4.5,** que cambió el resumen de `ctest`. La cobertura semanal fallaba por eso.
 - **La prueba del calendario ya no depende de la hora.** Fallaba los días 29 y cuando el reloj marcaba 29.
+- **LeakSanitizer, en su primera corrida, encontró la fuga de las exportaciones.** Las tres suites que cortan pantallas a la mitad corren sin buscar fugas; las de los menús las busca `test_fugas`.
 - **Valgrind sin falsas alarmas.** La terminal simulada de las pruebas dejaba datos sin inicializar, y una prueba comprueba algo que Valgrind no puede ver.
 - **Avisos de SonarCloud y CodeFactor resueltos.** Se dividieron las funciones con más de 15 caminos (`crear_partido`, `crear_lesion`, la restauración de bases, la sincronización y el ejecutor de pruebas) sin cambiar lo que hacen. Los avisos que no son errores llevan el motivo al lado (`NOSONAR` o `Flawfinder: ignore`).
 - **ASan y UBSan en cada PR,** con las suites rápidas en Linux. Antes corrían solo una vez por semana.
