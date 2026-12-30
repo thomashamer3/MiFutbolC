@@ -61,10 +61,12 @@ jobs:
           cmake -S . -B build/valgrind -G Ninja -DCMAKE_BUILD_TYPE=None -DMIFUTBOLC_BUILD_TESTS=ON
           -DCMAKE_C_COMPILER=gcc-14 "-DCMAKE_C_FLAGS=-g -O1"
       - run: cmake --build build/valgrind
+      # Con Valgrind, posix_spawn no informa que un programa no existe, y
+      # test_openmeteo lo comprueba: esa suite queda para LeakSanitizer.
       - name: Suites funcionales con memcheck
         run: |
           cd build/valgrind
-          ctest -N -L "^(unit|regression)$" | sed -n 's/.*#[0-9]*: //p' |
+          ctest -N -L "^(unit|regression)$" | sed -n 's/.*#[0-9]*: //p' | grep -vx test_openmeteo |
             xargs -P "$(nproc)" -I{} valgrind -q --error-exitcode=99 --leak-check=full \
               --errors-for-leak-kinds=definite --log-file={}.valgrind ./{}
       - if: failure()
@@ -139,8 +141,8 @@ jobs:
 
   fuzzing:
     name: AFL++
-    # El plugin de AFL++ solo funciona con el GCC con que se compiló el paquete:
-    # el de 26.04 usa GCC 15; el de 24.04, GCC 13, que no alcanza para C23.
+    # Con clang 21, del que depende el paquete de 26.04. El plugin de GCC exige la
+    # misma compilación exacta y se rompe con cada actualización de Ubuntu.
     runs-on: ubuntu-26.04
     timeout-minutes: 120
     strategy:
@@ -149,15 +151,11 @@ jobs:
         objetivo: [fuzz_clima, fuzz_guardados, fuzz_ida_y_vuelta, fuzz_import_json, fuzz_import_texto, fuzz_sync, fuzz_textos]
     steps:
       - uses: actions/checkout@v5
-      - run: sudo apt-get update && sudo apt-get install -y ninja-build gcc-15 afl++
+      - run: sudo apt-get update && sudo apt-get install -y ninja-build afl++
       - run: >
           cmake -S . -B build/afl -G Ninja -DCMAKE_BUILD_TYPE=None -DMIFUTBOLC_BUILD_TESTS=ON
-          -DCMAKE_C_COMPILER=afl-gcc-fast "-DCMAKE_C_FLAGS=-g -O1"
-        env:
-          AFL_CC: gcc-15
+          -DCMAKE_C_COMPILER=afl-clang-fast "-DCMAKE_C_FLAGS=-g -O1"
       - run: cmake --build build/afl --target ${{ matrix.objetivo }}
-        env:
-          AFL_CC: gcc-15
       - name: Explorar
         run: |
           afl-fuzz -V "${SEGUNDOS:-600}" -i tests/fuzz/corpus/${{ matrix.objetivo }} -o build/hallazgos \

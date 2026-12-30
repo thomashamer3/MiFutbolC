@@ -19,9 +19,13 @@ void tearDown(void)
     TEST_ASSERT_TRUE_MESSAGE(entorno_invariantes(motivo, sizeof(motivo)), motivo);
 }
 
-static void contiene(const char *texto)
+/* Desde el titulo del mes: el encabezado trae la fecha y la hora, que tambien
+ * tienen numeros. */
+static const char *grilla(const char *titulo)
 {
-    TEST_ASSERT_NOT_NULL_MESSAGE(strstr(mono_salida(), texto), texto);
+    const char *desde = strstr(mono_salida(), titulo);
+    TEST_ASSERT_NOT_NULL_MESSAGE(desde, titulo);
+    return desde;
 }
 
 static void febrero_bisiesto(void)
@@ -37,10 +41,11 @@ static void febrero_comun(void)
 static void test_dias_de_febrero(void)
 {
     mono_guion(febrero_bisiesto, "\n");
-    contiene("29");
+    TEST_ASSERT_NOT_NULL(strstr(grilla("Febrero 2028"), " 29"));
     mono_guion(febrero_comun, "\n");
-    contiene("28");
-    TEST_ASSERT_NULL(strstr(mono_salida(), "29"));
+    const char *comun = grilla("Febrero 2026");
+    TEST_ASSERT_NOT_NULL(strstr(comun, " 28"));
+    TEST_ASSERT_NULL(strstr(comun, "29"));
 }
 
 int main(void)

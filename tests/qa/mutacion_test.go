@@ -141,3 +141,16 @@ func TestLaPruebaQueIncluyeElModuloSeEnlazaMutada(t *testing.T) {
 		t.Error(got)
 	}
 }
+
+func TestTotalEntiendeElResumenDeCadaCTest(t *testing.T) {
+	for texto, espero := range map[string][2]string{
+		"100% tests passed, 0 tests failed out of 87": {"0", "87"},
+		"100% tests passed out of 85":                 {"", "85"}, // CMake 4.5
+		"99% tests passed, 1 tests failed out of 85":  {"1", "85"},
+	} {
+		m := reTotal.FindStringSubmatch(texto)
+		if m == nil || m[2] != espero[0] || m[3] != espero[1] {
+			t.Errorf("%q: %q", texto, m)
+		}
+	}
+}

@@ -419,9 +419,8 @@ static int exportado_tiene(const char *extension, const char *marca, const char 
 {
     DIR *d = opendir(get_export_dir());
     TEST_ASSERT_NOT_NULL(d);
-    struct dirent const *e;
     int esta = 0;
-    while (!esta && (e = readdir(d)) != NULL)
+    for (struct dirent const *e = readdir(d); e && !esta; e = readdir(d))
     {
         if (strncmp(e->d_name, "financiamiento_", 15) == 0 && strstr(e->d_name, extension))
         {
