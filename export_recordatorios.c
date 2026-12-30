@@ -199,9 +199,7 @@ void exportar_recordatorios_json(void)
         return;
     }
 
-    char *json_string = cJSON_PrintUnformatted(root);
-    fprintf(file, "%s", json_string);
-    free(json_string);
+    app_escribir_json(file, cJSON_PrintUnformatted(root));
     cJSON_Delete(root);
     free(arr);
     app_cerrar_exportacion(file, get_export_path("recordatorios.json"), "Archivo exportado a: ");

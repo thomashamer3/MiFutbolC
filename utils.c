@@ -3925,6 +3925,22 @@ void app_build_path(char *dest, size_t size, const char *dir, const char *file_n
     strncpy_s(dest, size, full, size - 1);
 }
 
+/* Archivo al que le falto un JSON por no haber memoria. */
+static const FILE *g_archivo_incompleto = NULL;
+
+void app_escribir_json(FILE *archivo, char *json)
+{
+    if (json)
+    {
+        fputs(json, archivo);
+    }
+    else
+    {
+        g_archivo_incompleto = archivo;
+    }
+    free(json);
+}
+
 int app_fclose_escritura(FILE *archivo)
 {
     if (!archivo)
@@ -3932,7 +3948,8 @@ int app_fclose_escritura(FILE *archivo)
         return 0;
     }
     /* fclose vacia el buffer: un disco lleno puede aparecer recien ahi. */
-    int ok = !ferror(archivo);
+    int ok = !ferror(archivo) && archivo != g_archivo_incompleto;
+    g_archivo_incompleto = NULL;
     return (fclose(archivo) == 0) && ok;
 }
 

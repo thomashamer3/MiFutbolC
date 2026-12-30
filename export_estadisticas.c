@@ -228,10 +228,7 @@ static void write_stats_anio_json(FILE *file)
         cJSON_AddItemToObject(root, current_anio, current_anio_array);
     }
 
-    char *json_string = cJSON_PrintUnformatted(root);
-    fprintf(file, "%s", json_string);
-
-    free(json_string);
+    app_escribir_json(file, cJSON_PrintUnformatted(root));
     cJSON_Delete(root);
     sqlite3_finalize(stmt);
 }
@@ -419,9 +416,7 @@ static void stats_camiseta_json_rows(FILE *file, sqlite3_stmt *stmt)
         cJSON_AddNumberToObject(item, "derrotas", sqlite3_column_int(stmt, 6));
         cJSON_AddItemToArray(root, item);
     }
-    char *json_string = cJSON_PrintUnformatted(root);
-    fprintf(file, "%s", json_string);
-    free(json_string);
+    app_escribir_json(file, cJSON_PrintUnformatted(root));
     cJSON_Delete(root);
 }
 
@@ -513,9 +508,7 @@ static void stats_anio_json_rows(FILE *file, sqlite3_stmt *stmt)
         cJSON_AddNumberToObject(item, "avg_asistencias", stats.avg_asistencias);
         cJSON_AddItemToArray(anio_arr, item);
     }
-    char *json_string = cJSON_PrintUnformatted(root);
-    fprintf(file, "%s", json_string);
-    free(json_string);
+    app_escribir_json(file, cJSON_PrintUnformatted(root));
     cJSON_Delete(root);
 }
 

@@ -21,6 +21,7 @@ La última versión publicada es la 4.8.1.
 - **SQLite pasa de la 3.53.2 a la 3.55.0**, con correcciones de errores y mejoras de velocidad. Tus datos no cambian. En Windows necesita Vista o posterior.
 
 ### Corregido
+- **Exportar con poca memoria ya no da por bueno un archivo roto.** Podía quedar un JSON que solo decía `(null)`, o una planilla ODS o XLSX sin el comienzo, y decía "exportado"; en Linux la app se cerraba. Ahora avisa del error.
 - **Un archivo de recordatorios dañado ya no se pisa.** Agregar o importar uno nuevo guardaba solo ese y se perdían los anteriores; ahora avisa y no guarda.
 - **Un recordatorio que se repite puede quedar sin fecha de fin.** Apretar Enter ponía la fecha de hoy y dejaba de repetirse.
 - **"Torneos por vencer" ahora muestra torneos.** Nunca encontraba ninguno. Usa la fecha de fin de la temporada a la que está asociado cada torneo.

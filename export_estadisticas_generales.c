@@ -226,10 +226,7 @@ void exportar_estadisticas_generales_json(void)
         cJSON_AddItemToObject(root, "estadisticas_generales", stats);
     }
 
-    char *json_str = cJSON_PrintUnformatted(root);
-    fprintf(file, "%s", json_str);
-
-    free(json_str);
+    app_escribir_json(file, cJSON_PrintUnformatted(root));
     cJSON_Delete(root);
     app_cerrar_exportacion(file, get_export_path("estadisticas_generales.json"), "Exportado: ");
 }
@@ -382,9 +379,7 @@ static void write_cached_json(FILE *file)
         }
     }
     cJSON_AddItemToObject(root, "estadisticas_generales", stats);
-    char *json_str = cJSON_PrintUnformatted(root);
-    fprintf(file, "%s", json_str);
-    free(json_str);
+    app_escribir_json(file, cJSON_PrintUnformatted(root));
     cJSON_Delete(root);
 }
 
@@ -482,9 +477,7 @@ static void stats_mes_json_rows(FILE *file, sqlite3_stmt *stmt)
     {
         cJSON_AddItemToObject(root, current, current_array);
     }
-    char *json_str = cJSON_PrintUnformatted(root);
-    fprintf(file, "%s", json_str);
-    free(json_str);
+    app_escribir_json(file, cJSON_PrintUnformatted(root));
     cJSON_Delete(root);
 }
 

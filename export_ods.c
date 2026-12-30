@@ -194,6 +194,7 @@ typedef struct
     uint8_t *data;
     size_t len;
     size_t cap;
+    int incompleto; /* algo no entro en memoria */
 } DynBuf;
 
 static void dynbuf_init(DynBuf *buffer)
@@ -201,6 +202,7 @@ static void dynbuf_init(DynBuf *buffer)
     buffer->data = NULL;
     buffer->len = 0;
     buffer->cap = 0;
+    buffer->incompleto = 0;
 }
 
 static int dynbuf_write(DynBuf *buffer, const void *src, size_t n)
@@ -211,6 +213,7 @@ static int dynbuf_write(DynBuf *buffer, const void *src, size_t n)
     }
     if (n > SIZE_MAX - buffer->len)
     {
+        buffer->incompleto = 1;
         return 0;
     }
     size_t required = buffer->len + n;
@@ -221,6 +224,7 @@ static int dynbuf_write(DynBuf *buffer, const void *src, size_t n)
         {
             if (newcap > SIZE_MAX / 2)
             {
+                buffer->incompleto = 1;
                 return 0;
             }
             newcap *= 2;
@@ -228,6 +232,7 @@ static int dynbuf_write(DynBuf *buffer, const void *src, size_t n)
         uint8_t *p = (uint8_t *)realloc(buffer->data, newcap);
         if (!p)
         {
+            buffer->incompleto = 1;
             return 0;
         }
         buffer->data = p;
@@ -513,7 +518,7 @@ static int exportar_tabla(const FormatoTabla *formato, const char *nombre_hoja, 
         escribir_filas(&buf, formato, sql, encabezados, num_cols);
         dynbuf_texto(&buf, "</table:table></office:spreadsheet></office:body>"
                      "</office:document-content>\n");
-        ok = guardar_ods(path, &buf);
+        ok = !buf.incompleto && guardar_ods(path, &buf);
     }
     else
     {
@@ -521,7 +526,11 @@ static int exportar_tabla(const FormatoTabla *formato, const char *nombre_hoja, 
                      "<sheetData>\n");
         escribir_filas(&buf, formato, sql, encabezados, num_cols);
         dynbuf_texto(&buf, "</sheetData></worksheet>\n");
-        ok = guardar_xlsx(path, nombre_hoja, &buf);
+        ok = !buf.incompleto && guardar_xlsx(path, nombre_hoja, &buf);
+    }
+    if (buf.incompleto)
+    {
+        ui_error("No hay memoria suficiente para exportar la planilla.\n");
     }
     dynbuf_free(&buf);
     app_log_event("EXPORT_TABLA", ok ? "Planilla generada" : "No se pudo generar la planilla");

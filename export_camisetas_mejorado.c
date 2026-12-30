@@ -231,10 +231,7 @@ void exportar_camisetas_json_mejorado(void)
     }
 
     // Escribir JSON al archivo y liberar recursos
-    char *json_string = cJSON_PrintUnformatted(root);
-    fprintf(file, "%s", json_string);
-
-    free(json_string);
+    app_escribir_json(file, cJSON_PrintUnformatted(root));
     cJSON_Delete(root);
     sqlite3_finalize(stmt);
     app_cerrar_exportacion(file, get_export_path("camisetas_mejorado.json"), "Archivo exportado a: ");

@@ -70,9 +70,7 @@ int exportar_archivo_si_hay_registros(const char *tabla, const char *mensaje_sin
 void export_write_json_footer(FILE *file, void *context)
 {
     cJSON *root = (cJSON *)context;
-    char *json_string = cJSON_PrintUnformatted(root);
-    fprintf(file, "%s", json_string);
-    free(json_string);
+    app_escribir_json(file, cJSON_PrintUnformatted(root));
     cJSON_Delete(root);
 }
 
@@ -789,9 +787,7 @@ static void write_analisis_json(FILE *file, const Estadisticas *generales,
     cJSON_AddNumberToObject(rachas_obj, "peor_racha_derrotas", peor_racha_d);
     cJSON_AddItemToObject(root, "rachas", rachas_obj);
     cJSON_AddStringToObject(root, "mensaje_motivacional", msg);
-    char *json_string = cJSON_PrintUnformatted(root);
-    fprintf(file, "%s", json_string);
-    free(json_string);
+    app_escribir_json(file, cJSON_PrintUnformatted(root));
     cJSON_Delete(root);
 }
 
@@ -1457,16 +1453,7 @@ void exportar_para_mifutbolmobile(void)
         return;
     }
 
-    char *json = cJSON_Print(root);
-    if (json)
-    {
-        fputs(json, file);
-        free(json);
-    }
-    if (!app_fclose_escritura(file))
-    {
-        ui_error("Error: no se pudo escribir el archivo %s\n", get_export_path("mifutbolmobile_import.json"));
-    }
+    app_escribir_json(file, cJSON_Print(root));
     cJSON_Delete(root);
-    printf("Archivo para MiFutbolMobile exportado a: %s\n", ruta);
+    app_cerrar_exportacion(file, ruta, "Archivo para MiFutbolMobile exportado a: ");
 }
