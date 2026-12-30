@@ -696,8 +696,8 @@ static void test_leer_del_teclado(void)
     TEST_ASSERT_EQUAL_DOUBLE(1.5, g_doble);
 
     /* Una respuesta mas larga que el lugar llega sin el Enter. */
-    char larga[400];
-    memset(larga, 's', sizeof(larga) - 2); // NOSONAR: falso positivo, la asercion anterior no corta la prueba
+    char larga[400]; // NOSONAR: falso positivo, la asercion anterior no corta la prueba
+    memset(larga, 's', sizeof(larga) - 2);
     larga[sizeof(larga) - 2] = '\n';
     larga[sizeof(larga) - 1] = '\0';
     mono_guion(preguntar, larga);
