@@ -20,8 +20,8 @@
                     <h1>Manual de Usuario - MiFutbolC</h1>
                     <p class="subtitle">Sistema Integral de Gestión de Fútbol</p>
                     <div class="meta">
-                        <span>Versión 4.8.1</span>
-                        <span>Última actualización: 23/12/2026</span>
+                        <span>Versión 4.9.0</span>
+                        <span>Última actualización: 30/12/2026</span>
                         <span>Desarrollado por: Thomas Hamer</span>
                         <span>Licencia: Open Source</span>
                     </div>
@@ -37,7 +37,7 @@
                         <div class="card-label">Formatos Exportación</div>
                     </div>
                     <div class="card card-warning">
-                        <div class="card-value">v4.8.1</div>
+                        <div class="card-value">v4.9.0</div>
                         <div class="card-label">Versión</div>
                     </div>
                     <div class="card card-success">
@@ -133,6 +133,22 @@
                         <strong>Mejor feedback en herramientas opcionales</strong>: mensajes de éxito/advertencia más
                         claros al configurar utilidades de imagen.
                     </p>
+                    <h3 id="novedades-recientes-v4.9">
+                        Novedades recientes (v4.9) <span class="badge badge-info">Nuevo en v4.9</span>
+                    </h3>
+                    <ul>
+                        <li><strong>Deshacer</strong>: en <strong>Ajustes → Deshacer</strong> recuperas lo último que borraste: lesiones, transacciones, tiendas, amigos, media, equipamiento, hábitos, sesiones mentales y estadísticas de química. Para partidos, equipos, torneos y temporadas, restaura un backup.</li>
+                        <li><strong>Buscar partidos</strong>: en <strong>Partidos → 10. Buscar</strong> los encuentras por camiseta, goles, asistencias, cancha o etiqueta.</li>
+                        <li><strong>Evolución temporal</strong>: en <strong>Análisis → 5</strong> ves tus goles, asistencias y rendimiento mes a mes, tu mejor y peor mes y tu progreso total.</li>
+                        <li><strong>Cumpleaños de jugadores</strong>: carga la fecha de nacimiento en <strong>Equipos → Modificar</strong>, en los datos del jugador, y Notificaciones te avisa.</li>
+                        <li><strong>Copia de tu lista de usuarios</strong>: se guarda sola en <code>Documentos\MiFutbolC\Backups\users.db</code>. Si la lista se pierde, el programa te ofrece recuperarla.</li>
+                        <li><strong>La primera vez que abras esta versión</strong> se actualiza tu base de datos. Antes se guarda una copia en <code>Documentos\MiFutbolC\Backups</code>, con un nombre que empieza en <code>antes_v18_</code>. No se borra ningún registro.</li>
+                        <li><strong>Más rápido</strong>: los listados aparecen de una vez, el programa abre antes e importar partidos nuevos tarda cerca de la mitad.</li>
+                        <li><strong>Avisos reales al guardar</strong>: si la base está ocupada o el disco lleno, el programa avisa en lugar de decir que guardó. El backup automático, que no se creaba nunca, ahora funciona.</li>
+                        <li><strong>Exportar e importar</strong>: las planillas ODS y XLSX se abren en Excel y LibreOffice, los textos con comas ya no corren las columnas del CSV, y se pueden importar lesiones, una base externa y el <code>partidos.json</code> del móvil.</li>
+                        <li><strong>Pantallas corregidas</strong>: muchas búsquedas, estadísticas y filtros que mostraban un error o una lista vacía ya funcionan. También cuentan bien los resúmenes de temporada y los recordatorios que se repiten.</li>
+                        <li><strong>Conviene revisar</strong>: las canchas cuya latitud y longitud cargaste por separado, porque se perdía el signo menos, y los resúmenes mensuales de temporada ya guardados, que hay que generar de nuevo porque intercambiaban ingresos y gastos.</li>
+                    </ul>
                     <h3 id="novedades-recientes-v4.8">
                         Novedades recientes (v4.8) <span class="badge badge-info">Nuevo en v4.8</span>
                     </h3>
@@ -536,8 +552,7 @@
                             temporadas.
                         </li>
                         <li>
-                            <strong>13. Análisis</strong>: usar análisis básico, comparador avanzado, Entrenador IA y
-                            química.
+                            <strong>13. Análisis</strong>: usar análisis básico, comparador avanzado, Entrenador IA, química y evolución temporal.
                         </li>
                         <li>
                             <strong>14. Bienestar</strong>: registrar planificación, hábitos, entrenamiento,
@@ -954,7 +969,7 @@
                     <ul>
                         <li><strong>1. Crear</strong>: crear equipos fijos o momentáneos.</li>
                         <li><strong>2. Listar</strong>: consultar planteles.</li>
-                        <li><strong>3. Modificar</strong>: editar datos del equipo y jugadores.</li>
+                        <li><strong>3. Modificar</strong>: editar datos del equipo y jugadores, incluida la fecha de nacimiento que usa el aviso de cumpleaños.</li>
                         <li><strong>4. Eliminar</strong>: borrar equipos.</li>
                         <li><strong>5. Cargar Imagen</strong>: asociar imagen al equipo.</li>
                         <li><strong>6. Ver Imagen</strong>: abrir la imagen del equipo.</li>
@@ -1037,6 +1052,7 @@
                                 <strong>9. Último</strong>: ver el último partido, victoria, derrota, empate, gol o
                                 asistencia.
                             </li>
+                            <li><strong>10. Buscar</strong>: encontrar partidos por camiseta, goles, asistencias, cancha o etiqueta.</li>
                         </ul>
                         <h3 id="crear-un-partido">Crear un Partido</h3>
                         <ol type="1">
@@ -1793,8 +1809,7 @@
                     </p>
                     <h4 id="estadísticas-de-fatiga">Estadísticas de Fatiga</h4>
                     <p>
-                        Análisis de cansancio: - Fatiga acumulada por equipo - Fatiga acumulada por jugador - Partidos
-                        jugados - Rendimiento promedio - Lesiones acumuladas - Minutos jugados totales
+                        Muestra, para cada equipo que jugó torneos de la temporada: - Fatiga: 10 % por cada partido jugado en los últimos 7 días, hasta 100 % - Total de partidos jugados
                     </p>
                     <h4 id="resúmenes-mensuales">Resúmenes Mensuales</h4>
                     <p>
@@ -1811,7 +1826,7 @@
                         <p>
                             Selecciona "13" en el menú principal para ver el análisis de rendimiento. Desde este menú
                             puedes acceder a <strong>Análisis Básico</strong>, <strong>Comparador Avanzado</strong>,
-                            <strong>Entrenador IA</strong> y <strong>Química Entre Jugadores</strong>.
+                            <strong>Entrenador IA</strong>, <strong>Química Entre Jugadores</strong> y <strong>Evolución Temporal</strong>.
                         </p>
                         <h3 id="qué-puedes-hacer-en-análisis">Qué puedes hacer en Análisis</h3>
                         <ul>
@@ -1821,6 +1836,7 @@
                             <li>
                                 <strong>4. Química Entre Jugadores</strong>: medir sinergia y rendimiento combinado.
                             </li>
+                            <li><strong>5. Evolución Temporal</strong>: ver goles, asistencias y rendimiento mes a mes, tu mejor y peor mes, el inicio contra el fin del año, los meses fríos contra los cálidos y tu progreso total.</li>
                         </ul>
                         <h3 id="funcionalidades-del-análisis">Funcionalidades del Análisis</h3>
                         <ul>
@@ -2529,7 +2545,7 @@
                                 base de datos.
                             </li>
                             <li><strong>14. Integridad BD</strong>: verificar la integridad de la base de datos.</li>
-                            <li><strong>15. Deshacer (Undo)</strong>: revertir operaciones recientes.</li>
+                            <li><strong>15. Deshacer (Undo)</strong>: ver el historial, recuperar lo último que borraste o vaciar el historial. Cubre lesiones, transacciones, tiendas, amigos, media, equipamiento, hábitos, sesiones mentales y estadísticas de química. No cubre partidos, equipos, torneos ni temporadas: para esos, restaura un backup.</li>
                             <li><strong>16. Notificaciones</strong>: ver las notificaciones del sistema.</li>
                         </ul>
                         <h3 id="cambiar-tema-de-interfaz">Cambiar Tema de Interfaz</h3>
@@ -2909,8 +2925,8 @@
                     <hr />
                     <p>
                         <strong>Desarrollado por</strong>: Thomas Hamer<br />
-                        <strong>Versión</strong>: 4.8.1<br />
-                        <strong>Última actualización</strong>: 23/12/2026<br />
+                        <strong>Versión</strong>: 4.9.0<br />
+                        <strong>Última actualización</strong>: 30/12/2026<br />
                         <strong>Licencia</strong>: Open Source
                     </p>
                     <p><em>Manual generado para MiFutbolC - Sistema Integral de Gestión de Fútbol</em></p>
@@ -2918,8 +2934,8 @@
 
                 <footer>
                     <p>
-                        <strong>Desarrollado por</strong>: Thomas Hamer &nbsp;|&nbsp; <strong>Versión</strong>: 4.8.1
-                        &nbsp;|&nbsp; <strong>Última actualización</strong>: 23/12/2026 &nbsp;|&nbsp;
+                        <strong>Desarrollado por</strong>: Thomas Hamer &nbsp;|&nbsp; <strong>Versión</strong>: 4.9.0
+                        &nbsp;|&nbsp; <strong>Última actualización</strong>: 30/12/2026 &nbsp;|&nbsp;
                         <strong>Licencia</strong>: Open Source
                     </p>
                     <p><em>Manual generado para MiFutbolC - Sistema Integral de Gestión de Fútbol</em></p>

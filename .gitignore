@@ -77,3 +77,5 @@ bench/
 odd/tasks/
 .claude/
 .playwright-mcp/
+tests/METODOLOGIA.md
+tests/TEST.md

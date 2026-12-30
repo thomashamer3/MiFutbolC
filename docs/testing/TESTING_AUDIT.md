@@ -1,6 +1,6 @@
 # Auditoría de pruebas
 
-Estado al 2026-12-24, rama `test/ecosistema-calidad`, a partir de la versión 4.8.1.
+Estado al 2026-12-24, rama `test/ecosistema-calidad`, a partir de la versión 4.8.1. Las cifras actuales están en [TESTING_REPORT.md](TESTING_REPORT.md).
 
 ## Qué hay
 

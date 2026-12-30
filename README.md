@@ -10,7 +10,7 @@
 
 <div align="center">
 
-![Version](https://img.shields.io/badge/version-4.8.1-blue.svg)
+![Version](https://img.shields.io/badge/version-4.9.0-blue.svg)
 ![Language](https://img.shields.io/badge/language-C-orange.svg)
 ![Database](https://img.shields.io/badge/database-SQLite3-green.svg)
 ![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS-lightgrey.svg)
@@ -53,6 +53,22 @@
 - 📥 **Importación de datos** (restauración desde JSON/TXT/CSV/HTML)
 
 El sistema utiliza **SQLite3** como base de datos para almacenamiento persistente y eficiente, **cJSON** para manejo de datos JSON, y ofrece una interfaz de consola intuitiva con menús jerárquicos y arte ASCII.
+
+## 🆕 Últimos Cambios (v4.9)
+
+- **Deshacer funciona** (**Ajustes → Deshacer**): recupera lo último que borraste en lesiones, transacciones, tiendas, amigos, media, equipamiento, hábitos, sesiones mentales y estadísticas de química.
+- **Buscar partidos** (**Partidos → 10. Buscar**) por camiseta, goles, asistencias, cancha o etiqueta.
+- **Evolución temporal** (**Análisis → 5**): goles, asistencias y rendimiento mes a mes, mejor y peor mes, y progreso total.
+- **Fecha de nacimiento de cada jugador** (**Equipos → Modificar**, en los datos del jugador): con ella funciona el aviso de cumpleaños de Notificaciones.
+- **La lista de usuarios tiene copia de seguridad** en `Documentos\MiFutbolC\Backups\users.db`, y la app ofrece recuperarla si se pierde.
+- **Más rápida**: los listados por páginas se dibujan una sola vez, la app ya no revisa toda la base en cada arranque e importar partidos nuevos tarda cerca de la mitad.
+- **La base se actualiza una vez al abrir esta versión** (esquema 19). Antes guarda una copia en `Documentos\MiFutbolC\Backups`, con un nombre que empieza en `antes_v18_`. No borra ningún registro.
+- **Guardar es más seguro**: si la base está ocupada o el disco lleno, la app avisa en lugar de decir que guardó. Torneos, equipos y borrados guardan todos sus pasos o ninguno, y el backup automático ahora sí se crea.
+- **Importar y exportar**: las planillas ODS y XLSX se abren en Excel y LibreOffice, los CSV respetan comas y comillas, importar lesiones y el `partidos.json` del móvil funciona, y las camisetas conservan el nombre completo.
+- **Pantallas que siempre fallaban**: se corrigieron unas 30 consultas que mostraban un error o una lista vacía, además de resúmenes de temporada, recordatorios y filtros por fecha.
+- **Tus datos, más protegidos**: las copias de la base ya no incluyen la sesión de sincronización, y en Linux las carpetas de datos solo las puede leer su dueño.
+- **SQLite 3.55.0** (antes 3.53.2). En Windows necesita Vista o posterior.
+- **Desarrollo**: Code::Blocks compila con UCRT64, igual que el instalador; `ctest` pasa de 30 a **199** pruebas en 13 suites; y se suman ASan y UBSan en cada PR y una revisión semanal con Valgrind, cobertura, mutación y AFL++. El detalle completo está en [CHANGELOG.md](CHANGELOG.md).
 
 ## 🆕 Últimos Cambios (v4.8)
 
@@ -1047,7 +1063,10 @@ MiFutbolC/
 │   ├── LICENSE                                  # Licencia del proyecto
 │   ├── Manual_Usuario_MiFutbolC.md              # Manual de usuario (fuente Markdown)
 │   ├── manual_usuario.html                      # Manual de usuario (version HTML)
-│   └── Manual_Usuario_MiFutbolC.pdf             # Manual de usuario PDF
+│   ├── Manual_Usuario_MiFutbolC.pdf             # Manual de usuario PDF
+│   ├── CHANGELOG.md / CHANGELOG.pdf             # Cambios de cada versión
+│   ├── docs/testing/                            # Documentación de pruebas
+│   └── presentacion/                            # Diapositivas del proyecto (Slidev)
 │
 ├── 🏗️ DIRECTORIOS DE COMPILACIÓN
 │   ├── bin/                                     # Binarios compilados
@@ -1463,6 +1482,9 @@ El repositorio incluye documentación técnica y de usuario en formato Markdown 
 - [README.pdf](README.pdf): Versión PDF del README.
 - [Manual_Usuario_MiFutbolC.md](Manual_Usuario_MiFutbolC.md): Manual de usuario con flujos y pantallas (versión HTML en [manual_usuario.html](manual_usuario.html)).
 - [Manual_Usuario_MiFutbolC.pdf](Manual_Usuario_MiFutbolC.pdf): Manual de usuario en PDF.
+- [CHANGELOG.md](CHANGELOG.md): Cambios de cada versión (también en [PDF](CHANGELOG.pdf)).
+- [docs/testing/](docs/testing/TESTING_GUIDE.md): Cómo se prueba el proyecto y sus resultados.
+- [presentacion/](presentacion/slides.md): Presentación del proyecto en diapositivas, con [Slidev](https://github.com/slidevjs/slidev). Para verla (Node.js 22.22 o más): `cd presentacion`, `npm install` y `npm run dev`.
 
 Nota: Los PDF se generan a partir de los `.md` (por ejemplo con Pandoc) si necesitas regenerarlos.
 
@@ -1539,12 +1561,12 @@ void eliminar_elemento(int id);
 
 #### Pruebas Automatizadas
 
-La carpeta `tests/` tiene **25** pruebas unitarias (Unity) que `ctest` registra solas: pruebas de humo por módulo y pruebas sobre una base SQLite real (`db_integridad`, `clima_diferido`, `import`, `sync`, `borrados`, `estadisticas_clima`, `resumen_general`, `resumen_anio`, `partido_modificar` y los de Modificar/Eliminar). Detalle en [tests/README.md](tests/README.md).
+La carpeta `tests/` tiene **199** pruebas (Unity) en 13 suites, que `ctest` registra solas: unitarias, de integración sobre una base SQLite real, de base de datos, regresión, fallas simuladas, fuzzing, seguridad, memoria, concurrencia, carga, rendimiento, portabilidad y un recorrido de todos los menús. Trabajan en una carpeta aislada y no tocan los datos del usuario. Detalle en [tests/README.md](tests/README.md) y en [docs/testing/](docs/testing/TESTING_GUIDE.md).
 
 ```bash
-cmake --preset mingw-debug -DMIFUTBOLC_BUILD_TESTS=ON
-cmake --build --preset build-debug
-ctest --test-dir build/debug --output-on-failure
+cmake --preset mingw-release -DMIFUTBOLC_BUILD_TESTS=ON
+cmake --build --preset build-release
+ctest --test-dir build/release --output-on-failure
 ```
 
 #### Pruebas Manuales
@@ -1658,7 +1680,7 @@ Proyecto desarrollado como ejemplo educativo y de uso personal de programación 
 
 Referencial y sujeto a cambios:
 
-- **Archivos**: 88 archivos `.c` en la raíz, incluidas las bibliotecas SQLite, cJSON y pdfgen (los de `tests/` se cuentan aparte: 30 archivos de prueba más el runner `unity.c`).
+- **Archivos**: 89 archivos `.c` en la raíz, incluidas las bibliotecas SQLite, cJSON y pdfgen (los de `tests/` se cuentan aparte).
 - **Esquema**: `DB_VERSION_CURRENT = 19` y 51 índices `CREATE INDEX` en `db.c`.
 - **Duplicación**: alrededor del 2% de las líneas, según `duplications.json`.
 - **Calidad**: sin incidencias abiertas de fiabilidad ni de seguridad (`reliability-open.json`, `security-open.json`).

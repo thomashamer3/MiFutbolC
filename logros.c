@@ -481,7 +481,7 @@ static void mostrar_logro_individual(const Logro *logro, int estado, int progres
     }
     ui_printf_centered_line("%s%s %s%s", estilo(color), logro->nombre, estado_texto, estilo_fin());
     ui_printf_centered_line("%s", logro->descripcion);
-    ui_printf_centered_line(get_text("logros_progreso"), progreso, logro->objetivo);
+    ui_printf_centered_line("%s: %d/%d", get_text("logros_progreso"), progreso, logro->objetivo);
     barra_imprimir(porcentaje > 100.0 ? 100.0 : porcentaje, 30, color);
     ui_printf("\n");
 }

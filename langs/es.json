@@ -615,6 +615,11 @@
 
     "logros_listar": "Listar",
     "logros_vitrina": "Vitrina de Trofeos",
+    "logros_estado_no_iniciado": "[No iniciado]",
+    "logros_estado_en_progreso": "[En progreso]",
+    "logros_estado_completado": "[Completado]",
+    "logros_estado_desconocido": "[Desconocido]",
+    "logros_progreso": "Progreso",
 
     "tienda_crear": "Crear Tienda",
     "tienda_listar": "Listar Tiendas",

@@ -2,9 +2,11 @@
 
 Todos los cambios importantes de MiFutbolC se anotan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
-La última versión publicada es la 4.8.1.
+La última versión publicada es la 4.9.0.
 
 ## [Sin publicar]
+
+## [4.9.0] - 2026-12-30
 
 ### Agregado
 - **La lista de usuarios tiene copia de seguridad.** Al entrar se copia junto a las demás, en `Documentos\MiFutbolC\Backups\users.db`. Si la lista se pierde, la app ofrece recuperarla. Una cuenta eliminada a pedido no vuelve.
@@ -22,6 +24,8 @@ La última versión publicada es la 4.8.1.
 - **SQLite pasa de la 3.53.2 a la 3.55.0**, con correcciones de errores y mejoras de velocidad. Tus datos no cambian. En Windows necesita Vista o posterior.
 
 ### Corregido
+- **Logros muestra el estado y el progreso.** Salía `logros_progreso` y `logros_estado_completado` en lugar de "Progreso: 3/10" y "[Completado]".
+- **En inglés, el menú dice "Boots" y "Stores".** Botines y Tiendas aparecían en español.
 - **Exportar con poca memoria ya no da por bueno un archivo roto.** Podía quedar un JSON que solo decía `(null)`, o una planilla ODS o XLSX sin el comienzo, y decía "exportado"; en Linux la app se cerraba. Ahora avisa del error.
 - **Un archivo de recordatorios dañado ya no se pisa.** Agregar o importar uno nuevo guardaba solo ese y se perdían los anteriores; ahora avisa y no guarda.
 - **Un recordatorio que se repite puede quedar sin fecha de fin.** Apretar Enter ponía la fecha de hoy y dejaba de repetirse.
@@ -111,6 +115,9 @@ La última versión publicada es la 4.8.1.
 - **Exportar sin datos ya no deja memoria ocupada.** Pasaba con camisetas, equipos, torneos, temporadas y bienestar si no había nada que exportar o no se podía crear el archivo. Eran unos bytes por vez.
 
 ### Desarrollo
+- **Code::Blocks copia los idiomas junto al `.exe` en cada compilación.** `bin/Debug/langs` podía quedar viejo y el menú mostraba claves como `menu_racha`. `test_lang_flujos` comprueba que no falte ninguna clave en español ni en inglés.
+- **Presentación del proyecto en diapositivas.** La carpeta `presentacion/` explica con Slidev qué hace la app, cómo está construida y cómo se prueba. Se abre con `npm install` y `npm run dev`.
+- **Videos y documentación actualizados a la 4.9.** El README y el manual en HTML vuelven a coincidir con sus `.md`.
 - **Code::Blocks compila con UCRT64, igual que el instalador.** Con MinGW64 (`msvcrt`) cada letra era una escritura en la consola: listar camisetas tardaba unos 450 ms y ahora 9. Hay que copiar los archivos de `codeblocks/` como explica el README.
 - **El CI de Linux vuelve a pasar.** `test_arranque` abría la app varias veces en el mismo proceso y encontraba tomado el candado de la vez anterior; con ASan, `test_lang_flujos` no llegaba a simular la falla de lectura porque glibc cambia `fread` por `__fread_chk`.
 - **Los dos últimos avisos de fiabilidad de SonarCloud, resueltos.** Si faltaba memoria al listar las versiones para descargar, quedaban punteros ya liberados; nada los usaba.

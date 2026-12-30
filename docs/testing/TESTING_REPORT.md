@@ -6,6 +6,18 @@ Rama `test/ecosistema-calidad`, Windows 11, GCC 16.2, 2026-12-24. Todos los núm
 La cobertura, el fuzzing y la mutación se midieron antes de los PR #37 a #39, que quitaron unas 2.500 líneas sin uso. No
 se repitieron: esas cifras y la matriz corresponden a los commits que se indican.
 
+## Actualización del 2026-12-30 (versión 4.9.0)
+
+| Paso | Resultado | Dónde |
+|---|---|---|
+| Pruebas registradas | 199 en 13 suites; 197 sin carga ni rendimiento | Windows |
+| Cobertura en Windows | líneas 100 %, funciones 100 %, ramas 99,7 % | `master` después del PR #41 |
+| Cobertura en Linux | líneas 94,1 %, funciones 99,5 %, ramas 81,5 % | revisión semanal, `7958876` |
+| ASan, UBSan, LeakSanitizer, Valgrind, mutación, Mull y AFL++ | bien | revisión semanal, `7958876` |
+
+En Linux la cobertura es menor porque las pruebas internas (`test_interno_*`) solo se compilan en Windows. Lo que sigue
+es el informe original del 2026-12-24.
+
 ## Resultados
 
 | Paso | Resultado | Tiempo | Commit |
