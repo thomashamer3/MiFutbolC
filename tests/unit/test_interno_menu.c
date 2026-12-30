@@ -102,7 +102,7 @@ static void falso_estilo_iniciar(void)
 #define handle_user_name interno_handle_user_name
 #define create_filtered_menu interno_create_filtered_menu
 #define run_menu interno_run_menu
-#undef UNIT_TEST
+#undef UNIT_TEST // NOSONAR: compila la version de la app, sin los ganchos de prueba
 #include "../../menu.c"
 #define UNIT_TEST
 #undef ejecutar_menu

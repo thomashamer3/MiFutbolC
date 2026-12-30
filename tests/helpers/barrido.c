@@ -27,9 +27,12 @@ static int revisar(const Barrido *b, const char *falla, long n, MonoFin fin)
 
 static MonoFin correr(const Barrido *b)
 {
-    return b->guion ? mono_guion(b->accion, b->guion)
-           : mono_correr("Barrido", b->accion, b->semilla % 2 ? MONO_VALIDO : MONO_MIXTO,
-                         b->semilla, b->respuestas, NULL);
+    if (b->guion)
+    {
+        return mono_guion(b->accion, b->guion);
+    }
+    return mono_correr("Barrido", b->accion, b->semilla % 2 ? MONO_VALIDO : MONO_MIXTO,
+                       b->semilla, b->respuestas, NULL);
 }
 
 static int barrer_puntos(const Barrido *b, const char *falla, const Puntos *puntos, int desde,

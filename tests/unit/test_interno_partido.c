@@ -556,7 +556,11 @@ static void test_sincronizar_el_gasto_de_la_cancha(void)
 
 static void test_fechas_que_se_pueden_partir(void)
 {
-    int a, m, d, h, mi;
+    int a;
+    int m;
+    int d;
+    int h;
+    int mi;
     TEST_ASSERT_EQUAL_INT(0, parsear_solo_fecha(NULL, &a, &m, &d));
     TEST_ASSERT_EQUAL_INT(0, parsear_solo_fecha("N/A", &a, &m, &d));
     TEST_ASSERT_EQUAL_INT(0, parsear_solo_fecha("2025-03x10", &a, &m, &d));

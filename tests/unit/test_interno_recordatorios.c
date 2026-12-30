@@ -38,7 +38,15 @@ static int g_mktime;
 
 static time_t falso_mktime(struct tm *t)
 {
-    return FALLA(mktime) && --g_mktime == 0 ? (time_t)-1 : mktime(t);
+    if (FALLA(mktime))
+    {
+        g_mktime--;
+        if (g_mktime == 0)
+        {
+            return (time_t)-1;
+        }
+    }
+    return mktime(t);
 }
 
 static int falso_input_int_rango(const char *msg, int min, int max)
@@ -269,7 +277,9 @@ static void test_cada_opcion_de_edicion_pide_solo_lo_suyo(void)
     static const struct
     {
         const char *teclas;
-        int fecha, nota, tema;
+        int fecha;
+        int nota;
+        int tema;
     } casos[] = {{"1\n2\n\n", 1, 0, 0}, {"1\n3\n\n", 0, 1, 0}, {"1\n4\n1\n", 0, 0, 1},
                  {"1\n1\n\n\n1\n", 1, 1, 1}};
     for (int i = 0; i < 4; i++)
@@ -491,7 +501,8 @@ static void test_leer_fechas_de_los_dos_formatos(void)
     static const struct
     {
         const char *texto;
-        int hora, minuto;
+        int hora;
+        int minuto;
     } casos[] = {{"2024-03-05", 0, 0},       {"2024-03-05 07", 7, 0},  {"2024-03-05 07:09", 7, 9},
                  {"05/03/2024", 0, 0},       {"05/03/2024 07", 7, 0},  {"05/03/2024 07:09", 7, 9}};
     struct tm t;
@@ -541,6 +552,7 @@ static void test_un_partido_sin_datos_se_muestra_con_valores_neutros(void)
     g_falla = "prepare_partido_query";
     TEST_ASSERT_EQUAL_INT(1, add_partidos_to_items(&items, &cap, &n));
     TEST_ASSERT_EQUAL_UINT(1, n);
+    TEST_ASSERT_NOT_NULL(items);
     TEST_ASSERT_EQUAL_STRING("Cancha - ", items[0].titulo);
     TEST_ASSERT_EQUAL_STRING("Resultado:  ", items[0].detalle);
     TEST_ASSERT_EQUAL_STRING("", items[0].fechastr);

@@ -30,7 +30,8 @@ static int falso_env(const char *nombre, char *buf, size_t tam)
 {
     if (FALLA(env))
     {
-        if (g_env_quedan-- <= 0)
+        g_env_quedan--;
+        if (g_env_quedan < 0)
         {
             return 0;
         }
@@ -107,9 +108,13 @@ static int falso_pbkdf2(const unsigned char *pass, size_t pass_len, const unsign
 
 static int falso_leer_contrasena(const char *prompt, char *buf, int tam)
 {
-    if (FALLA(leer_contrasena) && g_pass_quedan-- <= 0)
+    if (FALLA(leer_contrasena))
     {
-        return 0;
+        g_pass_quedan--;
+        if (g_pass_quedan < 0)
+        {
+            return 0;
+        }
     }
     return leer_contrasena_no_vacia(prompt, buf, tam);
 }

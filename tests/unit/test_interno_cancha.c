@@ -22,7 +22,7 @@ static char *falso_setlocale(int categoria, const char *local)
 {
     if (FALLA(setlocale) && !local)
     {
-        return (char *)g_locale_fingido;
+        return (char *)g_locale_fingido; // NOSONAR: setlocale devuelve char *
     }
     return setlocale(categoria, local);
 }
@@ -81,7 +81,7 @@ static int falso_feof(FILE *f)
 #define sqlite3_exec falso_sqlite3_exec
 #define consola_soporta_unicode falso_consola_soporta_unicode
 #define setlocale falso_setlocale
-#undef feof
+#undef feof // NOSONAR: en algunos compiladores es una macro
 #define feof falso_feof
 #define app_fclose_escritura falso_app_fclose_escritura
 #define pdf_append_page falso_pdf_append_page
@@ -169,7 +169,7 @@ static void test_numeros_con_punto_decimal_sin_depender_del_idioma(void)
     g_locale_fingido = NULL;
     TEST_ASSERT_EQUAL_INT(0, parse_double_c_locale("1.5", &v));
     TEST_ASSERT_EQUAL_DOUBLE(0.0, v);
-    g_locale_fingido = "";
+    g_locale_fingido = ""; // NOSONAR: falso positivo, la asercion anterior no corta la prueba
     TEST_ASSERT_EQUAL_INT(1, parse_double_c_locale("1.5", &v));
     TEST_ASSERT_EQUAL_DOUBLE(1.5, v);
 }
@@ -911,7 +911,7 @@ static void fila(void)
 
 static void test_una_fila_sin_nombre(void)
 {
-    CanchaListadoCtx sin_separador = {0};
+    static CanchaListadoCtx sin_separador; /* g_lista la sigue apuntando al salir */
     CanchaListadoCtx *ctxs[] = {NULL, &sin_separador};
     for (int i = 0; i < 2; i++)
     {

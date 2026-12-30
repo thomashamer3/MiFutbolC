@@ -680,6 +680,7 @@ static int merge_and_save_reminders(Reminder *newarr, int new_count)
     Reminder *exist = load_reminders(&exist_count);
     if (exist_count < 0)
     {
+        free(exist);
         return 0;
     }
 

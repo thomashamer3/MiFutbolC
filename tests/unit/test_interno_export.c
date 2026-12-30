@@ -265,7 +265,8 @@ static void test_lo_que_no_esta_cargado_no_va_al_telefono(void)
     char consulta[512] = "SELECT NULL";
     for (int i = 1; i < 47; i++)
     {
-        strcat(consulta, ",NULL");
+        size_t largo = strlen(consulta);
+        snprintf(consulta + largo, sizeof(consulta) - largo, ",NULL");
     }
     char completa[512];
     snprintf(completa, sizeof(completa), "%s,'b','e'", consulta);

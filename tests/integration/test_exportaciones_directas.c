@@ -2,9 +2,11 @@
  * los datos sembrados. */
 #include "helpers/entorno.h"
 #include "helpers/mono.h"
+#include "mocks/mock_memoria.h"
 #include "cJSON.h"
 #include "export_bienestar.h"
 #include "export_calendario.h"
+#include "export_camisetas.h"
 #include "export_carrera.h"
 #include "export_colecciones.h"
 #include "export_equipo.h"
@@ -20,6 +22,15 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+#ifdef _WIN32
+#include <direct.h>
+#define crear_dir(ruta) _mkdir(ruta)
+#else
+#include <sys/stat.h>
+#include <unistd.h>
+#define crear_dir(ruta) mkdir(ruta, 0700)
+#endif
 
 typedef struct
 {
@@ -112,12 +123,36 @@ static void test_cada_exportacion_escribe_su_archivo(void)
     }
 }
 
+static void exportar_sin_fugas(void (*accion)(void), const char *nombre)
+{
+    mock_memoria_vigilar(1);
+    accion();
+    long vivos = mock_memoria_vivos(NULL, NULL);
+    mock_memoria_vigilar(0);
+    TEST_ASSERT_EQUAL_INT_MESSAGE(0, vivos, nombre);
+}
+
 static void test_sin_datos_no_falla(void)
 {
     for (int i = 0; i < CANTIDAD; i++)
     {
-        EXPORTACIONES[i].accion();
+        exportar_sin_fugas(EXPORTACIONES[i].accion, EXPORTACIONES[i].archivo);
     }
+    exportar_sin_fugas(exportar_camisetas_all, "camisetas (todos)");
+    exportar_sin_fugas(exportar_camisetas_json, "camisetas.json");
+}
+
+/* Una carpeta con el nombre del archivo impide crearlo. */
+static void test_sin_poder_crear_el_archivo_no_hay_fugas(void)
+{
+    char ruta[1300];
+    TEST_ASSERT_TRUE(entorno_sembrar(5));
+    snprintf(ruta, sizeof(ruta), "%s/camisetas.json", get_export_dir());
+    remove(ruta);
+    TEST_ASSERT_EQUAL_INT(0, crear_dir(ruta));
+    exportar_sin_fugas(exportar_camisetas_json, "camisetas.json");
+    exportar_sin_fugas(exportar_camisetas_all, "camisetas (todos)");
+    TEST_ASSERT_EQUAL_INT(0, rmdir(ruta));
 }
 
 static int g_planillas;
@@ -150,12 +185,14 @@ static void test_cada_planilla_escribe_su_archivo(void)
 
 int main(void)
 {
+    mock_memoria_iniciar();
     if (!entorno_abrir("exportaciones_directas"))
     {
         return 1;
     }
     UNITY_BEGIN();
     RUN_TEST(test_sin_datos_no_falla);
+    RUN_TEST(test_sin_poder_crear_el_archivo_no_hay_fugas);
     RUN_TEST(test_cada_exportacion_escribe_su_archivo);
     RUN_TEST(test_cada_planilla_escribe_su_archivo);
     entorno_cerrar();

@@ -74,7 +74,7 @@ static const char *texto(const char *nombre)
     return entorno_texto(sql);
 }
 
-/* Todo lo que un cambio podria tocar, en una linea. */
+/* Los datos que un cambio podria tocar, en una linea. */
 static const char *foto(void)
 {
     return texto("quote(cancha_id)||quote(fecha_hora)||quote(goles)||quote(asistencias)||"
@@ -424,7 +424,7 @@ static void test_limites_de_la_temperatura(void)
     TEST_ASSERT_EQUAL_INT(60, campo("temperatura_c"));
 }
 
-/* --------------------------------------------------------- todo el partido */
+/* --------------------------------------------------------- el partido entero */
 
 static void cargar_sin_destino(void)
 {

@@ -106,7 +106,7 @@ static void test_las_clausulas_no_se_salen_del_buffer(void)
     memset(d, 'a', sizeof(d));
     partido_listado_append_clause(d, 8, "x");
     TEST_ASSERT_EACH_EQUAL_CHAR('a', d, sizeof(d));
-    strcpy(d, "abcdef");
+    snprintf(d, sizeof(d), "%s", "abcdef");
     partido_listado_append_clause(d, 8, "xy");
     TEST_ASSERT_EQUAL_STRING("abcdefx", d);
 }
@@ -170,7 +170,7 @@ static void mostrar_fuera_de_rango(void)
     g_res = partido_listado_mostrar_pagina_actual(g_a, 5, 3, 0, &g_f);
 }
 
-/* Un LIMIT negativo en SQLite trae todo: se recorta a cero. */
+/* Un LIMIT negativo en SQLite no limita nada: se recorta a cero. */
 static void test_una_pagina_mas_alla_del_final_no_muestra_nada(void)
 {
     sembrar(3);
@@ -227,7 +227,8 @@ static void rango_con_tope(void)
 
 static void test_un_rango_no_puede_superar_la_diferencia_maxima(void)
 {
-    g_a = g_b = 77;
+    g_a = 77;
+    g_b = 77;
     mono_guion(rango_sin_minimo_de_salida, "1\n2\n");
     TEST_ASSERT_EQUAL_INT(77, g_a);
     TEST_ASSERT_EQUAL_INT(77, g_b);

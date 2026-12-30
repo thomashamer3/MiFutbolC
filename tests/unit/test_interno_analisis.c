@@ -118,9 +118,15 @@ static const char *mensaje(double goles, double rendimiento)
     g_ultimos.avg_goles = goles;
     g_ultimos.avg_rendimiento = rendimiento;
     mono_guion(motivar, "");
-    return contiene("racha ascendente") ? "sube"
-           : contiene("No te desanimes") ? "baja"
-           : contiene("manteniendo el nivel") ? "igual" : "?";
+    if (contiene("racha ascendente"))
+    {
+        return "sube";
+    }
+    if (contiene("No te desanimes"))
+    {
+        return "baja";
+    }
+    return contiene("manteniendo el nivel") ? "igual" : "?";
 }
 
 static void test_mensaje_segun_la_diferencia(void)

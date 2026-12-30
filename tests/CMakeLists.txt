@@ -34,7 +34,7 @@ set(WRAP malloc calloc realloc strdup free fgets getchar exit ejecutar_menu
 if(WIN32)
     list(APPEND WRAP _mkdir _localtime64_s)
 else()
-    list(APPEND WRAP mkdir getc __fgets_chk tcgetattr posix_spawnp sleep usleep fsync fdatasync)
+    list(APPEND WRAP mkdir getc __fgets_chk __fread_chk tcgetattr posix_spawnp sleep usleep fsync fdatasync)
 endif()
 list(TRANSFORM WRAP PREPEND "-Wl,--wrap=")
 

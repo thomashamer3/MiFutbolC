@@ -20,6 +20,11 @@ static int g_pedidos;
 
 static void arrancar(void)
 {
+#ifndef _WIN32
+    /* La app lo suelta con atexit, y aca el proceso sigue: el arranque anterior
+     * dejo el candado tomado. */
+    release_single_instance_lock();
+#endif
     g_salida = app_main();
 }
 

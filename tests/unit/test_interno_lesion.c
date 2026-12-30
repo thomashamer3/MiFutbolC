@@ -18,7 +18,7 @@ static int falso_feof(FILE *f)
     return g_cortada ? 1 : feof(f);
 }
 
-#undef feof
+#undef feof // NOSONAR: en algunos compiladores es una macro
 #define feof falso_feof
 #include "../../lesion.c" // NOSONAR: es la forma de llegar a sus funciones static
 #undef feof

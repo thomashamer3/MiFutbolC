@@ -16,7 +16,7 @@ static const char *falso_get_export_dir(void)
 
 #define get_export_dir falso_get_export_dir
 /* El menu de presupuestos de verdad solo se compila sin UNIT_TEST. */
-#undef UNIT_TEST
+#undef UNIT_TEST // NOSONAR: compila la version de la app, sin los ganchos de prueba
 #include "../../financiamiento.c" // NOSONAR: es la forma de llegar a sus funciones static
 #undef get_export_dir
 
@@ -368,7 +368,7 @@ static void test_leer_una_transaccion_sin_item(void)
     entorno_sql("INSERT INTO financiamiento(id, fecha, tipo, categoria, descripcion, monto) "
                 "VALUES(1, '2020-01-01', 1, 2, 'cuota', 9)");
     TEST_ASSERT_EQUAL_INT(0, obtener_transaccion_por_id(1, NULL));
-    strcpy(g_t.item_especifico, "viejo");
+    snprintf(g_t.item_especifico, sizeof(g_t.item_especifico), "%s", "viejo");
     TEST_ASSERT_EQUAL_INT(1, obtener_transaccion_por_id(1, &g_t));
     TEST_ASSERT_EQUAL_STRING("", g_t.item_especifico);
 }

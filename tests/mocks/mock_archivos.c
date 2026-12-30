@@ -110,6 +110,19 @@ static errno_t __cdecl mock_fopen_s(FILE **f, const char *ruta, const char *modo
 }
 void *__imp_fopen_s = (void *)&mock_fopen_s;
 #else
+/* Con _FORTIFY_SOURCE, glibc llama a esta en lugar de fread si no puede probar que entra. */
+size_t __real___fread_chk(void *p, size_t lugar, size_t tam, size_t n, FILE *f);
+
+size_t __wrap___fread_chk(void *p, size_t lugar, size_t tam, size_t n, FILE *f)
+{
+    if (TOCA_FALLAR())
+    {
+        (void)fputc('x', f);
+        return 0;
+    }
+    return __real___fread_chk(p, lugar, tam, n, f);
+}
+
 int __real_mkdir(const char *ruta, mode_t modo);
 
 int __wrap_mkdir(const char *ruta, mode_t modo)

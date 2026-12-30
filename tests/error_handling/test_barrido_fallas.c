@@ -49,14 +49,12 @@ static void base_sembrada(void)
     {
         return;
     }
-    if ((!db && !entorno_base_limpia()) || !copiar_base(db, g_copia))
+    /* Una accion pudo dejar otra base, o ninguna: se empieza de nuevo. */
+    if (((!db && !entorno_base_limpia()) || !copiar_base(db, g_copia)) &&
+            (!entorno_base_limpia() || !copiar_base(db, g_copia)))
     {
-        /* Una accion pudo dejar otra base, o ninguna: se empieza de nuevo. */
-        if (!entorno_base_limpia() || !copiar_base(db, g_copia))
-        {
-            fprintf(stderr, "no se pudo recrear la base: %s\n", sqlite3_errmsg(db));
-            abort();
-        }
+        fprintf(stderr, "no se pudo recrear la base: %s\n", sqlite3_errmsg(db));
+        abort();
     }
     entorno_fijar_descriptores();
     sembrada = db;

@@ -93,8 +93,8 @@ static void comprobar_rechazo(const char *metodo, const char *url, const char *t
 
 static void test_no_se_pide_una_direccion_o_un_token_peligrosos(void)
 {
-    static const char *const urls[] = {NULL, "", "ftp://x", "http://a\"b", "http://a\\b", "http://a\nb",
-        "http://a\x7f", "http://a\x1f"};
+    static const char *const urls[] = {NULL, "", "ftp://x", "http://a\"b", "http://a\\b", "http://a\nb", // NOSONAR: la prueba no sale a la red
+        "http://a\x7f", "http://a\x1f"}; // NOSONAR: la prueba no sale a la red
     for (size_t i = 0; i < sizeof(urls) / sizeof(urls[0]); i++)
     {
         comprobar_rechazo("GET", urls[i], NULL, "URL de servidor invalida");
@@ -453,7 +453,7 @@ static void test_el_servidor_se_toma_del_entorno_si_no_hay_otro(void)
     TEST_ASSERT_EQUAL_STRING("yo@entorno", valor);
 
     /* Lo que el usuario ya eligio manda. */
-    sync_config_set("url_local", "http://mio");
+    sync_config_set("url_local", "http://mio"); // NOSONAR: la prueba no sale a la red
     sync_config_set("email", "yo@mio");
     TEST_ASSERT_EQUAL_INT(1, sync_init_db());
     sync_config_get("url_local", valor, sizeof(valor));
@@ -495,7 +495,7 @@ static void test_la_cola_se_compacta_al_abrir(void)
         encolar("NULL", "pendiente");
         long long antes = entorno_entero("SELECT COUNT(*) FROM sync_dirty");
         mock_base_fallar_sql(pasos[i]);
-        sync_init_db();
+        (void)sync_init_db();
         mock_base_fallar_sql(NULL);
         TEST_ASSERT_EQUAL_INT((int)antes, (int)entorno_entero("SELECT COUNT(*) FROM sync_dirty"));
     }
@@ -542,7 +542,7 @@ static void test_base_ocupada_en_cada_paso(void)
         int ok = acciones[i]();
         mock_base_fallar(0, 0);
         TEST_ASSERT_EQUAL_INT_MESSAGE(0, ok, paso);
-        if (acciones[i] != sync_init_db && acciones[i] != marcar_vacios && acciones[i] != ejecutar_sql)
+        if (acciones[i] != &sync_init_db && acciones[i] != &marcar_vacios && acciones[i] != &ejecutar_sql)
         {
             mock_base_fallar(2, 0);
             ok = acciones[i]();

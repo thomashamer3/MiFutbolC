@@ -18,7 +18,15 @@ static int g_calloc_falla_en;
 
 static int falso_fseek(FILE *f, long desde, int origen)
 {
-    return (FALLA(fseek) && --g_fseek_falla_en == 0) ? -1 : fseek(f, desde, origen);
+    if (FALLA(fseek))
+    {
+        g_fseek_falla_en--;
+        if (g_fseek_falla_en == 0)
+        {
+            return -1;
+        }
+    }
+    return fseek(f, desde, origen);
 }
 
 static long falso_ftell(FILE *f)
@@ -39,7 +47,15 @@ static void *falso_malloc(size_t n)
 
 static void *falso_calloc(size_t n, size_t tam)
 {
-    return (FALLA(calloc) && --g_calloc_falla_en == 0) ? NULL : calloc(n, tam);
+    if (FALLA(calloc))
+    {
+        g_calloc_falla_en--;
+        if (g_calloc_falla_en == 0)
+        {
+            return NULL;
+        }
+    }
+    return calloc(n, tam);
 }
 
 static const char *falso_get_import_dir(void)
@@ -229,10 +245,9 @@ static void test_una_coleccion_que_no_se_puede_guardar(void)
 
 static void test_botines_y_accesorios_importados_no_se_repiten(void)
 {
-    int id = guardar_item_inventario_importado(INV_TIPO_BOTINES, "Predator", 1, 10.5, "2024-01-01", 0, NULL, 0);
+    int id = guardar_item_inventario_importado(&(ItemImportado){INV_TIPO_BOTINES, "Predator", 1, 10.5, "2024-01-01", 0}, NULL, 0);
     TEST_ASSERT_TRUE(id > 0);
-    TEST_ASSERT_EQUAL_INT(id, guardar_item_inventario_importado(INV_TIPO_BOTINES, "Predator", 1, 10.5,
-                          "2024-01-01", 0, NULL, 0));
+    TEST_ASSERT_EQUAL_INT(id, guardar_item_inventario_importado(&(ItemImportado){INV_TIPO_BOTINES, "Predator", 1, 10.5, "2024-01-01", 0}, NULL, 0));
     TEST_ASSERT_EQUAL_INT(1, numero("SELECT COUNT(*) FROM inventario_item"));
     TEST_ASSERT_EQUAL_STRING("Predator|1|10.5|2024-01-01",
                              entorno_texto("SELECT nombre||'|'||estado||'|'||valor||'|'||fecha_compra "
@@ -284,15 +299,15 @@ static void test_una_camiseta_importada_tiene_que_existir(void)
     TEST_ASSERT_EQUAL_INT(0, numero("SELECT COUNT(*) FROM inventario_item"));
     entorno_sql("DROP TRIGGER no_item");
 
-    int id = guardar_item_inventario_importado(INV_TIPO_CAMISETA, "", 7, 5, NULL, 3, NULL, 0);
+    int id = guardar_item_inventario_importado(&(ItemImportado){INV_TIPO_CAMISETA, "", 7, 5, NULL, 3}, NULL, 0);
     TEST_ASSERT_TRUE(id > 0);
-    TEST_ASSERT_EQUAL_INT(id, guardar_item_inventario_importado(1, "", 1, 9, "2024-02-02", 3, NULL, 0));
+    TEST_ASSERT_EQUAL_INT(id, guardar_item_inventario_importado(&(ItemImportado){1, "", 1, 9, "2024-02-02", 3}, NULL, 0));
     TEST_ASSERT_EQUAL_STRING("1|9.0|2024-02-02",
                              entorno_texto("SELECT estado||'|'||valor||'|'||fecha_compra FROM inventario_item"));
-    TEST_ASSERT_EQUAL_INT(0, guardar_item_inventario_importado(0, "x", 0, 0, "", 0, NULL, 0));
-    TEST_ASSERT_EQUAL_INT(0, guardar_item_inventario_importado(4, "x", 0, 0, "", 0, NULL, 0));
+    TEST_ASSERT_EQUAL_INT(0, guardar_item_inventario_importado(&(ItemImportado){0, "x", 0, 0, "", 0}, NULL, 0));
+    TEST_ASSERT_EQUAL_INT(0, guardar_item_inventario_importado(&(ItemImportado){4, "x", 0, 0, "", 0}, NULL, 0));
     TEST_ASSERT_EQUAL_INT(1, numero("SELECT COUNT(*) FROM inventario_item"));
-    TEST_ASSERT_TRUE(guardar_item_inventario_importado(INV_TIPO_ACCESORIO, "x", 0, 0, "", 0, NULL, 0) > 0);
+    TEST_ASSERT_TRUE(guardar_item_inventario_importado(&(ItemImportado){INV_TIPO_ACCESORIO, "x", 0, 0, "", 0}, NULL, 0) > 0);
     TEST_ASSERT_EQUAL_INT(2, numero("SELECT COUNT(*) FROM inventario_item"));
 }
 
@@ -458,10 +473,12 @@ static void test_un_backup_que_no_se_termina_de_escribir_se_avisa(void)
 
 /* ---------------- pantallas ---------------- */
 
-static int g_id, g_res;
+static int g_id;
+static int g_res;
 static char g_nombre[32];
 static size_t g_tam;
-static int g_sin_id, g_sin_nombre;
+static int g_sin_id;
+static int g_sin_nombre;
 
 static void pantalla_elegir(void)
 {
@@ -473,7 +490,8 @@ static void test_elegir_coleccion_con_o_sin_donde_guardarla(void)
 {
     entorno_sql("INSERT INTO coleccion(id, nombre) VALUES(4, 'Mia')");
     g_id = 0;
-    g_sin_id = g_sin_nombre = 0;
+    g_sin_id = 0;
+    g_sin_nombre = 0;
     g_tam = sizeof(g_nombre);
     snprintf(g_nombre, sizeof(g_nombre), "antes");
     mono_guion(pantalla_elegir, "0\n");
@@ -490,7 +508,8 @@ static void test_elegir_coleccion_con_o_sin_donde_guardarla(void)
     TEST_ASSERT_EQUAL_INT(1, g_res);
     TEST_ASSERT_EQUAL_STRING("antes", g_nombre);
 
-    g_sin_id = g_sin_nombre = 1;
+    g_sin_id = 1;
+    g_sin_nombre = 1;
     g_tam = sizeof(g_nombre);
     g_id = 0;
     mono_guion(pantalla_elegir, "4\n");

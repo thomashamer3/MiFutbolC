@@ -43,10 +43,14 @@ static int g_saltear;
 /* Un fopen_s que dice que abrio y no da nada. */
 static errno_t falso_fopen_s(FILE **f, const char *ruta, const char *modo)
 {
-    if (FALLA(fopen_s) && g_saltear-- <= 0)
+    if (FALLA(fopen_s))
     {
-        *f = NULL;
-        return 0;
+        g_saltear--;
+        if (g_saltear < 0)
+        {
+            *f = NULL;
+            return 0;
+        }
     }
     return fopen_s(f, ruta, modo);
 }
@@ -105,14 +109,14 @@ static BOOL falso_GetExitCodeProcess(HANDLE h, DWORD *codigo)
     return FALLA(GetExitCodeProcess) ? FALSE : GetExitCodeProcess(h, codigo);
 }
 
-static char *falso_getenv(const char *nombre)
+static char *falso_getenv(const char *nombre) // NOSONAR: la usa utils.c por el #define
 {
     static char vacia[1];
-    return FALLA(getenv) ? vacia : getenv(nombre);
+    return FALLA(getenv) ? vacia : getenv(nombre); // NOSONAR: solo lectura
 }
 
 /* sscanf lee un numero que no entra en un double. */
-static int leer_infinito(const char *formato, ...)
+static int leer_infinito(const char *formato, ...) // NOSONAR: la usa utils.c por el #define
 {
     va_list args;
     va_start(args, formato);
@@ -124,7 +128,7 @@ static int leer_infinito(const char *formato, ...)
 
 static int g_escritos;
 
-static int falso_snprintf(char *b, size_t tam, const char *formato, ...)
+static int falso_snprintf(char *b, size_t tam, const char *formato, ...) // NOSONAR: misma firma que snprintf
 {
     va_list args;
     va_start(args, formato);
@@ -173,8 +177,9 @@ static const char *falso_get_images_dir(void)
 #define GetExitCodeProcess falso_GetExitCodeProcess
 #define get_images_dir falso_get_images_dir
 #define getenv falso_getenv
-#define sscanf(texto, ...) \
-    (FALLA(sscanf) ? leer_infinito(__VA_ARGS__) : sscanf(texto, __VA_ARGS__))
+/* Los formatos son los de utils.c: todos leen numeros, ninguno un texto. */
+#define sscanf(texto, ...) /* Flawfinder: ignore */ \
+    (FALLA(sscanf) ? leer_infinito(__VA_ARGS__) : sscanf(texto, __VA_ARGS__)) /* Flawfinder: ignore */
 #define snprintf falso_snprintf
 #define SearchPathA falso_SearchPathA
 #define MoveFileExA falso_MoveFileExA
@@ -206,7 +211,8 @@ static const char *archivo(const char *nombre, const char *datos, size_t largo)
 {
     static char ruta[4][1100];
     static int turno;
-    char *r = ruta[turno = (turno + 1) % 4];
+    turno = (turno + 1) % 4;
+    char *r = ruta[turno];
     snprintf(r, sizeof(ruta[0]), "%s\\%s", mock_sandbox(), nombre);
     if (datos)
     {
@@ -458,7 +464,7 @@ static void test_textos_sin_lugar_o_sin_dato(void)
     uppercase_ascii(NULL, b, sizeof(b));
     TEST_ASSERT_EQUAL_STRING("", b);
 
-    strcpy(b, "antes");
+    snprintf(b, sizeof(b), "%s", "antes");
     TEST_ASSERT_EQUAL_INT(0, utils_get_env_var_copy(NULL, b, sizeof(b)));
     TEST_ASSERT_EQUAL_INT(0, utils_get_env_var_copy("PATH", NULL, sizeof(b)));
     TEST_ASSERT_EQUAL_INT(0, utils_get_env_var_copy("PATH", b, 0));
@@ -468,7 +474,7 @@ static void test_textos_sin_lugar_o_sin_dato(void)
     g_falla = NULL;
     TEST_ASSERT_EQUAL_STRING("", b);
     TEST_ASSERT_EQUAL_INT(1, utils_get_env_var_copy("PATH", b, sizeof(b)));
-    strcpy(b, "antes");
+    snprintf(b, sizeof(b), "%s", "antes");
     sanitizar_ascii_basico("x", NULL, sizeof(b));
     sanitizar_ascii_basico("x", b, 0);
     html_escape_a(NULL, sizeof(b), "x");
@@ -484,7 +490,7 @@ static void test_textos_sin_lugar_o_sin_dato(void)
     TEST_ASSERT_EQUAL_STRING("", b);
     trim_whitespace(NULL);
     secure_zero(NULL, 4);
-    strcpy(b, "antes");
+    snprintf(b, sizeof(b), "%s", "antes");
     secure_zero(b, 0);
     TEST_ASSERT_EQUAL_STRING("antes", b);
 }
@@ -624,7 +630,7 @@ static void test_numeros_con_coma_o_punto(void)
     TEST_ASSERT_EQUAL_STRING("", salida);
     process_numeric_input(NULL, NULL, sizeof(salida));
     process_numeric_input("1", NULL, sizeof(salida));
-    strcpy(salida, "x");
+    snprintf(salida, sizeof(salida), "%s", "x");
     process_numeric_input("1", salida, 0);
     process_numeric_input(NULL, salida, 0);
     TEST_ASSERT_EQUAL_STRING("x", salida);
@@ -691,7 +697,7 @@ static void test_leer_del_teclado(void)
 
     /* Una respuesta mas larga que el lugar llega sin el Enter. */
     char larga[400];
-    memset(larga, 's', sizeof(larga) - 2);
+    memset(larga, 's', sizeof(larga) - 2); // NOSONAR: falso positivo, la asercion anterior no corta la prueba
     larga[sizeof(larga) - 2] = '\n';
     larga[sizeof(larga) - 1] = '\0';
     mono_guion(preguntar, larga);
@@ -877,9 +883,11 @@ static void test_linea_de_ordenes(void)
     {
         size_t pos = 0;
         int ok = 1;
-        for (int i = 0; i < 7 && ok; i++)
+        int i = 0;
+        while (i < 7 && ok)
         {
             ok = app_proceso_agregar_arg(linea, tam, &pos, args[i]);
+            i++;
         }
         TEST_ASSERT_EQUAL_INT(tam == sizeof(linea), ok);
         if (ok)
@@ -930,10 +938,12 @@ static void test_procesos(void)
     /* Termina solo: el codigo se puede volver a pedir. */
     TEST_ASSERT_TRUE(app_proceso_iniciar(salir, &p));
     int estado = 0;
-    for (int i = 0; i < 500 && estado == 0; i++)
+    int i = 0;
+    while (i < 500 && estado == 0)
     {
         estado = app_proceso_estado(&p, NULL);
         Sleep(10);
+        i++;
     }
     TEST_ASSERT_EQUAL_INT(1, estado);
     TEST_ASSERT_EQUAL_INT(1, app_proceso_estado(&p, &codigo));
@@ -1243,7 +1253,7 @@ static void test_elegir_un_archivo(void)
     TEST_ASSERT_FALSE(app_select_existing_file(ruta, 5, "", "", ""));
     TEST_ASSERT_TRUE(app_select_existing_file(ruta, sizeof(ruta), "", "", NULL));
     TEST_ASSERT_EQUAL_STRING(foto, ruta);
-    snprintf(usuario, sizeof(usuario), "%s", getenv("USERPROFILE"));
+    snprintf(usuario, sizeof(usuario), "%s", getenv("USERPROFILE")); // NOSONAR: solo lectura
     _putenv_s("USERPROFILE", "");
     TEST_ASSERT_TRUE(app_select_existing_file(ruta, sizeof(ruta), "", "", "\\Pictures"));
     _putenv_s("USERPROFILE", usuario);

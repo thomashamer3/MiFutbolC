@@ -8,8 +8,15 @@
 
 #include "../../pbkdf2_sha256.c" // NOSONAR: es la forma de llegar a sus funciones static
 
-void setUp(void) {}
-void tearDown(void) {}
+void setUp(void)
+{
+    /* Unity la pide; estas pruebas no preparan nada. */
+}
+
+void tearDown(void)
+{
+    /* Unity la pide; estas pruebas no dejan nada. */
+}
 
 static void comprobar_hex(const char *esperado, const unsigned char *datos, size_t n)
 {

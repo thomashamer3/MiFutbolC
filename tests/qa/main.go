@@ -199,7 +199,7 @@ func (c *corrida) construir(build string, entorno []string, objetivos ...string)
 }
 
 var (
-	reTotal  = regexp.MustCompile(`(\d+)% tests passed, (\d+) tests? failed out of (\d+)`)
+	reTotal  = regexp.MustCompile(`(\d+)% tests passed(?:, (\d+) tests? failed)? out of (\d+)`)
 	reUnity  = regexp.MustCompile(`(?m)^\d+ Tests \d+ Failures ([1-9]\d*) Ignored`)
 	reFallas = regexp.MustCompile(`(?m)^\s+\d+ - (\S+) \((.*?)\)`)
 )

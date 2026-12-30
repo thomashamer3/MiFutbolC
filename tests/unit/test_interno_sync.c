@@ -25,8 +25,9 @@ static int g_conservo_local;
 
 static int fase_falsa(void)
 {
-    return g_total_fases < 4 && g_fases[g_total_fases] ? g_fases[g_total_fases++]
-           : (g_total_fases++, 1);
+    int fase = g_total_fases;
+    g_total_fases++;
+    return fase >= 0 && fase < 4 && g_fases[fase] ? g_fases[fase] : 1;
 }
 
 static int falso_bajar(const char *base, const SyncConfig *cfg, SyncResultado *res)
@@ -267,7 +268,7 @@ static void test_renovar_la_sesion_sin_datos(void)
     snprintf(cfg.token, sizeof(cfg.token), "viejo");
     TEST_ASSERT_EQUAL_INT(0, sync_refrescar_token(&cfg));
     cfg.token[0] = '\0';
-    snprintf(cfg.servidor_activo, sizeof(cfg.servidor_activo), "http://a");
+    snprintf(cfg.servidor_activo, sizeof(cfg.servidor_activo), "http://a"); // NOSONAR: la prueba no sale a la red
     TEST_ASSERT_EQUAL_INT(0, sync_refrescar_token(&cfg));
     TEST_ASSERT_EQUAL_INT(0, g_pedidos);
     snprintf(cfg.token, sizeof(cfg.token), "viejo");
@@ -291,22 +292,22 @@ static void test_orden_de_los_servidores_sin_repetir(void)
     TEST_ASSERT_EQUAL_INT(0, total);
 
     snprintf(cfg.servidor_activo, sizeof(cfg.servidor_activo), "a\"b");
-    snprintf(cfg.url_local, sizeof(cfg.url_local), "http://l");
-    snprintf(cfg.url_remota, sizeof(cfg.url_remota), "http://r");
+    snprintf(cfg.url_local, sizeof(cfg.url_local), "http://l"); // NOSONAR: la prueba no sale a la red
+    snprintf(cfg.url_remota, sizeof(cfg.url_remota), "http://r"); // NOSONAR: la prueba no sale a la red
     TEST_ASSERT_EQUAL_INT(1, sync_servidores(&cfg, s, &total));
     TEST_ASSERT_EQUAL_INT(2, total);
     TEST_ASSERT_EQUAL_STRING("http://l", s[0]);
     TEST_ASSERT_EQUAL_STRING("http://r", s[1]);
 
     /* El activo va primero y no entran mas de dos. */
-    snprintf(cfg.servidor_activo, sizeof(cfg.servidor_activo), "http://x");
+    snprintf(cfg.servidor_activo, sizeof(cfg.servidor_activo), "http://x"); // NOSONAR: la prueba no sale a la red
     TEST_ASSERT_EQUAL_INT(1, sync_servidores(&cfg, s, &total));
     TEST_ASSERT_EQUAL_INT(2, total);
     TEST_ASSERT_EQUAL_STRING("http://x", s[0]);
     TEST_ASSERT_EQUAL_STRING("http://l", s[1]);
 
-    snprintf(cfg.servidor_activo, sizeof(cfg.servidor_activo), "http://l");
-    snprintf(cfg.url_remota, sizeof(cfg.url_remota), "http://l/");
+    snprintf(cfg.servidor_activo, sizeof(cfg.servidor_activo), "http://l"); // NOSONAR: la prueba no sale a la red
+    snprintf(cfg.url_remota, sizeof(cfg.url_remota), "http://l/"); // NOSONAR: la prueba no sale a la red
     TEST_ASSERT_EQUAL_INT(1, sync_servidores(&cfg, s, &total));
     TEST_ASSERT_EQUAL_INT(1, total);
 }

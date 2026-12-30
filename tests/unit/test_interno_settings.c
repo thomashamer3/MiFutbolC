@@ -28,9 +28,13 @@ static int g_fseek;
 
 static int falso_fseek(FILE *f, long pos, int desde)
 {
-    if (FALLA(fseek) && --g_fseek == 0)
+    if (FALLA(fseek))
     {
-        return -1;
+        g_fseek--;
+        if (g_fseek == 0)
+        {
+            return -1;
+        }
     }
     return fseek(f, pos, desde);
 }
@@ -45,7 +49,7 @@ static size_t falso_fread(void *destino, size_t tam, size_t n, FILE *f)
 static INT_PTR g_runas;
 static char g_verbos[64];
 
-static HINSTANCE falso_ShellExecuteA(HWND h, LPCSTR verbo, LPCSTR archivo, LPCSTR param, LPCSTR dir,
+static HINSTANCE falso_ShellExecuteA(HWND h, LPCSTR verbo, LPCSTR archivo, LPCSTR param, LPCSTR dir, // NOSONAR: la firma es la de Windows
                                      INT mostrar)
 {
     (void)h, (void)archivo, (void)param, (void)dir, (void)mostrar;
@@ -85,7 +89,7 @@ static int falso_ruta_temporal(char *ruta, size_t tam)
     return FALLA(app_ruta_temporal) ? 0 : app_ruta_temporal(ruta, tam);
 }
 
-static int falso_proceso_iniciar(const char *const argv[], AppProceso *p)
+static int falso_proceso_iniciar(const char *const argv[], const AppProceso *p)
 {
     (void)p;
     g_iniciadas++;
@@ -100,14 +104,14 @@ static int falso_proceso_iniciar(const char *const argv[], AppProceso *p)
     return g_puede_iniciar;
 }
 
-static int falso_proceso_estado(AppProceso *p, int *codigo)
+static int falso_proceso_estado(const AppProceso *p, int *codigo)
 {
     (void)p;
     *codigo = g_codigo;
     return g_estado;
 }
 
-static void falso_proceso_terminar(AppProceso *p)
+static void falso_proceso_terminar(const AppProceso *p)
 {
     (void)p;
     g_terminadas++;
@@ -157,7 +161,8 @@ void setUp(void)
 {
     g_falla = NULL;
     g_respuesta = "";
-    g_iniciadas = g_terminadas = 0;
+    g_iniciadas = 0;
+    g_terminadas = 0;
     g_puede_iniciar = 1;
     g_estado = 0;
     g_codigo = 0;

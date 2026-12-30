@@ -71,7 +71,7 @@ static int falso_pdf_add_text(struct pdf_doc *pdf, struct pdf_object *page, cons
     return pdf_add_text(pdf, page, texto, tam, x, y, color);
 }
 
-static int falso_pdf_add_text_wrap(struct pdf_doc *pdf, struct pdf_object *page,
+static int falso_pdf_add_text_wrap(struct pdf_doc *pdf, struct pdf_object *page, // NOSONAR: misma firma que pdfgen
                                    const char *texto, float tam, float x, float y, float giro,
                                    uint32_t color, float ancho, int alineado, float *alto)
 {
@@ -92,7 +92,7 @@ static int falso_pdf_get_font_text_width(struct pdf_doc *pdf, const char *fuente
     return FALLA(ancho) ? -1 : pdf_get_font_text_width(pdf, fuente, texto, tam, ancho);
 }
 
-static int falso_pdf_add_filled_rectangle(struct pdf_doc *pdf, struct pdf_object *page, float x,
+static int falso_pdf_add_filled_rectangle(struct pdf_doc *pdf, struct pdf_object *page, float x, // NOSONAR: misma firma que pdfgen
         float y, float w, float h, float borde, uint32_t relleno,
         uint32_t color_borde)
 {
@@ -164,7 +164,7 @@ static const char *leido(FILE *f)
 
 static FILE *nuevo(void)
 {
-    FILE *f = tmpfile();
+    FILE *f = tmpfile(); // NOSONAR: archivo de la prueba, sin datos del usuario
     TEST_ASSERT_NOT_NULL(f);
     return f;
 }
@@ -177,12 +177,14 @@ static int dijo(const char *parte)
 {
     static char texto[1 << 16];
     size_t n = 0;
-    for (const char *p = mono_salida(); *p && n < sizeof(texto) - 1; p++)
+    const char *p = mono_salida();
+    while (*p && n < sizeof(texto) - 1)
     {
         if (*p != '\r')
         {
             texto[n++] = *p;
         }
+        p++;
     }
     texto[n] = '\0';
     return strstr(texto, parte) != NULL;
@@ -1224,7 +1226,8 @@ static void test_pdf_secciones_sin_datos_opcionales(void)
     r.g.franjas[1].partidos = 1;
     r.g.dias_semana[0].partidos = 2;
     g_pdf[0] = '\0';
-    float antes = ctx.y = 700;
+    const float antes = 700;
+    ctx.y = antes;
     resumen_pdf_cuando(&ctx, &r.g);
     HAY(g_pdf, "FRANJA HORARIA");
     TEST_ASSERT_TRUE(ctx.y < antes);

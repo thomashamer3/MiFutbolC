@@ -423,7 +423,7 @@ static int append_str(char *dest, size_t *used, size_t cap, const char *str)
         return 0;
     }
 
-    memcpy(dest + *used, str, len);
+    memcpy(dest + *used, str, len); // NOSONAR: len entra: se comprobo arriba
     *used += len;
     dest[*used] = '\0';
     return 1;
@@ -708,9 +708,10 @@ enum
     DB_VERSION_DROP_MUSIC_COLS = 16,
     DB_VERSION_DROP_REMOVED_MODULES = 17,
     DB_VERSION_RELACIONES = 18,
+    DB_VERSION_JUGADOR_NACIMIENTO = 19,
     /* Subirla con cada cambio de esquema: una base que ya esta en esta version no
      * se vuelve a revisar al abrir. test_esquema falla si se olvida. */
-    DB_VERSION_CURRENT = 18
+    DB_VERSION_CURRENT = 19
 };
 
 static int get_user_version(int *out_version)
@@ -1667,7 +1668,6 @@ static void add_cancha_columns(void)
         "ALTER TABLE cancha ADD COLUMN " COL_CANCHA_TIENE_GRABACION ";",
         "ALTER TABLE equipo ADD COLUMN imagen_ruta TEXT DEFAULT '';",
         "ALTER TABLE equipo ADD COLUMN activa INTEGER DEFAULT 1;",
-        "ALTER TABLE jugador ADD COLUMN fecha_nacimiento TEXT DEFAULT '';",
         NULL
     };
     ejecutar_alter_table_group(alter_statements, "cancha");
@@ -1844,6 +1844,18 @@ static void drop_removed_module_tables(void)
         }
         sqlite3_free(errmsg);
     }
+}
+
+/* Corre siempre, sin mirar user_version: los pasos por version se saltean las bases
+ * que ya existian y quedarian sin la columna. */
+static void add_jugador_columns(void)
+{
+    const char *alter_statements[] =
+    {
+        "ALTER TABLE jugador ADD COLUMN fecha_nacimiento TEXT DEFAULT '';",
+        NULL
+    };
+    ejecutar_alter_table_group(alter_statements, "jugador");
 }
 
 static void add_missing_columns(void)
@@ -2246,6 +2258,7 @@ static int aplicar_esquema_y_migraciones(void)
     }
 
     add_missing_columns();
+    add_jugador_columns();
     app_log_write("INFO", "DB", "Migraciones de columnas aplicadas");
 
     backfill_mes_anio_once();

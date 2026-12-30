@@ -43,7 +43,6 @@ static errno_t falso_localtime_s(struct tm *t, const time_t *cuando)
 #undef get_images_dir
 #undef localtime_s
 
-static int g_res;
 static char g_texto[64];
 
 static int contiene(const char *parte)
@@ -487,7 +486,7 @@ static void test_enter_toma_el_mes_actual(void)
     struct tm t;
     localtime_s(&t, &ahora);
     strftime(hoy, sizeof(hoy), "%Y-%m", &t);
-    strcpy(g_texto, "antes");
+    snprintf(g_texto, sizeof(g_texto), "%s", "antes");
     mono_guion(pedir_mes, "\n");
     TEST_ASSERT_EQUAL_STRING(hoy, g_texto);
 }
@@ -498,7 +497,7 @@ static void test_sin_reloj_vuelve_a_preguntar(void)
     for (int modo = 1; modo <= 2; modo++)
     {
         g_reloj = modo;
-        strcpy(g_texto, "antes");
+        snprintf(g_texto, sizeof(g_texto), "%s", "antes");
         mono_guion(pedir_mes, "\n07/2025\n");
         TEST_ASSERT_EQUAL_STRING("2025-07", g_texto);
     }
@@ -682,7 +681,7 @@ static void test_puntaje_de_entrenamiento_en_cada_limite(void)
         {1, 4, 60, 70}, {1, 3.9, 60, 60}, {1, 6, 90, 75}, {1, 6, 90.5, 70}, {1, 6, 30, 75},
         {1, 6, 29.5, 70}
     };
-    for (size_t i = 0; i < sizeof(casos) / sizeof(casos[0]); i++)
+    for (size_t i = 0; i < sizeof(casos) / sizeof(casos[0]); i++) // NOSONAR: recorre los 11 casos
     {
         TEST_ASSERT_EQUAL_DOUBLE(casos[i].puntaje,
                                  calcular_score_entrenamiento(casos[i].n, casos[i].intensidad,
@@ -699,9 +698,14 @@ static void test_el_nivel_cambia_en_75_y_en_50(void)
 
     m.avg_rend = 3;
     m.hab_dormi = 1;
-    m.hab_hid = m.hab_conf = m.hab_mot = 10;
-    m.comida_avg = m.dia_hid_avg = 3;
-    m.mental_conf = m.mental_mot = m.mental_conc = 10;
+    m.hab_hid = 10;
+    m.hab_conf = 10;
+    m.hab_mot = 10;
+    m.comida_avg = 3;
+    m.dia_hid_avg = 3;
+    m.mental_conf = 10;
+    m.mental_mot = 10;
+    m.mental_conc = 10;
     m.entreno_count = 1;
     m.entreno_int_avg = 1;
     m.entreno_dur_avg = 60;
@@ -715,8 +719,13 @@ static void test_el_nivel_cambia_en_75_y_en_50(void)
 
     m.avg_rend = 0;
     m.hab_dormi = 0;
-    m.hab_hid = m.hab_nerv = m.hab_conf = m.hab_mot = 5;
-    m.mental_conf = m.mental_mot = m.mental_conc = 8;
+    m.hab_hid = 5;
+    m.hab_nerv = 5;
+    m.hab_conf = 5;
+    m.hab_mot = 5;
+    m.mental_conf = 8;
+    m.mental_mot = 8;
+    m.mental_conc = 8;
     calcular_asistente_scores(&m, &prep, &riesgo, &nivel);
     TEST_ASSERT_EQUAL_DOUBLE(50.0, prep);
     TEST_ASSERT_EQUAL_INT(1, nivel);

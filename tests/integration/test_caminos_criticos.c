@@ -317,6 +317,7 @@ static void test_tipos_de_hito(void)
 
 static void test_arranque_de_la_aplicacion(void)
 {
+    db_close(); /* la aplicacion la abre ella */
     mono_guion(initialize_application, "\n");
     TEST_ASSERT_NOT_NULL(db);
     set_user_name("Ana");

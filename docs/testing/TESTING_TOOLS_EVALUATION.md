@@ -175,7 +175,8 @@ El trabajo de AFL++ corría en Ubuntu 24.04 con `AFL_CC: gcc-14`. Ese paquete (4
 plugin se niega a funcionar con otra versión («GCC and plugin have incompatible versions»). Se comprobó leyendo el
 paquete y el código; no se ejecutó.
 
-Ahora usa `ubuntu-26.04`, que trae AFL++ 4.33c hecho para GCC 15, y compila con `gcc-15`.
+Con `gcc-15` en `ubuntu-26.04` también falló: el plugin exige la misma compilación exacta de GCC, no solo la versión.
+Ahora usa `afl-clang-fast` con el clang 21 del que depende el paquete.
 
 `calidad.yml` está en `master` desde el PR #37, pero todavía no se ejecutó: **Valgrind, LeakSanitizer y AFL++ corren
 los lunes o a mano.**
@@ -196,7 +197,7 @@ Cada paso es independiente y va en su propio commit. Ninguno cambia la app.
 
 | | Resultado | Falta |
 |---|---|---|
-| 1 | `calidad.yml` usa el GCC con el que se hizo el paquete | ejecutarlo en GitHub |
+| 1 | `calidad.yml` usa `afl-clang-fast` con el clang del paquete | ejecutarlo en GitHub |
 | 2 | 91 de 91 pruebas en Windows, sin cambiarlas | nada |
 | 3 | `fuzz_ida_y_vuelta` detecta el error puesto a propósito en CSV, JSON y HTML, y también en resultado, clima y franja del día | nada |
 | 4 | En la muestra original, 23 de 25 en `financiamiento.c` y 20 de 25 en `equipo.c`. En una muestra nueva, 51 y 38 de 75 (antes 36 y 27) | seguir con `equipo.c` |

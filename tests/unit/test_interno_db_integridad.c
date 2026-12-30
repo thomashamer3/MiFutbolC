@@ -22,15 +22,19 @@ static const char *g_mensaje;
 static int falso_sqlite3_exec(sqlite3 *base, const char *sql, int (*fila)(void *, int, char **, char **),
                               void *ctx, char **error)
 {
-    if (g_sin_mensaje && strstr(sql, g_sin_mensaje) && g_saltar-- <= 0)
+    if (g_sin_mensaje && strstr(sql, g_sin_mensaje))
     {
-        if (g_mensaje)
+        g_saltar--;
+        if (g_saltar < 0)
         {
-            *error = sqlite3_mprintf("%s", g_mensaje);
+            if (g_mensaje)
+            {
+                *error = sqlite3_mprintf("%s", g_mensaje);
+            }
+            return SQLITE_NOMEM;
         }
-        return SQLITE_NOMEM;
     }
-    if (g_danadas > 0 && strstr(sql, "_check"))
+    if (g_danadas > 0 && fila && strstr(sql, "_check"))
     {
         char texto[] = "indice roto";
         char *argv[] = {texto};

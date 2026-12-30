@@ -48,7 +48,6 @@ static int falso_rename(const char *de, const char *a)
 #undef rename
 
 static int g_res;
-static char g_nombre[64];
 
 static int contiene(const char *parte)
 {
@@ -324,7 +323,7 @@ static void test_un_partido_sin_mes_se_guarda_vacio(void)
     TEST_ASSERT_EQUAL_INT(1, entorno_entero("SELECT COUNT(*) FROM partido WHERE mes_anio=''"));
 }
 
-static void importar_array(cJSON *json)
+static void importar_array(const cJSON *json)
 {
     g_res = importar_partidos_json_array(json);
 }
@@ -522,7 +521,8 @@ static void test_una_fila_de_lesion_a_medias_no_se_importa(void)
         mono_guion(importar_lesiones_html, "\n\n");
         TEST_ASSERT_TRUE(contiene("0 lesiones importadas"));
         TEST_ASSERT_EQUAL_INT(0, entorno_entero("SELECT COUNT(*) FROM lesion"));
-        strcat(html, "<td>7</td>");
+        size_t largo = strlen(html);
+        snprintf(html + largo, sizeof(html) - largo, "<td>7</td>");
     }
     escribir("lesiones.html", html);
     mono_guion(importar_lesiones_html, "\n\n");

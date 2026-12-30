@@ -23,7 +23,7 @@ static char *falso_getenv(const char *nombre)
 {
     if (FALLA(getenv))
     {
-        return strcmp(nombre, "NO_COLOR") == 0 ? (char *)g_no_color : NULL;
+        return strcmp(nombre, "NO_COLOR") == 0 ? (char *)g_no_color : NULL; // NOSONAR: getenv devuelve char *
     }
     return getenv(nombre); // NOSONAR: solo lectura
 }
@@ -35,7 +35,7 @@ static void *falso_malloc(size_t n)
 
 static int falso_vsnprintf(char *destino, size_t tam, const char *formato, va_list args)
 {
-    return FALLA(vsnprintf) ? -1 : vsnprintf(destino, tam, formato, args);
+    return FALLA(vsnprintf) ? -1 : vsnprintf(destino, tam, formato, args); // NOSONAR: el formato es el de la app
 }
 
 #define _get_osfhandle falso__get_osfhandle
@@ -75,12 +75,14 @@ static const char *salida_plana(void)
 {
     static char plana[512];
     size_t n = 0;
-    for (const char *p = mono_salida(); *p && n < sizeof(plana) - 1; p++)
+    const char *p = mono_salida();
+    while (*p && n < sizeof(plana) - 1)
     {
         if (!(p[0] == '\r' && p[1] == '\n'))
         {
             plana[n++] = *p;
         }
+        p++;
     }
     plana[n] = '\0';
     return plana;

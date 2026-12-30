@@ -37,7 +37,8 @@ static int falso_partido_preguntar_borrar_gastos_por(const char *columna, long l
 #undef consola_soporta_unicode
 #undef partido_preguntar_borrar_gastos_por
 
-static int g_res, g_id;
+static int g_res;
+static int g_id;
 static char g_buf[200];
 
 static int contiene(const char *texto)
@@ -478,11 +479,13 @@ static void test_una_ficha_que_no_se_puede_releer_se_avisa(void)
     camiseta(1, "Titular");
     int avisado = 0;
     /* La consulta se repite; se busca la llamada que falla al releer. */
-    for (int n = 1; n < 30 && !avisado; n++)
+    int n = 1;
+    while (n < 30 && !avisado)
     {
         mock_base_fallar(n, 0);
         mono_guion(cargar_informacion_camiseta, "1\n");
         avisado = contiene("No se pudo recuperar la informacion actual");
+        n++;
     }
     TEST_ASSERT_TRUE(avisado);
 }
@@ -541,7 +544,7 @@ static void test_la_mejor_camiseta_respeta_el_filtro(void)
 }
 
 static CamisetaListadoCtx g_lista;
-static const CamisetaListadoCtx *g_ctx;
+static CamisetaListadoCtx *g_ctx;
 static const char *g_fila;
 
 static void pantalla_fila(void)
@@ -549,7 +552,7 @@ static void pantalla_fila(void)
     sqlite3_stmt *stmt;
     TEST_ASSERT_TRUE(db_prepare_stmt(&stmt, g_fila));
     TEST_ASSERT_EQUAL_INT(SQLITE_ROW, sqlite3_step(stmt));
-    render_camiseta_fila(stmt, (void *)g_ctx);
+    render_camiseta_fila(stmt, g_ctx);
     sqlite3_finalize(stmt);
 }
 
@@ -577,7 +580,7 @@ static void test_una_fila_marca_inactiva_sin_uso_y_la_mejor(void)
 
 static void pantalla_resumen(void)
 {
-    g_res = camiseta_listado_resumen((void *)g_ctx);
+    g_res = camiseta_listado_resumen(g_ctx);
 }
 
 static void test_el_resumen_respeta_el_texto_buscado(void)

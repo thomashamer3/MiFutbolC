@@ -49,6 +49,7 @@ La última versión publicada es la 4.8.1.
 - **El límite de largo de las rutas de archivos se aplica.** La comprobación existía, pero nunca llegaba a rechazar una ruta demasiado larga.
 - **Borrar una camiseta, una cancha, un botín o un partido ya no puede quedar a medio guardar.** Si la base estaba ocupada justo al final, la app decía "Eliminado" sin haberlo guardado, y lo que cargaras después podía perderse al cerrar. Ahora avisa y no borra nada.
 - **Guardar no falla porque otro programa esté mirando el archivo.** En Windows, si el antivirus tenía abiertos por un instante los recordatorios, el historial de deshacer o una copia de seguridad, el cambio no se guardaba. Ahora la app espera un momento y vuelve a intentarlo.
+- **La fecha de nacimiento se puede guardar en los equipos que ya tenías.** Con una base creada en una versión anterior la opción daba error y los avisos de cumpleaños seguían vacíos.
 - **Las copias de tu base ya no incluyen tu sesión de sincronización.** La base exportada y las copias de seguridad llevaban la clave de la sesión: quien recibiera ese archivo podía entrar a tu cuenta. Al restaurar o importar una base tampoco se toma la sesión de otra persona; si la copia es de tu misma cuenta y servidor, tu sesión sigue abierta. Si compartiste un archivo hecho con una versión anterior, cambia la contraseña de la sincronización.
 - **En Linux ya puedes elegir imágenes y adjuntar estudios.** El campo donde se escribe la ruta rechazaba «/» y «_», así que no aceptaba casi ningún archivo.
 - **En Linux, tus datos son solo tuyos.** Las carpetas de datos, exportaciones y copias se creaban legibles para cualquier usuario del equipo. Las que ya existen se corrigen al abrir la app.
@@ -104,8 +105,11 @@ La última versión publicada es la 4.8.1.
 - **Direcciones web, correos y notas de una tienda** aceptan todos los caracteres, como `:` y `/`.
 - **Deshacer es más seguro.** Un archivo de historial modificado a mano no puede ejecutar órdenes en la base, y un registro muy grande ya no se guarda cortado.
 - **Restablecer los ajustes también vuelve al español**, y una cancha creada con el alta simple guarda 1 cancha en lugar de 0.
+- **Exportar sin datos ya no deja memoria ocupada.** Pasaba con camisetas, equipos, torneos, temporadas y bienestar si no había nada que exportar o no se podía crear el archivo. Eran unos bytes por vez.
 
 ### Desarrollo
+- **El CI de Linux vuelve a pasar.** `test_arranque` abría la app varias veces en el mismo proceso y encontraba tomado el candado de la vez anterior; con ASan, `test_lang_flujos` no llegaba a simular la falla de lectura porque glibc cambia `fread` por `__fread_chk`.
+- **Avisos de SonarCloud y CodeFactor de las pruebas internas resueltos.** Se quitó código sin uso y se separaron asignaciones, declaraciones y condiciones con efectos. Los que no son errores llevan el motivo al lado.
 - **Pruebas internas por módulo.** Los `test_interno_<módulo>` incluyen el `.c` entero para llegar a sus funciones `static` y simular errores de Windows (`tests/helpers/interno.h`). Solo se compilan en Windows.
 - **Barrido completo de fallas.** `test_barrido_fallas` repite cada acción de cada menú haciendo fallar, de a una, cada consulta, cada reserva de memoria y cada uso de un archivo. `test_barrido_flujos` hace lo mismo al abrir y actualizar una base desde cada versión, copiarla, restaurarla, entrar y sincronizar, y comprueba que los datos sigan estando.
 - **El arranque completo y la consola de Windows se prueban.** `test_arranque` ejecuta `main()`; `test_consola` usa una consola simulada para los colores, la letra y la limpieza de pantalla.
@@ -113,9 +117,13 @@ La última versión publicada es la 4.8.1.
 - **`db_savepoint_cerrar`** (`utils.h`) cierra un SAVEPOINT revisando que se haya guardado.
 - **Finanzas y equipos, mejor comprobados.** Las pruebas ahora miran los totales, los límites del presupuesto, los archivos exportados, los capitanes y el partido simulado: detectan 89 de 150 errores puestos a propósito, contra 63 de antes.
 - **Piloto de Mull.** La revisión semanal se puede correr a mano con otra herramienta de mutación, solo en Linux y solo sobre finanzas, para ver si encuentra algo que la propia no ve.
-- **Prueba de ida y vuelta de partidos.** Exporta partidos con textos al azar a CSV, JSON y HTML, los vuelve a importar y comprueba que queden iguales. Todavía no compara el resultado, el clima ni la franja del día, que hoy se pierden al importar.
+- **Prueba de ida y vuelta de partidos.** Exporta partidos con textos al azar a CSV, JSON y HTML, los vuelve a importar y comprueba que queden iguales, incluidos el resultado, el clima y la franja del día.
 - **Unity 2.7.0 oficial.** `tests/unity` tenía una versión intermedia modificada a mano; ahora son los archivos publicados, sin cambios, y las pruebas pueden comparar números `double`.
-- **AFL++ puede compilar en la revisión semanal.** El trabajo usaba GCC 14 con un paquete hecho para GCC 13, que se niega a funcionar con otra versión. Ahora corre en Ubuntu 26.04 con GCC 15.
+- **AFL++ puede compilar en la revisión semanal.** El plugin de GCC del paquete exige la misma compilación exacta de GCC y Ubuntu ya la había actualizado. Ahora usa el clang 21 del que depende el paquete, en Ubuntu 26.04.
+- **El ejecutor de pruebas entiende CMake 4.5,** que cambió el resumen de `ctest`. La cobertura semanal fallaba por eso.
+- **La prueba del calendario ya no depende de la hora.** Fallaba los días 29 y cuando el reloj marcaba 29.
+- **LeakSanitizer, en su primera corrida, encontró la fuga de las exportaciones.** Las tres suites que cortan pantallas a la mitad corren sin buscar fugas; las de los menús las busca `test_fugas`.
+- **Valgrind sin falsas alarmas.** La terminal simulada de las pruebas dejaba datos sin inicializar, y una prueba comprueba algo que Valgrind no puede ver.
 - **Avisos de SonarCloud y CodeFactor resueltos.** Se dividieron las funciones con más de 15 caminos (`crear_partido`, `crear_lesion`, la restauración de bases, la sincronización y el ejecutor de pruebas) sin cambiar lo que hacen. Los avisos que no son errores llevan el motivo al lado (`NOSONAR` o `Flawfinder: ignore`).
 - **ASan y UBSan en cada PR,** con las suites rápidas en Linux. Antes corrían solo una vez por semana.
 - **La prueba de rendimiento mide importar partidos nuevos.** Solo importaba partidos que ya existían, diez veces más rápido que el caso real.

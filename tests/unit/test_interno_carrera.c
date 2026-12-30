@@ -40,11 +40,11 @@ static time_t falso_time(time_t *salida)
 static int g_largo_falso;
 
 /* Solo el resumen narrativo: el resto se arma como siempre. */
-static int falso_snprintf(char *destino, size_t tam, const char *formato, ...)
+static int falso_snprintf(char *destino, size_t tam, const char *formato, ...) // NOSONAR: misma firma que snprintf
 {
     va_list args;
     va_start(args, formato);
-    int n = vsnprintf(destino, tam, formato, args);
+    int n = vsnprintf(destino, tam, formato, args); // NOSONAR: el formato es el de la app
     va_end(args);
     if (FALLA(snprintf) && strncmp(formato, "Entre %s", 8) == 0)
     {
@@ -91,12 +91,14 @@ static const char *salida_plana(void)
 {
     static char plana[16384];
     size_t n = 0;
-    for (const char *p = mono_salida(); *p && n < sizeof(plana) - 1; p++)
+    const char *p = mono_salida();
+    while (*p && n < sizeof(plana) - 1)
     {
         if (*p != '\r')
         {
             plana[n++] = *p;
         }
+        p++;
     }
     plana[n] = '\0';
     return plana;
@@ -311,12 +313,12 @@ static void test_la_salud_completa_solo_lo_que_falta(void)
     identidad_completar_desde_salud(&id);
     TEST_ASSERT_EQUAL_DOUBLE(170, id.altura_cm);
     TEST_ASSERT_EQUAL_DOUBLE(75, id.peso_kg);
-    id = (CarreraIdentidad){0};
+    id = (CarreraIdentidad){0}; // NOSONAR: falso positivo, la asercion anterior no corta la prueba
     id.peso_kg = 80;
     identidad_completar_desde_salud(&id);
     TEST_ASSERT_EQUAL_DOUBLE(180, id.altura_cm);
     TEST_ASSERT_EQUAL_DOUBLE(80, id.peso_kg);
-    id.altura_cm = 160;
+    id.altura_cm = 160; // NOSONAR: falso positivo, la asercion anterior no corta la prueba
     identidad_completar_desde_salud(&id);
     TEST_ASSERT_EQUAL_DOUBLE(160, id.altura_cm);
 }
@@ -535,7 +537,10 @@ static void test_nombre_del_mes_y_fecha_de_hoy(void)
     TEST_ASSERT_EQUAL_STRING("diciembre", retro_nombre_mes(12));
     TEST_ASSERT_EQUAL_STRING("mes", retro_nombre_mes(13));
     retro_obtener_fecha_actual(NULL, NULL, NULL, NULL);
-    int d = 0, m = 0, a = 0, s = 0;
+    int d = 0;
+    int m = 0;
+    int a = 0;
+    int s = 0;
     retro_obtener_fecha_actual(&d, &m, &a, &s);
     TEST_ASSERT_EQUAL_INT(HOY_DIA, d);
     TEST_ASSERT_EQUAL_INT(HOY_MES, m);
@@ -572,7 +577,9 @@ static void test_limites_de_una_fecha_valida(void)
 
 static void test_solo_se_asignan_los_datos_que_hay(void)
 {
-    int d = 7, m = 8, a = 9;
+    int d = 7;
+    int m = 8;
+    int a = 9;
     retro_fecha_asignar(1, 2, 3, NULL, NULL, NULL);
     retro_fecha_asignar(0, 0, 0, &d, &m, &a);
     TEST_ASSERT_EQUAL_INT(7, d);
@@ -582,7 +589,9 @@ static void test_solo_se_asignan_los_datos_que_hay(void)
 
 static void test_formatos_de_fecha(void)
 {
-    int d = 0, m = 0, a = 0;
+    int d = 0;
+    int m = 0;
+    int a = 0;
     TEST_ASSERT_TRUE(retro_parse_fecha("2024-06-18", &d, &m, &a));
     TEST_ASSERT_EQUAL_INT(18, d);
     TEST_ASSERT_EQUAL_INT(6, m);
@@ -768,7 +777,9 @@ static void test_una_racha_sin_fechas_legibles_no_se_recuerda(void)
 
 /* ---------------- pantallas retro ---------------- */
 
-static int g_id, g_otro, g_cargado;
+static int g_id;
+static int g_otro;
+static int g_cargado;
 static RetroComparacionPartido g_comp;
 
 static void pantalla_detalle(void)
@@ -927,7 +938,8 @@ static void test_el_menu_retro_solo_ofrece_lo_pedido(void)
 
 static void test_la_lista_retro_ofrece_cuatro_partidos_como_mucho(void)
 {
-    int idx[4], det[4];
+    int idx[4];
+    int det[4];
     memset(g_rec, 0, sizeof(g_rec));
     for (int i = 0; i < 5; i++)
     {
