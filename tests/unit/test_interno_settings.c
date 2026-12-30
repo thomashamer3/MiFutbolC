@@ -411,6 +411,9 @@ static void test_la_lista_de_versiones_tiene_un_maximo(void)
         TEST_ASSERT_EQUAL_INT(1, cargar_releases_ejecutables(lista, nombres, urls, digests, 3));
         mock_memoria_fallar(0, 0);
         TEST_ASSERT_EQUAL_STRING("3", nombres[0]);
+        TEST_ASSERT_NULL(nombres[1]);
+        TEST_ASSERT_NULL(urls[1]);
+        TEST_ASSERT_NULL(digests[1]);
         liberar_releases(nombres, urls, digests, 1);
     }
     cJSON_Delete(lista);
