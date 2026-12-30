@@ -4,13 +4,13 @@
 	<Project>
 		<Option title="MiFutbolC" />
 		<Option pch_mode="2" />
-		<Option compiler="gcc-msys2-mingw64" />
+		<Option compiler="gcc-msys2-ucrt64" />
 		<Build>
 			<Target title="Debug">
 				<Option output="bin/Debug/MiFutbolC" prefix_auto="1" extension_auto="1" />
-				<Option object_output="obj/Debug/" />
+				<Option object_output="obj/ucrt64/Debug/" />
 				<Option type="1" />
-				<Option compiler="gcc-msys2-mingw64" />
+				<Option compiler="gcc-msys2-ucrt64" />
 				<Option use_console_runner="0" />
 				<Compiler>
 					<Add option="-fomit-frame-pointer" />
@@ -42,9 +42,9 @@
 			</Target>
 			<Target title="Release">
 				<Option output="bin/Release/MiFutbolC" prefix_auto="1" extension_auto="1" />
-				<Option object_output="obj/Release/" />
+				<Option object_output="obj/ucrt64/Release/" />
 				<Option type="1" />
-				<Option compiler="gcc-msys2-mingw64" />
+				<Option compiler="gcc-msys2-ucrt64" />
 				<Compiler>
 					<Add option="-fomit-frame-pointer" />
 					<Add option="-fexpensive-optimizations" />

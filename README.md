@@ -409,7 +409,9 @@ Ideal para desarrollo, depuración y modificación del código:
 
 1. **Instalar CodeBlocks**:
     - Descarga desde [codeblocks.org](https://www.codeblocks.org/)
-    - Asegúrate de instalar la versión con MinGW incluido
+    - Instala [MSYS2](https://www.msys2.org/) en `C:\msys64` y, en su terminal, el compilador: `pacman -S mingw-w64-ucrt-x86_64-gcc`
+    - Copia los dos archivos de `codeblocks/` a `%APPDATA%\CodeBlocks\share\codeblocks\compilers\` y reinicia CodeBlocks. Agregan el compilador **GNU GCC MSYS UCRT64**, que usa el proyecto
+    - No lo cambies por el de MinGW64: usa `msvcrt`, que escribe en la consola letra por letra, y los listados tardan unas 30 veces más
 
 2. **Abrir el Proyecto**:
     - Abre CodeBlocks
@@ -1002,6 +1004,7 @@ MiFutbolC/
 │   │
 ├── 🔧 ARCHIVOS DE CONFIGURACIÓN Y BUILD
 │   ├── MiFutbolC.cbp                            # Proyecto CodeBlocks
+│   ├── codeblocks/                              # Compilador UCRT64 para CodeBlocks
 │   ├── MiFutbolC.layout                         # Layout de CodeBlocks
 │   ├── MiFutbolC.depend                         # Dependencias del proyecto
 │   ├── MiFutbolC.cscope_file_list               # Lista de archivos cscope
