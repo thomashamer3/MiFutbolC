@@ -420,7 +420,8 @@ static int exportado_tiene(const char *extension, const char *marca, const char 
     DIR *d = opendir(get_export_dir());
     TEST_ASSERT_NOT_NULL(d);
     int esta = 0;
-    for (struct dirent const *e = readdir(d); e && !esta; e = readdir(d))
+    struct dirent const *e = NULL;
+    while (!esta && (e = readdir(d)) != NULL) // NOSONAR: es la forma usual de recorrer una carpeta
     {
         if (strncmp(e->d_name, "financiamiento_", 15) == 0 && strstr(e->d_name, extension))
         {

@@ -160,7 +160,7 @@ static void test_series_que_no_son_listas(void)
 {
     int cuantos = 0;
     TEST_ASSERT_EQUAL_DOUBLE(0.0, acumular_array(NULL, 0, &cuantos));
-    cJSON *objeto = cJSON_CreateObject();
+    cJSON *objeto = cJSON_CreateObject(); // NOSONAR: falso positivo, la asercion anterior no corta la prueba
     TEST_ASSERT_EQUAL_DOUBLE(0.0, acumular_array(objeto, 0, &cuantos));
     TEST_ASSERT_EQUAL_INT(0, cuantos);
     TEST_ASSERT_EQUAL_INT(-1, obtener_codigo_weather(NULL, 0));

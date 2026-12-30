@@ -938,12 +938,12 @@ static void test_procesos(void)
     /* Termina solo: el codigo se puede volver a pedir. */
     TEST_ASSERT_TRUE(app_proceso_iniciar(salir, &p));
     int estado = 0;
-    int i = 0;
-    while (i < 500 && estado == 0)
+    int intentos = 0;
+    while (intentos < 500 && estado == 0)
     {
         estado = app_proceso_estado(&p, NULL);
         Sleep(10);
-        i++;
+        intentos++;
     }
     TEST_ASSERT_EQUAL_INT(1, estado);
     TEST_ASSERT_EQUAL_INT(1, app_proceso_estado(&p, &codigo));
