@@ -142,6 +142,21 @@ func TestLaPruebaQueIncluyeElModuloSeEnlazaMutada(t *testing.T) {
 	}
 }
 
+func TestLasPruebasInternasSoloEstanEnWindows(t *testing.T) {
+	defer func(antes string) { raiz = antes }(raiz)
+	raiz = filepath.Join("..", "..")
+	interna := map[bool]string{true: "test_interno_utils"}[windows]
+	if nombre, _ := quienIncluye("utils.c"); nombre != interna {
+		t.Errorf("utils.c: %q", nombre)
+	}
+	if nombre, _ := quienIncluye("main.c"); nombre != "test_arranque" {
+		t.Errorf("main.c: %q", nombre)
+	}
+	if hay := slices.Contains(testsDeMutacion(), "test_interno_utils"); hay != windows {
+		t.Errorf("test_interno_utils en la lista: %v", hay)
+	}
+}
+
 func TestTotalEntiendeElResumenDeCadaCTest(t *testing.T) {
 	for texto, espero := range map[string][2]string{
 		"100% tests passed, 0 tests failed out of 87": {"0", "87"},

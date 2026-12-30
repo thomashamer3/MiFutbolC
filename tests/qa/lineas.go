@@ -38,7 +38,10 @@ func testsDeMutacion() (nombres []string) {
 		}
 		rutas, _ := filepath.Glob(patron)
 		for _, r := range rutas {
-			nombres = append(nombres, strings.TrimSuffix(filepath.Base(r), ".c"))
+			nombre := strings.TrimSuffix(filepath.Base(r), ".c")
+			if windows || !strings.HasPrefix(nombre, "test_interno_") { // las demas no se compilan
+				nombres = append(nombres, nombre)
+			}
 		}
 	}
 	slices.Sort(nombres)

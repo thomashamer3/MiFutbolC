@@ -246,6 +246,8 @@ func quienIncluye(modulo string) (nombre, ruta string) {
 	nombre, carpeta := "test_interno_"+strings.TrimSuffix(modulo, ".c"), "unit"
 	if modulo == "main.c" {
 		nombre, carpeta = "test_arranque", "integration"
+	} else if !windows { // tests/CMakeLists.txt solo las compila en Windows
+		return "", ""
 	}
 	ruta = filepath.Join("tests", carpeta, nombre+".c")
 	if _, err := os.Stat(filepath.Join(raiz, ruta)); err != nil {
