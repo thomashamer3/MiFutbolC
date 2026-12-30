@@ -25,6 +25,11 @@ static int falso_fclose_escritura(FILE *f)
     return FALLA(fclose) ? 0 : ok;
 }
 
+static char *falso_cJSON_Print(const cJSON *json)
+{
+    return FALLA(cJSON_Print) ? NULL : cJSON_Print(json);
+}
+
 static const unsigned char *falso_column_text(sqlite3_stmt *stmt, int col)
 {
     return FALLA(column_text) ? NULL : sqlite3_column_text(stmt, col);
@@ -32,10 +37,12 @@ static const unsigned char *falso_column_text(sqlite3_stmt *stmt, int col)
 
 #define get_export_dir falso_get_export_dir
 #define app_fclose_escritura falso_fclose_escritura
+#define cJSON_Print falso_cJSON_Print
 #define sqlite3_column_text falso_column_text
 #include "../../export.c" // NOSONAR: es la forma de llegar a sus funciones static
 #undef get_export_dir
 #undef app_fclose_escritura
+#undef cJSON_Print
 #undef sqlite3_column_text
 
 static int contiene(const char *parte)
@@ -336,9 +343,10 @@ static void test_el_perfil_solo_va_con_nombre(void)
     mono_guion(exportar_para_mifutbolmobile, "\n");
     TEST_ASSERT_NOT_NULL(strstr(exportado("mifutbolmobile_import.json"), "\"Eva\""));
     TEST_ASSERT_FALSE(contiene("no se pudo escribir"));
-    g_falla = "fclose";
+    g_falla = "cJSON_Print";
     mono_guion(exportar_para_mifutbolmobile, "\n");
     TEST_ASSERT_TRUE(contiene("no se pudo escribir el archivo"));
+    TEST_ASSERT_FALSE(contiene("exportado a"));
     TEST_ASSERT_TRUE(contiene("mifutbolmobile_import.json"));
 }
 
