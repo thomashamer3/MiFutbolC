@@ -14,18 +14,6 @@
 #include "recordatorios.h"
 #include "../../export_calendario.c" // NOSONAR: es la forma de llegar a sus funciones static
 
-static char g_leido[65536];
-
-/* Contenido de un archivo exportado ("" si no existe). */
-static const char *exportado(const char *nombre)
-{
-    size_t largo = 0;
-    char *datos = entorno_leer(get_export_path(nombre), &largo);
-    snprintf(g_leido, sizeof(g_leido), "%s", datos ? datos : "");
-    free(datos);
-    return g_leido;
-}
-
 void setUp(void)
 {
     g_falla = NULL;
@@ -56,7 +44,7 @@ static void test_un_recordatorio_incompleto_queda_con_campos_vacios(void)
     TEST_ASSERT_EQUAL_INT(0, procesar_item_recordatorio(numero, &g_ev[0], 1));
     cJSON_Delete(numero);
     cJSON *it = cJSON_Parse("{\"fecha\": 5, \"nota\": \"n\", \"id\": \"7\"}");
-    strcpy(g_ev[0].fecha, "antes");
+    snprintf(g_ev[0].fecha, sizeof(g_ev[0].fecha), "%s", "antes");
     TEST_ASSERT_EQUAL_INT(1, procesar_item_recordatorio(it, &g_ev[0], 41));
     TEST_ASSERT_EQUAL_STRING("", g_ev[0].fecha);
     TEST_ASSERT_EQUAL_STRING("", g_ev[0].titulo);
@@ -103,7 +91,7 @@ static void test_un_partido_sin_fecha(void)
     entorno_sql("CREATE TEMP TABLE partido(id INTEGER, fecha_hora TEXT, goles INTEGER, "
                 "asistencias INTEGER, rendimiento_general INTEGER);"
                 "INSERT INTO temp.partido(id, goles, asistencias) VALUES(9, 2, 1)");
-    strcpy(g_ev[0].fecha, "antes");
+    snprintf(g_ev[0].fecha, sizeof(g_ev[0].fecha), "%s", "antes");
     TEST_ASSERT_EQUAL_INT(1, cargar_partidos(g_ev, 0, 8));
     entorno_sql("DROP TABLE temp.partido");
     TEST_ASSERT_EQUAL_STRING("", g_ev[0].fecha);

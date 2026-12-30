@@ -14,18 +14,6 @@
 
 #include "../../logros.c" // NOSONAR: es la forma de llegar a sus funciones static
 
-static char g_leido[65536];
-
-/* Contenido de un archivo exportado ("" si no existe). */
-static const char *exportado(const char *nombre)
-{
-    size_t largo = 0;
-    char *datos = entorno_leer(get_export_path(nombre), &largo);
-    snprintf(g_leido, sizeof(g_leido), "%s", datos ? datos : "");
-    free(datos);
-    return g_leido;
-}
-
 void setUp(void)
 {
     g_falla = NULL;
@@ -40,23 +28,6 @@ void tearDown(void)
     char motivo[256] = "";
     TEST_ASSERT_TRUE_MESSAGE(entorno_invariantes(motivo, sizeof(motivo)), motivo);
 }
-
-/* La consola agrega retornos de carro que no importan para comparar lineas. */
-static const char *salida(void)
-{
-    static char t[16384];
-    size_t n = 0;
-    for (const char *p = mono_salida(); *p && n + 1 < sizeof(t); p++)
-    {
-        if (*p != '\r')
-        {
-            t[n++] = *p;
-        }
-    }
-    t[n] = '\0';
-    return t;
-}
-
 
 static const Logro SIN_OBJETIVO = {.nombre = "Raro", .descripcion = "d", .objetivo = 0, .tipo = "nada"};
 static int g_estado;

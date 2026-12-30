@@ -700,7 +700,7 @@ static int parsear_hora_hhmm(const char *texto, int *out_minutos)
     }
 
     size_t len = strlen_s(texto, 6);
-    if (!((len == 4 && texto[1] == ':') || (len == 5 && texto[2] == ':')))
+    if (!((len == 4 && texto[1] == ':') || (len == 5 && texto[2] == ':'))) // NOSONAR: len asegura que esos caracteres existen
     {
         return 0;
     }

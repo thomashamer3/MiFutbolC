@@ -45,7 +45,7 @@ void tearDown(void)
 static int g_cierres;
 static int g_hubo;
 
-static void cierre(FILE *file, int hay)
+static void cierre(FILE *file, int hay) // NOSONAR: la firma la pide el exportador
 {
     (void)file;
     g_cierres++;

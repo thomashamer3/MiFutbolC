@@ -39,7 +39,7 @@ static int falso_sqlite3_busy_timeout(sqlite3 *base, int ms)
     return FALLA(busy_timeout) ? SQLITE_MISUSE : sqlite3_busy_timeout(base, ms);
 }
 
-static char *falso_sqlite3_mprintf(const char *formato, ...)
+static char *falso_sqlite3_mprintf(const char *formato, ...) // NOSONAR: misma firma que sqlite3_mprintf
 {
     if (FALLA(mprintf))
     {
@@ -65,13 +65,10 @@ static int g_esperas;
 
 static int falso_sqlite3_backup_step(sqlite3_backup *copia, int paginas)
 {
-    if (FALLA(backup_step))
+    if (FALLA(backup_step) && g_ocupado != 0)
     {
-        if (g_ocupado != 0)
-        {
-            g_ocupado -= g_ocupado > 0;
-            return g_codigo_ocupado;
-        }
+        g_ocupado -= g_ocupado > 0;
+        return g_codigo_ocupado;
     }
     return sqlite3_backup_step(copia, paginas);
 }
@@ -82,7 +79,7 @@ static int falso_sqlite3_sleep(int ms)
     return ms;
 }
 
-static int falso_sqlite3_table_column_metadata(sqlite3 *base, const char *esquema,
+static int falso_sqlite3_table_column_metadata(sqlite3 *base, const char *esquema, // NOSONAR: misma firma que SQLite
         const char *tabla, const char *columna,
         char const **tipo, char const **orden, int *no_nulo,
         int *clave, int *autoinc)
@@ -153,7 +150,8 @@ static const char *en_sandbox(const char *nombre)
 {
     static char ruta[4][1100];
     static int turno;
-    char *r = ruta[turno = (turno + 1) % 4];
+    turno = (turno + 1) % 4;
+    char *r = ruta[turno];
     snprintf(r, sizeof(ruta[0]), "%s\\%s", mock_sandbox(), nombre);
     return r;
 }
@@ -204,7 +202,10 @@ static int en_log(const char *parte)
 
 static void olvidar_carpetas(void)
 {
-    EXPORT_DIR[0] = IMPORT_DIR[0] = IMAGES_DIR[0] = BACKUPS_DIR[0] = '\0';
+    EXPORT_DIR[0] = '\0';
+    IMPORT_DIR[0] = '\0';
+    IMAGES_DIR[0] = '\0';
+    BACKUPS_DIR[0] = '\0';
 }
 
 /* Un nombre de archivo de mas de 260 caracteres. */
@@ -598,7 +599,7 @@ static void test_un_arranque_que_no_puede_confirmar_no_abre(void)
     sigue_en_la_17();
     db_close();
     TEST_ASSERT_TRUE(db_init());
-    TEST_ASSERT_EQUAL_INT(18, entorno_entero("PRAGMA user_version"));
+    TEST_ASSERT_EQUAL_INT(DB_VERSION_CURRENT, entorno_entero("PRAGMA user_version"));
     TEST_ASSERT_EQUAL_INT(1, entorno_entero("SELECT camiseta_id IS NULL FROM lesion"));
     datos_intactos();
 }

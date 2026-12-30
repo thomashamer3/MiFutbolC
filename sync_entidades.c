@@ -881,7 +881,7 @@ static Valor parsear_tri(const cJSON *item)
 
 static Valor parsear_numero(const Campo *c, const cJSON *item)
 {
-    int numero = cJSON_IsNumber(item);
+    int numero = item && cJSON_IsNumber(item);
     long long entero = numero ? (long long)item->valuedouble : 0;
     switch (c->tipo)
     {
@@ -911,7 +911,7 @@ static Valor parsear_enum(const Campo *c, const char *texto)
 /** Valor de la clave en el payload, en la representacion local. */
 static Valor parsear(const Campo *c, const cJSON *item, int crear)
 {
-    const char *texto = cJSON_IsString(item) ? item->valuestring : NULL;
+    const char *texto = cJSON_GetStringValue(item);
     switch (c->tipo)
     {
     case C_TEXTO:

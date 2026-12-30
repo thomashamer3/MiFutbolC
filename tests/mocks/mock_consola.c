@@ -169,7 +169,8 @@ static WINBOOL WINAPI mock_FillConsoleOutputCharacterA(HANDLE h, CHAR c, DWORD n
     {
         return REAL(FillConsoleOutputCharacterA)(h, c, n, donde, escritas);
     }
-    mock_consola.borradas = *escritas = c == ' ' ? n : 0;
+    *escritas = c == ' ' ? n : 0;
+    mock_consola.borradas = *escritas;
     return responder();
 }
 void *__imp_FillConsoleOutputCharacterA = (void *)&mock_FillConsoleOutputCharacterA;

@@ -25,7 +25,7 @@ static const char *g_ruta_falsa;
 
 static char *falso_get_export_path(const char *nombre)
 {
-    return FALLA(get_export_path) ? (char *)g_ruta_falsa : get_export_path(nombre);
+    return FALLA(get_export_path) ? (char *)g_ruta_falsa : get_export_path(nombre); // NOSONAR: la funcion de la app devuelve char *
 }
 
 #define fopen_s falso_fopen_s
@@ -91,10 +91,11 @@ static void test_el_buffer_rechaza_tamanios_que_desbordan(void)
 {
     TEST_ASSERT_EQUAL_INT(1, dynbuf_write(&g_buf, "x", 0));
     TEST_ASSERT_NULL(g_buf.data);
-    DynBuf lleno = {(uint8_t *)"", 1, 1};
+    uint8_t dato[1] = {0};
+    DynBuf lleno = {dato, 1, 1};
     TEST_ASSERT_EQUAL_INT(0, dynbuf_write(&lleno, "x", SIZE_MAX));
     TEST_ASSERT_EQUAL_UINT64(1, lleno.len);
-    DynBuf enorme = {(uint8_t *)"", SIZE_MAX / 2 + 1, SIZE_MAX / 2 + 1};
+    DynBuf enorme = {dato, SIZE_MAX / 2 + 1, SIZE_MAX / 2 + 1};
     TEST_ASSERT_EQUAL_INT(0, dynbuf_write(&enorme, "x", 1));
     TEST_ASSERT_EQUAL_UINT64(SIZE_MAX / 2 + 1, enorme.len);
 }

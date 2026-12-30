@@ -14,18 +14,6 @@
 
 #include "../../tienda.c" // NOSONAR: es la forma de llegar a sus funciones static
 
-static char g_leido[65536];
-
-/* Contenido de un archivo exportado ("" si no existe). */
-static const char *exportado(const char *nombre)
-{
-    size_t largo = 0;
-    char *datos = entorno_leer(get_export_path(nombre), &largo);
-    snprintf(g_leido, sizeof(g_leido), "%s", datos ? datos : "");
-    free(datos);
-    return g_leido;
-}
-
 void setUp(void)
 {
     g_falla = NULL;
@@ -47,12 +35,14 @@ static const char *salida(void)
 {
     static char t[16384];
     size_t n = 0;
-    for (const char *p = mono_salida(); *p && n + 1 < sizeof(t); p++)
+    const char *p = mono_salida();
+    while (*p && n + 1 < sizeof(t))
     {
         if (*p != '\r')
         {
             t[n++] = *p;
         }
+        p++;
     }
     t[n] = '\0';
     return t;

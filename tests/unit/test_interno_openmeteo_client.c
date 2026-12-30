@@ -17,7 +17,7 @@ static const char *falso_cJSON_GetErrorPtr(void)
     return FALLA(cJSON_GetErrorPtr) ? NULL : cJSON_GetErrorPtr();
 }
 
-static int falso_snprintf(char *b, size_t tam, const char *formato, ...)
+static int falso_snprintf(char *b, size_t tam, const char *formato, ...) // NOSONAR: misma firma que snprintf
 {
     va_list args;
     va_start(args, formato);
@@ -158,9 +158,9 @@ static void test_armar_la_url(void)
 
 static void test_series_que_no_son_listas(void)
 {
-    cJSON *objeto = cJSON_CreateObject();
     int cuantos = 0;
     TEST_ASSERT_EQUAL_DOUBLE(0.0, acumular_array(NULL, 0, &cuantos));
+    cJSON *objeto = cJSON_CreateObject();
     TEST_ASSERT_EQUAL_DOUBLE(0.0, acumular_array(objeto, 0, &cuantos));
     TEST_ASSERT_EQUAL_INT(0, cuantos);
     TEST_ASSERT_EQUAL_INT(-1, obtener_codigo_weather(NULL, 0));

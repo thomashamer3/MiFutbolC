@@ -62,7 +62,7 @@ static int curl_falso(const char *const argv[], char **salida, int *codigo)
 }
 
 static int sin_red_y_sin_motivo(const char *metodo, const char *url, const char *token,
-                                const char *body, SyncHttp *salida)
+                                const char *body, SyncHttp *salida) // NOSONAR: la firma la pide sync_test_http
 {
     (void)metodo;
     (void)url;

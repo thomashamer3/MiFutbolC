@@ -23,7 +23,7 @@ static time_t falso_time(time_t *t)
 
 #define time falso_time
 /* Sin UNIT_TEST, el modulo crea sus tablas al entrar, como en la app. */
-#undef UNIT_TEST
+#undef UNIT_TEST // NOSONAR: compila la version de la app, sin los ganchos de prueba
 #include "../../entrenador_ia.c"
 #undef time
 

@@ -13,7 +13,7 @@ typedef struct
 {
     const char *nombre;
     void (*accion)(void);
-    /* Deja todo como al principio: se llama antes de cada repeticion. */
+    /* Vuelve al estado del principio: se llama antes de cada repeticion. */
     void (*preparar)(void);
     /* Las respuestas en orden, o NULL para que conteste el mono. */
     const char *guion;

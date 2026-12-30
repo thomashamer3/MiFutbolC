@@ -110,7 +110,7 @@ static void test_sin_base_o_con_base_en_memoria_no_hay_historial(void)
     undo_count = 1;
     db = NULL;
     int sin_base = undo_obtener_ruta(ruta, sizeof(ruta));
-    char *foto = undo_tomar_snapshot("t_undo", 1);
+    const char *foto = undo_tomar_snapshot("t_undo", 1);
     undo_guardar();
     undo_cargar();
     int quedaron = undo_count;

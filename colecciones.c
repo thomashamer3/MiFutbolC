@@ -1225,23 +1225,34 @@ static int guardar_item_generico_importado(int tipo, const char *nombre, int est
     return (int)sqlite3_last_insert_rowid(db);
 }
 
-static int guardar_item_inventario_importado(int tipo, const char *nombre, int estado,
-        double valor, const char *fecha_compra, int camiseta_id, const IdMap *usados, int cuantos_usados)
+typedef struct
 {
-    int estado_normalizado = normalizar_estado_inventario(estado);
+    int tipo;
+    const char *nombre;
+    int estado;
+    double valor;
+    const char *fecha_compra;
+    int camiseta_id;
+} ItemImportado;
 
-    if (tipo == INV_TIPO_CAMISETA)
+static int guardar_item_inventario_importado(const ItemImportado *item, const IdMap *usados,
+        int cuantos_usados)
+{
+    int estado = normalizar_estado_inventario(item->estado);
+
+    if (item->tipo == INV_TIPO_CAMISETA)
     {
-        return guardar_item_camiseta_importado(estado_normalizado, valor, fecha_compra, camiseta_id);
+        return guardar_item_camiseta_importado(estado, item->valor, item->fecha_compra,
+                                               item->camiseta_id);
     }
 
-    if (tipo != INV_TIPO_BOTINES && tipo != INV_TIPO_ACCESORIO)
+    if (item->tipo != INV_TIPO_BOTINES && item->tipo != INV_TIPO_ACCESORIO)
     {
         return 0;
     }
 
-    return guardar_item_generico_importado(tipo, nombre, estado_normalizado, valor, fecha_compra,
-                                           usados, cuantos_usados);
+    return guardar_item_generico_importado(item->tipo, item->nombre, estado, item->valor,
+                                           item->fecha_compra, usados, cuantos_usados);
 }
 
 static int importar_colecciones_desde_json(cJSON *colecciones, IdMap *coleccion_map, int map_capacity)
@@ -1291,15 +1302,17 @@ static int importar_inventario_desde_json(cJSON *inventario, IdMap *inventario_m
         }
 
         int old_id = cjson_obj_int_or(item, "id", 0);
-        int tipo = cjson_obj_int_or(item, "tipo", 0);
-        const char *nombre = cjson_obj_string_or(item, "nombre", "");
-        int estado = cjson_obj_int_or(item, "estado", 0);
-        double valor = cjson_obj_double_or(item, "valor", 0.0);
-        const char *fecha_compra = cjson_obj_string_or(item, "fecha_compra", "");
-        int camiseta_id = cjson_obj_int_or(item, "camiseta_id", 0);
+        const ItemImportado datos =
+        {
+            .tipo = cjson_obj_int_or(item, "tipo", 0),
+            .nombre = cjson_obj_string_or(item, "nombre", ""),
+            .estado = cjson_obj_int_or(item, "estado", 0),
+            .valor = cjson_obj_double_or(item, "valor", 0.0),
+            .fecha_compra = cjson_obj_string_or(item, "fecha_compra", ""),
+            .camiseta_id = cjson_obj_int_or(item, "camiseta_id", 0)
+        };
 
-        int new_id = guardar_item_inventario_importado(tipo, nombre, estado, valor, fecha_compra, camiseta_id,
-                     inventario_map, map_count);
+        int new_id = guardar_item_inventario_importado(&datos, inventario_map, map_count);
         if (new_id > 0)
         {
             inventario_map[map_count].old_id = old_id;

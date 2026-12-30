@@ -96,7 +96,8 @@ static const char *en_backups(const char *nombre)
 {
     static char ruta[4][1200];
     static int turno;
-    char *r = ruta[turno = (turno + 1) % 4];
+    turno = (turno + 1) % 4;
+    char *r = ruta[turno];
     snprintf(r, sizeof(ruta[0]), "%s\\%s", g_dir, nombre);
     return r;
 }
@@ -109,8 +110,7 @@ static int existe(const char *ruta)
 static void vaciar_backups(void)
 {
     DIR *d = opendir(g_dir);
-    const struct dirent *e;
-    while (d && (e = readdir(d)) != NULL)
+    for (const struct dirent *e = d ? readdir(d) : NULL; e; e = readdir(d))
     {
         if (e->d_name[0] != '.' && remove(en_backups(e->d_name)) != 0)
         {
@@ -184,12 +184,14 @@ static int dijo(const char *parte)
 {
     static char texto[1 << 16];
     size_t n = 0;
-    for (const char *p = mono_salida(); *p && n < sizeof(texto) - 1; p++)
+    const char *p = mono_salida();
+    while (*p && n < sizeof(texto) - 1)
     {
         if (*p != '\r')
         {
             texto[n++] = *p;
         }
+        p++;
     }
     texto[n] = '\0';
     return strstr(texto, parte) != NULL;
@@ -302,7 +304,7 @@ static void test_crear_anota_descripcion_y_tamano(void)
     TEST_ASSERT_EQUAL_INT(1, registrados());
     TEST_ASSERT_NOT_NULL(strstr(registrado(0), "_sin_descripcion.db"));
     cJSON *m = leer_manifest(g_dir);
-    cJSON *e = cJSON_GetArrayItem(m, 0);
+    const cJSON *e = cJSON_GetArrayItem(m, 0);
     TEST_ASSERT_EQUAL_STRING("sin_descripcion",
                              cJSON_GetObjectItem(e, "descripcion")->valuestring);
     TEST_ASSERT_EQUAL_INT(obtener_tamano_archivo(en_backups(registrado(0))),

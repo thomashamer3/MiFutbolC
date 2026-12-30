@@ -74,7 +74,7 @@ static void sigue_abriendo(void)
     }
     if (g_imagen && (entorno_entero("SELECT SUM(goles) FROM partido") != 3 ||
                      strcmp(entorno_texto("SELECT nombre FROM camiseta"), "Roja") != 0 ||
-                     entorno_entero("PRAGMA user_version") != 18))
+                     entorno_entero("PRAGMA user_version") != 19))
     {
         anotar_problema("se perdieron datos al actualizar la base");
     }
@@ -135,7 +135,7 @@ static void test_actualizar_desde_cada_version(void)
 {
     char sql[2000];
     char nombre[40];
-    for (int version = 1; version <= 18; version++)
+    for (int version = 1; version <= 19; version++)
     {
         borrar_base();
         TEST_ASSERT_TRUE(db_init());
@@ -321,7 +321,7 @@ static int servidor(const char *const argv[], char **salida, int *codigo)
     const char *url = "";
     for (int i = 0; argv[i]; i++)
     {
-        metodo = strcmp(argv[i], "-X") == 0 ? argv[i + 1] : metodo;
+        metodo = strcmp(argv[i], "-X") == 0 && argv[i + 1] ? argv[i + 1] : metodo;
         url = argv[i];
     }
     *codigo = 0;

@@ -228,11 +228,6 @@ static void test_equipo_fijo_que_no_se_guarda(void)
 
 /* ------------------------------------------------------------------ textos */
 
-static void asociados(void)
-{
-    listar_equipos_asociados(1);
-}
-
 static void test_un_nombre_que_no_se_puede_leer(void)
 {
     char nombre[16] = "antes";

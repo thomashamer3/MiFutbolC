@@ -14,7 +14,7 @@
 static int g_escritos;
 static int g_columnas;
 
-static int falso_snprintf(char *b, size_t tam, const char *formato, ...)
+static int falso_snprintf(char *b, size_t tam, const char *formato, ...) // NOSONAR: misma firma que snprintf
 {
     va_list args;
     va_start(args, formato);

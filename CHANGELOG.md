@@ -108,6 +108,8 @@ La última versión publicada es la 4.8.1.
 - **Exportar sin datos ya no deja memoria ocupada.** Pasaba con camisetas, equipos, torneos, temporadas y bienestar si no había nada que exportar o no se podía crear el archivo. Eran unos bytes por vez.
 
 ### Desarrollo
+- **El CI de Linux vuelve a pasar.** `test_arranque` abría la app varias veces en el mismo proceso y encontraba tomado el candado de la vez anterior; con ASan, `test_lang_flujos` no llegaba a simular la falla de lectura porque glibc cambia `fread` por `__fread_chk`.
+- **Avisos de SonarCloud y CodeFactor de las pruebas internas resueltos.** Se quitó código sin uso y se separaron asignaciones, declaraciones y condiciones con efectos. Los que no son errores llevan el motivo al lado.
 - **Pruebas internas por módulo.** Los `test_interno_<módulo>` incluyen el `.c` entero para llegar a sus funciones `static` y simular errores de Windows (`tests/helpers/interno.h`). Solo se compilan en Windows.
 - **Barrido completo de fallas.** `test_barrido_fallas` repite cada acción de cada menú haciendo fallar, de a una, cada consulta, cada reserva de memoria y cada uso de un archivo. `test_barrido_flujos` hace lo mismo al abrir y actualizar una base desde cada versión, copiarla, restaurarla, entrar y sincronizar, y comprueba que los datos sigan estando.
 - **El arranque completo y la consola de Windows se prueban.** `test_arranque` ejecuta `main()`; `test_consola` usa una consola simulada para los colores, la letra y la limpieza de pantalla.

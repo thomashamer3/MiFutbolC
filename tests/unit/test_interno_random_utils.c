@@ -30,18 +30,6 @@ static NTSTATUS falso_BCryptGenRandom(BCRYPT_ALG_HANDLE h, PUCHAR b, ULONG n, UL
 #undef BCryptOpenAlgorithmProvider
 #undef BCryptGenRandom
 
-static char g_leido[65536];
-
-/* Contenido de un archivo exportado ("" si no existe). */
-static const char *exportado(const char *nombre)
-{
-    size_t largo = 0;
-    char *datos = entorno_leer(get_export_path(nombre), &largo);
-    snprintf(g_leido, sizeof(g_leido), "%s", datos ? datos : "");
-    free(datos);
-    return g_leido;
-}
-
 void setUp(void)
 {
     g_falla = NULL;

@@ -240,7 +240,7 @@ static void test_vaciar_una_linea_la_deja_vacia(void)
     flush_line(&g_ctx, NULL, "Helvetica", 10, 12);
     flush_line(&g_ctx, linea, "Helvetica", 10, 12);
     TEST_ASSERT_EQUAL_FLOAT(y, g_ctx.y);
-    strcpy(linea, "uno");
+    snprintf(linea, sizeof(linea), "%s", "uno");
     flush_line(&g_ctx, linea, "Helvetica", 10, 12);
     TEST_ASSERT_EQUAL_STRING("", linea);
     TEST_ASSERT_EQUAL_FLOAT(y - 12, g_ctx.y);
@@ -265,7 +265,7 @@ static void test_una_palabra_larga_se_parte(void)
     TEST_ASSERT_EQUAL_INT(5, textos());
     char esperado[300] = "(";
     memset(esperado + 1, 'a', 255);
-    strcat(esperado, ") Tj");
+    snprintf(esperado + 256, sizeof(esperado) - 256, ") Tj");
     TEST_ASSERT_NOT_NULL(strstr(g_pdf, esperado));
 
     /* Con una fuente que no se puede medir no se parte. */

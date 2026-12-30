@@ -83,7 +83,7 @@ static void test_la_ficha_de_un_botin_sin_nombre(void)
 {
     entorno_sql("CREATE TEMP TABLE botin(id INTEGER PRIMARY KEY, nombre TEXT, activa INTEGER);"
                 "INSERT INTO botin(id) VALUES(1)");
-    strcpy(g_nombre, "antes");
+    snprintf(g_nombre, sizeof(g_nombre), "%s", "antes");
     mono_guion(ficha, "");
     TEST_ASSERT_EQUAL_INT(1, g_res);
     TEST_ASSERT_FALSE(contiene("(null)"));

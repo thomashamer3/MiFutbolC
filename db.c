@@ -423,7 +423,7 @@ static int append_str(char *dest, size_t *used, size_t cap, const char *str)
         return 0;
     }
 
-    memcpy(dest + *used, str, len);
+    memcpy(dest + *used, str, len); // NOSONAR: len entra: se comprobo arriba
     *used += len;
     dest[*used] = '\0';
     return 1;

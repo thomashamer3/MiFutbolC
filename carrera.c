@@ -2761,7 +2761,7 @@ static void mostrar_modo_retro_hoy(void)
             continue;
         }
 
-        if (opcion == opt_comp)
+        if (opcion == opt_comp && idx_partidos[0] >= 0 && idx_partidos[1] >= 0)
         {
             retro_comparar_partidos(recuerdos[idx_partidos[0]].partido_id,
                                     recuerdos[idx_partidos[1]].partido_id);

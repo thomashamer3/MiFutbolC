@@ -102,7 +102,8 @@ static const char *nueva_cancha(const char *nombre)
 {
     static char uuid[4][SYNC_UUID_SIZE];
     static int turno;
-    char *u = uuid[turno = (turno + 1) % 4];
+    turno = (turno + 1) % 4;
+    char *u = uuid[turno];
     char sql[200];
     snprintf(sql, sizeof(sql), "INSERT INTO cancha(nombre) VALUES('%s')", nombre);
     entorno_sql(sql);

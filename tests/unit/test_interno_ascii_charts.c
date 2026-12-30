@@ -39,12 +39,14 @@ static const char *salida(void)
 {
     static char plana[65536];
     size_t n = 0;
-    for (const char *p = mono_salida(); *p && n < sizeof(plana) - 1; p++)
+    const char *p = mono_salida();
+    while (*p && n < sizeof(plana) - 1)
     {
         if (*p != '\r')
         {
             plana[n++] = *p;
         }
+        p++;
     }
     plana[n] = '\0';
     return plana;
@@ -53,9 +55,11 @@ static const char *salida(void)
 static int veces(const char *aguja)
 {
     int n = 0;
-    for (const char *p = salida(); (p = strstr(p, aguja)) != NULL; p += strlen(aguja))
+    const char *p = strstr(salida(), aguja);
+    while (p)
     {
         n++;
+        p = strstr(p + strlen(aguja), aguja);
     }
     return n;
 }
@@ -133,7 +137,9 @@ static void test_una_fila_sin_columnas_no_marca_puntos(void)
 static const double *g_v;
 static const char **g_l;
 static const char *g_titulo;
-static int g_n, g_ancho, g_alto;
+static int g_n;
+static int g_ancho;
+static int g_alto;
 
 static void barras(void)
 {
@@ -146,8 +152,8 @@ static void test_barras_con_datos_invalidos_no_dibuja(void)
     static const char *l[] = {"a", "b"};
     const struct
     {
-        const double *v;
-        const char **l;
+        const double *valores;
+        const char **etiquetas;
         int n;
         const char *t;
         int ancho;
@@ -156,8 +162,8 @@ static void test_barras_con_datos_invalidos_no_dibuja(void)
     };
     for (int i = 0; i < 5; i++)
     {
-        g_v = malos[i].v;
-        g_l = malos[i].l;
+        g_v = malos[i].valores;
+        g_l = malos[i].etiquetas;
         g_n = malos[i].n;
         g_titulo = malos[i].t;
         g_ancho = malos[i].ancho;
@@ -220,7 +226,7 @@ static void test_lineas_con_datos_invalidos_no_dibuja(void)
     static const double v[] = {1, 2};
     const struct
     {
-        const double *v;
+        const double *valores;
         int n;
         const char *t;
         int ancho;
@@ -230,7 +236,7 @@ static void test_lineas_con_datos_invalidos_no_dibuja(void)
     };
     for (int i = 0; i < 5; i++)
     {
-        g_v = malos[i].v;
+        g_v = malos[i].valores;
         g_n = malos[i].n;
         g_titulo = malos[i].t;
         g_ancho = malos[i].ancho;

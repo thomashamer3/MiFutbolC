@@ -288,10 +288,12 @@ static int preparar_backup_paths(const char *descripcion, char *backup_dir, char
     snprintf_s(filename, size, "%s_%s.db", timestamp, desc_safe);
     build_backup_path(dest_path, size, backup_dir, filename);
     /* Dos copias en el mismo segundo tendrian el mismo nombre. */
-    for (int n = 2; obtener_tamano_archivo(dest_path) >= 0; n++)
+    int n = 2;
+    while (obtener_tamano_archivo(dest_path) >= 0)
     {
         snprintf_s(filename, size, "%s_%s_%d.db", timestamp, desc_safe, n);
         build_backup_path(dest_path, size, backup_dir, filename);
+        n++;
     }
 
     if (!construir_ruta_db(db_path, size))

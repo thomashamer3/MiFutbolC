@@ -14,7 +14,7 @@ static void falso_activar_ia_estadisticas(void)
 }
 
 #define activar_ia_estadisticas falso_activar_ia_estadisticas
-#undef UNIT_TEST
+#undef UNIT_TEST // NOSONAR: compila la version de la app, sin los ganchos de prueba
 #include "../../estadisticas.c" // NOSONAR: es la forma de compilar la llamada de verdad
 #undef activar_ia_estadisticas
 
