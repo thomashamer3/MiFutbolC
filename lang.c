@@ -193,7 +193,7 @@ static void load_fallback(void)
         {"menu_recordatorios", "Reminders"},
         {"menu_colecciones", "Collections"},
         {"menu_records_rankings", "Records & Rankings"},
-        {"menu_tiendas", "Tiendas"},
+        {"menu_tiendas", "Stores"},
         {"menu_media", "Media References"},
         {"menu_exportar_ods", "Export to ODS"},
         {"menu_busqueda_global", "Global Search"},

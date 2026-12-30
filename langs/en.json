@@ -7,6 +7,7 @@
     "menu_calendario": "Calendar",
     "menu_camisetas": "Shirts",
     "menu_canchas": "Pitches",
+    "menu_botines": "Boots",
     "menu_partidos": "Matches",
     "menu_equipos": "Teams",
     "menu_estadisticas": "Statistics",
@@ -27,7 +28,7 @@
     "menu_comparaciones": "Comparisons",
     "menu_settings": "Settings",
     "menu_records_rankings": "Records & Rankings",
-    "menu_tiendas": "Tiendas",
+    "menu_tiendas": "Stores",
     "menu_exit": "Exit",
     "menu_update": "Update",
     "menu_carrera": "Career",
@@ -614,6 +615,11 @@
 
     "logros_listar": "List",
     "logros_vitrina": "Trophy Cabinet",
+    "logros_estado_no_iniciado": "[Not started]",
+    "logros_estado_en_progreso": "[In progress]",
+    "logros_estado_completado": "[Completed]",
+    "logros_estado_desconocido": "[Unknown]",
+    "logros_progreso": "Progress",
 
     "tienda_crear": "Create Store",
     "tienda_listar": "List Stores",

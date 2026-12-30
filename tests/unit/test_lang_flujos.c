@@ -152,6 +152,49 @@ static void test_archivo_roto_deja_el_idioma_anterior(void)
     borrar_archivos_idioma();
 }
 
+/* Comprueba que cada clave que sigue a "marca" en el codigo este en el archivo de idioma. */
+static void revisar_claves(const char *codigo, const char *marca, const char *textos)
+{
+    char clave[128];
+    const char *p = strstr(codigo, marca);
+    while (p)
+    {
+        p = strchr(p, '"');
+        TEST_ASSERT_NOT_NULL(p);
+        size_t largo = strcspn(p + 1, "\"");
+        snprintf(clave, sizeof(clave), "\"%.*s\":", (int)largo, p + 1);
+        TEST_ASSERT_NOT_NULL_MESSAGE(strstr(textos, clave), clave);
+        p = strstr(p + largo + 1, marca);
+    }
+}
+
+/* Una clave que falta se ve tal cual en pantalla: "menu_racha: D D V". */
+static void test_los_idiomas_tienen_todas_las_claves(void)
+{
+    static const char *const idiomas[] = {"es", "en"};
+    static const char *const fuentes[] = {"analisis.c", "calendario.c", "camiseta.c", "db.c", "export_all.c",
+                                          "import.c", "logros.c", "menu.c", "settings.c"
+                                         };
+    char ruta[1024];
+
+    for (size_t i = 0; i < 2; i++)
+    {
+        snprintf(ruta, sizeof(ruta), "%s/../langs/%s.json", TESTS_DIR, idiomas[i]);
+        char *textos = entorno_leer(ruta, NULL);
+        TEST_ASSERT_NOT_NULL_MESSAGE(textos, ruta);
+        for (size_t f = 0; f < sizeof(fuentes) / sizeof(fuentes[0]); f++)
+        {
+            snprintf(ruta, sizeof(ruta), "%s/../%s", TESTS_DIR, fuentes[f]);
+            char *codigo = entorno_leer(ruta, NULL);
+            TEST_ASSERT_NOT_NULL_MESSAGE(codigo, ruta);
+            revisar_claves(codigo, "get_text(\"", textos);
+            revisar_claves(codigo, "\"menu_", textos);
+            free(codigo);
+        }
+        free(textos);
+    }
+}
+
 int main(void)
 {
     if (!entorno_abrir("lang_flujos"))
@@ -162,6 +205,7 @@ int main(void)
     RUN_TEST(test_init_prefiere_es);
     RUN_TEST(test_sin_archivos_usa_los_textos_incluidos);
     RUN_TEST(test_archivo_roto_deja_el_idioma_anterior);
+    RUN_TEST(test_los_idiomas_tienen_todas_las_claves);
     int fallos = UNITY_END();
     entorno_cerrar();
     return fallos;
