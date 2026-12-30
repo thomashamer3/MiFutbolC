@@ -77,8 +77,10 @@ static void test_sin_memoria_no_anuncia_un_json_roto(void)
         const Exportacion *e = &EXPORTACIONES[i];
         long reservas = 0;
         int fallidas = 0;
-        for (long n = 1; n == 1 || n <= reservas; n++)
+        long n = 0;
+        do
         {
+            n++;
             mock_memoria_fallar(n, 0);
             mono_guion(e->accion, "");
             reservas = mock_memoria_reservas();
@@ -93,7 +95,7 @@ static void test_sin_memoria_no_anuncia_un_json_roto(void)
             TEST_ASSERT_NOT_NULL_MESSAGE(json, e->archivo);
             cJSON_Delete(json);
             free(datos);
-        }
+        } while (n < reservas);
         TEST_ASSERT_GREATER_THAN_INT_MESSAGE(0, fallidas, e->archivo);
         mono_guion(e->accion, "");
         TEST_ASSERT_TRUE_MESSAGE(anunciado(e->archivo, ruta, sizeof(ruta)), "la siguiente sale bien");
@@ -130,8 +132,10 @@ static void test_sin_memoria_no_anuncia_una_planilla_rota(void)
     {
         long reservas = 0;
         int fallidas = 0;
-        for (long n = 1; n == 1 || n <= reservas; n++)
+        long n = 0;
+        do
         {
+            n++;
             mock_memoria_fallar(n, 0);
             mono_guion(casos[i].menu, "1\n\n0\n");
             reservas = mock_memoria_reservas();
@@ -148,7 +152,7 @@ static void test_sin_memoria_no_anuncia_una_planilla_rota(void)
                          contiene_bytes(datos, largo, casos[i].final);
             free(datos);
             TEST_ASSERT_TRUE_MESSAGE(entera, casos[i].extension);
-        }
+        } while (n < reservas);
         TEST_ASSERT_GREATER_THAN_INT_MESSAGE(0, fallidas, casos[i].extension);
         mono_guion(casos[i].menu, "1\n\n0\n");
         TEST_ASSERT_TRUE_MESSAGE(anunciado(casos[i].extension, ruta, sizeof(ruta)), "la siguiente sale bien");
