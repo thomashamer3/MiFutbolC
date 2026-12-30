@@ -60,9 +60,8 @@ static void write_partido_json(FILE *file, sqlite3_stmt *stmt)
 
         cJSON *item = cJSON_CreateObject();
         write_partido_json_object(item, stmt);
-        char *s = cJSON_PrintUnformatted(item);
-        fprintf(file, "  %s", s);
-        free(s);
+        fputs("  ", file);
+        app_escribir_json(file, cJSON_PrintUnformatted(item));
         cJSON_Delete(item);
     }
 

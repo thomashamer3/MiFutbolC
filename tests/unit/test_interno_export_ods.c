@@ -92,10 +92,10 @@ static void test_el_buffer_rechaza_tamanios_que_desbordan(void)
     TEST_ASSERT_EQUAL_INT(1, dynbuf_write(&g_buf, "x", 0));
     TEST_ASSERT_NULL(g_buf.data);
     uint8_t dato[1] = {0};
-    DynBuf lleno = {dato, 1, 1};
+    DynBuf lleno = {.data = dato, .len = 1, .cap = 1};
     TEST_ASSERT_EQUAL_INT(0, dynbuf_write(&lleno, "x", SIZE_MAX));
     TEST_ASSERT_EQUAL_UINT64(1, lleno.len);
-    DynBuf enorme = {dato, SIZE_MAX / 2 + 1, SIZE_MAX / 2 + 1};
+    DynBuf enorme = {.data = dato, .len = SIZE_MAX / 2 + 1, .cap = SIZE_MAX / 2 + 1};
     TEST_ASSERT_EQUAL_INT(0, dynbuf_write(&enorme, "x", 1));
     TEST_ASSERT_EQUAL_UINT64(SIZE_MAX / 2 + 1, enorme.len);
 }

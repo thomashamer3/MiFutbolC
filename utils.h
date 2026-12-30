@@ -964,6 +964,8 @@ int app_optimize_image_file(const char *input_path, const char *output_path);
 [[nodiscard]] int app_copy_binary_file(const char *source_path, const char *dest_path);
 /** Cierra un archivo abierto para escritura. Devuelve 1 solo si no hubo error de escritura ni al cerrar. */
 [[nodiscard]] int app_fclose_escritura(FILE *archivo);
+/** Escribe @p json (de cJSON_Print) y lo libera. Si es NULL, app_fclose_escritura() informara el error. */
+void app_escribir_json(FILE *archivo, char *json);
 /** Reemplaza @p destino por @p origen (rutas en la pagina de codigos de fopen). Devuelve 1 si lo logra. */
 [[nodiscard]] int app_reemplazar_archivo(const char *origen, const char *destino);
 /** Escribe @p largo bytes en "<ruta>.tmp" y reemplaza @p ruta solo si se escribieron completos. */

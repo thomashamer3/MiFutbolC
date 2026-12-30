@@ -420,9 +420,7 @@ void exportar_carrera_all(void)
     file = abrir_archivo_exportacion("carrera.json", "Error JSON");
     if (file)
     {
-        char *json_str = cJSON_PrintUnformatted(root);
-        fprintf(file, "%s", json_str);
-        free(json_str);
+        app_escribir_json(file, cJSON_PrintUnformatted(root));
         app_cerrar_exportacion(file, get_export_path("carrera.json"), "Exportado: ");
     }
     cJSON_Delete(root);

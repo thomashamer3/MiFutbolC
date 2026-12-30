@@ -135,10 +135,7 @@ static void write_lesiones_json(FILE *file)
         cJSON_AddItemToArray(root, item);
     }
 
-    char *json_string = cJSON_PrintUnformatted(root);
-    fprintf(file, "%s", json_string);
-
-    free(json_string);
+    app_escribir_json(file, cJSON_PrintUnformatted(root));
     cJSON_Delete(root);
     sqlite3_finalize(stmt);
 }

@@ -183,6 +183,119 @@ static void test_cada_planilla_escribe_su_archivo(void)
     TEST_ASSERT_EQUAL_INT(6, g_planillas);
 }
 
+/* Lo que la app dice haber exportado en @p ruta; 0 si aviso que no pudo. */
+static int anunciado(const char *archivo, char *ruta, size_t tam)
+{
+    const char *linea = strstr(mono_salida(), "xportado");
+    while (linea)
+    {
+        const char *inicio = strstr(linea, ": ");
+        size_t largo = strcspn(linea, "\r\n");
+        if (inicio && inicio < linea + largo)
+        {
+            snprintf(ruta, tam, "%.*s", (int)(largo - (size_t)(inicio + 2 - linea)), inicio + 2);
+            if (strstr(ruta, archivo))
+            {
+                return 1;
+            }
+        }
+        linea = strstr(linea + largo, "xportado");
+    }
+    return 0;
+}
+
+/* Sin memoria puede no exportar, pero no dar por bueno un archivo a medias. */
+static void test_sin_memoria_no_anuncia_un_json_roto(void)
+{
+    char ruta[1300];
+    TEST_ASSERT_TRUE(entorno_sembrar(5));
+    for (int i = 0; i < CANTIDAD; i++)
+    {
+        const Exportacion *e = &EXPORTACIONES[i];
+        if (!strstr(e->archivo, ".json"))
+        {
+            continue;
+        }
+        long reservas = 0;
+        int fallidas = 0;
+        for (long n = 1; n == 1 || n <= reservas; n++)
+        {
+            mock_memoria_fallar(n, 0);
+            mono_guion(e->accion, "");
+            reservas = mock_memoria_reservas();
+            mock_memoria_fallar(0, 0);
+            if (!anunciado(e->archivo, ruta, sizeof(ruta)))
+            {
+                fallidas++;
+                continue;
+            }
+            char *datos = entorno_leer(ruta, NULL);
+            cJSON *json = datos ? cJSON_Parse(datos) : NULL;
+            TEST_ASSERT_NOT_NULL_MESSAGE(json, e->archivo);
+            cJSON_Delete(json);
+            free(datos);
+        }
+        TEST_ASSERT_GREATER_THAN_INT_MESSAGE(0, fallidas, e->archivo);
+        mono_guion(e->accion, "");
+        TEST_ASSERT_TRUE_MESSAGE(anunciado(e->archivo, ruta, sizeof(ruta)), "la siguiente sale bien");
+    }
+}
+
+static int contiene_bytes(const char *datos, size_t largo, const char *texto)
+{
+    size_t tam = strlen(texto);
+    for (size_t p = 0; p + tam <= largo; p++)
+    {
+        if (memcmp(datos + p, texto, tam) == 0)
+        {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+static void test_sin_memoria_no_anuncia_una_planilla_rota(void)
+{
+    static const struct
+    {
+        void (*menu)(void);
+        const char *extension;
+        const char *comienzo;
+        const char *final;
+    } casos[] = {{menu_exportar_ods, ".ods", "<office:document-content ", "</office:document-content>"},
+        {menu_exportar_xlsx, ".xlsx", "<worksheet ", "</worksheet>"}
+    };
+    char ruta[1300];
+    TEST_ASSERT_TRUE(entorno_sembrar(5));
+    for (int i = 0; i < 2; i++)
+    {
+        long reservas = 0;
+        int fallidas = 0;
+        for (long n = 1; n == 1 || n <= reservas; n++)
+        {
+            mock_memoria_fallar(n, 0);
+            mono_guion(casos[i].menu, "1\n\n0\n");
+            reservas = mock_memoria_reservas();
+            mock_memoria_fallar(0, 0);
+            if (!anunciado(casos[i].extension, ruta, sizeof(ruta)))
+            {
+                fallidas++;
+                continue;
+            }
+            size_t largo = 0;
+            char *datos = entorno_leer(ruta, &largo);
+            TEST_ASSERT_NOT_NULL(datos);
+            int entera = contiene_bytes(datos, largo, casos[i].comienzo) &&
+                         contiene_bytes(datos, largo, casos[i].final);
+            free(datos);
+            TEST_ASSERT_TRUE_MESSAGE(entera, casos[i].extension);
+        }
+        TEST_ASSERT_GREATER_THAN_INT_MESSAGE(0, fallidas, casos[i].extension);
+        mono_guion(casos[i].menu, "1\n\n0\n");
+        TEST_ASSERT_TRUE_MESSAGE(anunciado(casos[i].extension, ruta, sizeof(ruta)), "la siguiente sale bien");
+    }
+}
+
 int main(void)
 {
     mock_memoria_iniciar();
@@ -195,6 +308,8 @@ int main(void)
     RUN_TEST(test_sin_poder_crear_el_archivo_no_hay_fugas);
     RUN_TEST(test_cada_exportacion_escribe_su_archivo);
     RUN_TEST(test_cada_planilla_escribe_su_archivo);
+    RUN_TEST(test_sin_memoria_no_anuncia_un_json_roto);
+    RUN_TEST(test_sin_memoria_no_anuncia_una_planilla_rota);
     entorno_cerrar();
     return UNITY_END();
 }

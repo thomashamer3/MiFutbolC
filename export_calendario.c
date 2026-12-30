@@ -219,9 +219,7 @@ static void write_json_content(FILE *file, const EventoCalendario *eventos, int 
         cJSON_AddNumberToObject(item, "id", (double)eventos[i].id_origen);
         cJSON_AddItemToArray(root, item);
     }
-    char *json_string = cJSON_PrintUnformatted(root);
-    fprintf(file, "%s", json_string);
-    free(json_string);
+    app_escribir_json(file, cJSON_PrintUnformatted(root));
     cJSON_Delete(root);
 }
 

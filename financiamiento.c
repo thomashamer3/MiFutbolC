@@ -1528,12 +1528,9 @@ static void finalizar_archivos_exportacion(ExportFinalizeParams *params)
                                 params->total_ingresos - params->total_gastos);
         cJSON_AddItemToObject(root, "resumen", resumen);
 
-        char *json_string = cJSON_Print(root);
-        fprintf(params->json_file, "%s", json_string);
-        free(json_string);
+        app_escribir_json(params->json_file, cJSON_Print(root));
         cJSON_Delete(root);
-        fclose(params->json_file);
-        printf("JSON exportado: %s\n", params->json_filename);
+        app_cerrar_exportacion(params->json_file, params->json_filename, "JSON exportado: ");
     }
     else
     {
