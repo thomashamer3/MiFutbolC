@@ -7,7 +7,7 @@ Estado al 2026-12-24, rama `test/ecosistema-calidad`, a partir de la versión 4.
 | | Cantidad |
 |---|---|
 | Módulos propios (`.c`) y cabeceras (`.h`) | 84 y 85, unas 94.000 líneas |
-| Código de terceros, sin medir ni modificar | SQLite 3.53.2, cJSON 1.7.19, pdfgen |
+| Código de terceros, sin medir ni modificar | SQLite 3.55.0, cJSON 1.7.19, pdfgen |
 | Tablas | 69, según `tests/database/esquema.txt` |
 | Líneas que preparan consultas / que llaman a `sqlite3_exec` | 750 / 87 |
 | Líneas que piden memoria | 40 |
