@@ -17,6 +17,7 @@
 ![License](https://img.shields.io/badge/license-Open%20Source-brightgreen.svg)
 [![Quality Gate Status](https://sonarcloud.io/api/project_badges/measure?project=thomashamer3_MiFutbolC&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=thomashamer3_MiFutbolC)
 [![CodeFactor](https://www.codefactor.io/repository/github/thomashamer3/mifutbolc/badge)](https://www.codefactor.io/repository/github/thomashamer3/mifutbolc)
+[![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/thomashamer3/MiFutbolC)
 
 [Características](#-características-principales) •
 [Instalación](#-instalación-y-compilación) •
